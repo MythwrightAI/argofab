@@ -1,0 +1,128 @@
+# A row of the project's Build-times table for each build `./build-times` says (`carmack-factory.build.ran`).
+# Mythwright's examples/insights/build-times.toml, with only its topic changed: the Mythwright project's own pipeline
+# hears `build.ran` in the same factory, so a topic of this project's own keeps the two tables apart. The shaping blueprint it
+# names (`insights-shaping`) is examples/insights/shaping.js of the application, loaded once in the factory.
+# Set with: mw pipeline set carmack-factory insights/build-times.toml
+name = "Build times"
+fills = "build-times"
+
+[source]
+kind = "event"
+topic = "carmack-factory.build.ran"
+
+[sync]
+when = "each"
+approve = "shape"
+deletes = "trash"
+history = true
+
+[shape]
+blueprint = "insights-shaping"
+with = { shapes = "build" }
+
+[[fields]]
+from = "title"
+to = "title"
+kind = "text"
+
+[[fields]]
+from = "run"
+to = "run"
+kind = "text"
+
+[[fields]]
+from = "date"
+to = "date"
+kind = "date"
+
+[[fields]]
+from = "began"
+to = "began"
+kind = "text"
+
+[[fields]]
+from = "kind"
+to = "kind"
+kind = "choice"
+of = ["build", "check", "lints", "client", "install", "package", "measured"]
+
+[[fields]]
+from = "built"
+to = "built"
+kind = "text"
+
+[[fields]]
+from = "seconds"
+to = "seconds"
+kind = "number"
+
+[[fields]]
+from = "seconds"
+to = "took"
+kind = "text"
+change = "duration"
+
+[[fields]]
+from = "card"
+to = "card"
+kind = "record"
+of = "board"
+
+[[fields]]
+from = "branch"
+to = "branch"
+kind = "text"
+
+[[fields]]
+from = "result"
+to = "result"
+kind = "choice"
+of = ["passed", "failed"]
+colours = { passed = "green", failed = "red" }
+
+[[fields]]
+from = "where"
+to = "where"
+kind = "text"
+
+[[fields]]
+from = "whose"
+to = "whose"
+kind = "text"
+
+[[fields]]
+from = "commit"
+to = "commit"
+kind = "text"
+
+[[fields]]
+from = "lane"
+to = "lane"
+kind = "text"
+
+[[fields]]
+from = "command"
+to = "command"
+kind = "text"
+change = "first:200"
+
+[[fields]]
+from = "load"
+to = "load"
+kind = "number"
+
+# Whether a measured build found its own earlier artifacts (`warm`) or built everything (`cold`), as
+# `cargo xtask build-times` reads it from cargo: builds measured from the one and the other are not alike.
+# A build that does not say, and every row from before it was said, is left empty: not said, not cold.
+[[fields]]
+from = "warmth"
+to = "warmth"
+kind = "choice"
+of = ["warm", "cold"]
+colours = { warm = "yellow", cold = "blue" }
+description = "Whether the build found its own earlier artifacts (warm) or built everything (cold); empty where it did not say."
+
+[[fields]]
+from = "log"
+to = "log"
+kind = "text"

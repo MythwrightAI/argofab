@@ -1,0 +1,57 @@
+# Architectural decisions
+
+The ledger of the decisions that shape carmack-factory: each with the reasons it was made, the alternatives that
+lost and what it costs. It is kept the way Mythwright keeps its own (`docs/decisions/` of the application), so that
+when a part of the design is questioned again, the conversation already had is read first, and a change of mind is
+made in the open.
+
+The spec is the factory page @-topics-1272 (*carmack-factory: an editor factory*, in the Research and Development
+project). This ledger records the choices settled there, one per file, each dated and never rewritten.
+
+## Reading it
+
+- Read the entries that touch an area before you propose new structure there.
+- An **accepted** decision holds. A proposal that goes against one says so, names the entry, and argues for a new
+  entry that supersedes it. A change that quietly undoes an accepted decision is a fault even when every check
+  passes.
+- A **proposed** decision is still being designed or reviewed. Nothing may rely on it yet.
+- A **superseded** decision no longer holds. It stays, so the reasons it lost are still on record, and it links to
+  the entry that replaced it.
+
+## Adding one
+
+1. Copy [template.md](template.md) to `NNNN-short-name.md`, with the next unused number, four digits, and a name of
+   lowercase letters, digits and dashes.
+2. Fill in every section. Keep it short. Write the reasons as they were given, and cite where (the owner's word with
+   its date, the spec, a commit). A reason found later belongs in a new entry.
+3. Add a row for it to the index below with the same status and date.
+
+The questions still open on the spec (the first recipe, what a recipe is, which Mythwright doors the package uses,
+how far the designer reaches) become entries as they are answered.
+
+## Superseding one
+
+A decision is never rewritten to say something it did not say, and its file is never deleted.
+
+1. Write the new decision as a new entry. Say in its Context which entry it replaces and why.
+2. In the old entry, change only the Status, to `superseded by [NNNN](NNNN-short-name.md)`.
+3. Change the old entry's status in the index too.
+
+## The format
+
+Each entry has these sections, in this order: Status (`accepted`, `proposed`, or `superseded by
+[NNNN](NNNN-short-name.md)`), Date (`YYYY-MM-DD`), Context, Decision, Reasons, Alternatives considered,
+Consequences, Where it lives. `./check` (its `ledger` gate) holds every entry to them, a superseded entry to an entry
+that exists, and this index to every entry with its status and date.
+
+## Index
+
+| Number | Title | Status | Date |
+|---|---|---|---|
+| [0001](0001-its-own-repository-usable-alone.md) | Its own repository, usable with no factory at all | accepted | 2026-12-11 |
+| [0002](0002-a-local-mythwright-package-never-shipped.md) | A local Mythwright package, never shipped with Mythwright | accepted | 2026-12-11 |
+| [0003](0003-the-interview-is-led-by-the-persons-own-agent.md) | The interview is led by the person's own agent, by its own judgment, with no table of verdicts | accepted | 2026-12-11 |
+| [0004](0004-templates-are-starting-points.md) | Starting templates are starting points | accepted | 2026-12-11 |
+| [0005](0005-web-desktop-or-both-is-the-persons-choice.md) | Web, desktop or both is the person's choice | accepted | 2026-12-11 |
+| [0006](0006-fallbacks-come-with-every-choice.md) | Fallbacks come with every choice, set up and tested | accepted | 2026-12-11 |
+| [0007](0007-the-feel-is-held-to-figures.md) | The feel is held to figures, not taste alone | accepted | 2026-12-11 |

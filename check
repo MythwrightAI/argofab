@@ -1,0 +1,293 @@
+#!/usr/bin/env python3
+"""The gate: what every change passes before it is called done.
+
+  ./check          every gate
+  ./check --fast   only the gates that build nothing: the ledger, sizes and the budget
+
+Python's standard library, git and, where there is a Cargo.toml, cargo (always `--offline`):
+nothing to install. Each gate prints one line, with what is wrong under it when it fails, and
+the last line says whether the whole gate passed. AGENTS.md says why each gate is here.
+"""
+import csv
+import os
+import re
+import subprocess
+import sys
+import time
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+LEDGER = "docs/decisions/"
+README = LEDGER + "README.md"
+TEMPLATE = LEDGER + "template.md"
+SECTIONS = ["Status", "Date", "Context", "Decision", "Reasons", "Alternatives considered", "Consequences",
+            "Where it lives"]
+BUDGET = "build-budget.toml"
+HISTORY = "docs/build-history.csv"
+
+# Lines a file may have, and a crate's source together: Mythwright's ceilings. They hold source, as
+# Mythwright's do; a page kept whole on purpose (a prototype with no network is one file) and what a
+# tool writes (Cargo.lock, goldens, reports) are not held.
+MAX_FILE_LINES = 1_000
+MAX_CRATE_LINES = 25_000
+SOURCE = {".rs", ".wgsl", ".ts", ".tsx", ".js", ".mjs", ".css", ".py", ".sh"}
+SCRIPTS = {"check", "build-times"}  # the gate's own scripts, source with no extension
+
+
+def files() -> list[str]:
+    """What git keeps here, and what it would keep: everything but what is ignored."""
+    said = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"], cwd=ROOT,
+                          capture_output=True, check=True).stdout.decode()
+    return sorted({one for one in said.split("\0") if one and (ROOT / one).is_file()})
+
+
+def sections(text: str) -> list[tuple[str, str]]:
+    """The `## ` sections of a text, in order, each with what is under it (code blocks are not read)."""
+    found: list[tuple[str, str]] = []
+    fenced = False
+    for line in text.splitlines():
+        if line.startswith("```"):
+            fenced = not fenced
+        if not fenced and line.startswith("## "):
+            found.append((line[3:].strip(), ""))
+        elif found:
+            found[-1] = (found[-1][0], found[-1][1] + line + "\n")
+    return found
+
+
+def first_line(under: str) -> str:
+    return next((line.strip() for line in under.splitlines() if line.strip()), "")
+
+
+def entry_number(name: str) -> str | None:
+    """The number of an entry's file name: four digits, a dash, small letters, digits and dashes, `.md`."""
+    found = re.fullmatch(r"(\d{4})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md", name)
+    return found.group(1) if found else None
+
+
+def status_of(line: str) -> str | None:
+    """A status as the index compares it: `accepted`, `proposed`, or `superseded by NNNN-name.md`."""
+    line = line.strip()
+    if line in ("accepted", "proposed"):
+        return line
+    found = re.fullmatch(r"superseded by \[(\d{4})\]\((\d{4}-[a-z0-9-]+\.md)\)", line)
+    if found and entry_number(found.group(2)) == found.group(1):
+        return "superseded by " + found.group(2)
+    return None
+
+
+def is_date(text: str) -> bool:
+    found = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", text)
+    return bool(found) and 1 <= int(found.group(2)) <= 12 and 1 <= int(found.group(3)) <= 31
+
+
+def ledger(_: list[str]) -> tuple[str, list[str]]:
+    """Every decision has the template's sections and a status that is so, and the index lists each as it is."""
+    problems: list[str] = []
+    readme_path, template_path = ROOT / README, ROOT / TEMPLATE
+    if not readme_path.is_file():
+        return "", [f"{README} is not there: it says what the ledger is and indexes every decision in it"]
+    if not template_path.is_file():
+        problems.append(f"{TEMPLATE} is not there: an entry is made by copying it")
+    else:
+        held = [name for name, _ in sections(template_path.read_text())]
+        problems += [f"{TEMPLATE}: has no `## {want}` section, which every entry is held to have"
+                     for want in SECTIONS if want not in held]
+
+    entries: dict[str, dict] = {}
+    numbers: dict[str, str] = {}
+    for path in sorted((ROOT / LEDGER).iterdir()):
+        name, file = path.name, LEDGER + path.name
+        if name in ("README.md", "template.md"):
+            continue
+        number = entry_number(name)
+        if number is None:
+            problems.append(f"{file}: an entry is named NNNN-name.md (four digits, then small letters, digits and "
+                            "dashes); the ledger holds nothing else but README.md and template.md")
+            continue
+        if number in numbers:
+            problems.append(f"{file}: has the number {number}, which {LEDGER}{numbers[number]} has already")
+        numbers[number] = name
+        found = sections(path.read_text())
+        names = [one for one, _ in found if one in SECTIONS]
+        for want in SECTIONS:
+            under = next((text for one, text in found if one == want), None)
+            if under is None:
+                problems.append(f"{file}: has no `## {want}` section; an entry has every section of {TEMPLATE}")
+            elif not under.strip():
+                problems.append(f"{file}: its `## {want}` section says nothing")
+        if names != [want for want in SECTIONS if want in names]:
+            problems.append(f"{file}: its sections are to be in the order {', '.join(SECTIONS)}")
+        said = {one: first_line(text) for one, text in found}
+        status = status_of(said.get("Status", ""))
+        if said.get("Status") and status is None:
+            problems.append(f"{file}: its status is `{said['Status']}`; it is `accepted`, `proposed` or "
+                            "`superseded by [NNNN](NNNN-name.md)`, linking the entry that replaced it")
+        date = said.get("Date", "")
+        if date and not is_date(date):
+            problems.append(f"{file}: its date is `{date}`; write it YYYY-MM-DD")
+        entries[name] = {"file": file, "status": status, "date": date if is_date(date) else None}
+
+    for name, entry in entries.items():
+        status = entry["status"] or ""
+        if status.startswith("superseded by "):
+            by = status.removeprefix("superseded by ")
+            if by == name:
+                problems.append(f"{entry['file']}: says it is superseded by itself")
+            elif by not in entries:
+                problems.append(f"{entry['file']}: is superseded by {by}, which is not in {LEDGER}; write the "
+                                "decision that replaces it as an entry of its own and link that")
+
+    listed: dict[str, int] = {}
+    under, seen = False, False
+    for number, line in enumerate(readme_path.read_text().splitlines(), 1):
+        if line.startswith("## "):
+            under = line[3:].strip() == "Index"
+            seen |= under
+            continue
+        line = line.strip()
+        if not under or not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if cells[0] == "Number" or all(set(cell) <= set("-:") for cell in cells):
+            continue
+        if len(cells) != 4:
+            problems.append(f"{README}:{number}: a row of the index has four cells: number, title, status and date")
+            continue
+        link = re.fullmatch(r"\[\d{4}\]\(([^)]+)\)", cells[0])
+        if not link:
+            problems.append(f"{README}:{number}: the index's number links its entry, as `[NNNN](NNNN-name.md)`")
+            continue
+        file = link.group(1)
+        if file in listed:
+            problems.append(f"{README}:{number}: lists {file} again, which line {listed[file]} lists already")
+        listed[file] = number
+        entry = entries.get(file)
+        if entry is None:
+            problems.append(f"{README}:{number}: lists {file}, which is not in {LEDGER}; an entry is never "
+                            "deleted, only superseded")
+            continue
+        if entry["status"] and status_of(cells[2]) != entry["status"]:
+            problems.append(f"{README}:{number}: says {file} is `{cells[2]}`, and the entry says "
+                            f"`{entry['status']}`")
+        if entry["date"] and cells[3] != entry["date"]:
+            problems.append(f"{README}:{number}: dates {file} {cells[3]}, and the entry says {entry['date']}")
+    if not seen:
+        problems.append(f"{README}: has no `## Index` section, where every entry is listed")
+    for name, entry in entries.items():
+        if seen and name not in listed:
+            problems.append(f"{entry['file']}: is not in the index of {README}; add a row with its number, "
+                            "title, status and date")
+    superseded = sum(1 for entry in entries.values() if (entry["status"] or "").startswith("superseded"))
+    return f"{len(entries)} decisions, {superseded} superseded", problems
+
+
+def sizes(kept: list[str]) -> tuple[str, list[str]]:
+    """Files stay under 1,000 lines and a crate's source under 25,000, so each is read and built whole."""
+    problems: list[str] = []
+    largest, per_crate = (0, "nothing"), {}
+    for file in kept:
+        path = Path(file)
+        if path.suffix not in SOURCE and file not in SCRIPTS:
+            continue
+        lines = len((ROOT / file).read_bytes().splitlines())
+        largest = max(largest, (lines, file))
+        if lines > MAX_FILE_LINES:
+            problems.append(f"{file}: {lines} lines; the ceiling is {MAX_FILE_LINES}. Split it.")
+        parts = path.parts
+        if path.suffix == ".rs" and len(parts) > 3 and parts[0] == "crates" and parts[2] == "src":
+            per_crate[parts[1]] = per_crate.get(parts[1], 0) + lines
+    for crate, lines in sorted(per_crate.items()):
+        if lines > MAX_CRATE_LINES:
+            problems.append(f"crates/{crate}: {lines} lines of source; the ceiling is {MAX_CRATE_LINES}. Split it.")
+    return f"largest source file {largest[0]} lines ({largest[1]})", problems
+
+
+def budget(_: list[str]) -> tuple[str, list[str]]:
+    """The last measured build is held to build-budget.toml, so a build that grows slow is seen."""
+    path = ROOT / BUDGET
+    if not path.is_file():
+        return "", [f"{BUDGET} is not there: it says what a build may take (AGENTS.md, Build times)"]
+    try:
+        held = tomllib.loads(path.read_text())
+    except tomllib.TOMLDecodeError as error:
+        return "", [f"{BUDGET} does not read as TOML: {error}"]
+    problems: list[str] = []
+    said = []
+    if "packages" in held:
+        lock = ROOT / "Cargo.lock"
+        count = lock.read_text().count("[[package]]") if lock.is_file() else 0
+        said.append(f"{count} of {held['packages']} packages")
+        if count > held["packages"]:
+            problems.append(f"Cargo.lock names {count} packages and the budget is {held['packages']}; every one is "
+                            f"compiled on every clean build. If the new ones earn that, raise `packages` in {BUDGET} "
+                            "and say why there")
+    figures = {key: value for key, value in held.items() if key.endswith("_s") and isinstance(value, (int, float))}
+    if not figures:
+        said.append("no figures yet")
+        return "; ".join(said), problems
+    history = ROOT / HISTORY
+    rows = list(csv.DictReader(history.open())) if history.is_file() else []
+    if not rows:
+        return "", problems + [f"{BUDGET} holds figures and nothing has been measured; run `./build-times`, which "
+                               f"starts {HISTORY}"]
+    last = rows[-1]
+    for key, most in figures.items():
+        value = (last.get(key) or "").strip()
+        if not value:
+            continue  # not measured that time (`clean_dev_s` is only measured with --clean)
+        if float(value) > most:
+            problems.append(f"{key}: {float(value):g} s measured {last.get('date')} at load {last.get('load')}, "
+                            f"and the budget is {most:g} s. Find what made it slower before raising it in {BUDGET}, "
+                            "and say why where you raise it")
+        said.append(f"{key} {float(value):g} of {most:g}")
+    said.append(f"measured {last.get('date')} at {last.get('commit')}")
+    return "; ".join(said), problems
+
+
+def cargo(name: str, *args: str):
+    def run(_: list[str]) -> tuple[str, list[str]]:
+        began = time.monotonic()
+        done = subprocess.run(["cargo", *args], cwd=ROOT, capture_output=True, text=True)
+        took = f"{time.monotonic() - began:.1f} s"
+        if done.returncode == 0:
+            return took, []
+        lines = (done.stdout + done.stderr).rstrip().splitlines()
+        return took, [f"`cargo {' '.join(args)}` ended with {done.returncode}; its last lines:"] + lines[-60:]
+    run.__name__ = name
+    return run
+
+
+def main() -> int:
+    fast = "--fast" in sys.argv[1:]
+    gates = [ledger, sizes, budget]
+    if (ROOT / "Cargo.toml").is_file() and not fast:
+        gates += [
+            cargo("fmt", "fmt", "--all", "--check"),
+            cargo("clippy", "clippy", "--offline", "--workspace", "--all-targets", "--", "-D", "warnings"),
+            cargo("test", "test", "--offline", "--workspace"),
+        ]
+    began = time.monotonic()
+    kept = files()
+    failed = []
+    for gate in gates:
+        said, problems = gate(kept)
+        mark = "failed" if problems else "ok"
+        print(f"{mark:6} {gate.__name__}" + (f": {said}" if said else ""), flush=True)
+        for problem in problems:
+            print(f"         {problem}")
+        if problems:
+            failed.append(gate.__name__)
+    took = time.monotonic() - began
+    names = ", ".join(gate.__name__ for gate in gates)
+    if failed:
+        print(f"check failed in {took:.0f} s: {', '.join(failed)}")
+        return 1
+    print(f"check passed in {took:.0f} s: {names}")
+    return 0
+
+
+if __name__ == "__main__":
+    os.environ.setdefault("CARGO_TERM_COLOR", "never")
+    sys.exit(main())

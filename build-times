@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Measures what a build takes, keeps a line of it, and says each build to the factory.
+
+  ./build-times            the build as found, after a change to the bottom crate and to the top one, every test
+  ./build-times --clean    and a build from nothing, in a target folder of its own (removed after)
+  ./build-times --print    print what would be said, and say nothing
+
+What it measures is the `[measure]` table of build-budget.toml: the project, and the file touched for a
+change at the bottom and at the top. Each figure goes to a line of docs/build-history.csv, which `./check`
+holds to the budget, once every step has passed. Each build is also said as one event,
+`<project>.build.ran`, with the fields of the Build times pipeline (insights/build-times.toml), and the
+factory's pipeline makes it a row of the project's Build-times table. Nothing here writes a row.
+
+The key it says them with may say that one topic and nothing else. It is read from the file
+BUILD_TIMES_KEY_FILE names, else ~/.config/<project>/build-times.key, which only its owner may read (mode
+600). It is handed to `mw` as that file (MW_TOKEN_FILE), never printed, never an argument. Where there is no
+key, or the factory does not answer, that is said once and the figures are kept all the same: a build is
+never failed for being said.
+"""
+import csv
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import tomllib
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+HISTORY = ROOT / "docs/build-history.csv"
+COLUMNS = ["date", "commit", "load", "jobs", "warmth", "rust_lines", "build_s", "rebuild_bottom_s",
+           "rebuild_top_s", "test_s", "clean_dev_s"]
+
+
+def git(*args: str) -> str:
+    done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def say(topic: str, source: str, data: dict, printing: bool, project: str) -> None:
+    """One event to the factory, with the key in a file; a failure is one line, never the build's."""
+    if printing:
+        print(json.dumps({"topic": topic, "from": source, "data": data}))
+        return
+    key = Path(os.environ.get("BUILD_TIMES_KEY_FILE") or Path.home() / ".config" / project / "build-times.key")
+    if not key.is_file():
+        print(f"{topic} not said: no key at {key} (AGENTS.md, Build times, says how to make one)", file=sys.stderr)
+        return
+    if key.stat().st_mode & 0o077:
+        print(f"{topic} not said: {key} may be read by others; `chmod 600` it, or make a new key", file=sys.stderr)
+        return
+    handed = {name: value for name, value in os.environ.items() if name not in ("MW_TOKEN", "MW_AGENT")}
+    handed["MW_TOKEN_FILE"] = str(key)
+    command = [os.environ.get("MW", "mw"), "emit", topic, "--data", json.dumps(data), "--from", source]
+    try:
+        done = subprocess.run(command, env=handed, capture_output=True, text=True, timeout=15,
+                              stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f"{topic} not said: {type(error).__name__}", file=sys.stderr)
+        return
+    if done.returncode != 0:
+        words = " ".join((done.stderr or done.stdout).split())[:300]
+        print(f"{topic} not said: {words}", file=sys.stderr)
+
+
+def main() -> int:
+    clean, printing = "--clean" in sys.argv[1:], "--print" in sys.argv[1:]
+    measure = tomllib.loads((ROOT / "build-budget.toml").read_text()).get("measure", {})
+    project = measure.get("project") or ROOT.name
+    if not (ROOT / "Cargo.toml").is_file():
+        print(f"{project} has nothing to build yet: no Cargo.toml, so nothing is measured or said")
+        return 0
+    topic, source = f"{project}.build.ran", f"{project}-build"
+    run = datetime.now().strftime("%Y%m%d-%H%M%S")
+    commit = git("rev-parse", "--short", "HEAD") + ("+" if git("status", "--porcelain", "-uno") else "")
+    branch = git("rev-parse", "--abbrev-ref", "HEAD")
+    load = round(os.getloadavg()[0], 1)
+    jobs = os.environ.get("CARGO_BUILD_JOBS", str(os.cpu_count()))
+    warmth = "warm" if (ROOT / "target/debug/.fingerprint").is_dir() else "cold"
+    row = {"date": datetime.now().date().isoformat(), "commit": commit, "load": load, "jobs": jobs,
+           "warmth": warmth}
+    row["rust_lines"] = sum(len(path.read_bytes().splitlines()) for path in ROOT.glob("crates/*/src/**/*.rs"))
+    build = ["cargo", "build", "--offline", "--workspace", "--all-targets"]
+    steps = [("build_s", "build", "everything", build, None, {})]
+    for end in ("bottom", "top"):
+        if measure.get(end):
+            touched = measure[end]
+            steps.append((f"rebuild_{end}_s", "build", f"everything, after a change to {touched}", build, touched, {}))
+    steps.append(("test_s", "check", "every test", ["cargo", "test", "--offline", "--workspace"], None, {}))
+    if clean:
+        apart = ROOT / "target/build-times-clean"
+        steps.append(("clean_dev_s", "build", "everything, from nothing", build, None,
+                      {"CARGO_TARGET_DIR": str(apart)}))
+    passed = True
+    for column, kind, built, command, touched, env in steps:
+        if touched:
+            os.utime(ROOT / touched)
+        cold = "CARGO_TARGET_DIR" in env
+        if cold:
+            shutil.rmtree(env["CARGO_TARGET_DIR"], ignore_errors=True)
+        now = datetime.now().astimezone()
+        print(f"measuring {kind} {built}: {' '.join(command)}", file=sys.stderr, flush=True)
+        began = time.monotonic()
+        code = subprocess.run(command, cwd=ROOT, env={**os.environ, **env}).returncode
+        seconds = round(time.monotonic() - began, 1)
+        if cold:
+            shutil.rmtree(env["CARGO_TARGET_DIR"], ignore_errors=True)
+        result = "passed" if code == 0 else "failed"
+        passed &= code == 0
+        row[column] = seconds
+        say(topic, source, {
+            "kind": kind, "built": built, "seconds": seconds, "result": result,
+            "date": now.isoformat(timespec="seconds"), "began": now.strftime("%-I:%M:%S %p %Z"),
+            "worktree": ROOT.name, "commit": commit, "branch": branch, "load": load,
+            "warmth": "cold" if cold else ("warm" if column != "build_s" else warmth),
+            "command": " ".join(command), "run": run,
+        }, printing, project)
+        print(f"{column}: {seconds} s, {result}", file=sys.stderr, flush=True)
+        if code != 0:
+            break
+    if not passed:
+        print("a step failed, so no line is added to the history", file=sys.stderr)
+        return 1
+    if printing:
+        print(json.dumps(row))
+        return 0
+    fresh = not HISTORY.is_file()
+    with HISTORY.open("a", newline="") as history:
+        writer = csv.DictWriter(history, fieldnames=COLUMNS)
+        if fresh:
+            writer.writeheader()
+        writer.writerow(row)
+    print(f"added to {HISTORY.relative_to(ROOT)}: {row}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

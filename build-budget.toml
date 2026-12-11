@@ -1,0 +1,15 @@
+# What a build may take, and how many packages may be compiled.
+#
+# Nothing is built here yet (2026-12-11: a README, the licences, an empty recipes/ and the package skeleton), so
+# nothing has been measured and this file holds no figure. `./check` (its `budget` gate) says so and passes.
+#
+# Once there is a Cargo.toml (the generator, once it is written), run `./build-times --clean`, write its
+# first figures here with a line saying when and at what load they were measured, as carmack-canvas's
+# build-budget.toml does, and fill in `[measure]` below. From then the gate holds the last line of
+# docs/build-history.csv to the figures ending in `_s`, and Cargo.lock to `packages`. Raise a figure only after
+# finding out what made the build slower, and say why beside it.
+
+[measure]
+project = "carmack-factory"
+# The file touched for a change at the bottom (the crate everything is built on) and at the top (built on everything),
+# once there are crates.
