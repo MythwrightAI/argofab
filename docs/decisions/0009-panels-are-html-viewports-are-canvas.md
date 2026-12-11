@@ -2,7 +2,7 @@
 
 ## Status
 
-proposed
+accepted
 
 ## Date
 
@@ -67,4 +67,4 @@ would take is a pure core with a thin DOM view.
 
 ## Where it lives
 
-- The spec @-topics-1272. Decision proposed by claude-code on the owner's question; accepted once the owner says so.
+- The spec @-topics-1272. Proposed by claude-code on the owner's question; accepted by the owner, 2026-12-11: "for now lets just do html i agree with your assessment", with a canvas-drawn design system of our own possible later ("maybe in the future we tack on our own design system thats canvas based"), which the framework-free core leaves room for.
