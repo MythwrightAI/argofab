@@ -56,3 +56,4 @@ that exists, and this index to every entry with its status and date.
 | [0006](0006-fallbacks-come-with-every-choice.md) | Fallbacks come with every choice, set up and tested | accepted | 2026-12-11 |
 | [0007](0007-the-feel-is-held-to-figures.md) | The feel is held to figures, not taste alone | accepted | 2026-12-11 |
 | [0008](0008-moon-glass-degrades-the-look-carmack-canvas-the-technology.md) | moon glass degrades the look on purpose; carmack-canvas falls back between technologies | accepted | 2026-12-11 |
+| [0009](0009-panels-are-html-viewports-are-canvas.md) | Panels are HTML; viewports are canvas | proposed | 2026-12-11 |
