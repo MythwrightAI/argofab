@@ -2,7 +2,7 @@
 // it (+ to attach mockups and references, an inline send). Nothing
 // else is drawn; a layer behind the line is kept for a visual later. What is sent becomes the answer to the purpose
 // question of a new interview; the panel then shows the next screen (Connect your agent, or the interview). Until an
-// agent is connected, Connect agent stands where Send is; pressed, it shows below the composer the lines that are pasted
+// agent is connected, Connect agent stands where Send is, and Enter opens the same lines rather than moving on; pressed, it shows below the composer the lines that are pasted
 // to the agent (a fresh invitation each time it opens), with Copy and the whole of what the agent is told.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -88,6 +88,12 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
   const holder = useRef<HTMLDivElement>(null);
   useEffect(() => holder.current?.querySelector<HTMLElement>('textarea')?.focus(), []);
   const begin = async ({ text, files }: Sent): Promise<boolean> => {
+    // With no agent connected, sending goes nowhere yet: the lines to connect one open below the field, and what was
+    // written stays in it, to be sent once the agent has connected.
+    if (!connected) {
+      setAsking(true);
+      return false;
+    }
     try {
       const ids = await Promise.all(files.map(upload));
       await send('/api/begin', { text, files: ids });
