@@ -178,7 +178,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   });
   add('session.new', 'Start a new interview', () => actions.fresh());
   add('interviews.show', 'Your interviews, to open one again', () => ask('interviews'));
-  add('agent.reconnect', 'Connect your agent again', () => (now()?.agent ? false : actions.reconnect()), () => !now()?.agent);
+  add('agent.reconnect', 'Connect your agent', () => (now()?.agent ? false : actions.reconnect()), () => !now()?.agent);
   add('agent.disconnect', 'Disconnect your agent', () => {
     if (!now()?.agent) return false;
     actions.disconnect();

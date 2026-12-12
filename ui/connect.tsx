@@ -9,7 +9,7 @@ import type { Meta } from './live.ts';
 import { send } from './live.ts';
 import { useAsked } from './keys.tsx';
 
-export function Connect({ meta, brief, fresh, back }: { meta: Meta; brief: string | null; fresh: () => void; back: (() => void) | null }) {
+export function Connect({ meta, brief, fresh, back, backTo = 'the interview' }: { meta: Meta; brief: string | null; fresh: (() => void) | null; back: (() => void) | null; backTo?: string }) {
   const [text, setText] = useState('');
   const [code, setCode] = useState('');
   const [copied, setCopied] = useState(false);
@@ -52,16 +52,19 @@ export function Connect({ meta, brief, fresh, back }: { meta: Meta; brief: strin
           </blockquote>
         )}
         <p class="connect-ways">
-          <button class="mg-button quiet" onClick={fresh}>
-            Start a new interview instead
-          </button>
+          {fresh && (
+            <button class="mg-button quiet" onClick={fresh}>
+              Start a new interview instead
+            </button>
+          )}
           {back && (
             <button class="mg-button quiet" onClick={back}>
-              Back to the interview
+              Back to {backTo}
             </button>
           )}
         </p>
         <h1>{brief ? 'Now connect your agent' : 'Connect your agent'}</h1>
+        {!brief && <p class="lede">Once it has connected, the panel asks what kind of editor you need; your agent waits for your answer and goes on from there.</p>}
         <p class="lede">
           {meta.name} runs no agent of its own. The coding agent you already use runs the interview, through a small command line on this machine. It asks about the application you
           want, and ends with a spec for you to approve.

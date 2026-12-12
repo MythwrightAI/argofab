@@ -550,3 +550,21 @@
 .guard p {
   margin: 0 0 8px;
 }
+
+/* Until an agent is connected: a quiet line under the front composer, saying one runs the interview. */
+.front-hint {
+  margin: 0;
+  text-align: center;
+  color: var(--w-faint);
+  font-size: 13px;
+}
+
+.front-hint-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--w-accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}

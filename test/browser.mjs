@@ -41,16 +41,13 @@ try {
   said(true, 'its field (moon glass\'s composer) has the keyboard as the page opens');
   said((await page.locator('.front .mg-composer-button[aria-label="Attach"]').count()) === 1 && (await page.locator('.front .mg-composer-send').count()) === 1, 'with + to attach at its start and an inline send at its end');
   said((await page.locator('.mg-group, .segments, .steprail').count()) === 0 && (await page.locator('.bar-name').count()) === 1, 'and nothing else but the header is drawn: no panels, views or objectives');
-  await page.keyboard.type('A level editor');
-  await page.keyboard.press('Shift+Enter');
-  await page.keyboard.type('for a 2D platformer');
-  said((await page.inputValue('.front .mg-composer-field')) === 'A level editor\nfor a 2D platformer', 'Shift+Enter makes a new line');
+  said((await page.locator('.front-hint').textContent()).includes('Your coding agent runs the interview') && (await page.locator('.bar button:has-text("Connect your agent")').count()) === 1, 'a quiet line says an agent runs the interview, and the header has Connect your agent');
   await page.screenshot({ path: join(shots, '0-front.png') });
-  await page.keyboard.press('Enter');
 
-  // Then Connect your agent, carrying what was written.
+  // Connecting first, before anything is written: Connect your agent from the header, the few lines to paste.
+  await page.click('.bar button:has-text("Connect your agent")');
   await page.waitForFunction(() => /^[a-z2-9]{5}(-[a-z2-9]{5}){3}$/.test(document.querySelector('code.code')?.textContent ?? ''));
-  said((await page.locator('.connect-brief').textContent()).includes('for a 2D platformer'), 'Enter sends it, and Connect your agent comes next, carrying it');
+  said((await page.locator('.connect h1').textContent()) === 'Connect your agent' && (await page.locator('.connect-brief').count()) === 0, 'Connect your agent opens before any interview, with nothing written yet');
   const code = await page.locator('code.code').textContent();
   const instructions = await page.locator('.instructions').textContent();
   said(instructions.includes(code) && instructions.includes(`--url ${url}`) && instructions.includes('do not build') && instructions.trim().split('\n').length <= 4, 'the lines to paste are a few: the invitation, the address, and not to build');
@@ -60,9 +57,19 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForSelector('.everything', { state: 'detached' });
   await page.screenshot({ path: join(shots, '1-connect.png') });
-
   agent = standin(code);
   const agentEnded = agent.ended;
+
+  // The agent joined: back to the front screen, the line about connecting gone; then what is wanted is written.
+  await page.waitForSelector('.bar-agent');
+  await page.waitForSelector('.front-line');
+  said((await page.locator('.front-hint').count()) === 0, 'once the agent has connected, the front screen comes back, and the line about connecting goes');
+  await page.locator('.front .mg-composer-field').focus();
+  await page.keyboard.type('A level editor');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('for a 2D platformer');
+  said((await page.inputValue('.front .mg-composer-field')) === 'A level editor\nfor a 2D platformer', 'Shift+Enter makes a new line');
+  await page.keyboard.press('Enter');
 
   // The interview goes on from the purpose: the first question is about the users.
   await page.waitForSelector(`${shown} .card .card-question`);

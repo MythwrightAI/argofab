@@ -43,7 +43,8 @@ const askConnect = (on: boolean) => {
  */
 const stageOf = (told: Told | null): Stage => {
   if (!told) return 'loading';
-  if (!told.session || !begun(told.session.state)) return 'front';
+  // Connect your agent may come first, before anything is written: once it has joined, the front screen again.
+  if (!told.session || !begun(told.session.state)) return connectAsked && !told.agent ? 'connect' : 'front';
   if (told.agent) return 'session';
   if (connectAsked) return 'connect';
   // An interview an agent has worked in (it joined it, or said or asked something there) stays in view.
@@ -132,7 +133,16 @@ app.views.add({
   title: 'Connect your agent',
   body: {
     kind: 'custom',
-    component: () => <Live draw={(told) => <Connect meta={meta} brief={told.session?.state.brief ?? null} fresh={fresh} back={told.session?.entries.some((one) => one.kind === 'connected' || one.from === 'agent') ? () => askConnect(false) : null} />} />,
+    component: () => (
+      <Live
+        draw={(told) => {
+          const begunNow = Boolean(told.session && begun(told.session.state));
+          const worked = Boolean(told.session?.entries.some((one) => one.kind === 'connected' || one.from === 'agent'));
+          // Back: to the interview an agent worked in, or to the front screen where nothing is written yet.
+          return <Connect meta={meta} brief={told.session?.state.brief ?? null} fresh={begunNow ? fresh : null} back={worked || !begunNow ? () => askConnect(false) : null} backTo={begunNow ? 'the interview' : 'the first question'} />;
+        }}
+      />
+    ),
   },
 });
 app.views.add({ id: 'session', title: 'Session', body: { kind: 'custom', component: () => <Live draw={(told) => <SessionViews told={told} />} /> } });
@@ -216,8 +226,8 @@ function Bar() {
             {agent.name}
           </span>
         )}
-        {!agent && told?.session && begun(told.session.state) && stageOf(told) === 'session' && (
-          <button class="mg-button quiet" onClick={reconnect} title="Connect your agent again (Alt+Shift+C)">
+        {!agent && stageOf(told) !== 'connect' && (
+          <button class="mg-button quiet" onClick={reconnect} title="Connect your agent (Alt+Shift+C)">
             Connect your agent
           </button>
         )}
@@ -284,7 +294,7 @@ function Shell() {
         <>
           <Bar />
           <Guard>
-            <Front />
+            <Front connected={Boolean(told?.agent)} connect={reconnect} />
           </Guard>
         </>
       )}

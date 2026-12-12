@@ -1,7 +1,8 @@
 // The front screen: the dark ground, one line asking what kind of editor the person needs, and moon glass's composer below
 // it (+ to attach mockups and references, an inline send). Nothing
 // else is drawn; a layer behind the line is kept for a visual later. What is sent becomes the answer to the purpose
-// question of a new interview; the panel then shows the next screen (Connect your agent, or the interview).
+// question of a new interview; the panel then shows the next screen (Connect your agent, or the interview). Until an
+// agent is connected, a quiet line under the composer says that one runs the interview, and connects it on asking.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Composer } from '../../moonglass/src/preact/index.ts';
@@ -69,7 +70,7 @@ function useTypewriter(running: boolean): string {
   return running ? shown : '';
 }
 
-export function Front() {
+export function Front({ connected, connect }: { connected: boolean; connect: () => void }) {
   const [error, setError] = useState('');
   // While the field is empty, focused or not, its placeholder types kinds of editor, so the line does not read as
   // drawing alone; it stops the moment the person types. A screen reader hears the field's steady label instead.
@@ -97,6 +98,15 @@ export function Front() {
         <div class="front-composer">
           <Composer label="What kind of editor do you need? Enter to start, Shift and Enter for a new line" placeholder={placeholder} rows={10} onText={(text) => setEmpty(!text)} onSend={begin} />
         </div>
+        {!connected && (
+          <p class="front-hint">
+            Your coding agent runs the interview: you connect it next, or{' '}
+            <button class="front-hint-link" onClick={connect}>
+              connect it now
+            </button>
+            .
+          </p>
+        )}
         {error && (
           <p class="front-error" role="alert">
             {error}
