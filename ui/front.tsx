@@ -100,11 +100,9 @@ export function Front({ connected, connect }: { connected: boolean; connect: () 
         </div>
         {!connected && (
           <p class="front-hint">
-            Your coding agent runs the interview: you connect it next, or{' '}
             <button class="front-hint-link" onClick={connect}>
-              connect it now
+              Connect agent
             </button>
-            .
           </p>
         )}
         {error && (

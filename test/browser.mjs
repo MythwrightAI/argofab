@@ -41,7 +41,7 @@ try {
   said(true, 'its field (moon glass\'s composer) has the keyboard as the page opens');
   said((await page.locator('.front .mg-composer-button[aria-label="Attach"]').count()) === 1 && (await page.locator('.front .mg-composer-send').count()) === 1, 'with + to attach at its start and an inline send at its end');
   said((await page.locator('.mg-group, .segments, .steprail').count()) === 0 && (await page.locator('.bar-name').count()) === 1, 'and nothing else but the header is drawn: no panels, views or objectives');
-  said((await page.locator('.front-hint').textContent()).includes('Your coding agent runs the interview') && (await page.locator('.bar button:has-text("Connect your agent")').count()) === 1, 'a quiet line says an agent runs the interview, and the header has Connect your agent');
+  said((await page.locator('.front-hint').textContent()).trim() === 'Connect agent' && (await page.locator('.bar button:has-text("Connect your agent")').count()) === 1, 'a quiet Connect agent link sits under the field, and the header has Connect your agent');
   await page.screenshot({ path: join(shots, '0-front.png') });
 
   // Connecting first, before anything is written: Connect your agent from the header, the few lines to paste.
