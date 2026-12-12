@@ -212,6 +212,17 @@ export async function standinFactory({ file, token }) {
       }
       return { records: project[found[2]] };
     }
+    if ((found = path.match(/^\/api\/records\/([^/]+)\/(history|comments)$/))) {
+      const { name, card } = cardOf(decodeURIComponent(found[1]));
+      card.comments ??= [];
+      if (method === 'POST') {
+        if (!String(body.body ?? '').trim()) throw new Refused(400, '`body` is needed');
+        card.comments.push({ who: 'Stand-in', body: body.body, ts: Date.now() });
+        emit('record.commented', { id: card.id, project: name, collection: 'board', body: body.body });
+        return { id: card.id };
+      }
+      return { history: card.comments.map((one) => ({ topic: 'record.commented', who: one.who, ts: one.ts, data: { body: one.body, id: card.id, project: name } })) };
+    }
     if ((found = path.match(/^\/api\/records\/([^/]+)$/)) && method === 'PATCH') {
       const record = recordOf(decodeURIComponent(found[1]));
       Object.assign(record.data, body.fields ?? {});

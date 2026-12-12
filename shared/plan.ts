@@ -253,8 +253,14 @@ export function readyNow(board: Board): string[] {
   return board.cards.filter((one) => !epics.has(one.id) && first.includes(one.status) && one.after.every((id) => done.has(id) || !board.cards.some((card) => card.id === id))).map((one) => one.id);
 }
 
-/** A card's lane: its first workstream. */
-export const laneOf = (card: Pick<PlanCard, 'labels'>) => card.labels[0] ?? 'other';
+/** The label a card is marked with where the person wants to see a prototype there before work goes past it. */
+export const CHECKPOINT = 'checkpoint';
+
+/** Whether a card is a checkpoint. */
+export const isCheckpoint = (card: Pick<PlanCard, 'labels'>) => card.labels.includes(CHECKPOINT);
+
+/** A card's lane: its first workstream (a checkpoint's mark is none). */
+export const laneOf = (card: Pick<PlanCard, 'labels'>) => card.labels.find((one) => one !== CHECKPOINT) ?? 'other';
 
 export interface Layout {
   nodes: { id: string; x: number; y: number }[];

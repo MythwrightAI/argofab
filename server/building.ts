@@ -198,6 +198,25 @@ export class Building {
     return this.record(session, `changed ${names.join(', ')} of "${fields.title ?? card.title}"`, [card.id]);
   }
 
+  /** What was said on a card of the board, as Mythwright keeps it. */
+  async comments(session: Session, card: string): Promise<{ who: string; body: string; at: number }[]> {
+    const board = await this.current(session);
+    if (!board.cards.some((one) => one.id === card)) throw new BuildRefused(404, `The board has no card ${card}.`);
+    return this.mythwright(() => this.factory.comments(card));
+  }
+
+  /** A comment the person puts on a card: Mythwright's own, and told to the agent as a change of the plan asked. */
+  async comment(session: Session, card: string, body: string): Promise<Entry> {
+    const board = await this.current(session);
+    const found = board.cards.find((one) => one.id === card);
+    if (!found) throw new BuildRefused(404, `The board has no card ${card}.`);
+    const said = body.trim();
+    if (!said) throw new BuildRefused(409, 'The comment is empty; say it in words.');
+    if (said.length > 4000) throw new BuildRefused(409, `The comment is ${said.length} characters long; keep it under 4000.`);
+    await this.mythwright(() => this.factory.comment(card, said));
+    return this.record(session, `commented on "${found.title}" (${card}): ${said}`, [card]);
+  }
+
   /** What the person asked a card to be, checked as the agent's plan is. */
   private fields(body: Record<string, unknown>, board: Board, card: PlanCard | undefined) {
     const out: Partial<Pick<PlanCard, 'title' | 'kind' | 'priority' | 'labels' | 'after' | 'milestone' | 'done' | 'partOf'>> = {};

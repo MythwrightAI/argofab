@@ -122,6 +122,11 @@ try {
   assert.deepEqual(releases, ['First playable']);
   said('the plan is written as real cards in Backlog: kinds, priorities, labels, Waits on, a release, bodies');
 
+  // A comment on a card from the card's details: one of Mythwright's own, read back from the card's history.
+  assert.equal((await call('/api/comment', { id: ids.canvas, body: 'Zoom about the pointer, not the centre' })).status, 200);
+  const onCard = await (await fetch(`${url}/api/comments/${ids.canvas}`)).json();
+  assert.ok(onCard.comments.some((one: any) => one.body === 'Zoom about the pointer, not the centre'), JSON.stringify(onCard));
+  said('a comment on a card lands on it in Mythwright, and is read back from its history');
   // Named after the application, by the spec's title.
   assert.equal((await state()).session.state.project, 'tile-forge');
   const told = await until('the board drawn', (one) => one.making.board?.project === 'tile-forge' && one.making.board.cards.length === 5);

@@ -9,15 +9,17 @@ import { Segmented } from '../../moonglass/src/preact/index.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Board, PlanCard } from '../shared/plan.ts';
-import { criticalPath, doneColumn, partsOf, PRIORITIES, readyNow } from '../shared/plan.ts';
+import { CHECKPOINT, criticalPath, doneColumn, isCheckpoint, partsOf, PRIORITIES, readyNow } from '../shared/plan.ts';
 import { BoardView } from './board.tsx';
+import { Details } from './details.tsx';
 import { GraphView } from './graph.tsx';
+import { LevelsView } from './levels.tsx';
 import { useAsked } from './keys.tsx';
 import type { Told } from './live.ts';
 import { send } from './live.ts';
 import { PinsOn } from './sides.tsx';
 
-export type PlanMode = 'board' | 'graph';
+export type PlanMode = 'board' | 'graph' | 'levels';
 export type Grouping = 'none' | 'kind' | 'lane' | 'epic';
 
 /**
@@ -68,6 +70,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
   const [filter, setFilter] = useState('');
   const [grouping, setGrouping] = useState<Grouping>('none');
   const [editing, setEditing] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
   const [commenting, setCommenting] = useState(false);
   const [error, setError] = useState('');
   const [trying, setTrying] = useState(false);
@@ -75,6 +78,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
   const inFront = () => Boolean(holder.current && holder.current.offsetParent !== null);
   useAsked('plan-board', () => inFront() && setMode('board'));
   useAsked('plan-graph', () => inFront() && setMode('graph'));
+  useAsked('plan-levels', () => inFront() && setMode('levels'));
   useAsked('plan-add', () => inFront() && making?.board && setEditing('new'));
   useAsked('plan-filter', () => inFront() && holder.current?.querySelector<HTMLInputElement>('.plan-filter')?.focus());
   useAsked('comment', () => inFront() && making?.board?.cards.length && setCommenting(!commenting));
@@ -91,6 +95,11 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
     if (!confirm(`Forget the draft project ${making.project}?\n\nWhat runs for it is stopped and it goes into Mythwright's Trash, with its board and every card of the plan; its files stay where they are. Your agent can draft the plan again.`)) return;
     send('/api/project/forget').then(() => setError(''), (failed: Error) => setError(failed.message));
   };
+  useAsked('plan-checkpoint', () => {
+    const card = opened && making?.board?.cards.find((one) => one.id === opened);
+    if (!inFront() || !card) return;
+    void change({ id: card.id, labels: isCheckpoint(card) ? card.labels.filter((one) => one !== CHECKPOINT) : [...card.labels, CHECKPOINT] }).then(setError);
+  });
   useAsked('plan-rename', () => inFront() && renamable && rename());
   useAsked('plan-forget', () => inFront() && forgettable && forget());
   if (!making || !session) return <div class="spec empty">The plan comes once the spec is approved.</div>;
@@ -161,7 +170,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
           Plan <span class="dim">· Mythwright project {board.project} · {board.cards.length} cards · {ready} can start now</span>
         </div>
         <div class="plan-tools">
-          <Segmented label="Show the plan as" options={['board', 'graph'] as const} value={mode} onChange={setMode} names={{ board: 'Board', graph: 'Graph' }} />
+          <Segmented label="Show the plan as" options={['board', 'graph', 'levels'] as const} value={mode} onChange={setMode} names={{ board: 'Board', graph: 'Graph', levels: 'Levels' }} />
           <input
             class="field plan-filter"
             type="search"
@@ -220,10 +229,13 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
           <p class="dim">Your agent is breaking the spec into cards on the board of Mythwright project {board.project}. They show here as they are written.</p>
         </div>
       ) : mode === 'board' ? (
-        <BoardView board={board} cards={shown} marks={marks} grouping={grouping} edit={setEditing} act={act} pinned={pinned} />
+        <BoardView board={board} cards={shown} marks={marks} grouping={grouping} edit={setOpened} act={act} pinned={pinned} />
+      ) : mode === 'graph' ? (
+        <GraphView app={app} board={board} cards={shown} marks={marks} open={setOpened} act={act} pinned={pinned} commenting={commenting} />
       ) : (
-        <GraphView app={app} board={board} cards={shown} marks={marks} edit={setEditing} act={act} pinned={pinned} commenting={commenting} />
+        <LevelsView app={app} board={board} cards={shown} marks={marks} open={setOpened} act={act} pinned={pinned} commenting={commenting} />
       )}
+      {opened && board.cards.some((one) => one.id === opened) && <Details board={board} id={opened} marks={marks} close={() => setOpened(null)} edit={setEditing} act={act} version={session.state.last} />}
       {editing && <CardEditor board={board} card={board.cards.find((one) => one.id === editing) ?? null} close={() => setEditing(null)} act={act} />}
     </div>
   );
@@ -239,6 +251,7 @@ export function Chips({ card, marks }: { card: PlanCard; marks: Marks }) {
       {(card.priority === 'urgent' || card.priority === 'high') && <span class={`plan-priority is-${card.priority}`}>{card.priority}</span>}
       {marks.ready.has(card.id) && !marks.done.has(card.id) && <span class="plan-ready">can start</span>}
       {marks.critical.has(card.id) && <span class="plan-critical" title="On the longest chain: it decides how long the build takes">longest chain</span>}
+      {isCheckpoint(card) && <span class="plan-checkpoint" title="A checkpoint: a prototype is shown here before work goes past it">◆ checkpoint</span>}
     </span>
   );
 }

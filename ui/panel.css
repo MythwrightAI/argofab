@@ -2,4 +2,5 @@
    overrides it (last.css). */
 @import './wizard.css';
 @import './plan.css';
+@import './levels.css';
 @import './last.css';

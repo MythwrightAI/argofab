@@ -1,0 +1,217 @@
+/* The plan's graph in levels, and a card's details. The depth is CSS's own: a perspective on the surface, each level
+   a layer moved along it while the person goes into a card or up; moved cards glide to their new places. No lines,
+   as everywhere (last.css). Reduced motion and the plainer tiers move nothing: ui/graph.tsx cross-fades there. */
+
+.plan-depth {
+  perspective: 1400px;
+}
+
+/* A surface moved by its view, never scrolled: clipped, so focusing a card cannot scroll it out of where the view says. */
+.plan-graph,
+.plan-depth {
+  overflow: clip;
+}
+
+.plan-level {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+.plan-level.is-passing {
+  pointer-events: none;
+}
+
+.plan-level .plan-node {
+  transition: left 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), top 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: plan-arrive 0.35s ease-out both;
+}
+
+@keyframes plan-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-level .plan-node {
+    transition: none;
+    animation: none;
+  }
+}
+
+:root[data-tier='flat'] .plan-level .plan-node,
+:root[data-tier='reduced'] .plan-level .plan-node {
+  transition: none;
+  animation: none;
+}
+
+.plan-crumbs {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--w-radius);
+  background: var(--w-panel);
+}
+
+.plan-crumb-holder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plan-crumb {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--w-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.plan-crumb.is-here {
+  color: var(--w-ink);
+  font-weight: 600;
+  cursor: default;
+}
+
+.plan-crumb:focus-visible {
+  outline: 2px solid var(--w-focus);
+}
+
+.plan-crumbs-say {
+  margin-left: 8px;
+  font-size: 12px;
+}
+
+.plan-node-face.is-epic {
+  background: #2a2c31;
+  box-shadow: inset 3px 0 0 #8ab4f8;
+}
+
+.plan-node-parts {
+  color: var(--w-accent);
+  font-size: 12px;
+}
+
+.plan-checkpoint {
+  color: #f4a3c0;
+}
+
+.plan-edge.is-parenting {
+  stroke: #c5a6ff;
+}
+
+.plan-graph-say.is-quiet {
+  color: var(--w-dim);
+}
+
+/* A card's details, beside the board or the graph. */
+.plan-details {
+  position: absolute;
+  top: 56px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  width: min(380px, calc(100vw - 32px));
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--w-panel);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+.plan { position: relative; }
+
+.plan-details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.plan-details-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.plan-details p {
+  margin: 0;
+}
+
+.plan-details h4 {
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--w-dim);
+}
+
+.plan-details-text {
+  line-height: 1.5;
+}
+
+.plan-details-parts,
+.plan-details-comments {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+}
+
+.plan-details-parts .is-done {
+  color: var(--w-faint);
+  text-decoration: line-through;
+}
+
+.plan-details-who {
+  color: var(--w-accent);
+  font-weight: 600;
+}
+
+.plan-details-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.plan-details-said,
+.plan-details-ask {
+  display: grid;
+  gap: 6px;
+}
+
+/* A card's chips on one line, so its title has its two lines; the whole title shows on hover. */
+.plan-node-face .plan-chips {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.plan-node-face .plan-node-title {
+  overflow-wrap: break-word;
+}
+
+/* The plan's head line wraps inside the view's padding, never past its left edge. */
+.plan-bar .spec-title {
+  flex: 1 1 320px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.plan-bar .spec-title .dim {
+  white-space: normal;
+}
+
+/* An epic says how far its parts are under its title: its title keeps one line. */
+.plan-node-face.is-epic .plan-node-title {
+  -webkit-line-clamp: 1;
+}

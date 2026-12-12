@@ -263,6 +263,16 @@ colour = "accent"                   # grey, accent, amber, green, blue, red, pur
 An epic is a card whose parts are the cards that make it (`part_of`): the board shows how many of its parts are done,
 and the graph draws it around them. It is never worked itself, and never sent to Ready.
 
+The person sees the plan in levels, as well as a board and a flat graph: the top level is the cards that are no
+card's part (the epics, and what stands alone), and going into an epic shows its parts, each level laid out by what
+waits on what. So give a large plan levels: a few epics on top, their cards under them, and under a large card its
+own parts where it has them (`part_of` on a part of a part).
+
+A card the person labels `checkpoint` is where they want to see a prototype before work goes past it. Plan for it:
+make the cards after it wait on it, and when you propose the team, the lead is told to stop at each checkpoint, show
+the person a prototype in the channel and hold the cards after it until they say go on. A comment the person puts on
+a card (in Mythwright, or from the card's details) is a change asked of that card: `wait` tells you of it.
+
 How to write a good plan:
 
 - **Epics for the few large pieces I would name myself** (editing, the library, export), each made of its cards; not

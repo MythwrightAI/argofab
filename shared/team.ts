@@ -177,7 +177,7 @@ export function whoTakes(card: Pick<PlanCard, 'labels'>, team: Team): Member | n
 export function warnings(team: Team, board: Board | null, programs: readonly Program[] | null): string[] {
   const said: string[] = [];
   const taken = new Set(team.members.filter((one) => one.does === 'work').flatMap((one) => one.workstreams));
-  const labels = [...new Set((board?.cards ?? []).map((one) => one.labels[0]).filter(Boolean))] as string[];
+  const labels = [...new Set((board?.cards ?? []).map((one) => one.labels.find((label) => label !== 'checkpoint')).filter(Boolean))] as string[];
   const nobody = labels.filter((one) => !taken.has(one));
   if (nobody.length) said.push(`No member takes ${nobody.join(', ')}: those cards go to ${team.members.find((one) => one.does === 'work' && !one.brought)?.name ?? 'the first worker'}.`);
   if (programs) for (const one of team.members) if (!one.brought && one.program !== 'builtin' && !programs.some((program) => program.name === one.program && program.available)) said.push(`${one.name} runs on ${one.program}, which ${programs.some((program) => program.name === one.program) ? 'is not on this machine' : 'is not a package of the factory'}: it cannot start until it is.`);
@@ -206,7 +206,7 @@ export function mythwrightTeam(team: Team, project: string, version: number): st
 }
 
 const WORDS: Record<Does, string> = {
-  lead: "You lead this build: keep its plan in docs/plans/, true to the approved spec, and answer the workers' questions in the channel. Propose a change to the team as an ask; take no cards yourself.",
+  lead: "You lead this build: keep its plan in docs/plans/, true to the approved spec, and answer the workers' questions in the channel. Propose a change to the team as an ask; take no cards yourself. A card labelled checkpoint is where the person wants to see a prototype: when it is done, show them one in the channel and hold the cards after it until they say go on.",
   work: "You work this project's cards, one at a time: do what the card asks and no more, and say plainly what you did and what is left.",
   review: 'You look over work others did on the cards of this project. You change nothing yourself. You say what is wrong exactly enough for whoever did the work to put it right, or that nothing is.',
   discuss: '',

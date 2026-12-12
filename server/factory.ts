@@ -245,6 +245,17 @@ export class Factory {
     });
   }
 
+  /** What was said on a card, oldest first: Mythwright's own comments on it, as its history says them. */
+  async comments(card: string): Promise<{ who: string; body: string; at: number }[]> {
+    const history = await this.ask(() => this.api.get(`/api/records/${at(card)}/history`));
+    return (history.history ?? []).filter((one: any) => one.topic === 'record.commented').map((one: any) => ({ who: String(one.who ?? one.actor ?? ''), body: String(one.data?.body ?? ''), at: Number(one.ts ?? 0) }));
+  }
+
+  /** A comment on a card, as the person: one of Mythwright's own, which whoever works the card reads. */
+  async comment(card: string, body: string): Promise<void> {
+    await this.ask(() => this.api.post(`/api/records/${at(card)}/comments`, { body }));
+  }
+
   /** A card moved to another column of its board. */
   async move(card: string, column: string): Promise<void> {
     await this.ask(() => this.api.patch(`/api/board/items/${at(card)}`, { status: column }));

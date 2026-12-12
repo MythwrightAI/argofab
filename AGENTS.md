@@ -61,7 +61,9 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   as `mw` finds the factory and the person's sign-in); `server/factory.ts` is what the wizard asks of it (`mw`, or
   `ARGOFAB_MW`, only for `mw help` and the setup's lines); `server/building.ts` makes the session's project, writes the
   plan's cards to its board and follows its events; `shared/plan.ts` checks a plan and
-  lays it out; `ui/plan.tsx` with `board.tsx` and `graph.tsx` draws the board as Mythwright says it is. The team is
+  lays it out; `ui/plan.tsx` with `board.tsx`, `graph.tsx` (the flat graph) and `levels.tsx` (the plan in levels,
+  drilled into in depth) draws the board as Mythwright says it is, and `details.tsx` a card's details (its comments
+  are Mythwright's own; a checkpoint is the card's label `checkpoint`). The team is
   `shared/team.ts` (its checks, its routing and Mythwright's settings file) and `ui/team.tsx`; Start building
   (`Building.start`) makes it in Mythwright, checks it is there, and only then moves the cards that wait on nothing
   to Ready, where the fleet takes them at once. What Mythwright sets up for the app is `shared/setup.ts` and

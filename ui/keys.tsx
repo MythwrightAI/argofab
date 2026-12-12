@@ -14,7 +14,7 @@ import type { ViewId } from './views.ts';
 import { choose, chosenView } from './views.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget';
+export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -81,6 +81,10 @@ const IN_PLACE: [string, [string, string][]][] = [
       ['Enter', 'Open the card chosen, to edit it'],
       ['Alt+← Alt+→', 'Move the card chosen to the column before or after (the board)'],
       ['Drag a card onto another', 'Make that one wait on it (the graph)'],
+      ['Shift and a drag', 'Make the card a part of the other, or of a level dropped on its crumb'],
+      ['Enter, a double click', 'Go into a card\'s parts (the levels); on a card with none, open it'],
+      ['Backspace, Esc', 'Go up a level'],
+      ['← → ↑ ↓', 'From card to card of the level'],
       [mac ? '⌘+Enter' : 'Ctrl+Enter', 'Save the card being edited'],
     ],
   ],
@@ -133,9 +137,11 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   add('view.plan', 'Show the plan', view('plan', planning), planning);
   add('plan.board', 'Show the plan as a board', () => (typing() || !inPlan() ? false : ask('plan-board')), planning);
   add('plan.graph', 'Show the plan as a graph from start to finish', () => (typing() || !inPlan() ? false : ask('plan-graph')), planning);
+  add('plan.levels', 'Show the plan in levels, to go into each card\'s parts', () => (typing() || !inPlan() ? false : ask('plan-levels')), planning);
   add('plan.add', 'Add a card to the plan', () => (typing() || !inPlan() || !now()?.making?.board ? false : ask('plan-add')), planning);
   add('plan.rename', 'Rename the project after the application, as the plan names it', () => (typing() || !inPlan() ? false : ask('plan-rename')), () => planning() && Boolean(state()?.naming && state()?.project && state()!.naming!.name !== state()!.project));
   add('plan.forget', 'Forget the draft project, into Mythwright\'s Trash', () => (typing() || !inPlan() ? false : ask('plan-forget')), () => planning() && Boolean(state()?.project && !state()?.building));
+  add('plan.checkpoint', 'Mark the card open as a checkpoint, or not: a prototype is shown there', () => (typing() || !inPlan() ? false : ask('plan-checkpoint')), planning);
   add('plan.filter', 'Filter the plan\'s cards', () => (typing() || !inPlan() ? false : ask('plan-filter')), planning);
   const setting = () => !actions.connecting() && Boolean(state()?.phase === 'approved' || state()?.setup);
   const inSetup = () => setting() && chosenView() === 'setup';
@@ -207,9 +213,11 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         'alt+b': 'team.start',
         b: 'plan.board',
         g: 'plan.graph',
+        l: 'plan.levels',
         n: 'plan.add',
         f: 'plan.filter',
         'alt+r': 'plan.rename',
+        'alt+k': 'plan.checkpoint',
         'alt+shift+f': 'plan.forget',
         'mod+enter': 'spec.approve',
         c: 'spec.changes',

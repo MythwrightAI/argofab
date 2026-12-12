@@ -203,6 +203,12 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (method === 'GET' && !path.startsWith('/api/')) return file(response, dist, path);
     if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
+    const commented = method === 'GET' && path.match(/^\/api\/comments\/([A-Za-z0-9][A-Za-z0-9_-]{0,79})$/);
+    if (commented) {
+      // What was said on a card of the plan, as Mythwright keeps it, for the card's details.
+      const comments = await built(() => building.comments(openSession(), commented[1]!));
+      return send(response, 200, { comments });
+    }
     if (method === 'GET' && path === '/api/events') {
       response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
       response.write(`event: state\ndata: ${JSON.stringify(told())}\n\n`);
@@ -351,6 +357,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     }
     if (path === '/api/project/forget') {
       const entry = await built(() => building.forget(openSession()));
+      changed();
+      return send(response, 200, { entry });
+    }
+    if (path === '/api/comment') {
+      const entry = await built(() => building.comment(openSession(), String(body.id ?? ''), String(body.body ?? '')));
       changed();
       return send(response, 200, { entry });
     }

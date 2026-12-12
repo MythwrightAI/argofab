@@ -2,7 +2,8 @@
 // workstream, each milestone a band over the columns its cards stand in, the longest chain drawn strong and the cards
 // that can start now marked. It zooms, pans and drags as every surface of moon glass does (Ctrl and the wheel or a
 // pinch to zoom, the wheel or a drag on nothing to pan, 0 to fit, 1 for 100%). A card dragged onto another makes
-// that one wait on it, written to Mythwright, which refuses a circle with a sentence; a click opens a card to edit.
+// that one wait on it, written to Mythwright, which refuses a circle with a sentence; a click opens the card's details.
+// The plan in levels, drilled into in depth, is the Levels view beside it (levels.tsx).
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -20,7 +21,7 @@ interface Props {
   board: Board;
   cards: PlanCard[];
   marks: Marks;
-  edit: (id: string) => void;
+  open: (id: string) => void;
   act: (body: Record<string, unknown>) => Promise<boolean>;
   pinned: (card: PlanCard, face: ComponentChildren) => ComponentChildren;
   commenting: boolean;
@@ -28,7 +29,7 @@ interface Props {
 
 const LIMITS = { min: 0.15, max: 2.5 };
 
-export function GraphView({ app, board, cards, marks, edit, act, pinned, commenting }: Props) {
+export function GraphView({ app, board, cards, marks, open, act, pinned, commenting }: Props) {
   const surface = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View2D>({ x: 0, y: 0, scale: 1 });
   const [link, setLink] = useState<{ from: string; x: number; y: number; over: string | null } | null>(null);
@@ -38,8 +39,8 @@ export function GraphView({ app, board, cards, marks, edit, act, pinned, comment
   const chain = useMemo(() => criticalPath(drawn), [drawn]);
   const at = new Map(laid.nodes.map((one) => [one.id, one]));
   // What the navigation's target reads when the pointer moves: the latest, not what was there when it was made.
-  const latest = useRef({ view, laid, cards, edit, act, board });
-  latest.current = { view, laid, cards, edit, act, board };
+  const latest = useRef({ view, laid, cards, open, act, board });
+  latest.current = { view, laid, cards, open, act, board };
   const fitted = useRef(false);
 
   const size = () => ({ width: surface.current?.clientWidth ?? 0, height: surface.current?.clientHeight ?? 0 });
@@ -95,7 +96,7 @@ export function GraphView({ app, board, cards, marks, edit, act, pinned, comment
         drag = null;
         setLink(null);
         if (!done) return;
-        if (done.moved <= 4) return latest.current.edit(done.from);
+        if (done.moved <= 4) return latest.current.open(done.from);
         const onto = hit(done.x, done.y);
         const card = latest.current.board.cards.find((one) => one.id === onto);
         if (!card || card.id === done.from || card.after.includes(done.from)) return;
@@ -131,7 +132,13 @@ export function GraphView({ app, board, cards, marks, edit, act, pinned, comment
   const circle = link?.over && link.over !== link.from ? wouldCircle(board.cards, link.over, link.from) : null;
   return (
     <div class="plan-graph-holder">
-    <div class={`plan-graph ${commenting ? 'is-commenting' : ''}`} ref={surface} aria-label="The plan from start to finish: drag a card onto another to make that one wait on it">
+    <div
+      class={`plan-graph ${commenting ? 'is-commenting' : ''}`}
+      ref={surface}
+      aria-label="The plan from start to finish: drag a card onto another to make that one wait on it"
+      // Moved by its view, never scrolled: focusing a card would scroll it, and the view would no longer say where it is.
+      onScroll={(event) => ((event.currentTarget as HTMLElement).scrollTop = (event.currentTarget as HTMLElement).scrollLeft = 0)}
+    >
       <div class="plan-world" style={{ transform: `scale(${view.scale}) translate(${-view.x}px, ${-view.y}px)`, width: `${laid.width}px`, height: `${laid.height}px` }}>
         {laid.milestones.map((one) => (
           <div key={one.name} class="plan-band" style={{ left: `${one.x}px`, width: `${one.width}px`, height: `${laid.height}px` }}>
@@ -193,10 +200,11 @@ export function GraphView({ app, board, cards, marks, edit, act, pinned, comment
                   tabIndex={0}
                   role="button"
                   aria-label={`${card.title}${card.after.length ? `, waits on ${card.after.map(title).join(', ')}` : ''}${marks.ready.has(card.id) ? ', can start now' : ''}`}
+                  title={card.title}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
                       event.preventDefault();
-                      edit(card.id);
+                      open(card.id);
                     }
                   }}
                 >
