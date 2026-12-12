@@ -58,13 +58,15 @@
   transform: none;
 }
 
+/* One flush page: the dock's panel has no fill, border or corners of its own, so the header, the steps bar, the views'
+   control and the question share one ground, edge to edge, told apart by spacing alone. */
 :root[data-tier] .mg-group,
 :root[data-tier] .mg-group:focus-within {
-  background: var(--w-panel);
+  background: transparent;
   backdrop-filter: none;
   box-shadow: none;
-  border: 1px solid var(--w-rule);
-  border-radius: 8px;
+  border: 0;
+  border-radius: 0;
 }
 
 :root[data-tier] .mg-tabs {

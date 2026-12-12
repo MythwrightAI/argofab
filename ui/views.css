@@ -4,7 +4,8 @@
  */
 
 /* Every panel holds one view, so moon glass's tab strips are not drawn: the views are chosen in the session's head. */
-.mg-tabs {
+.mg-tabs,
+.mg-tabbar {
   display: none;
 }
 
@@ -519,7 +520,8 @@
     border-bottom: 1px solid var(--w-rule);
   }
 
-  .steprail-list {
+  .steprail-list,
+  .steprail-edit {
     display: none;
   }
 

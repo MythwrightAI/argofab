@@ -29,7 +29,7 @@
 }
 
 .shell > .mg-workbench {
-  padding: 0 14px 14px;
+  padding: 0;
 }
 
 kbd {
@@ -804,7 +804,7 @@ a.mg-button {
 }
 
 /*
- * Lines: the main container (the dock's panel) alone has a border. Everything inside it is told apart by spacing and
+ * Lines: none. The page is one flush ground (theme.css); even the main container has no border. Everything inside it is told apart by spacing and
  * a slightly different surface tone; a field that has the keyboard shows its blue focus ring, which is a mark of
  * focus, not a resting border.
  */
@@ -858,7 +858,7 @@ a.mg-button {
 }
 
 .segments {
-  background: var(--w-page);
+  background: transparent;
 }
 
 .steprail {
@@ -888,7 +888,7 @@ a.mg-button {
 
 .field,
 .front-field {
-  background: var(--w-page);
+  background: var(--w-panel);
 }
 
 .field:focus,
@@ -942,7 +942,7 @@ a.mg-button {
 }
 
 .instructions {
-  background: var(--w-page);
+  background: var(--w-panel);
 }
 
 .steps-table-grid {
