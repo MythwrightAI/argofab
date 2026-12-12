@@ -49,7 +49,7 @@ if (new URLSearchParams(location.search).has('look')) {
 }
 
 const meta: Meta = await readMeta();
-document.title = `${meta.name} · Describe your application`;
+document.title = meta.name;
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const retier = () => applyTier(document.documentElement, chooseTier({ path: 'webgpu', reducedMotion: calm.matches }), calm.matches);
@@ -139,7 +139,6 @@ function Bar() {
     <header class="bar">
       <div class="bar-brand">
         <span class="bar-name">{meta.name}</span>
-        <span class="bar-sub">{told?.session?.state.brief?.split('\n')[0] ?? 'Describe the application you want'}</span>
       </div>
       <div class="bar-end">
         {isLost() && <span class="tag warn">The server is not answering; trying again</span>}

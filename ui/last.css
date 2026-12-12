@@ -162,7 +162,7 @@
 .stage-inner {
   max-width: 720px;
   justify-content: flex-start;
-  padding-top: clamp(24px, 10vh, 140px);
+  padding-top: clamp(24px, 15vh, 200px);
   padding-bottom: 48px;
 }
 
@@ -293,4 +293,20 @@
 .front-field:focus {
   outline: none;
   box-shadow: none;
+}
+
+/* Room between the line and its field: on the front screen, between the line and the composer; in the interview,
+   above the question's composer. */
+.front-inner {
+  gap: 56px;
+}
+
+.card .mg-composer {
+  margin-top: 24px;
+}
+
+/* The front screen's pair a little lower: centred, then moved down about 5% of the view (the margin swaps sides). */
+.front-inner {
+  margin-bottom: 0;
+  margin-top: 2vh;
 }
