@@ -109,6 +109,29 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
       .catch(() => undefined)
       .finally(() => setTrying(false));
   };
+  if (making.gone) {
+    return (
+      <div class="plan" ref={holder}>
+        <div class="plan-empty">
+          <div class="plan-notice" role="alert">
+            <strong>This interview's Mythwright project is gone.</strong>
+            <p>{making.error}</p>
+            <div class="card-actions">
+              <button class="mg-button" onClick={() => app.run('session.new')}>
+                New interview
+              </button>
+              {!session.state.building && (
+                <button class="mg-button primary" onClick={() => send('/api/project/anew').catch((failed: Error) => setError(failed.message))}>
+                  Make a new project
+                </button>
+              )}
+            </div>
+            {error && <p class="error">{error}</p>}
+          </div>
+        </div>
+      </div>
+    );
+  }
   const board = making.board;
   if (!board) {
     return (

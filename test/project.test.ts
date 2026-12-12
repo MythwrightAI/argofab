@@ -62,7 +62,18 @@ test('the project is named after the application, renamed to the name the plan g
     assert.match((await post('/api/project/forget')).body.error, /no project to forget/);
     // Drafting again makes a project afresh, under the name the plan gave.
     assert.equal((await post('/api/agent/plan', { cards: [{ id: 'canvas', title: 'Canvas' }] }, credential)).status, 200);
-    assert.ok(['lumen', 'lumen-2'].includes((await state()).project));
+    const again = (await state()).project;
+    assert.ok(['lumen', 'lumen-2'].includes(again));
+
+    // A project taken away in Mythwright itself: the session says so plainly, and a new one is made for it on asking.
+    delete factory.state.projects[again];
+    assert.equal((await post('/api/factory')).status, 200);
+    const told = (await (await fetch(`${url}/api/state`)).json()) as any;
+    assert.equal(told.making.gone, true);
+    assert.match(told.making.error, new RegExp(`The Mythwright project ${again} is gone`));
+    assert.equal((await post('/api/project/anew')).status, 200);
+    const made = await state();
+    assert.ok(made.project && factory.state.projects[made.project] && !made.plan, 'a new project, and the plan to write again');
   } finally {
     await served.close();
     await factory.close();

@@ -16,7 +16,14 @@ import type { Heard } from './mythwright.ts';
 import { Api, MythwrightRefused } from './mythwright.ts';
 
 /** A sentence saying what went wrong in the factory, and what to do. */
-export class FactoryRefused extends Error {}
+export class FactoryRefused extends Error {
+  /** The HTTP status Mythwright answered with, where it answered: 404 for a project or card that is not there. */
+  readonly status: number;
+  constructor(message: string, status = 0) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export interface FactoryOptions {
   /** The `mw` program, for what the API has no door for. */
@@ -50,7 +57,7 @@ export class Factory {
     try {
       return await work();
     } catch (error) {
-      if (error instanceof MythwrightRefused) throw new FactoryRefused(error.message);
+      if (error instanceof MythwrightRefused) throw new FactoryRefused(error.message, error.status);
       throw error;
     }
   }

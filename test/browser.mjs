@@ -534,6 +534,26 @@ try {
   await page.waitForSelector('.remark.agent:has-text("Thank you")');
   await page.screenshot({ path: join(shots, '5-interview.png') });
 
+  // The agent disconnects: the interview stays as it was, with the ways on; Interviews and New interview are always there.
+  page.on('dialog', (dialog) => void dialog.accept());
+  await fetch(`${url}/api/disconnect`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  await page.waitForSelector('.away:has-text("Your agent disconnected")');
+  said((await page.locator('.segment').count()) >= 4 && (await page.locator('.bar button:has-text("New interview")').count()) === 1, 'an agent that disconnects leaves the interview readable, with Reconnect and New interview');
+  await page.screenshot({ path: join(shots, '11-disconnected.png') });
+  await page.click('.away button:has-text("Reconnect")');
+  await page.waitForSelector('.connect h1');
+  await page.click('.connect button:has-text("Back to the interview")');
+  await page.waitForSelector('.away');
+  said(true, 'Reconnect shows the connect instructions, and Back to the interview comes back');
+  await page.click('.away button:has-text("New interview")');
+  await page.waitForSelector('.front-line');
+  said((await page.locator('.front-line').textContent()) === 'What kind of editor do you need?', 'New interview goes to the front screen, with nothing of the old one');
+  await page.keyboard.press('Alt+i');
+  await page.waitForSelector('.interviews-one');
+  await page.locator('.interviews-one:has-text("A level editor")').first().click();
+  await page.waitForSelector('.away');
+  said(true, 'Interviews opens the earlier interview again');
+
   // Every command in the palette has a key.
   await page.keyboard.press('Control+k');
   await page.waitForSelector('.mg-palette li');

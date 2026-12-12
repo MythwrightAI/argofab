@@ -14,7 +14,7 @@ import type { ViewId } from './views.ts';
 import { choose, chosenView } from './views.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels';
+export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -36,6 +36,7 @@ export interface Actions {
   connecting: () => boolean;
   fresh: () => void;
   disconnect: () => void;
+  reconnect: () => void;
 }
 
 const typing = () => {
@@ -175,10 +176,9 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     if (!session?.state.prototype) return false;
     window.open(`/prototype/${session.id}/${session.state.prototype.version}`, '_blank', 'noopener,noreferrer');
   });
-  add('session.new', 'Start a new interview', () => {
-    if (actions.connecting()) return false;
-    actions.fresh();
-  });
+  add('session.new', 'Start a new interview', () => actions.fresh());
+  add('interviews.show', 'Your interviews, to open one again', () => ask('interviews'));
+  add('agent.reconnect', 'Connect your agent again', () => (now()?.agent ? false : actions.reconnect()), () => !now()?.agent);
   add('agent.disconnect', 'Disconnect your agent', () => {
     if (!now()?.agent) return false;
     actions.disconnect();
@@ -224,6 +224,8 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         o: 'prototype.alone',
         m: 'comment.toggle',
         'alt+n': 'session.new',
+        'alt+i': 'interviews.show',
+        'alt+shift+c': 'agent.reconnect',
         'alt+shift+d': 'agent.disconnect',
       }),
       ...bind('connect', { c: 'connect.copy', n: 'connect.invite' }),

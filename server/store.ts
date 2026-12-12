@@ -20,7 +20,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import type { Asked, Entry, Folded, Said } from '../shared/session.ts';
-import { admit, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
+import { admit, begun, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
 import type { Step } from '../shared/steps.ts';
 import { writeWhole } from './files.ts';
 import { writeSteps } from './stepsfile.ts';
@@ -96,6 +96,23 @@ export class Store {
     this.write(session, { kind: 'steps', from: 'system', steps: [...steps], change: steps.length ? 'began with the steps given' : 'began with no objectives' });
     writeWhole(join(this.dir, 'open.json'), `${JSON.stringify({ id })}\n`);
     return session;
+  }
+
+  /** Opens an earlier session again: it is the one the panel and the agent work in from now on. */
+  reopen(id: string): Session {
+    const session = this.get(id);
+    if (!session) throw new Refused(`There is no session ${id}.`);
+    writeWhole(join(this.dir, 'open.json'), `${JSON.stringify({ id })}\n`);
+    return session;
+  }
+
+  /** Each session, the newest first: what it is called, where it stands and when it began. */
+  summaries(): { id: string; title: string; phase: string; created: string; begun: boolean }[] {
+    return this.list()
+      .reverse()
+      .map((id) => this.get(id)!)
+      .filter(Boolean)
+      .map((one) => ({ id: one.id, title: titleOf(one.state), phase: one.state.phase, created: one.created, begun: begun(one.state) }));
   }
 
   /** Adds what was asked to a session, held to its checks; the entry written, or a refusal. */

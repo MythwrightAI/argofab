@@ -22,6 +22,8 @@ export interface BuildTold {
   board: Board | null;
   /** The programs agents may run on, as the factory says; none until read. */
   programs: Program[] | null;
+  /** The project is gone from the factory (forgotten, or taken away in Mythwright): the session's board with it. */
+  gone: boolean;
   /** Why the board cannot be read or the project made, as a sentence with what to do; none when all is well. */
   error: string | null;
 }
@@ -43,6 +45,7 @@ export class Building {
   private changed: () => void;
   private board: Board | null = null;
   private error: string | null = null;
+  private gone = false;
   private following: { project: string; stop: () => void } | null = null;
   private reading: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
@@ -58,7 +61,7 @@ export class Building {
   told(session: Session | null): BuildTold | null {
     const project = session?.state.project ?? null;
     if (!session || (!session.state.spec && !project)) return null;
-    return { project, factory: this.factory.where(), board: project && this.board?.project === project ? this.board : null, programs: this.programs, error: this.error };
+    return { project, factory: this.factory.where(), board: project && this.board?.project === project ? this.board : null, programs: this.programs, gone: Boolean(project) && this.gone, error: this.error };
   }
 
   /** Follows the open session's project, if it has one; reads its board at once. */
@@ -101,8 +104,10 @@ export class Building {
     try {
       this.board = await this.factory.board(project);
       this.error = null;
+      this.gone = false;
     } catch (error) {
-      this.error = said(error);
+      this.gone = error instanceof FactoryRefused && error.status === 404;
+      this.error = this.gone ? `The Mythwright project ${project} is gone: forgotten, or taken away in Mythwright, and its board with it. Start a new interview, or make a new project for this one and write its plan again.` : said(error);
     }
     this.changed();
     return this.board;
@@ -333,6 +338,18 @@ export class Building {
     this.error = null;
     // The factory starts again to carry the new id; the board is read again when its event stream is open again.
     return this.store.add(session, { kind: 'renamed', was, project });
+  }
+
+  /** A new project for a session whose project is gone: the old one let go of here, a new one made as for a draft. */
+  async anew(session: Session): Promise<string> {
+    if (!session.state.project) return this.project(session);
+    if (!this.gone) throw new BuildRefused(409, `The project ${session.state.project} is still there.`);
+    if (session.state.building) throw new BuildRefused(409, `The build had started in ${session.state.project}; start a new interview to build again.`);
+    this.store.add(session, { kind: 'forgotten' });
+    this.gone = false;
+    this.error = null;
+    this.board = null;
+    return this.project(session);
   }
 
   /** The draft project taken out of the factory, into its Trash, with what runs for it stopped; the plan goes with it. */

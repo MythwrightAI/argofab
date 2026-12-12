@@ -7,7 +7,7 @@ import type { Meta } from './live.ts';
 import { send } from './live.ts';
 import { useAsked } from './keys.tsx';
 
-export function Connect({ meta, brief }: { meta: Meta; brief: string | null }) {
+export function Connect({ meta, brief, fresh, back }: { meta: Meta; brief: string | null; fresh: () => void; back: (() => void) | null }) {
   const [text, setText] = useState('');
   const [code, setCode] = useState('');
   const [copied, setCopied] = useState(false);
@@ -42,6 +42,16 @@ export function Connect({ meta, brief }: { meta: Meta; brief: string | null }) {
             {brief}
           </blockquote>
         )}
+        <p class="connect-ways">
+          <button class="mg-button quiet" onClick={fresh}>
+            Start a new interview instead
+          </button>
+          {back && (
+            <button class="mg-button quiet" onClick={back}>
+              Back to the interview
+            </button>
+          )}
+        </p>
         <h1>{brief ? 'Now connect your agent' : 'Connect your agent'}</h1>
         <p class="lede">
           {meta.name} runs no agent of its own. The coding agent you already use runs the interview, through a small command line on this machine. It asks about the application you

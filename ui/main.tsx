@@ -16,6 +16,7 @@ import { Interview } from './interview.tsx';
 import type { Meta, Told } from './live.ts';
 import { follow, isLost, isStale, listen, meta as readMeta, now, send, useFollowing, useTold } from './live.ts';
 import { Sheet, wireKeys } from './keys.tsx';
+import { Interviews } from './sessions.tsx';
 import { StepsTable } from './stepstable.tsx';
 import { Pane, SessionHead } from './session.tsx';
 import { Plan } from './plan.tsx';
@@ -27,14 +28,25 @@ import { choose, seenAll, track } from './views.ts';
 
 type Stage = 'loading' | 'front' | 'connect' | 'session';
 
+/** Whether the person asked to connect an agent (Reconnect, Connect your agent): the connect screen is theirs to open. */
+let connectAsked = false;
+const heardConnect = new Set<() => void>();
+const askConnect = (on: boolean) => {
+  connectAsked = on;
+  heardConnect.forEach((one) => one());
+};
+
 /**
  * Where the page stands: the front screen until an interview has begun (the person wrote what they want to build, or
- * the agent asked something), then Connect your agent if none is connected, then the session.
+ * the agent asked something); then the session. Connect your agent comes for an interview no agent has joined yet, and
+ * when the person asks for it; an agent that disconnects leaves the session as it was, readable, never a trap.
  */
 const stageOf = (told: Told | null): Stage => {
   if (!told) return 'loading';
   if (!told.session || !begun(told.session.state)) return 'front';
-  return told.agent ? 'session' : 'connect';
+  if (told.agent) return 'session';
+  if (connectAsked) return 'connect';
+  return told.session.entries.some((one) => one.kind === 'connected') ? 'session' : 'connect';
 };
 
 // The dock holds one panel, the whole width: Connect your agent, or the session (its views behind a segmented
@@ -73,6 +85,19 @@ function SessionViews({ told }: { told: Told }) {
   const views: ViewId[] = ['interview', 'spec', 'prototype', 'plan', 'setup', 'team'];
   return (
     <div class="session">
+      {!told.agent && (
+        <div class="away" role="status">
+          <span>
+            <strong>Your agent disconnected.</strong> The interview is kept as it was; read it, or go on.
+          </span>
+          <button class="mg-button primary" onClick={reconnect}>
+            Reconnect
+          </button>
+          <button class="mg-button quiet" onClick={fresh}>
+            New interview
+          </button>
+        </div>
+      )}
       <SessionHead told={told} views={views} />
       <div class="session-body">
         <Pane view="interview">
@@ -101,18 +126,38 @@ function SessionViews({ told }: { told: Told }) {
 // The panels are chosen by where things stand, never opened by hand: moon glass's own "Open view" commands for them
 // are taken by these, which the palette does not offer.
 for (const id of ['connect', 'session']) app.commands.add({ id: `view.open.${id}`, name: id, run: () => false, shown: () => false });
-app.views.add({ id: 'connect', title: 'Connect your agent', body: { kind: 'custom', component: () => <Live draw={(told) => <Connect meta={meta} brief={told.session?.state.brief ?? null} />} /> } });
+app.views.add({
+  id: 'connect',
+  title: 'Connect your agent',
+  body: {
+    kind: 'custom',
+    component: () => <Live draw={(told) => <Connect meta={meta} brief={told.session?.state.brief ?? null} fresh={fresh} back={told.session?.entries.some((one) => one.kind === 'connected') ? () => askConnect(false) : null} />} />,
+  },
+});
 app.views.add({ id: 'session', title: 'Session', body: { kind: 'custom', component: () => <Live draw={(told) => <SessionViews told={told} />} /> } });
 
 let stage: Stage = 'loading';
 const fresh = () => {
   const told = now();
-  if (!told?.session?.entries.some((one) => one.from === 'person') || confirm('Start a new interview? This one is kept in its folder.')) send('/api/sessions').catch((failed: Error) => alert(failed.message));
+  if (!told?.session?.entries.some((one) => one.from === 'person') || confirm('Start a new interview? This one is kept, and Interviews opens it again.'))
+    send('/api/sessions').then(
+      () => askConnect(false),
+      (failed: Error) => alert(failed.message),
+    );
 };
+const reconnect = () => askConnect(true);
+// The stage follows the person's asking too, not only the server.
+heardConnect.add(() => {
+  const next = stageOf(now());
+  if (next !== stage) {
+    app.setDock(() => layoutFor(next));
+    stage = next;
+  }
+});
 const disconnect = () => {
   if (confirm('Disconnect your agent? Its credential stops working; you can connect it again.')) send('/api/disconnect').catch((failed: Error) => alert(failed.message));
 };
-wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect });
+wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect, reconnect });
 
 // The layout follows the stage; a new spec comes forward, as does a prototype made for changes the person asked for.
 // The first prototype joins as a segment marked new, leaving the spec in front to be read first.
@@ -122,6 +167,8 @@ let phase = '';
 let sessionId = '';
 listen(() => {
   const told = now();
+  // An agent that has joined puts away the asking to connect: the next disconnect leaves the session in view.
+  if (told?.agent && connectAsked) connectAsked = false;
   const next = stageOf(told);
   const session = told?.session;
   const version = session?.state.spec?.version ?? 0;
@@ -168,21 +215,25 @@ function Bar() {
             {agent.name}
           </span>
         )}
-        {agent && (
-          <button class="mg-button quiet" onClick={fresh} title="Start a new interview (Alt+N)">
-            New interview
+        {!agent && told?.session && begun(told.session.state) && stageOf(told) === 'session' && (
+          <button class="mg-button quiet" onClick={reconnect} title="Connect your agent again (Alt+Shift+C)">
+            Connect your agent
           </button>
         )}
+        <button class="mg-button quiet" onClick={() => app.run('interviews.show')} title="Your interviews, to open one again (Alt+I)">
+          Interviews
+        </button>
+        <button class="mg-button quiet" onClick={fresh} title="Start a new interview (Alt+N)">
+          New interview
+        </button>
         {agent && (
           <button class="mg-button quiet" onClick={disconnect} title="Disconnect your agent (Alt+Shift+D)">
             Disconnect
           </button>
         )}
-        {agent && (
-          <button class="mg-button quiet" onClick={() => app.run('keys.show')} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
-            <kbd>?</kbd>
-          </button>
-        )}
+        <button class="mg-button quiet" onClick={() => app.run('keys.show')} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+          <kbd>?</kbd>
+        </button>
       </div>
     </header>
   );
@@ -218,6 +269,13 @@ function Guard({ children }: { children: preact.ComponentChildren }) {
 
 function Shell() {
   const told = useTold();
+  useFollowing(
+    (heard) => {
+      heardConnect.add(heard);
+      return () => heardConnect.delete(heard);
+    },
+    () => connectAsked,
+  );
   const stage = stageOf(told);
   return (
     <div class="shell">
@@ -240,6 +298,7 @@ function Shell() {
       <Guard>
         <Palette app={app} />
         <Sheet app={app} />
+        <Interviews fresh={fresh} />
           {told && <StepsTable told={told} />}
       </Guard>
     </div>

@@ -203,6 +203,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (method === 'GET' && !path.startsWith('/api/')) return file(response, dist, path);
     if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
+    if (method === 'GET' && path === '/api/sessions') return send(response, 200, { sessions: store.summaries(), open: store.open()?.id ?? null });
     const commented = method === 'GET' && path.match(/^\/api\/comments\/([A-Za-z0-9][A-Za-z0-9_-]{0,79})$/);
     if (commented) {
       // What was said on a card of the plan, as Mythwright keeps it, for the card's details.
@@ -369,6 +370,21 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const entry = await built(() => building.edit(openSession(), body));
       changed();
       return send(response, 200, { entry });
+    }
+    if (path === '/api/sessions/open') {
+      try {
+        const session = store.reopen(String(body.id ?? ''));
+        changed();
+        return send(response, 200, { session: session.id });
+      } catch (error) {
+        if (error instanceof Refused) throw new Answer(404, error.message);
+        throw error;
+      }
+    }
+    if (path === '/api/project/anew') {
+      const project = await built(() => building.anew(openSession()));
+      changed();
+      return send(response, 200, { project });
     }
     if (path === '/api/sessions') {
       const session = store.create('person');
