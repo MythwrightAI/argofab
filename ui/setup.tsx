@@ -19,13 +19,19 @@ export function SetupView({ told }: { told: Told }) {
   const state = told.session?.state;
   const setup = state?.setup ?? null;
   const [rows, setRows] = useState<Row[]>((setup ?? []).map(rowOf));
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirtyState] = useState(false);
+  const changing = useRef(false);
+  const setDirty = (now: boolean) => {
+    changing.current = now;
+    setDirtyState(now);
+  };
   const [error, setError] = useState('');
   const holder = useRef<HTMLDivElement>(null);
   const focusLast = useRef(false);
+  // Read through a ref (an effect still pending from a render before a click must not put back what was changed).
   useEffect(() => {
-    if (!dirty) setRows((setup ?? []).map(rowOf));
-  }, [setup]);
+    if (!changing.current) setRows((setup ?? []).map(rowOf));
+  }, [JSON.stringify(setup)]);
   useEffect(() => {
     if (!focusLast.current) return;
     focusLast.current = false;

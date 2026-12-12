@@ -1,0 +1,66 @@
+// The session's Mythwright project, named after the application: made under the name the plan gives it (or the
+// spec's title), renamed to it where it was made under a worse one, and a draft forgotten from the panel. Against the
+// stand-in mw, never a factory in use.
+
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { serve } from '../server/serve.ts';
+import { Store } from '../server/store.ts';
+import { ROOT } from '../shared/brand.ts';
+
+test('the project is named after the application, renamed to the name the plan gives it, and a draft is forgotten', { timeout: 60_000 }, async () => {
+  mkdirSync(join(ROOT, 'target'), { recursive: true });
+  const scratch = mkdtempSync(join(ROOT, 'target', 'project-'));
+  process.env.STANDIN_MW_STATE = join(scratch, 'mw.json');
+  const data = join(scratch, 'data');
+  const store = new Store(data);
+  const session = store.create('person');
+  store.write(session, { kind: 'brief', from: 'person', text: 'i need a photo editor' });
+  store.write(session, { kind: 'spec', from: 'agent', version: 1, text: '# Lumen: a photo editor\n\nIt edits photos.' });
+  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: '' });
+  const url = `http://127.0.0.1:${served.port}`;
+  const post = async (path: string, body: unknown = {}, credential?: string) => {
+    const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: `Bearer ${credential}` } : {}) }, body: JSON.stringify(body) });
+    return { status: response.status, body: (await response.json()) as any };
+  };
+  const mw = () => JSON.parse(readFileSync(join(scratch, 'mw.json'), 'utf8'));
+  const state = async () => ((await (await fetch(`${url}/api/state`)).json()) as any).session.state;
+  try {
+    const { code } = (await post('/api/invitation')).body;
+    const { credential } = (await post('/api/agent/join', { invitation: code, name: 'Check' })).body;
+
+    // With no name given, the spec's title names it, never the person's first words.
+    const first = await post('/api/agent/plan', { cards: [{ id: 'canvas', title: 'Canvas' }] }, credential);
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    assert.equal((await state()).project, 'lumen-a-photo-editor');
+    assert.equal(mw().projects['lumen-a-photo-editor'].name, 'Lumen: a photo editor');
+
+    // The plan names it: the project made before stays until the person renames it, from the panel.
+    const named = await post('/api/agent/plan', { cards: [{ id: 'crop', title: 'Crop' }], project: { name: 'lumen', title: 'Lumen' } }, credential);
+    assert.equal(named.status, 200, JSON.stringify(named.body));
+    assert.deepEqual((await state()).naming, { name: 'lumen', title: 'Lumen' });
+    assert.equal((await state()).project, 'lumen-a-photo-editor');
+    assert.equal((await post('/api/project/rename')).status, 200);
+    assert.equal((await state()).project, 'lumen', 'the session follows the new id');
+    assert.equal(mw().aliases['lumen-a-photo-editor'], 'lumen', 'the old id answers as an alias');
+    assert.equal(mw().projects.lumen.items.length, 2, 'the cards came with it');
+    assert.match((await post('/api/project/rename')).body.error, /is lumen already/);
+
+    // A draft forgotten: what runs for it stopped first, the project into the Trash, the plan gone from the session.
+    const forgot = await post('/api/project/forget');
+    assert.equal(forgot.status, 200, JSON.stringify(forgot.body));
+    assert.deepEqual(mw().forgotten, ['lumen']);
+    const after = await state();
+    assert.equal(after.project, null);
+    assert.equal(after.plan, null);
+    assert.match((await post('/api/project/forget')).body.error, /no project to forget/);
+    // Drafting again makes a project afresh, under the name the plan gave.
+    assert.equal((await post('/api/agent/plan', { cards: [{ id: 'canvas', title: 'Canvas' }] }, credential)).status, 200);
+    assert.ok(['lumen', 'lumen-2'].includes((await state()).project));
+  } finally {
+    await served.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});

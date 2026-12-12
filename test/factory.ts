@@ -78,12 +78,12 @@ try {
       if (test(told)) return told;
       await new Promise((done) => setTimeout(done, 100));
     }
-    throw new Error(`waited in vain for ${what}`);
+    throw new Error(`waited in vain for ${what}; the page was told ${JSON.stringify((await state()).making).slice(0, 400)}`);
   };
 
   assert.equal((await call('/api/factory', {})).status, 200);
   const made = await until('the project', (told) => told.making?.board);
-  assert.equal(made.making.project, 'a-level-editor');
+  assert.equal(made.making.project, 'tile-forge');
   said('the session\'s Mythwright project is made, and its board read');
 
   const { code } = (await call('/api/invitation', {})).body;
@@ -97,7 +97,7 @@ try {
   const circle = await call('/api/agent/plan', { cards: cards.map((one) => (one.id === 'canvas' ? { ...one, after: ['save'] } : one)) }, credential);
   assert.equal(circle.status, 409);
   assert.match(circle.body.error, /circle/);
-  assert.equal(mw('board', 'a-level-editor').items.length, 0, 'nothing of a refused plan is written');
+  assert.equal(mw('board', 'tile-forge').items.length, 0, 'nothing of a refused plan is written');
   said('a plan with a circle is refused whole, and nothing of it is written');
 
   // With them, a kind of the plan's own (an epic), and a card that is its part.
@@ -105,7 +105,7 @@ try {
   const written = await call('/api/agent/plan', { cards: [...cards.map((one) => (one.id === 'tiles' ? { ...one, part_of: 'editing' } : one)), { id: 'editing', title: 'Editing', kind: 'epic', labels: ['canvas'] }], kinds: kindsToAdd }, credential);
   assert.equal(written.status, 200, JSON.stringify(written.body));
   const ids = written.body.ids as Record<string, string>;
-  const board = mw('board', 'a-level-editor');
+  const board = mw('board', 'tile-forge');
   const card = (mine: string) => board.items.find((one: any) => one.id === ids[mine]);
   assert.equal(board.items.length, 5);
   assert.equal(card('tiles').more.part_of, ids.editing);
@@ -115,26 +115,28 @@ try {
   assert.equal(card('canvas').body, 'The level draws.');
   assert.equal(card('canvas').title, 'Tile canvas, with zoom');
   assert.equal(card('canvas').status, 'backlog');
-  const kinds = new Map(mw('board', 'kinds', 'a-level-editor').kinds.map((one: any) => [one.id, one.data.title]));
+  const kinds = new Map(mw('board', 'kinds', 'tile-forge').kinds.map((one: any) => [one.id, one.data.title]));
   assert.equal(kinds.get(card('zoom').more.kind), 'Bug');
   assert.equal(kinds.get(card('editing').more.kind), 'Epic');
-  const releases = mw('record', 'list', 'a-level-editor', 'releases').records.map((one: any) => one.data.title);
+  const releases = mw('record', 'list', 'tile-forge', 'releases').records.map((one: any) => one.data.title);
   assert.deepEqual(releases, ['First playable']);
   said('the plan is written as real cards in Backlog: kinds, priorities, labels, Waits on, a release, bodies');
 
-  const told = await until('the board drawn', (one) => one.making.board.cards.length === 5);
+  // Named after the application, by the spec's title.
+  assert.equal((await state()).session.state.project, 'tile-forge');
+  const told = await until('the board drawn', (one) => one.making.board?.project === 'tile-forge' && one.making.board.cards.length === 5);
   assert.equal(told.making.board.cards.find((one: any) => one.id === ids.tiles).partOf, ids.editing);
   assert.ok(told.making.board.kinds.some((one: any) => one.name === 'epic' && one.colour === 'accent'));
   assert.equal(told.making.board.cards.find((one: any) => one.id === ids.zoom).kind, 'bug');
   said('the page is told the board as Mythwright says it is');
 
   assert.equal((await call('/api/plan', { id: ids.save, after: [ids.tiles, ids.zoom] })).status, 200);
-  assert.deepEqual(mw('board', 'a-level-editor').items.find((one: any) => one.id === ids.save).more.after, [ids.tiles, ids.zoom]);
+  assert.deepEqual(mw('board', 'tile-forge').items.find((one: any) => one.id === ids.save).more.after, [ids.tiles, ids.zoom]);
   const refused = await call('/api/plan', { id: ids.canvas, after: [ids.save] });
   assert.equal(refused.status, 409);
   assert.match(refused.body.error, /cannot wait on/);
   assert.equal((await call('/api/plan', { id: ids.canvas, status: 'ready' })).status, 200);
-  assert.notEqual(mw('board', 'a-level-editor').items.find((one: any) => one.id === ids.canvas).status, 'backlog', 'moved (and, in Ready, taken up by the fleet)');
+  assert.notEqual(mw('board', 'tile-forge').items.find((one: any) => one.id === ids.canvas).status, 'backlog', 'moved (and, in Ready, taken up by the fleet)');
   said('the person\'s edits are written to Mythwright: a dependency added, a circle refused, a card moved');
 
   mw('board', 'set', ids.zoom!, 'priority=urgent');
@@ -143,11 +145,11 @@ try {
 
   const again = await call('/api/agent/plan', { cards: [{ id: ids.zoom, title: 'Zoom jumps', remove: true }] }, credential);
   assert.equal(again.status, 200, JSON.stringify(again.body));
-  assert.equal(mw('board', 'a-level-editor').items.length, 4);
+  assert.equal(mw('board', 'tile-forge').items.length, 4);
   // Mythwright keeps a card's Waits on naming one in the Trash (so a restore puts it back as it was); the plan draws
   // what names nothing on the board as nothing.
   const drawn = await until('the card taken away', (one) => one.making.board.cards.length === 4);
-  assert.ok(mw('board', 'a-level-editor').items.find((one: any) => one.id === ids.save).more.after.includes(ids.zoom));
+  assert.ok(mw('board', 'tile-forge').items.find((one: any) => one.id === ids.save).more.after.includes(ids.zoom));
   assert.deepEqual(drawn.making.board.cards.find((one: any) => one.id === ids.save).after, [ids.tiles]);
   assert.ok(!drawn.making.board.cards.some((one: any) => one.id === ids.zoom));
   said('a card the plan takes away goes to Mythwright\'s Trash; what still names it there is drawn as waiting on nothing');
@@ -170,30 +172,49 @@ try {
     { name: 'Not this', kind: 'other', gives: 'Left out by the person', run: ['channel', 'create', '{project}-left', '--project', '{project}'], keep: false },
   ];
   assert.equal((await call('/api/agent/setup', { items }, credential)).status, 200);
-  const before = mw('board', 'a-level-editor').items.filter((one: any) => one.status === 'backlog').map((one: any) => one.id);
+  const before = mw('board', 'tile-forge').items.filter((one: any) => one.status === 'backlog').map((one: any) => one.id);
   const start = await call('/api/start', {});
-  assert.equal(start.status, 200, JSON.stringify(start.body));
-  const fleet = mw('agent', 'list').agents.filter((one: any) => one.project === 'a-level-editor' && one.active !== false).map((one: any) => one.name).sort();
-  assert.deepEqual(fleet, ['a-level-editor-canvas-1', 'a-level-editor-guest', 'a-level-editor-lead-1', 'a-level-editor-review-1', 'a-level-editor-shell-1', 'a-level-editor-shell-2']);
-  const stages = mw('record', 'list', 'a-level-editor', 'stages').records;
+  assert.equal(start.status, 200, `${JSON.stringify(start.body)}\n${mw('agent', 'list').agents.map((one: any) => `${one.name} ${one.project} ${one.role} ${one.active}`).join('\n')}`);
+  const fleet = mw('agent', 'list').agents.filter((one: any) => one.project === 'tile-forge' && one.active !== false).map((one: any) => one.name).sort();
+  assert.deepEqual(fleet, ['tile-forge-canvas-1', 'tile-forge-guest', 'tile-forge-lead-1', 'tile-forge-review-1', 'tile-forge-shell-1', 'tile-forge-shell-2']);
+  const stages = mw('record', 'list', 'tile-forge', 'stages').records;
   const work = stages.find((one: any) => one.data.does === 'work').data;
   assert.equal(work.gives, 'labels');
   assert.deepEqual(work.gives_to, ['label:canvas=role:canvas', 'label:ui=role:shell', 'label:files=role:shell']);
   assert.match(start.body.invitations[0].invitation, /^enrol_/);
   assert.deepEqual(start.body.said, [], 'the brought agent is added to the project\'s channel');
-  assert.equal(start.body.invitations[0].name, 'a-level-editor-guest');
+  assert.equal(start.body.invitations[0].name, 'tile-forge-guest');
   const keysCard = written.body.ids.keys ?? keys.body.ids.keys;
   assert.deepEqual((await state()).session.state.building.cards, [keysCard]);
-  const after = mw('board', 'a-level-editor').items;
+  const after = mw('board', 'tile-forge').items;
   assert.notEqual(after.find((one: any) => one.id === keysCard).status, 'backlog', 'the card that waits on nothing went to Ready (and the fleet may have taken it)');
   assert.deepEqual(after.filter((one: any) => one.status === 'backlog').map((one: any) => one.id).sort(), before.filter((id: string) => id !== keysCard).sort(), 'every other card stays in Backlog');
-  assert.ok(mw('project', 'environment', 'a-level-editor').environments?.some?.((one: any) => one.name === 'staging') ?? JSON.stringify(mw('project', 'environment', 'a-level-editor')).includes('staging'), 'the environment is made');
+  assert.ok(mw('project', 'environment', 'tile-forge').environments?.some?.((one: any) => one.name === 'staging') ?? JSON.stringify(mw('project', 'environment', 'tile-forge')).includes('staging'), 'the environment is made');
   const channels = JSON.stringify(mw('channel', 'list'));
-  assert.ok(channels.includes('a-level-editor-builds') && !channels.includes('a-level-editor-left'), 'what the person kept is set up, and only that');
+  assert.ok(channels.includes('tile-forge-builds') && !channels.includes('tile-forge-left'), 'what the person kept is set up, and only that');
   assert.ok(JSON.stringify(mw('page', 'list')).includes('Tile Forge: how it is built'));
   assert.deepEqual((await state()).session.state.setUp, ['staging', 'Builds', 'How it is built']);
   said('Start building sets up what the person kept (an environment, a channel, a page) before the team and the cards');
   said('Start building makes the team in Mythwright (rows, routing by workstream, a brought agent invited), checks it, then moves only the card that waits on nothing');
+  // Another session's draft: named by its spec's title, renamed from the panel to the name its plan then gives (the
+  // factory starts again to carry the new id; the old answers as an alias), then forgotten from the panel.
+  assert.equal((await call('/api/sessions', {})).status, 200);
+  assert.equal((await call('/api/agent/spec', { text: '# Draft thing\n' }, credential)).status, 200);
+  assert.equal((await call('/api/agent/plan', { cards: [{ title: 'One' }] }, credential)).status, 200);
+  assert.equal((await state()).session.state.project, 'draft-thing');
+  assert.equal((await call('/api/agent/plan', { cards: [{ title: 'Two' }], project: { name: 'drafted', title: 'Drafted' } }, credential)).status, 200);
+  assert.deepEqual((await state()).session.state.naming, { name: 'drafted', title: 'Drafted' });
+  const renamed = await call('/api/project/rename', {});
+  assert.equal(renamed.status, 200, JSON.stringify(renamed.body));
+  assert.equal((await state()).session.state.project, 'drafted');
+  await until('the renamed board drawn', (one) => one.making.board?.project === 'drafted' && one.making.board.cards.length === 2);
+  assert.equal(mw('board', 'draft-thing').project, 'drafted', 'the old id answers as an alias');
+  said('a draft is named by its spec\'s title, and renamed to the name its plan gives (the old id an alias), the panel following');
+  const forgot = await call('/api/project/forget', {});
+  assert.equal(forgot.status, 200, JSON.stringify(forgot.body));
+  assert.ok(!mw('project', 'list').projects.some((one: any) => one.id === 'drafted'));
+  assert.equal(mw('processes').instances.filter((one: any) => one.project === 'drafted').length, 0, 'nothing runs for it');
+  said('a draft forgotten from the panel: what ran for it stopped, the project into the Trash');
   console.log('factory check passed');
 } catch (error) {
   console.error(`failed ${(error as Error).stack ?? error}`);

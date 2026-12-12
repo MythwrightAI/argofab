@@ -305,7 +305,7 @@ async function run(argv: string[]): Promise<void> {
       } catch (error) {
         throw new Said(error instanceof Error ? error.message : String(error));
       }
-      const answer = await call(url, 'POST', '/api/agent/plan', { cards: read.cards, kinds: read.kinds });
+      const answer = await call(url, 'POST', '/api/agent/plan', { cards: read.cards, kinds: read.kinds, project: read.project });
       const board = answer.board as Board | null;
       console.log(`The plan is on the board of Mythwright project ${board?.project ?? '(unread)'}: ${answer.entry.change}.`);
       const renamed = Object.entries(answer.ids as Record<string, string>).filter(([mine, theirs]) => mine !== theirs);

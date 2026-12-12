@@ -129,13 +129,26 @@ export function teamChange(was: Team | null, now: Team): string {
 /** A Mythwright agent's name for a member's agent. */
 export const agentName = (project: string, member: Member, at = 1) => (member.brought ? `${project}-${member.name}` : `${project}-${member.name}-${at}`);
 
+/**
+ * What of the team is not there among a project's agents (each with its role): a member run by the factory is there
+ * when as many agents of its role are; one brought, by its name. Mythwright names a row's agents itself (after the
+ * project's first id where it was renamed), so they are counted by role, never by name.
+ */
+export function missingFrom(team: Team, project: string, agents: readonly { name: string; role: string }[]): string[] {
+  return team.members.flatMap((one) => {
+    if (one.brought) return agents.some((agent) => agent.name === agentName(project, one)) ? [] : [agentName(project, one)];
+    const there = agents.filter((agent) => agent.role === roleOf(one)).length;
+    return there >= one.count ? [] : [`${one.name} (${one.count - there} of ${one.count})`];
+  });
+}
+
 /** Every agent the team comes to in Mythwright, by name. */
 export function agentsOf(team: Team, project: string): string[] {
   return team.members.flatMap((one) => (one.brought ? [agentName(project, one)] : Array.from({ length: one.count }, (_, at) => agentName(project, one, at + 1))));
 }
 
 /** A worker's role in Mythwright: its own, so cards routed to it go to whichever of its agents is free. */
-const roleOf = (member: Member) => (member.does === 'lead' ? 'architect' : member.does === 'review' ? 'reviewer' : member.name);
+export const roleOf = (member: Member) => (member.does === 'lead' ? 'architect' : member.does === 'review' ? 'reviewer' : member.name);
 
 /**
  * How the work stage gives out cards: by label, to the member that takes the workstream (the first that does), a

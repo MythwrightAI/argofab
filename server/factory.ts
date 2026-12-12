@@ -91,13 +91,17 @@ export class Factory {
     return String(me.account?.name ?? me.name ?? 'someone');
   }
 
-  /** A new project for the build, named as asked (or with a number after, where the name is taken); its id. */
-  async project(name: string): Promise<string> {
+  /**
+   * A new project for the build: made under the id asked (or with a number after, where it is taken), then given its
+   * title; its id.
+   */
+  async project(id: string, title: string): Promise<string> {
     let last: unknown;
-    for (const tried of [name, `${name} 2`, `${name} 3`]) {
+    for (const tried of [id, `${id}-2`, `${id}-3`]) {
       try {
-        const made = await this.mw(['project', 'create', tried]);
-        return String(made.id);
+        const made = String((await this.mw(['project', 'create', tried])).id);
+        if (title && title !== made) await this.mw(['project', 'rename', made, title]);
+        return made;
       } catch (error) {
         last = error;
         if (!(error instanceof FactoryRefused) || /No Mythwright factory|no `/.test(error.message)) throw error;
@@ -208,6 +212,22 @@ export class Factory {
     if (said.length) await this.mw(['board', 'set', card, ...said]);
   }
 
+  /** A project given another id (and title); the old id answers as an alias. The factory starts again to carry it. */
+  async rename(project: string, title: string, id: string): Promise<string> {
+    const done = await this.mw(['project', 'rename', project, title, '--id', id]);
+    return String(done.id_change?.to ?? id);
+  }
+
+  /**
+   * A draft project taken out of the factory: what runs for it stopped first (its board, fleet and the rest, each
+   * from its root), then the project forgotten into the Trash, its files left where they are.
+   */
+  async forget(project: string): Promise<void> {
+    const running = await this.mw(['processes']);
+    for (const one of (running.instances ?? []).filter((each: any) => each.project === project && !each.parent)) await this.mw(['stop', String(one.id)]);
+    await this.mw(['project', 'forget', project]);
+  }
+
   /** A card moved to another column of its board. */
   async move(card: string, column: string): Promise<void> {
     await this.mw(['board', 'move', card, column]);
@@ -229,9 +249,9 @@ export class Factory {
   }
 
   /** The agents of a project that are there and active, by name, with their adapter. */
-  async agents(project: string): Promise<{ name: string; adapter: string }[]> {
+  async agents(project: string): Promise<{ name: string; adapter: string; role: string }[]> {
     const listed = await this.mw(['agent', 'list']);
-    return (listed.agents ?? []).filter((one: any) => one.project === project && one.active !== false).map((one: any) => ({ name: String(one.name), adapter: String(one.adapter ?? '') }));
+    return (listed.agents ?? []).filter((one: any) => one.project === project && one.active !== false).map((one: any) => ({ name: String(one.name), adapter: String(one.adapter ?? ''), role: String(one.role ?? '') }));
   }
 
   /** A team written as Mythwright's settings file, applied as one write; the version its rows are at, read first. */

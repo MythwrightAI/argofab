@@ -78,6 +78,21 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
   useAsked('plan-add', () => inFront() && making?.board && setEditing('new'));
   useAsked('plan-filter', () => inFront() && holder.current?.querySelector<HTMLInputElement>('.plan-filter')?.focus());
   useAsked('comment', () => inFront() && making?.board?.cards.length && setCommenting(!commenting));
+  const naming = session?.state.naming ?? null;
+  const renamable = Boolean(making?.project && naming && naming.name !== making.project);
+  const forgettable = Boolean(making?.project && !session?.state.building);
+  const rename = () => {
+    if (!making?.project || !naming) return;
+    if (!confirm(`Give the Mythwright project ${making.project} the id ${naming.name} (and the title "${naming.title}")?\n\nIts cards keep their ids, and ${making.project} answers for it as an alias for a while. The factory starts again to carry it, and nothing may be working in the project meanwhile.`)) return;
+    send('/api/project/rename').then(() => setError(''), (failed: Error) => setError(failed.message));
+  };
+  const forget = () => {
+    if (!making?.project) return;
+    if (!confirm(`Forget the draft project ${making.project}?\n\nWhat runs for it is stopped and it goes into Mythwright's Trash, with its board and every card of the plan; its files stay where they are. Your agent can draft the plan again.`)) return;
+    send('/api/project/forget').then(() => setError(''), (failed: Error) => setError(failed.message));
+  };
+  useAsked('plan-rename', () => inFront() && renamable && rename());
+  useAsked('plan-forget', () => inFront() && forgettable && forget());
   if (!making || !session) return <div class="spec empty">The plan comes once the spec is approved.</div>;
   const retry = () => {
     setTrying(true);
@@ -178,6 +193,16 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
           <button class="mg-button" onClick={() => setEditing('new')} title="Add a card (N)">
             Add card
           </button>
+          {renamable && (
+            <button class="mg-button quiet" onClick={rename} title="Rename the project after the application (Alt+R)">
+              Rename to {naming!.name}
+            </button>
+          )}
+          {forgettable && (
+            <button class="mg-button quiet" onClick={forget} title="Forget this draft project (Alt+Shift+F)">
+              Forget the draft
+            </button>
+          )}
         </div>
       </div>
       {(error || making.error) && (

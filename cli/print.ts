@@ -78,6 +78,8 @@ export function describe(entry: Entry, state: Folded, name: string): string {
       return `The person changed the team: ${entry.change}.\nRun ${name} team to see it; propose again only if they ask you to.`;
     case 'setup':
       return `The person changed what Mythwright sets up: ${entry.change}.\nRun ${name} setup to see it; propose again only if they ask you to.`;
+    case 'forgotten':
+      return `The person forgot the draft project ${entry.project}: it is in Mythwright's Trash, and the plan with it. Write the plan again only if they ask you to.`;
     case 'building':
       return `The person started the build: the team is in Mythwright, and ${entry.cards.length === 1 ? '1 card that waits' : `${entry.cards.length} cards that wait`} on nothing went to Ready, where the team takes them. Your part is done: thank them in one line (${name} say "..."), answer what they ask, and end when they are done with you.`;
     case 'changes': {

@@ -425,7 +425,10 @@ try {
   said(true, 'Ctrl+6 shows the team the agent proposed, as a table');
   said((await page.locator(`${shown} .team-worth`).textContent()).includes("files's cards are reviewed by the program that wrote them"), 'it says what is worth saying: a card reviewed by the program that wrote it');
   await page.click(`${shown} button:has-text("Bring one")`);
-  await page.waitForFunction(() => document.activeElement?.matches('.team-table tbody tr:last-child input'));
+  await page.waitForFunction(() => document.activeElement?.matches('.team-table tbody tr:last-child input'), null, { timeout: 10_000 }).catch(async (error) => {
+    const seen = await page.evaluate(() => ({ rows: document.querySelectorAll('.pane:not([hidden]) .team-table tbody tr').length, focused: document.activeElement?.outerHTML.slice(0, 120) }));
+    throw new Error(`${error.message}; the team shows ${seen.rows} rows, and ${seen.focused} has the keyboard`);
+  });
   await page.keyboard.type('gemini');
   await page.keyboard.press('Control+s');
   await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.state.team.members.length === 6);

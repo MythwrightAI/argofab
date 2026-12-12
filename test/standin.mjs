@@ -257,7 +257,9 @@ function plan() {
   const card = (id, title, kind, priority, labels, after, milestone, done, partOf = '') =>
     `[[card]]\nid = "${id}"\ntitle = "${title}"\nkind = "${kind}"\npriority = "${priority}"\nlabels = [${labels.map((one) => `"${one}"`).join(', ')}]\nafter = [${after.map((one) => `"${one}"`).join(', ')}]\nmilestone = "${milestone}"\ndone = "${done}"\n${partOf ? `part_of = "${partOf}"\n` : ''}`;
   // A kind of its own: an epic, whose parts are the cards that make it.
-  const kinds = '[[kind]]\nname = "epic"\ndescription = "A larger piece of the editor, made of cards"\ncolour = "accent"\n';
+  // The project named after the application, not after the person's first words.
+  const project = '[project]\nname = "tile-forge"\ntitle = "Tile Forge"\n\n';
+  const kinds = project + '[[kind]]\nname = "epic"\ndescription = "A larger piece of the editor, made of cards"\ncolour = "accent"\n';
   const cards = [
     card('editing', 'Editing levels', 'epic', 'high', ['canvas'], [], 'First playable', 'A level is drawn, edited and kept.'),
     card('canvas', 'Tile canvas with pan and zoom', 'feature', 'high', ['canvas'], [], 'First playable', 'The level draws; wheel zooms about the pointer; space-drag pans.'),

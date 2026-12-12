@@ -6,10 +6,10 @@
 import type { Board, PlanCard } from '../shared/plan.ts';
 import { checkKinds, checkPlan, planChange, PlanRefused, PRIORITIES, readyNow, wouldCircle } from '../shared/plan.ts';
 import type { Program } from '../shared/team.ts';
-import { agentName, agentsOf, mythwrightTeam, routing } from '../shared/team.ts';
+import { agentName, missingFrom, mythwrightTeam, routing } from '../shared/team.ts';
 import { argv } from '../shared/setup.ts';
 import type { Entry } from '../shared/session.ts';
-import { drafting, planning, Refused, titleOf } from '../shared/session.ts';
+import { drafting, planning, Refused, specTitle, titleOf } from '../shared/session.ts';
 import type { Factory } from './factory.ts';
 import { FactoryRefused } from './factory.ts';
 import type { Session, Store } from './store.ts';
@@ -119,9 +119,11 @@ export class Building {
     try {
       drafting(session.state);
       await this.factory.answers();
-      const name = titleOf(session.state).replace(/…$/, '').trim() || 'A new application';
-      const project = await this.factory.project(name);
-      this.store.add(session, { kind: 'project', project, name });
+      // Named after the application: as the agent named it with the plan, else by the spec's title, else the brief.
+      const title = session.state.naming?.title || specTitle(session.state) || titleOf(session.state).replace(/…$/, '').trim() || 'A new application';
+      const id = session.state.naming?.name || slugOf(title);
+      const project = await this.factory.project(id, title);
+      this.store.add(session, { kind: 'project', project, name: title });
       this.error = null;
       this.watch(session);
       return project;
@@ -142,7 +144,17 @@ export class Building {
   }
 
   /** A plan the agent wrote, put on the project's board: what it did, and each card's id there. */
-  async write(session: Session, rows: unknown, kindRows: unknown = []): Promise<{ entry: Entry; ids: Record<string, string>; board: Board | null }> {
+  async write(session: Session, rows: unknown, kindRows: unknown = [], naming?: unknown): Promise<{ entry: Entry; ids: Record<string, string>; board: Board | null }> {
+    // The name the agent gives the application comes first, so a project made now is made under it.
+    const named = naming && typeof naming === 'object' ? (naming as { name?: string; title?: string }) : null;
+    if (named?.name && (named.name !== session.state.naming?.name || (named.title ?? '') !== (session.state.naming?.title ?? ''))) {
+      try {
+        this.store.add(session, { kind: 'naming', name: String(named.name), title: String(named.title ?? '') });
+      } catch (error) {
+        if (error instanceof Refused) throw new BuildRefused(409, error.message);
+        throw error;
+      }
+    }
     const board = await this.current(session);
     let plan;
     let kinds;
@@ -282,14 +294,57 @@ export class Building {
     }
     // The team is checked to be there before any card moves: a card in Ready is taken at once.
     const now = await this.mythwright(() => this.factory.agents(project));
-    const missing = agentsOf(team, project).filter((name) => !now.some((agent) => agent.name === name));
+    const missing = missingFrom(team, project, now);
     if (missing.length) throw new BuildRefused(409, `The team is not in place in Mythwright: ${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} not there. No card was moved; look at the project's Team settings, then start again.`);
     const first = board.columns[0];
     const cards = readyNow(board).filter((id) => board.cards.find((card) => card.id === id)?.status === first);
     for (const id of cards) await this.mythwright(() => this.factory.move(id, work.column));
-    const entry = this.store.add(session, { kind: 'building', agents: agentsOf(team, project), cards });
+    const entry = this.store.add(session, { kind: 'building', agents: now.map((agent) => agent.name), cards });
     if (this.following) void this.read(this.following.project);
     return { entry, invitations, said };
+  }
+
+  /** The project given the id the agent named the application by; the session follows the new id. */
+  async rename(session: Session): Promise<Entry> {
+    const state = session.state;
+    if (!state.project) throw new BuildRefused(409, 'There is no project to rename.');
+    if (!state.naming || state.naming.name === state.project) throw new BuildRefused(409, `The project is ${state.project} already, as the plan names it.`);
+    const was = state.project;
+    const project = await this.mythwright(() => this.factory.rename(was, state.naming!.title, state.naming!.name));
+    this.error = null;
+    const entry = this.store.add(session, { kind: 'renamed', was, project });
+    void this.again(project);
+    return entry;
+  }
+
+  /**
+   * The board read again once the factory answers after starting again to carry a new id. Nothing says when it is
+   * back (its events stream may carry on over the restart and say nothing of it), so it is asked, a quarter second
+   * apart, for at most half a minute: the one wait of its kind here.
+   */
+  private async again(project: string): Promise<void> {
+    for (let tries = 0; tries < 120 && !this.closed; tries++) {
+      await new Promise((done) => setTimeout(done, 250));
+      if (this.following?.project !== project) return;
+      try {
+        this.board = await this.factory.board(project);
+        this.error = null;
+        this.changed();
+        return;
+      } catch {
+        // not answering yet
+      }
+    }
+  }
+
+  /** The draft project taken out of the factory, into its Trash, with what runs for it stopped; the plan goes with it. */
+  async forget(session: Session): Promise<Entry> {
+    const state = session.state;
+    if (!state.project) throw new BuildRefused(409, 'There is no project to forget.');
+    if (state.building) throw new BuildRefused(409, `The build has started in ${state.project}: it is no draft, and is forgotten in Mythwright itself if at all.`);
+    await this.mythwright(() => this.factory.forget(state.project!));
+    this.board = null;
+    return this.store.add(session, { kind: 'forgotten' });
   }
 
   private record(session: Session, change: string, cards: string[]): Entry {
@@ -310,3 +365,11 @@ export class Building {
 }
 
 const title = (board: Board, card: string) => board.cards.find((one) => one.id === card)?.title ?? card;
+
+/** A project's id from a title: small letters, digits and dashes. */
+const slugOf = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40) || 'application';

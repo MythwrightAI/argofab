@@ -91,8 +91,14 @@ export type Said =
   | { kind: 'spec'; from: 'agent'; version: number; text: string; figures?: string[] }
   /** A clickable prototype of the main screen: one self-contained HTML file, versioned as the spec is. */
   | { kind: 'prototype'; from: 'agent'; version: number; html: string }
-  /** The Mythwright project the approved spec is built in, made for it (decision 0019). */
+  /** The Mythwright project the spec is built in, made for it (decision 0020). */
   | { kind: 'project'; from: 'system'; project: string; name: string }
+  /** The project's id and title as the agent names the application, with the plan: `photo-editor`, "Photo editor". */
+  | { kind: 'naming'; from: 'agent'; name: string; title: string }
+  /** The project given its new id in Mythwright (the old answering as an alias): the session follows it. */
+  | { kind: 'renamed'; from: 'system'; was: string; project: string }
+  /** The draft project taken out of the factory by the person (into its Trash): its plan with it. */
+  | { kind: 'forgotten'; from: 'person'; project: string }
   /**
    * The build plan written to the project's board, or changed there, by the agent or by the person through the panel:
    * what it did, and the cards it touched. The cards themselves are Mythwright's; this is the session's record of it.
@@ -163,6 +169,8 @@ export interface Folded {
   pins: PinFolded[];
   /** The Mythwright project the spec is built in, once made. */
   project: string | null;
+  /** What the agent names the project, or none said. */
+  naming: { name: string; title: string } | null;
   /** The last change of the build plan, or none yet: its cards are on the project's board. */
   plan: { version: number; seq: number; from: 'person' | 'agent'; change: string } | null;
   /** The build team as it stands, or none yet. */
@@ -182,7 +190,7 @@ export interface Folded {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
   // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
   const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
   const left: string[] = [];
@@ -281,6 +289,16 @@ export function fold(entries: readonly Entry[]): Folded {
       case 'project':
         state.project = entry.project;
         break;
+      case 'naming':
+        state.naming = { name: entry.name, title: entry.title };
+        break;
+      case 'renamed':
+        state.project = entry.project;
+        break;
+      case 'forgotten':
+        state.project = null;
+        state.plan = null;
+        break;
       case 'plan':
         state.plan = { version: entry.version, seq: entry.seq, from: entry.from, change: entry.change };
         break;
@@ -334,6 +352,9 @@ export type Asked =
   | { kind: 'spec'; text: string; figures?: string[] }
   | { kind: 'prototype'; html: string }
   | { kind: 'project'; project: string; name: string }
+  | { kind: 'naming'; name: string; title?: string }
+  | { kind: 'renamed'; was: string; project: string }
+  | { kind: 'forgotten' }
   | { kind: 'plan'; change: string; cards: string[]; by?: 'person' | 'agent' }
   | { kind: 'team'; members: unknown[]; review?: Record<string, unknown>; by?: 'person' | 'agent' }
   | { kind: 'building'; agents: string[]; cards: string[] }
@@ -529,6 +550,20 @@ export function admit(state: Folded, asked: Asked): Said {
       drafting(state);
       if (state.project) throw new Refused(`The spec is built in Mythwright project ${state.project} already.`);
       return { kind: 'project', from: 'system', project: words(asked.project, 'The project', 80), name: words(asked.name, "The project's name", 120) };
+    case 'naming': {
+      drafting(state);
+      const name = String(asked.name ?? '').trim().toLowerCase();
+      if (!/^[a-z][a-z0-9-]{0,39}$/.test(name)) throw new Refused(`"${name}" is not a project's id: small letters, digits and dashes, 40 at most, as photo-editor.`);
+      const title = String(asked.title ?? '').trim().slice(0, 80) || name.replace(/-/g, ' ').replace(/^./, (one) => one.toUpperCase());
+      return { kind: 'naming', from: 'agent', name, title };
+    }
+    case 'renamed':
+      if (!state.project || state.project !== asked.was) throw new Refused(`The session's project is ${state.project ?? 'none'}, not ${asked.was}.`);
+      return { kind: 'renamed', from: 'system', was: asked.was, project: words(asked.project, 'The new id', 40) };
+    case 'forgotten':
+      if (!state.project) throw new Refused('There is no project to forget.');
+      if (state.building) throw new Refused(`The build has started in ${state.project}: it is no draft. Forget it in Mythwright itself if you mean to (mw project forget ${state.project}).`);
+      return { kind: 'forgotten', from: 'person', project: state.project };
     case 'plan':
       drafting(state);
       if (!state.project) throw new Refused('There is no Mythwright project yet for the plan to be written to.');
@@ -626,6 +661,12 @@ export function briefOf(state: Folded): string {
   if (elsewhere.length) lines.push('## Not under an objective', '', ...elsewhere.map((one) => `- ${one.text}`), '');
   if (lines.length === 2) lines.push('Nothing yet.', '');
   return lines.join('\n');
+}
+
+/** The application's title as the spec says it: its first heading, or none. */
+export function specTitle(state: Folded): string | null {
+  const heading = state.spec?.text.match(/^#\s+(.+?)\s*$/m)?.[1];
+  return heading ? heading.replace(/[*_`]/g, '').trim().slice(0, 80) : null;
 }
 
 /** A short title for a session: the first note on its purpose, cut short. */

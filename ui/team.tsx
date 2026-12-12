@@ -26,17 +26,24 @@ export function TeamView({ told }: { told: Told }) {
   const team = state?.team ?? null;
   const [draft, setDraft] = useState<Member[]>(team?.members ?? []);
   const [review, setReview] = useState({ seats: team?.seats ?? 1, needed: team?.needed ?? 1 });
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirtyState] = useState(false);
+  const changing = useRef(false);
+  const setDirty = (now: boolean) => {
+    changing.current = now;
+    setDirtyState(now);
+  };
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [invitations, setInvitations] = useState<{ name: string; invitation: string }[]>([]);
   const holder = useRef<HTMLDivElement>(null);
   // What the agent proposes, or the person saved, comes in as it is, unless the person is changing it.
+  // Read through a ref, never the render's own copy: an effect still pending from a render before the person's click
+  // would otherwise put back what they just changed.
   useEffect(() => {
-    if (dirty || !team) return;
+    if (changing.current || !team) return;
     setDraft(team.members);
     setReview({ seats: team.seats, needed: team.needed });
-  }, [team]);
+  }, [JSON.stringify(team)]);
   const inFront = () => Boolean(holder.current && holder.current.offsetParent !== null);
   const started = Boolean(state?.building);
   const change = (at: number, fields: Partial<Member>) => {

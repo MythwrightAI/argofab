@@ -258,7 +258,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       }
       if (what === 'plan') {
         const body = await json(request);
-        const written = await built(() => building.write(openSession(), body.cards, body.kinds));
+        const written = await built(() => building.write(openSession(), body.cards, body.kinds, body.project));
         changed();
         return send(response, 200, { ...written, state: openSession().state });
       }
@@ -343,6 +343,16 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const started = await built(() => building.start(openSession()));
       changed();
       return send(response, 200, started);
+    }
+    if (path === '/api/project/rename') {
+      const entry = await built(() => building.rename(openSession()));
+      changed();
+      return send(response, 200, { entry });
+    }
+    if (path === '/api/project/forget') {
+      const entry = await built(() => building.forget(openSession()));
+      changed();
+      return send(response, 200, { entry });
     }
     if (path === '/api/plan') {
       const entry = await built(() => building.edit(openSession(), body));

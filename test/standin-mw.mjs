@@ -30,7 +30,7 @@ const say = (value) => process.stdout.write(`${JSON.stringify(value, null, 2)}\n
 const emit = (topic, data) => appendFileSync(events, `${JSON.stringify({ topic, data, seq: ++state.seq })}\n`);
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const projectOf = (id) => {
-  const project = state.projects[id];
+  const project = state.projects[id] ?? state.projects[state.aliases?.[id]];
   if (!project) fail(`there is no project ${id}`);
   return project;
 };
@@ -126,6 +126,33 @@ else if (first === 'project' && second === 'create') {
   for (const role of ['architect', 'worker']) state.agents.push({ name: `${id}-${role}-1`, project: id, adapter: 'builtin', role, active: true });
   save();
   say({ id, name });
+} else if (first === 'project' && second === 'rename') {
+  const [id, title, flag, to] = rest;
+  const project = projectOf(id);
+  project.name = title;
+  if (flag === '--id') {
+    if (state.projects[to]) fail(`there is a project ${to} already`);
+    state.projects[to] = project;
+    delete state.projects[id];
+    (state.aliases ??= {})[id] = to;
+    for (const one of state.agents ?? []) if (one.project === id) one.project = to;
+  }
+  save();
+  say({ id, name: title, ...(flag === '--id' ? { id_change: { to, restarts: true } } : {}) });
+} else if (first === 'processes') {
+  say({ instances: Object.keys(state.projects).flatMap((id) => (state.projects[id].stopped ? [] : [{ id: `in_${id}_board`, project: id, parent: null }, { id: `in_${id}_fleet`, project: id, parent: null }])), more: false });
+} else if (first === 'stop') {
+  const id = second.replace(/^in_/, '').replace(/_(board|fleet)$/, '');
+  projectOf(id).stopped = (projectOf(id).stopped ?? 0) + 1;
+  save();
+  say({ stopped: second });
+} else if (first === 'project' && second === 'forget') {
+  const project = projectOf(rest[0]);
+  if (!project.stopped) fail(`${rest[0]} still runs its board and fleet: stop them first`);
+  (state.forgotten ??= []).push(rest[0]);
+  delete state.projects[rest[0]];
+  save();
+  say({ ok: true, trash: `trash_${rest[0]}` });
 } else if (first === 'board' && second === 'kinds' && rest[0] === 'add') {
   const [, name, title, ...flags] = rest;
   const kind = { title, colour: 'grey', description: '' };

@@ -229,9 +229,14 @@ plan is the cards of that project's board. Nothing is kept anywhere else: `argof
 me), and the panel draws them from there, as a board and as a graph from start to finish. If no Mythwright factory
 answers, the command says so and how to point ArgoFab at one; tell me in one line with `say`, and `wait`.
 
-Break the approved spec into a plan.toml, a `[[card]]` each:
+Break the spec into a plan.toml: first the project, named after the application (not after my first words),
+then a `[[card]]` each:
 
 ```toml
+[project]
+name = "tile-forge"                 # its id in Mythwright: small letters, digits and dashes
+title = "Tile Forge"                # what it is called
+
 [[card]]
 id = "canvas"                       # your own id; others wait on it by this
 title = "Tile canvas with pan and zoom"
@@ -274,6 +279,9 @@ How to write a good plan:
 - **Milestones in order**: the first is the smallest version I could use; then what makes it good; extensions last.
   The first cards (those waiting on nothing) are what is begun first.
 - No circles: a plan whose cards would wait on each other in a circle is refused whole, saying which.
+
+The project is made under that name the first time you write the plan. If it was made before you named it (under a
+worse id), the panel offers me to rename it; never rename or forget a project yourself.
 
 Then `argofab plan write plan.toml` (or `< plan.toml`). It prints each new card's id on the board, which is
 Mythwright's own (`a-level-editor-3`): from then on change the plan by those ids. `argofab plan` lists the board as it

@@ -386,7 +386,7 @@ export function writePlan(board: Board): string {
 }
 
 /** A plan.toml read into its [[card]] rows for checkPlan and its [[kind]] rows for checkKinds, or a sentence saying which line is wrong. */
-export function readPlan(text: string, file = 'plan.toml'): { cards: Row[]; kinds: Row[] } {
+export function readPlan(text: string, file = 'plan.toml'): { cards: Row[]; kinds: Row[]; project: Row | null } {
   let read;
   try {
     read = readToml(text, file);
@@ -395,5 +395,5 @@ export function readPlan(text: string, file = 'plan.toml'): { cards: Row[]; kind
   }
   const rows = read.arrays.card ?? [];
   if (!rows.length) throw new PlanRefused(`${file} has no [[card]]; write a [[card]] with a title for each piece of work.`);
-  return { cards: rows, kinds: read.arrays.kind ?? [] };
+  return { cards: rows, kinds: read.arrays.kind ?? [], project: read.tables.project ?? null };
 }
