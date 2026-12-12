@@ -8,7 +8,8 @@
 // checks move it (ARGOFAB_CONFIG_DIR, named after brand.toml's id). Each line it prints says what it did.
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -85,6 +86,35 @@ draw slowly. A desktop window around the same page.${changes ? `\n\n${changes}` 
 - The tile size: the person decides once they have tried it (version ${version}).
 `;
 
+const PROTOTYPE = (version, changes) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Tile Forge: a prototype</title>
+<style>
+  body { margin: 0; font: 15px system-ui, sans-serif; display: grid; grid-template-columns: 180px 1fr; height: 100vh; }
+  aside { background: #222; color: #eee; padding: 12px; }
+  .tile { display: inline-block; width: 36px; height: 36px; margin: 3px; border: 2px solid transparent; cursor: pointer; }
+  .tile.on { border-color: #fff; }
+  main { display: grid; grid-template-columns: repeat(12, 40px); grid-auto-rows: 40px; gap: 1px; padding: 16px; background: #ddd; }
+  main div { background: #fff; }
+  .label { position: fixed; right: 10px; bottom: 10px; background: #000; color: #fff; padding: 4px 8px; font-size: 12px; }
+</style></head>
+<body>
+  <aside><h2>Tiles</h2><div id="tiles"></div><p id="picked">Picked: grass</p>${changes ? `<p id="changed">${changes}</p>` : ''}</aside>
+  <main id="grid" aria-label="The level"></main>
+  <div class="label">Prototype, version ${version}: not the application</div>
+<script>
+  const colours = { grass: '#5a9', stone: '#888', water: '#49c' };
+  let picked = 'grass';
+  for (const [name, colour] of Object.entries(colours)) {
+    const tile = document.createElement('button');
+    tile.className = 'tile' + (name === picked ? ' on' : '');
+    tile.style.background = colour; tile.title = name; tile.id = 'tile-' + name;
+    tile.onclick = () => { picked = name; document.querySelectorAll('.tile').forEach((one) => one.classList.toggle('on', one === tile)); document.getElementById('picked').textContent = 'Picked: ' + name; };
+    document.getElementById('tiles').append(tile);
+  }
+  for (let at = 0; at < 96; at++) { const cell = document.createElement('div'); cell.onclick = () => (cell.style.background = colours[picked]); document.getElementById('grid').append(cell); }
+</script></body></html>
+`;
+
 /** Waits until the person says something that answers, replying to what they ask meanwhile. */
 function waitForAnswer() {
   for (let round = 0; round < 200; round++) {
@@ -118,7 +148,11 @@ for (const question of QUESTIONS) {
 run(['step', 'confirm']);
 run(['say', 'I have what I need. Here is the spec: approve it, or ask for changes.']);
 let version = 1;
+let prototypeVersion = 1;
 run(['spec', 'write'], SPEC(version, ''));
+// The first prototype on standard input; later ones from a file, as an agent writes them.
+run(['prototype', 'write'], PROTOTYPE(prototypeVersion, ''));
+const scratch = mkdtempSync(join(tmpdir(), 'standin-'));
 for (;;) {
   const said = waitForAnswer();
   if (said.includes('approved')) {
@@ -127,7 +161,17 @@ for (;;) {
     break;
   }
   if (said.includes('asks for changes')) {
-    version += 1;
-    run(['spec', 'write'], SPEC(version, `Changed as asked: ${said.match(/> (.*)/)?.[1] ?? ''}`));
+    const asked = said.match(/> (.*)/)?.[1] ?? '';
+    if (/changes to (version \d+ of )?the spec|changes to the spec/.test(said) || said.includes('and the prototype')) {
+      version += 1;
+      run(['spec', 'write'], SPEC(version, `Changed as asked: ${asked}`));
+    }
+    if (said.includes('the prototype')) {
+      prototypeVersion += 1;
+      const file = join(scratch, 'prototype.html');
+      writeFileSync(file, PROTOTYPE(prototypeVersion, `Changed as asked: ${asked}`));
+      run(['prototype', 'write', file]);
+    }
   }
 }
+rmSync(scratch, { recursive: true, force: true });

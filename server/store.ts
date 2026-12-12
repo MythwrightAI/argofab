@@ -5,6 +5,7 @@
 //   answers.json       each question with its choices and the person's answer
 //   brief.md           the notes under their steps: what we know so far
 //   spec.md            the spec as last written; every version is in the transcript
+//   prototype.html     the prototype as last written, likewise
 //   cursor.json        how far the agent has read what the person said
 //
 // `<data>/open.json` names the session open now. Everything but the transcript is written from it again, so a folder
@@ -118,12 +119,15 @@ export class Store {
       questions: state.questions.length,
       notes: state.notes.length,
       spec: state.spec?.version ?? null,
+      prototype: state.prototype?.version ?? null,
       approved: state.approved,
+      approvedPrototype: state.approvedPrototype,
     };
     writeWhole(join(folder, 'session.json'), `${JSON.stringify(summary, null, 2)}\n`);
     writeWhole(join(folder, 'answers.json'), `${JSON.stringify(state.questions, null, 2)}\n`);
     writeWhole(join(folder, 'brief.md'), briefOf(state));
     if (state.spec) writeWhole(join(folder, 'spec.md'), state.spec.text.endsWith('\n') ? state.spec.text : `${state.spec.text}\n`);
+    if (state.prototype) writeWhole(join(folder, 'prototype.html'), state.prototype.html);
   }
 
   /** How far the agent has read in a session. */
@@ -134,6 +138,12 @@ export class Store {
 
   setCursor(session: Session, seen: number): void {
     writeWhole(join(this.folder(session.id), 'cursor.json'), `${JSON.stringify({ seen })}\n`);
+  }
+
+  /** A version of a session's prototype, or none. */
+  prototype(session: Session, version: number): string | null {
+    const entry = session.entries.find((one) => one.kind === 'prototype' && one.version === version);
+    return entry?.kind === 'prototype' ? entry.html : null;
   }
 
   /** What the person said that the agent has not read yet. */

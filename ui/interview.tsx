@@ -1,54 +1,74 @@
-// The interview: what was asked and answered so far, quiet; the question open now as a card with its choices and room
-// for the person's own words; and a line where the person asks the agent anything.
+// The interview. The question open now is the page's headline: set large on the stage at the top, with its choices
+// as full rows and room for the person's own words; what the agent said since the person last spoke sits above it.
+// The line to ask the agent anything stays at the bottom of the view; what was asked and answered before lies below
+// the stage, newest first, like the filled-in part of a questionnaire.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { Entry, Question } from '../shared/session.ts';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Entry, Folded, Question } from '../shared/session.ts';
 import { stepName } from '../shared/steps.ts';
 import type { Told } from './live.ts';
 import { send } from './live.ts';
 
-function Said({ entry, told, openSpec }: { entry: Entry; told: Told; openSpec: () => void }) {
+const number = (id: string) => id.replace(/^q/, '').padStart(2, '0');
+const answerText = (answer: NonNullable<Question['answer']>) => (answer.skipped ? 'Skipped' : [answer.chosen.join(', '), answer.text].filter(Boolean).join(' — '));
+
+/** One line of what came before. */
+function Row({ entry, told, openSpec }: { entry: Entry; told: Told; openSpec: () => void }) {
   const state = told.session!.state;
+  const agent = told.agent?.name ?? 'Your agent';
   switch (entry.kind) {
     case 'ask': {
       const asked = state.questions.find((one) => one.id === entry.id);
       if (!asked?.answer) return null;
-      const answer = asked.answer;
       return (
-        <div class="pair">
-          <div class="said agent">
-            <span class="who">{told.agent?.name ?? 'Your agent'}</span>
-            {entry.question}
-          </div>
-          <div class="said person">{answer.skipped ? <em>Skipped</em> : [answer.chosen.join(', '), answer.text].filter(Boolean).join(' — ')}</div>
-        </div>
+        <li class="row row-q">
+          <span class="row-num">{number(entry.id)}</span>
+          <span class="row-body">
+            <span class="row-question">{entry.question}</span>
+            <span class={`row-answer ${asked.answer.skipped ? 'is-skipped' : ''}`}>{answerText(asked.answer)}</span>
+          </span>
+        </li>
       );
     }
     case 'say':
       return (
-        <div class="said agent">
-          <span class="who">{told.agent?.name ?? 'Your agent'}</span>
-          {entry.text}
-        </div>
+        <li class="row said agent">
+          <span class="row-num">{agent}</span>
+          <span class="row-body">{entry.text}</span>
+        </li>
       );
     case 'message':
-      return <div class="said person">{entry.text}</div>;
+      return (
+        <li class="row said person">
+          <span class="row-num">You</span>
+          <span class="row-body">{entry.text}</span>
+        </li>
+      );
     case 'changes':
-      return <div class="said person">Changes to version {entry.version}: {entry.text}</div>;
+      return (
+        <li class="row said person">
+          <span class="row-num">You</span>
+          <span class="row-body">
+            Changes to {entry.about === 'prototype' ? 'the prototype' : entry.about === 'both' ? 'the spec and prototype' : `version ${entry.version}`}: {entry.text}
+          </span>
+        </li>
+      );
     case 'step':
-      return <div class="marker">{stepName(entry.step)}</div>;
+      return <li class="row marker">{stepName(entry.step)}</li>;
     case 'connected':
-      return <div class="marker">{entry.agent} connected</div>;
+      return <li class="row marker">{entry.agent} connected</li>;
     case 'spec':
       return (
-        <div class="marker">
+        <li class="row marker">
           <button class="link" onClick={openSpec}>
-            Spec, version {entry.version}, written
+            Spec, version {entry.version}
           </button>
-        </div>
+        </li>
       );
+    case 'prototype':
+      return <li class="row marker">Prototype, version {entry.version}</li>;
     case 'approved':
-      return <div class="marker">You approved version {entry.version}</div>;
+      return <li class="row marker">You approved version {entry.version}{entry.prototype ? ` and prototype ${entry.prototype}` : ''}</li>;
     default:
       return null;
   }
@@ -61,7 +81,11 @@ function Card({ question }: { question: Question }) {
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
-  useEffect(() => holder.current?.querySelector<HTMLElement>('.option, textarea')?.focus({ preventScroll: true }), [question.id]);
+  // A new question takes the keyboard only where the person was not typing elsewhere (the ask-anything line).
+  useEffect(() => {
+    const at = document.activeElement;
+    if (!at || at === document.body || holder.current?.closest('.stage')?.contains(at)) holder.current?.querySelector<HTMLElement>('.option, textarea')?.focus({ preventScroll: true });
+  }, [question.id]);
 
   const choose = (option: string) => setChosen((was) => (question.multi ? (was.includes(option) ? was.filter((one) => one !== option) : [...was, option]) : was[0] === option ? [] : [option]));
   const answer = (skipped = false) => {
@@ -90,29 +114,38 @@ function Card({ question }: { question: Question }) {
 
   return (
     <div class="card" ref={holder} onKeyDown={onKeyDown} role="group" aria-labelledby={`q-${question.id}`}>
-      <div class="card-question" id={`q-${question.id}`}>
+      <h1 class="card-question" id={`q-${question.id}`}>
         {question.question}
-      </div>
-      {question.why && <div class="card-why">{question.why}</div>}
+      </h1>
+      {question.why && <p class="card-why">{question.why}</p>}
       {question.options.length > 0 && (
-        <div class="options" role={question.multi ? 'group' : 'radiogroup'}>
+        <div class="options" role={question.multi ? 'group' : 'radiogroup'} aria-labelledby={`q-${question.id}`}>
           {question.options.map((option, at) => (
             <button key={option} class="option" role={question.multi ? 'checkbox' : 'radio'} aria-checked={chosen.includes(option)} onClick={() => choose(option)}>
-              <span class="option-key">{at < 9 ? at + 1 : ''}</span>
-              <span>{option}</span>
+              <span class="option-key" aria-hidden="true">
+                {at < 9 ? at + 1 : ''}
+              </span>
+              <span class="option-text">{option}</span>
             </button>
           ))}
-          {question.multi && <div class="card-hint">Choose any that apply.</div>}
         </div>
       )}
+      {question.multi && <div class="card-hint">Choose any that apply.</div>}
       <textarea
         class="field"
         rows={2}
+        aria-label="Your own answer"
         placeholder={question.options.length ? 'Or say it in your own words' : 'Your answer'}
         value={text}
         onInput={(event) => setText((event.target as HTMLTextAreaElement).value)}
       />
       <div class="card-actions">
+        <span class="card-keys" aria-hidden="true">
+          {question.options.length > 0 && <kbd>1</kbd>}
+          {question.options.length > 1 && <kbd>{Math.min(9, question.options.length)}</kbd>}
+          {question.options.length > 0 && ' to choose · '}
+          <kbd>Enter</kbd> to answer
+        </span>
         <button class="mg-button quiet" onClick={() => answer(true)} disabled={sending}>
           Skip
         </button>
@@ -150,64 +183,89 @@ function Composer({ approved }: { approved: boolean }) {
   );
 }
 
-export function Interview({ told, name, openSpec }: { told: Told; name: string; openSpec: () => void }) {
+/** What the agent said, and what the person asked it, since the person last answered or approved. */
+function sinceLast(entries: readonly Entry[]): Entry[] {
+  const last = entries.findLastIndex((one) => one.kind === 'answer' || one.kind === 'approved' || one.kind === 'changes' || one.kind === 'started');
+  return entries.slice(last + 1).filter((one) => one.kind === 'say' || one.kind === 'message');
+}
+
+/** The stage's headline where no question is open. */
+function headline(told: Told, state: Folded, name: string): { title: string; sub: string; busy: boolean } {
+  if (!told.agent) return { title: 'Your agent is not connected.', sub: 'Connect it again to carry on where you left off.', busy: false };
+  if (state.phase === 'approved') return { title: 'Approved.', sub: `${name} stops here in this version: nothing is built yet.`, busy: false };
+  if (state.phase === 'spec' && state.prototype) return { title: 'The spec and a prototype are ready.', sub: 'Read the spec, try the prototype, then approve them or ask for changes.', busy: false };
+  if (state.phase === 'spec') return { title: 'The spec is ready.', sub: 'Read it, then approve it or ask for changes. Your agent may add a prototype to try.', busy: false };
+  if (state.phase === 'changes') return { title: 'Your agent is making your changes.', sub: 'It shows the next version here when it is done.', busy: true };
+  if (!state.questions.length && !told.waiting) return { title: 'Let’s describe your application.', sub: 'Your agent asks about it a question at a time. Answer in a word, or in your own.', busy: true };
+  if (told.waiting) return { title: 'Your turn.', sub: 'Your agent is waiting: ask it anything below.', busy: false };
+  return { title: 'Your agent is thinking…', sub: '', busy: true };
+}
+
+export function Interview({ told, name, openSpec, openPrototype }: { told: Told; name: string; openSpec: () => void; openPrototype: () => void }) {
   const session = told.session;
-  const scroller = useRef<HTMLDivElement>(null);
-  // It follows the newest unless the person scrolled up to read; it follows again once they are back at the end,
-  // and when it is shown again after its tab was hidden (it had no height to scroll while hidden).
-  const following = useRef(true);
-  const count = session?.entries.length ?? 0;
-  const toEnd = () => {
-    const at = scroller.current;
-    if (at && following.current) at.scrollTop = at.scrollHeight;
-  };
-  useLayoutEffect(toEnd, [count, session?.state.open?.id]);
-  useEffect(() => {
-    const at = scroller.current;
-    if (!at) return;
-    const watch = new ResizeObserver(toEnd);
-    watch.observe(at);
-    return () => watch.disconnect();
-  }, [Boolean(session)]);
-  const onScroll = (event: Event) => {
-    const at = event.currentTarget as HTMLElement;
-    if (at.clientHeight) following.current = at.scrollTop + at.clientHeight >= at.scrollHeight - 48;
-  };
   if (!session) return <div class="interview" />;
   const state = session.state;
-  const status = !told.agent
-    ? 'Your agent is not connected.'
-    : state.phase === 'approved'
-      ? `Approved. ${name} stops here in this version: nothing is built yet.`
-      : state.phase === 'spec'
-        ? 'The spec is ready for you to read.'
-        : told.waiting
-          ? 'Your agent is waiting for you: answer, or ask it something below.'
-          : 'Your agent is thinking…';
+  const open = state.open;
+  const lately = sinceLast(session.entries);
+  const now = headline(told, state, name);
+  const stageKey = open ? open.id : `${state.phase}-${told.waiting}`;
   return (
     <div class="interview">
-      <div class="history" ref={scroller} onScroll={onScroll}>
-        <div class="history-inner">
-          {session.entries.length <= 2 && !state.open && <div class="welcome">Your agent will ask about the application you want, a question at a time. Answer in a word, or in your own.</div>}
-          {session.entries.map((entry) => (
-            <Said key={entry.seq} entry={entry} told={told} openSpec={openSpec} />
-          ))}
-          {state.open ? (
-            <Card key={state.open.id} question={state.open} />
+      <section class="stage" aria-live="polite">
+        <div class="stage-inner arrive" key={stageKey}>
+          <div class="kicker">
+            {open ? <span class="kicker-num">Question {number(open.id)}</span> : <span class="kicker-num">{state.phase === 'interview' ? 'Interview' : 'Spec'}</span>}
+            <span class="kicker-step">{stepName(open ? open.step : state.step)}</span>
+          </div>
+          {lately.map((entry) =>
+            entry.kind === 'say' ? (
+              <p key={entry.seq} class="remark said agent">
+                <span class="remark-who">{told.agent?.name ?? 'Your agent'}</span>
+                {entry.text}
+              </p>
+            ) : entry.kind === 'message' ? (
+              <p key={entry.seq} class="remark said person">
+                <span class="remark-who">You asked</span>
+                {entry.text}
+              </p>
+            ) : null,
+          )}
+          {open ? (
+            <Card key={open.id} question={open} />
           ) : (
-            <div class={`status ${told.waiting ? 'is-waiting' : ''}`} aria-live="polite">
-              {!told.waiting && told.agent && state.phase !== 'approved' && state.phase !== 'spec' && <span class="pulse" aria-hidden="true" />}
-              {status}
+            <div class="status">
+              <h1 class="stage-title">
+                {now.busy && <span class="pulse" aria-hidden="true" />}
+                {now.title}
+              </h1>
+              {now.sub && <p class="stage-sub">{now.sub}</p>}
               {state.phase === 'spec' && (
-                <button class="link" onClick={openSpec}>
-                  Read it
-                </button>
+                <div class="card-actions start">
+                  <button class="mg-button primary" onClick={openSpec}>
+                    Read the spec
+                  </button>
+                  {state.prototype && (
+                    <button class="mg-button" onClick={openPrototype}>
+                      Try the prototype
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           )}
         </div>
-      </div>
+      </section>
       <Composer approved={state.phase === 'approved'} />
+      {session.entries.length > 2 && (
+        <section class="log" aria-label="So far">
+          <h2 class="log-head">So far</h2>
+          <ol class="log-rows">
+            {[...session.entries].reverse().map((entry) => (
+              <Row key={entry.seq} entry={entry} told={told} openSpec={openSpec} />
+            ))}
+          </ol>
+        </section>
+      )}
     </div>
   );
 }

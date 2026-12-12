@@ -150,6 +150,24 @@ async function run(argv: string[]): Promise<void> {
       console.log(`Next: ${NAME} wait for the person to approve it or ask for changes.`);
       return;
     }
+    case 'prototype': {
+      const [verb, ...rest] = words.split(' ');
+      if (verb !== 'write') throw new Said(`prototype takes the word write: ${NAME} prototype write <file.html>`);
+      const path = rest.join(' ').trim();
+      let html: string;
+      if (path) {
+        if (!existsSync(path)) throw new Said(`There is no file ${path}.`);
+        html = readFileSync(path, 'utf8');
+      } else if (process.stdin.isTTY) {
+        throw new Said(`Name the file, or hand it on standard input: ${NAME} prototype write prototype.html`);
+      } else html = await readAll();
+      const answer = await call(url, 'POST', '/api/agent/prototype', { html });
+      console.log(`Prototype version ${answer.entry.version} is shown to the person beside the spec, in a sandbox: it runs its own scripts and reaches nothing else.`);
+      const fetched = [...new Set(html.match(/(?:src|href|action)\s*=\s*["']?(?:https?:)?\/\/[^"'\s>]+|url\(\s*["']?(?:https?:)?\/\/[^)"']+|@import\s+["']?(?:https?:)?\/\/[^"';]+/gi) ?? [])];
+      if (fetched.length) console.log(`It names addresses on the network, which the sandbox blocks: ${fetched.slice(0, 5).join(', ')}${fetched.length > 5 ? ', …' : ''}. Put what it needs inside the file.`);
+      console.log(`Next: ${NAME} wait for the person to try it, and approve or ask for changes.`);
+      return;
+    }
     case 'leave': {
       await call(url, 'POST', '/api/agent/leave', {});
       rmSync(credentialFile(url), { force: true });

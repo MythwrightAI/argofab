@@ -11,7 +11,7 @@ import type { Told } from '../server/serve.ts';
 import { serve } from '../server/serve.ts';
 import { envName, ROOT } from '../shared/brand.ts';
 
-test('a stand-in agent connects, interviews the person, answers their question and has its spec approved', { timeout: 120_000 }, async () => {
+test('a stand-in agent connects, interviews the person, answers their question and has its spec and prototype approved', { timeout: 120_000 }, async () => {
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'loop-'));
   const served = await serve({ port: 0, data: join(scratch, 'data') });
@@ -55,10 +55,16 @@ test('a stand-in agent connects, interviews the person, answers their question a
           const chosen = open.multi ? open.options.slice(0, 2) : open.options.slice(0, 1);
           await post('/api/answer', { question: open.id, chosen, text: open.id === 'q1' ? 'for a platformer' : '' });
         }
-        if (state.phase === 'spec' && state.spec && !answeredSpecs.has(state.spec.version)) {
+        // The person answers once the spec and a prototype written after it are both there.
+        if (state.phase === 'spec' && state.spec && state.prototype && state.prototype.seq > state.spec.seq && !answeredSpecs.has(state.spec.version)) {
           answeredSpecs.add(state.spec.version);
-          if (state.spec.version === 1) await post('/api/changes', { version: 1, text: 'Add a minimap' });
-          else await post('/api/approve', { version: state.spec.version });
+          if (state.spec.version === 1) {
+            await post('/api/changes', { version: 1, text: 'Add a minimap', about: 'both' });
+          } else {
+            const stale = await fetch(`${url}/api/approve`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ version: state.spec.version, prototype: 1 }) });
+            assert.equal(stale.status, 409, 'an approval names the prototype shown');
+            await post('/api/approve', { version: state.spec.version, prototype: state.prototype.version });
+          }
         }
         if (state.phase === 'approved' && told.session!.entries.some((one) => one.kind === 'say' && one.text.startsWith('Thank you'))) resolve(told);
       };
@@ -99,10 +105,29 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.equal(state.notes[0]!.text, 'For: A level editor for a 2D game; for a platformer');
     assert.ok(session.entries.some((one) => one.kind === 'say' && one.text.includes('no network')), 'the person was answered');
     assert.match(state.spec!.text, /Changed as asked: Add a minimap/);
+    assert.equal(state.approvedPrototype, 2, 'the prototype was approved with the spec');
+    assert.equal(state.prototype!.html, '', 'the page is not sent the prototype itself');
+
+    // The prototype is served as a page of no origin, held to what it carries, and cannot reach the panel's API.
+    const shown = await fetch(`${url}/prototype/${session.id}/2`);
+    assert.equal(shown.status, 200);
+    const policy = shown.headers.get('content-security-policy') ?? '';
+    assert.match(policy, /sandbox allow-scripts(;|$)/);
+    assert.match(policy, /default-src 'none'/);
+    assert.ok(!policy.includes('allow-same-origin'));
+    assert.match(await shown.text(), /Changed as asked: Add a minimap/);
+    assert.equal((await fetch(`${url}/prototype/${session.id}/9`)).status, 404);
+    const fromNowhere = await new Promise<number>((resolve, reject) =>
+      request({ port: served.port, host: '127.0.0.1', path: '/api/message', method: 'POST', headers: { origin: 'null', 'content-type': 'application/json' } }, (answer) => resolve(answer.resume().statusCode ?? 0))
+        .on('error', reject)
+        .end('{"text":"from the prototype"}'),
+    );
+    assert.equal(fromNowhere, 403, 'a page of no origin is refused');
 
     const folder = join(scratch, 'data', 'sessions', session.id);
     assert.match(readFileSync(join(folder, 'brief.md'), 'utf8'), /## Platform\n\n- Platform: Desktop/);
     assert.match(readFileSync(join(folder, 'spec.md'), 'utf8'), /^# Tile Forge/);
+    assert.match(readFileSync(join(folder, 'prototype.html'), 'utf8'), /Prototype, version 2: not the application/);
     assert.equal(JSON.parse(readFileSync(join(folder, 'session.json'), 'utf8')).phase, 'approved');
     assert.equal(readFileSync(join(folder, 'transcript.jsonl'), 'utf8').trim().split('\n').length, session.entries.length);
     // The credential is in the person's config folder, readable by them alone, and nowhere in what the server keeps.

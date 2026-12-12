@@ -59,7 +59,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
 
   const told = (): Told => {
     const session = store.open();
-    return { agent: doors.agent(), waiting: waiters.size > 0, session: session && { ...session, brief: briefOf(session.state) } };
+    return { agent: doors.agent(), waiting: waiters.size > 0, session: session && { ...slim(session), brief: briefOf(session.state) } };
   };
 
   const changed = () => {
@@ -128,6 +128,13 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     const method = request.method ?? 'GET';
     const path = url.pathname;
 
+    const shown = method === 'GET' && path.match(/^\/prototype\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([0-9]+)$/);
+    if (shown) {
+      const session = store.get(shown[1]!);
+      const html = session && store.prototype(session, Number(shown[2]));
+      if (!html) throw new Answer(404, 'There is no such prototype.');
+      return prototype(response, html);
+    }
     if (method === 'GET' && !path.startsWith('/api/')) return file(response, dist, path);
     if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
@@ -165,7 +172,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         return send(response, 200, { left: true });
       }
       const body = await json(request);
-      const kinds: Record<string, Asked['kind']> = { ask: 'ask', note: 'note', say: 'say', step: 'step', spec: 'spec' };
+      const kinds: Record<string, Asked['kind']> = { ask: 'ask', note: 'note', say: 'say', step: 'step', spec: 'spec', prototype: 'prototype' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
       const entry = add({ ...body, kind } as Asked);
@@ -222,6 +229,45 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         server.close(() => done());
       }),
   };
+}
+
+/**
+ * What the page is sent of a session: everything but the long texts of earlier versions (the spec's text is in its
+ * state; a prototype is fetched by the frame that shows it), so the whole state can go out on every change.
+ */
+function slim(session: Session): Session {
+  const entries = session.entries.map((one) => (one.kind === 'prototype' ? { ...one, html: '' } : one.kind === 'spec' ? { ...one, text: '' } : one));
+  const state = { ...session.state, prototype: session.state.prototype && { ...session.state.prototype, html: '' } };
+  return { ...session, entries, state };
+}
+
+/**
+ * A prototype, served so that it is a page of no origin of its own, as it is in the panel's frame: sandboxed to run
+ * its scripts and nothing more, and held to what it carries itself. It cannot fetch anything, reach the panel or its
+ * API, or be framed by another page; opened alone in a tab, it is held the same.
+ */
+const PROTOTYPE_POLICY = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  'img-src data: blob:',
+  'font-src data:',
+  'media-src data: blob:',
+  "frame-ancestors 'self'",
+  "form-action 'none'",
+  "base-uri 'none'",
+  'sandbox allow-scripts',
+].join('; ');
+
+function prototype(response: ServerResponse, html: string): void {
+  response.writeHead(200, {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-security-policy': PROTOTYPE_POLICY,
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+  });
+  response.end(html);
 }
 
 function send(response: ServerResponse, status: number, body: unknown): void {

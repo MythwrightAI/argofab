@@ -8,7 +8,8 @@ panel instead, which carry a working invitation.
 
 I would like you to interview me about a desktop application I want made, through ArgoFab, and end with a spec of it.
 ArgoFab shows a panel in my browser; you work it from your terminal with a small command line. **Do not build the
-application, and do not write any of its code: this version stops at an approved spec.**
+application, and do not write any of its code: this version stops at an approved spec and a clickable prototype of
+it.**
 
 ## Connect
 
@@ -40,6 +41,8 @@ command after this is `{{cli}} <command>`; below it is written `argofab <command
 - `argofab step <name>`: moves the step the panel shows. The steps are purpose, users, must-haves, look-and-feel,
   platform, data-and-files and confirm. Move it when your questions move on; go back if we do.
 - `argofab spec write < spec.md`: shows me the spec, with Approve and Ask for changes. Each write is a new version.
+- `argofab prototype write prototype.html`: shows me a clickable prototype beside the spec (or hand it on standard
+  input). Each write is a new version.
 
 ## How to run the interview
 
@@ -101,6 +104,20 @@ section in this order:
 10. **Open questions**: what is still undecided, and who decides it.
 
 Start it with a `#` title naming the application. Write it for me to read, plainly: no code. Then
-`argofab spec write < spec.md` and `argofab wait`. If I ask for changes, make them and write it again. When I approve
-it, thank me in one line with `say`, and **stop: do not start building**. Building from an approved spec is the
-second half of ArgoFab, which this version does not have yet.
+`argofab spec write < spec.md`.
+
+## The prototype
+
+Then make the spec more than words: write a clickable prototype of the main screen, so I can touch it before I
+approve. One self-contained HTML file: its styles and scripts inside it, any picture drawn in CSS or inline SVG or
+put in as a `data:` address, **nothing fetched and no network at all** (no fonts, libraries or images from anywhere).
+The panel runs it in a sandbox that blocks all of that and everything outside the file, so anything fetched simply
+fails. Make the main screen's layout and its few most important interactions work with made-up data (clicking a tool,
+selecting a thing, opening a panel); everything else may be a labelled placeholder. Keep it honest: put a small,
+visible label on it saying it is a prototype, not the application, and show nothing it pretends to do that the spec
+does not say. Then `argofab prototype write prototype.html` and `argofab wait`.
+
+I approve the spec and the prototype together. If I ask for changes, `wait` says whether they are to the spec, the
+prototype or both: make them and write again what they were about. When I approve, thank me in one line with `say`,
+and **stop: do not start building**. Building from an approved spec is the second half of ArgoFab, which this version
+does not have yet; the prototype is a sketch for us to agree on, not its beginning.

@@ -106,3 +106,37 @@ test('a spec is read for the sections it has no heading for', () => {
   assert.deepEqual(missingSections(`# App\n\n${whole}`), []);
   assert.deepEqual(missingSections('# App\n\n## What it is\n\n## Recommended stack, with reasons\n'), SPEC_SECTIONS.filter((one) => one !== 'What it is' && one !== 'Recommended stack'));
 });
+
+test('a prototype is versioned beside the spec, approved with it, and changes may be asked of either', () => {
+  const written = play({ kind: 'spec', text: '# One' }, { kind: 'prototype', html: '<p>one</p>' });
+  let state = fold(written);
+  assert.equal(state.prototype?.version, 1);
+  assert.equal(state.phase, 'spec');
+  refused(written, { kind: 'approved', version: 1 }, /prototype has arrived/);
+  refused(written, { kind: 'changes', version: 1, text: 'x', about: 'everything' }, /spec, the prototype or both/);
+  refused(play({ kind: 'spec', text: '# One' }), { kind: 'changes', version: 1, text: 'x', about: 'prototype' }, /no prototype/);
+  refused(play(), { kind: 'prototype', html: 'just words' }, /not HTML/);
+
+  const changed = play({ kind: 'spec', text: '# One' }, { kind: 'prototype', html: '<p>one</p>' }, { kind: 'changes', version: 1, text: 'Bigger', about: 'prototype' }, { kind: 'prototype', html: '<p>two</p>' });
+  state = fold(changed);
+  assert.equal(state.phase, 'spec', 'a new prototype answers changes asked of it');
+  assert.equal(state.prototype?.version, 2);
+  const approved = fold([...changed, { ...admit(state, { kind: 'approved', version: 1, prototype: 2 }), seq: 99, at: 't' } as Entry]);
+  assert.equal(approved.approvedPrototype, 2);
+  assert.equal(approved.phase, 'approved');
+  refused(play({ kind: 'spec', text: '# One' }, { kind: 'approved', version: 1 }), { kind: 'prototype', html: '<p>late</p>' }, /stops there/);
+});
+
+test('a session from before prototypes still folds: an approval names none, changes are to the spec', () => {
+  const entries: Entry[] = [
+    { kind: 'started', from: 'system', seq: 1, at: 't' },
+    { kind: 'spec', from: 'agent', version: 1, text: '# One', seq: 2, at: 't' },
+    { kind: 'changes', from: 'person', version: 1, text: 'x', seq: 3, at: 't' } as Entry,
+    { kind: 'spec', from: 'agent', version: 2, text: '# Two', seq: 4, at: 't' },
+    { kind: 'approved', from: 'person', version: 2, seq: 5, at: 't' } as Entry,
+  ];
+  const state = fold(entries);
+  assert.equal(state.approved, 2);
+  assert.equal(state.approvedPrototype, null);
+  assert.equal(state.prototype, null);
+});

@@ -1,0 +1,281 @@
+/*
+ * Workshop: fabrication. A drafting table under a machine shop's markings: black and bone, safety yellow for what
+ * acts, a heavy grotesque set large for the question, monospace for everything that is a label or a number, the steps
+ * as a numbered process strip, and each answer stamped into the brief as it lands.
+ *
+ * Type, all local: Bahnschrift (Windows' DIN), DIN Alternate or Helvetica Neue (macOS), Arial, then Ubuntu (Linux),
+ * then any sans; mono: ui-monospace, SF Mono, Cascadia Mono, Consolas, Ubuntu Mono, DejaVu Sans Mono. Every text pair
+ * is AA: bone 16.3:1, dim 9.4, faint 5.8 on the black; yellow 13.3:1 on the black and black on yellow alike.
+ */
+
+:root[data-look='shop'] {
+  color-scheme: dark;
+  --w-page: #121212;
+  --w-panel: #171717;
+  --w-ink: #f2efe6;
+  --w-dim: #bdb7a8;
+  --w-faint: #948e80;
+  --w-rule: rgba(242, 239, 230, 0.14);
+  --w-rule-strong: rgba(242, 239, 230, 0.42);
+  --w-accent: #ffd60a;
+  --w-on-accent: #121212;
+  --w-focus: #ffd60a;
+  --w-stage: transparent;
+  --w-stage-ink: #f2efe6;
+  --w-stage-dim: #bdb7a8;
+  --w-head: Bahnschrift, 'DIN Alternate', 'Helvetica Neue', Helvetica, Arial, Ubuntu, sans-serif;
+  --w-body: Bahnschrift, 'Helvetica Neue', Helvetica, Arial, Ubuntu, 'DejaVu Sans', sans-serif;
+  --w-label: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, 'Ubuntu Mono', 'DejaVu Sans Mono', monospace;
+  --w-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, 'Ubuntu Mono', 'DejaVu Sans Mono', monospace;
+  --w-radius: 0;
+  --w-q-size: clamp(40px, 5vw, 80px);
+  --w-q-weight: 800;
+  --w-q-leading: 0.98;
+  --w-q-tracking: -0.025em;
+}
+
+/* At full, the drafting grid: minor lines every 24 px, major every 120. */
+:root[data-look='shop'][data-tier='full'] .mg-backdrop {
+  background:
+    linear-gradient(rgba(242, 239, 230, 0.07) 1px, transparent 1px) 0 0 / 120px 120px,
+    linear-gradient(90deg, rgba(242, 239, 230, 0.07) 1px, transparent 1px) 0 0 / 120px 120px,
+    linear-gradient(rgba(242, 239, 230, 0.03) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(242, 239, 230, 0.03) 1px, transparent 1px) 0 0 / 24px 24px,
+    var(--w-page);
+}
+
+/* The hazard band across the top: striped at full, solid otherwise. */
+:root[data-look='shop'] .shell {
+  border-top: 8px solid var(--w-accent);
+}
+
+:root[data-look='shop'][data-tier='full'] .shell {
+  border-image: repeating-linear-gradient(-45deg, #ffd60a 0 14px, #121212 14px 28px) 8;
+}
+
+:root[data-look='shop'][data-tier] .mg-group,
+:root[data-look='shop'][data-tier] .mg-group:focus-within {
+  border: 2px solid var(--w-rule-strong);
+  border-radius: 0;
+  background: rgba(18, 18, 18, 0.92);
+}
+
+:root[data-look='shop'][data-tier] .mg-group:focus-within {
+  border-color: var(--w-accent);
+}
+
+:root[data-look='shop'] .mg-tabs {
+  background: none;
+  border-bottom: 2px solid var(--w-rule-strong);
+  padding: 0;
+  gap: 0;
+  min-height: 36px;
+}
+
+:root[data-look='shop'] .mg-tab {
+  height: 36px;
+  border-radius: 0;
+  font-family: var(--w-label);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border-right: 2px solid var(--w-rule-strong);
+}
+
+:root[data-look='shop'][data-tier] .mg-tab[aria-selected='true'] {
+  background: var(--w-accent);
+  color: var(--w-on-accent);
+}
+
+:root[data-look='shop'][data-tier] .mg-tab[aria-selected='true']::after {
+  display: none;
+}
+
+:root[data-look='shop'] .mg-tab[aria-selected='true'] .mg-tab-close {
+  color: var(--w-on-accent);
+}
+
+:root[data-look='shop'] .bar-name {
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--w-accent);
+  color: var(--w-on-accent);
+  padding: 2px 10px;
+}
+
+:root[data-look='shop'] .bar-sub {
+  font-family: var(--w-mono);
+  font-size: 13px;
+}
+
+/* The process strip: numbered stations, the one now in yellow, those done ticked. */
+:root[data-look='shop'] .steps {
+  border: 2px solid var(--w-rule-strong);
+}
+
+:root[data-look='shop'] .steps li {
+  flex: 1 0 auto;
+  justify-content: center;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-right: 2px solid var(--w-rule-strong);
+}
+
+:root[data-look='shop'] .steps li:last-child {
+  border-right: 0;
+}
+
+:root[data-look='shop'] .steps li.is-done .step-num::before {
+  content: '✓ ';
+  color: var(--w-accent);
+}
+
+:root[data-look='shop'] .steps li.is-now {
+  background: var(--w-accent);
+  color: var(--w-on-accent);
+}
+
+/* The question: heavy, tight and big; the choices: machined rows with yellow keys. */
+:root[data-look='shop'] .kicker {
+  font-family: var(--w-mono);
+}
+
+:root[data-look='shop'] .kicker-num::before {
+  content: '▶ ';
+}
+
+:root[data-look='shop'] .card-why,
+:root[data-look='shop'] .stage-sub {
+  font-family: var(--w-mono);
+  font-size: 17px;
+}
+
+:root[data-look='shop'] .option {
+  font-weight: 600;
+  font-size: 22px;
+  border-color: var(--w-rule-strong);
+}
+
+:root[data-look='shop'] .option:hover {
+  border-color: var(--w-accent);
+}
+
+:root[data-look='shop'] .option-key {
+  background: var(--w-accent);
+  border-color: var(--w-accent);
+  color: var(--w-on-accent);
+}
+
+:root[data-look='shop'] .option[aria-checked='true'] {
+  background: var(--w-accent);
+  border-color: var(--w-accent);
+  color: var(--w-on-accent);
+}
+
+:root[data-look='shop'] .option[aria-checked='true'] .option-key {
+  background: var(--w-on-accent);
+  border-color: var(--w-on-accent);
+  color: var(--w-accent);
+}
+
+:root[data-look='shop'] .mg-button {
+  font-family: var(--w-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+}
+
+:root[data-look='shop'] .mg-button.quiet {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+:root[data-look='shop'] .field {
+  background: #0b0b0b;
+}
+
+:root[data-look='shop'] .composer {
+  background: #0b0b0b;
+}
+
+:root[data-look='shop'] .remark.agent {
+  font-family: var(--w-mono);
+  font-size: 17px;
+  border: 2px dashed var(--w-rule-strong);
+  padding: 12px 16px;
+}
+
+:root[data-look='shop'] .row,
+:root[data-look='shop'] .known-step li {
+  font-family: var(--w-mono);
+  font-size: 14px;
+}
+
+:root[data-look='shop'] .row-answer {
+  color: var(--w-accent);
+  text-transform: uppercase;
+}
+
+:root[data-look='shop'] .known-head {
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+/* The brief: a job ticket; each answer stamped in as it lands. */
+:root[data-look='shop'] .known-step li {
+  border-left: 4px solid var(--w-accent);
+  padding: 6px 10px;
+  background: rgba(242, 239, 230, 0.04);
+}
+
+:root[data-look='shop'] .known-step li.stamp {
+  animation: shop-stamp 700ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+@keyframes shop-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(-5deg);
+    background: var(--w-accent);
+    color: var(--w-on-accent);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(0.97) rotate(0);
+    background: var(--w-accent);
+    color: var(--w-on-accent);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+:root[data-look='shop'] .arrive {
+  animation: shop-arrive 460ms cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+
+@keyframes shop-arrive {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+:root[data-look='shop'] .doc h2,
+:root[data-look='shop'] .doc h3 {
+  text-transform: uppercase;
+}
+
+:root[data-look='shop'] .doc h2 {
+  font-weight: 900;
+}
+
+:root[data-look='shop'] .spec-title {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}

@@ -32,7 +32,9 @@ On a machine shared with others, hold it back: `CARGO_BUILD_JOBS=8 nice ./check`
 
 The panel in a browser is checked apart, since it needs one: `node test/browser.mjs` builds the panel, starts a
 server of its own on a free port with data under `target/`, runs the stand-in agent against it, and drives the page
-as the person (screenshots in `target/shots/`). Run it after changing the panel or the command line.
+as the person (screenshots in `target/shots/`). Run it after changing the panel or the command line. `node
+test/looks.mjs` shoots every look in every place, at 1920×1080 and a phone's width, into `docs/shots/looks/`: run it
+after changing a look, look at the shots, and commit them. Both share `test/rig.mjs`.
 
 ## The wizard
 
@@ -43,7 +45,9 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
 - `server/`: the local server (`serve.ts`: the page, the JSON API, server-sent events), the session files
   (`store.ts`, decision 0014) and the agent's door (`auth.ts`, decision 0013).
 - `cli/` and `./argofab`: the agent's command line, and the person's `serve`.
-- `ui/`: the panel, on moon glass (read only, `../moonglass`), bundled by `./build` into `dist/`.
+- `ui/`: the panel, on moon glass (read only, `../moonglass`), bundled by `./build` into `dist/`. Its looks are
+  `ui/looks/` (decided by tokens and rules scoped to `:root[data-look=...]`; `wizard.css` is the layout they share).
+  Every pair of text and ground in a look is WCAG AA, written at the top of its file.
 - `AGENT-INSTRUCTIONS.md`: what the person pastes to their agent. It is the heart of the interview: change how the
   agent is asked to behave there, not in code.
 - `test/standin.mjs`: a stand-in agent. Never start a real agent's program in a check.

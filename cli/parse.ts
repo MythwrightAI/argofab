@@ -69,6 +69,16 @@ in place of note n3, where the person changed their mind.`,
 Shows the spec in the panel, with Approve and Ask for changes; each write is a new version. Says which of the spec's
 sections it has no heading for. Then wait for the person's answer.`,
   },
+  prototype: {
+    flags: {},
+    words: 'needed',
+    line: 'prototype write <file.html> (or < file.html): show a clickable prototype beside the spec',
+    usage: `prototype write <file.html>      (or: prototype write < file.html)
+
+Shows a prototype of the main screen beside the spec: one self-contained HTML file, its styles and scripts inside it,
+nothing fetched. The panel runs it in a sandbox that blocks the network and everything outside the file. Each write
+is a new version; the person approves the spec and the prototype together, or asks for changes to either.`,
+  },
   leave: { flags: {}, words: 'none', line: 'disconnect: the credential stops working and its file is removed', usage: 'leave\n\nDisconnects you from the panel and removes your credential.' },
   serve: {
     flags: { port: 'string', data: 'string', 'no-build': 'boolean', background: 'boolean', stop: 'boolean' },

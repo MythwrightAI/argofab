@@ -1,0 +1,84 @@
+// What the browser checks share: the panel built, a server of their own on a free port with data under target/
+// (never the one on 7794), the stand-in agent, and a headless Chromium borrowed with playwright-core from the
+// node_modules ./build borrows. BROWSER names a Chromium binary (the newest Playwright headless shell is used
+// otherwise), and BROWSER_LIBS directories of shared libraries it needs, colon-separated, where the system lacks them.
+
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+export const id = readFileSync(join(root, 'brand.toml'), 'utf8').match(/^id\s*=\s*"([^"]+)"/m)[1];
+const ENV = id.toUpperCase().replace(/[^A-Z0-9]/g, '_');
+const modules = process.env[`${ENV}_NODE_MODULES`] ?? resolve(root, '../mythwright-app/ui/node_modules');
+
+function browserPath() {
+  if (process.env.BROWSER) return process.env.BROWSER;
+  const cache = join(homedir(), '.cache/ms-playwright');
+  let shells = [];
+  try {
+    shells = readdirSync(cache).filter((name) => name.startsWith('chromium_headless_shell')).sort();
+  } catch {
+    // said below
+  }
+  if (!shells.length) throw new Error('no browser found: set BROWSER to a Chromium binary');
+  return join(cache, shells.at(-1), 'chrome-headless-shell-linux64/chrome-headless-shell');
+}
+
+/** Builds the panel, starts a server and a browser; `end()` stops everything it started. */
+export async function rig() {
+  if (spawnSync(join(root, 'build'), { stdio: 'inherit' }).status !== 0) throw new Error('the panel did not build');
+  mkdirSync(join(root, 'target'), { recursive: true });
+  const scratch = mkdtempSync(join(root, 'target', 'browser-'));
+  const env = { ...process.env, [`${ENV}_CONFIG_DIR`]: join(scratch, 'config') };
+  const server = spawn(process.execPath, [join(root, id), 'serve', '--port', '0', '--data', join(scratch, 'data'), '--no-build'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
+  const url = await new Promise((done, fail) => {
+    let kept = '';
+    server.stdout.on('data', (part) => {
+      kept += part;
+      const found = kept.match(/http:\/\/127\.0\.0\.1:\d+/);
+      if (found) done(found[0]);
+    });
+    server.once('exit', (code) => fail(new Error(`the server stopped as it started (${code})`)));
+  });
+  const { chromium } = await import(pathToFileURL(join(modules, 'playwright-core/index.mjs')).href);
+  const libs = (process.env.BROWSER_LIBS ?? '').split(':').filter(Boolean);
+  const browserEnv = libs.length ? { ...process.env, LD_LIBRARY_PATH: [...libs, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env;
+  const browser = await chromium.launch({ executablePath: browserPath(), env: browserEnv });
+  const agents = [];
+
+  /** Starts the stand-in agent with an invitation; what it printed so far, and a promise of its exit code. */
+  const standin = (code) => {
+    const agent = spawn(process.execPath, [join(root, 'test', 'standin.mjs'), '--url', url], { env, stdio: ['pipe', 'pipe', 'pipe'] });
+    agents.push(agent);
+    const said = { printed: '' };
+    agent.stdout.on('data', (part) => (said.printed += part));
+    agent.stderr.on('data', (part) => (said.printed += part));
+    agent.stdin.end(code);
+    said.ended = new Promise((done) => agent.once('exit', (exit) => done(exit)));
+    return said;
+  };
+
+  /** Sends something as the person, through the panel's own API. */
+  const post = async (path, body = {}) => {
+    const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const answer = await response.json();
+    if (!response.ok) throw new Error(`${path}: ${answer.error}`);
+    return answer;
+  };
+
+  const end = async () => {
+    await browser.close();
+    for (const agent of agents) if (agent.exitCode === null) agent.kill();
+    server.kill();
+    rmSync(scratch, { recursive: true, force: true });
+  };
+  return { url, browser, standin, post, end };
+}
+
+/** Waits until every animation that ends has ended (a pulse that repeats forever is left to run). */
+export function settled(page) {
+  return page.waitForFunction(() => document.getAnimations().every((one) => one.effect?.getTiming().iterations === Infinity || one.playState !== 'running'));
+}

@@ -63,14 +63,25 @@ small command line (decision 0013), the way an external agent joins Mythwright.
    for your own words; the line at the bottom asks it anything; the steps along the top (Purpose, Users, Must-haves,
    Look and feel, Platform, Data and files, Confirm) show where it stands; **What we know so far** fills with what it
    understood.
-4. At the end it writes a spec, drawn as a document, with **Approve** and **Ask for changes**. Approving marks it
-   approved and stops there: this version builds nothing, and says so.
+4. At the end it writes a spec, drawn as a document, and a clickable **prototype** of the main screen beside it, run
+   in a sandbox that reaches nothing outside itself (decision 0015). **Approve** approves both together; **Ask for
+   changes** may point at either. Approving marks them approved and stops there: this version builds nothing, and
+   says so.
 
 Each interview is a folder of plain files, `data/sessions/<id>/` (decision 0014): the transcript, the answers, the
-brief and the spec, which you may read, keep or delete. **New interview** starts another and keeps the one before.
+brief, the spec and the prototype, which you may read, keep or delete. **New interview** starts another and keeps the one before.
 
 The command line is the agent's: `./argofab help` lists its commands (`connect`, `session`, `ask`, `wait`, `note`,
-`say`, `step`, `spec write`, `leave`). Its credential is kept in `~/.config/argofab/`, readable by you alone.
+`say`, `step`, `spec write`, `prototype write`, `leave`). Its credential is kept in `~/.config/argofab/`, readable by you alone.
+
+**Looks.** The panel has three looks, each a whole direction, switched live with `L` (or the Look button, or
+`?look=paper|shop|riso` in the address) and kept in the browser: **Paper** (editorial: warm paper and ink, the
+question as a big serif headline, signal red, What we know so far as margin notes), **Workshop** (fabrication: black
+and safety yellow, a heavy grotesque, monospace labels, a numbered process strip, answers stamped into the brief) and
+**Riso** (two-ink print: cobalt and fluorescent pink on cream, the question on a full field of colour). Each is in
+`ui/looks/`, with its fonts (all local, and what each falls back to) and its contrast figures (every text pair WCAG AA)
+at its top. The tier only switches each look's costly effects (texture, the misprint, motion); reduced motion turns
+motion off. `node test/looks.mjs` shoots each at 1920×1080 and a phone's width into `docs/shots/looks/`.
 
 **In a window.** The panel is a page served from 127.0.0.1, built on moon glass, so the desktop version is a native
 window around the same page, as Mythwright's own window is (a webview: WebKitGTK on Linux, WebView2 on Windows,

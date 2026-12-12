@@ -1,6 +1,7 @@
 // What the panel knows: the server's state, read once as the page opens and then followed as events (the page never
 // polls), and the few things the person sends.
 
+import { useLayoutEffect, useReducer } from 'preact/hooks';
 import type { Told } from '../server/serve.ts';
 
 export type { Told };
@@ -58,4 +59,25 @@ export async function send<T = Record<string, unknown>>(path: string, body: unkn
   const answer = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) throw new Error(answer.error ?? `The server answered ${response.status}.`);
   return answer;
+}
+
+/**
+ * Draws a component again whenever `listen` says something changed, as moon glass's `useHeard` does, but listening as
+ * it is laid out and catching up on a change made between its drawing and then: the server's first state often
+ * arrives in that gap, and a component that missed it showed nothing until the next.
+ */
+export function useFollowing(listen: (heard: () => void) => () => void, read: () => unknown): void {
+  const [, again] = useReducer((n: number) => n + 1, 0);
+  const drawn = read();
+  useLayoutEffect(() => {
+    const unlisten = listen(() => again(0));
+    if (read() !== drawn) again(0);
+    return unlisten;
+  }, []);
+}
+
+/** The server's state, drawn again as it changes. */
+export function useTold(): Told | null {
+  useFollowing(listen, now);
+  return told;
 }

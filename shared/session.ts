@@ -15,8 +15,16 @@ export type Said =
   | { kind: 'note'; from: 'agent'; id: string; step: string; text: string; replaces: string | null }
   | { kind: 'step'; from: 'agent'; step: string }
   | { kind: 'spec'; from: 'agent'; version: number; text: string }
-  | { kind: 'approved'; from: 'person'; version: number }
-  | { kind: 'changes'; from: 'person'; version: number; text: string };
+  /** A clickable prototype of the main screen: one self-contained HTML file, versioned as the spec is. */
+  | { kind: 'prototype'; from: 'agent'; version: number; html: string }
+  /** The spec approved, and the prototype shown beside it with it (none in a session from before prototypes). */
+  | { kind: 'approved'; from: 'person'; version: number; prototype?: number | null }
+  /** Changes asked for; `about` says to which (the spec where a session from before prototypes says nothing). */
+  | { kind: 'changes'; from: 'person'; version: number; text: string; about?: About };
+
+/** What a person's changes are about. */
+export type About = 'spec' | 'prototype' | 'both';
+export const ABOUTS: readonly About[] = ['spec', 'prototype', 'both'];
 
 export type Entry = Said & { seq: number; at: string };
 
@@ -48,14 +56,17 @@ export interface Folded {
   open: Question | null;
   notes: Note[];
   spec: { version: number; text: string; seq: number } | null;
+  prototype: { version: number; html: string; seq: number } | null;
   approved: number | null;
+  /** The prototype's version approved with the spec. */
+  approvedPrototype: number | null;
   /** The last number given to an entry. */
   last: number;
 }
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { step: STEPS[0]!.id, phase: 'interview', questions: [], open: null, notes: [], spec: null, approved: null, last: 0 };
+  const state: Folded = { step: STEPS[0]!.id, phase: 'interview', questions: [], open: null, notes: [], spec: null, prototype: null, approved: null, approvedPrototype: null, last: 0 };
   for (const entry of entries) {
     state.last = entry.seq;
     switch (entry.kind) {
@@ -85,11 +96,17 @@ export function fold(entries: readonly Entry[]): Folded {
         state.spec = { version: entry.version, text: entry.text, seq: entry.seq };
         state.phase = 'spec';
         break;
+      case 'prototype':
+        state.prototype = { version: entry.version, html: entry.html, seq: entry.seq };
+        // A new prototype answers changes asked of it: the spec and it wait on the person again.
+        if (state.spec) state.phase = 'spec';
+        break;
       case 'changes':
         state.phase = 'changes';
         break;
       case 'approved':
         state.approved = entry.version;
+        state.approvedPrototype = entry.prototype ?? null;
         state.phase = 'approved';
         break;
       default:
@@ -108,8 +125,9 @@ export type Asked =
   | { kind: 'note'; text: string; step?: string; replaces?: string }
   | { kind: 'step'; step: string }
   | { kind: 'spec'; text: string }
-  | { kind: 'approved'; version: number }
-  | { kind: 'changes'; version: number; text: string };
+  | { kind: 'prototype'; html: string }
+  | { kind: 'approved'; version: number; prototype?: number | null }
+  | { kind: 'changes'; version: number; text: string; about?: string };
 
 /** A refusal said as a sentence for whoever asked, with what to do next. */
 export class Refused extends Error {}
@@ -117,6 +135,7 @@ export class Refused extends Error {}
 const MAX_OPTIONS = 12;
 const MAX_TEXT = 4_000;
 const MAX_SPEC = 200_000;
+const MAX_PROTOTYPE = 900_000;
 
 function words(text: unknown, what: string, most = MAX_TEXT): string {
   const said = typeof text === 'string' ? text.trim() : '';
@@ -183,13 +202,26 @@ export function admit(state: Folded, asked: Asked): Said {
       const text = words(asked.text, 'The spec', MAX_SPEC);
       return { kind: 'spec', from: 'agent', version: (state.spec?.version ?? 0) + 1, text };
     }
+    case 'prototype': {
+      stopped();
+      const html = words(asked.html, 'The prototype', MAX_PROTOTYPE);
+      if (!html.includes('<')) throw new Refused('The prototype is not HTML; write one self-contained HTML file.');
+      return { kind: 'prototype', from: 'agent', version: (state.prototype?.version ?? 0) + 1, html };
+    }
     case 'approved':
     case 'changes': {
       if (!state.spec) throw new Refused('There is no spec yet to answer.');
       if (state.phase === 'approved') throw new Refused(`Version ${state.approved} of the spec is approved already.`);
       if (asked.version !== state.spec.version) throw new Refused(`Version ${state.spec.version} of the spec has arrived since; read it first.`);
-      if (asked.kind === 'approved') return { kind: 'approved', from: 'person', version: asked.version };
-      return { kind: 'changes', from: 'person', version: asked.version, text: words(asked.text, 'What to change') };
+      if (asked.kind === 'approved') {
+        const shown = state.prototype?.version ?? null;
+        if ((asked.prototype ?? null) !== shown) throw new Refused(shown ? `Version ${shown} of the prototype has arrived since; try it first.` : 'There is no prototype to approve.');
+        return { kind: 'approved', from: 'person', version: asked.version, prototype: shown };
+      }
+      const about = (asked.about ?? 'spec') as About;
+      if (!ABOUTS.includes(about)) throw new Refused(`Changes are about the spec, the prototype or both, not "${asked.about}".`);
+      if (about !== 'spec' && !state.prototype) throw new Refused('There is no prototype yet to change.');
+      return { kind: 'changes', from: 'person', version: asked.version, text: words(asked.text, 'What to change'), about };
     }
   }
 }

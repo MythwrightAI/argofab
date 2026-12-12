@@ -25,9 +25,13 @@ export function describe(entry: Entry, state: Folded, name: string): string {
     case 'message':
       return `The person wrote to you:\n${quoted(entry.text)}\nAnswer them with ${name} say "...", then go on.`;
     case 'approved':
-      return `The person approved version ${entry.version} of the spec. Stop here: this version of the wizard builds nothing. Thank them in one line with ${name} say "...", and end.`;
-    case 'changes':
-      return `The person asks for changes to version ${entry.version} of the spec:\n${quoted(entry.text)}\nAsk if anything is unclear, then write it again with ${name} spec write < spec.md.`;
+      return `The person approved version ${entry.version} of the spec${entry.prototype ? ` and version ${entry.prototype} of the prototype` : ''}. Stop here: this version of the wizard builds nothing. Thank them in one line with ${name} say "...", and end.`;
+    case 'changes': {
+      const about = entry.about ?? 'spec';
+      const what = { spec: `version ${entry.version} of the spec`, prototype: `the prototype (version ${state.prototype?.version ?? '?'})`, both: `the spec (version ${entry.version}) and the prototype` }[about];
+      const again = { spec: `${name} spec write < spec.md`, prototype: `${name} prototype write <file.html>`, both: `${name} spec write < spec.md and ${name} prototype write <file.html>` }[about];
+      return `The person asks for changes to ${what}:\n${quoted(entry.text)}\nAsk if anything is unclear, then write it again with ${again}.`;
+    }
     case 'started':
       return `The person started a new interview (the earlier one is kept). Begin again from its purpose.`;
     default:
@@ -60,6 +64,7 @@ export function standing(seen: Seen, name: string): string {
   lines.push(`Steps: ${STEPS.map((one) => (one.id === state.step ? `[${one.id}]` : one.id)).join(' → ')}`);
   const answered = state.questions.filter((one) => one.answer).length;
   lines.push(`Questions: ${state.questions.length} asked, ${answered} answered.`);
+  if (state.spec) lines.push(`Spec: version ${state.spec.version}. Prototype: ${state.prototype ? `version ${state.prototype.version}` : `none yet (${name} prototype write <file.html>)`}.`);
   if (state.open) lines.push(`Open question ${state.open.id}: ${state.open.question}${state.open.options.length ? ` (${state.open.options.join(' | ')})` : ''}`);
   if (state.notes.length) {
     lines.push(`What we know so far (${state.notes.length}):`);
@@ -76,8 +81,9 @@ function nextFor(state: Folded, unread: number, name: string): string {
   if (state.phase === 'approved') return 'Next: nothing. The spec is approved; building it is the second half, not in this version.';
   if (unread) return `Next: ${name} wait.`;
   if (state.open) return `Next: ${name} wait for the answer to ${state.open.id}.`;
-  if (state.phase === 'spec') return `Next: ${name} wait for the person to approve the spec or ask for changes.`;
-  if (state.phase === 'changes') return `Next: revise the spec and ${name} spec write < spec.md.`;
+  if (state.phase === 'spec' && !state.prototype) return `Next: ${name} prototype write <file.html>, a clickable prototype of the main screen, then ${name} wait.`;
+  if (state.phase === 'spec') return `Next: ${name} wait for the person to approve the spec and prototype, or ask for changes.`;
+  if (state.phase === 'changes') return `Next: make the changes the person asked for, write again what they were about, and ${name} wait.`;
   if (!state.questions.length) return `Next: ${name} step purpose, then ${name} ask "..." about what the application is for.`;
   return `Next: ${name} ask the next question, ${name} step to move on, or ${name} spec write < spec.md when the idea is sharp.`;
 }

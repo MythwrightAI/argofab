@@ -1,0 +1,250 @@
+/*
+ * Riso: a two-ink print. Cream stock, cobalt and fluorescent pink, as a risograph prints them: the question set in a
+ * heavy geometric sans on a full field of cobalt, pink for what is chosen, panels drawn with a solid offset like a
+ * second ink laid a little out of register, and at full the misprint on the headline and a halftone in the paper.
+ * Chosen because the wizard is the friendly door to making something: bright and warm without a glow, and as far from
+ * a dark console as the other two.
+ *
+ * Type, all local: Avenir Next or Avenir (macOS), Century Gothic or Futura, Segoe UI (Windows), then Ubuntu (Linux),
+ * then any sans. Every text pair is AA: ink 15.1:1 and cobalt 7.6 on the cream; cream 7.6, pale pink 5.1 and pale blue
+ * 5.7 on the cobalt; ink on pink 5.9.
+ */
+
+:root[data-look='riso'] {
+  color-scheme: light;
+  --w-page: #f6f1e7;
+  --w-panel: #f6f1e7;
+  --w-ink: #1b1838;
+  --w-dim: #4d4a68;
+  --w-faint: #636080;
+  --w-rule: rgba(31, 63, 184, 0.16);
+  --w-rule-strong: #1f3fb8;
+  --w-accent: #1f3fb8;
+  --w-on-accent: #f6f1e7;
+  --w-focus: #1b1838;
+  --w-pink: #ff5c9e;
+  --w-stage: #1f3fb8;
+  --w-stage-ink: #f6f1e7;
+  --w-stage-dim: #c9d2f5;
+  --w-head: 'Avenir Next', Avenir, 'Century Gothic', Futura, 'Segoe UI', Ubuntu, 'DejaVu Sans', sans-serif;
+  --w-body: 'Avenir Next', Avenir, 'Segoe UI', Ubuntu, 'DejaVu Sans', sans-serif;
+  --w-label: 'Avenir Next', Avenir, 'Segoe UI', Ubuntu, 'DejaVu Sans', sans-serif;
+  --w-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, 'Ubuntu Mono', 'DejaVu Sans Mono', monospace;
+  --w-radius: 14px;
+  --w-q-size: clamp(38px, 4.8vw, 76px);
+  --w-q-weight: 800;
+  --w-q-leading: 1.02;
+  --w-q-tracking: -0.02em;
+}
+
+/* At full, a halftone in the stock. */
+:root[data-look='riso'][data-tier='full'] .mg-backdrop {
+  background:
+    radial-gradient(rgba(255, 92, 158, 0.16) 1.2px, transparent 1.6px) 0 0 / 9px 9px,
+    radial-gradient(rgba(31, 63, 184, 0.08) 1.2px, transparent 1.6px) 4px 4px / 9px 9px,
+    var(--w-page);
+}
+
+/* Panels: cobalt line, the pink laid out of register behind. */
+:root[data-look='riso'][data-tier] .mg-group,
+:root[data-look='riso'][data-tier] .mg-group:focus-within {
+  border: 3px solid var(--w-accent);
+  border-radius: 18px;
+  background: var(--w-panel);
+  box-shadow: 7px 7px 0 var(--w-pink);
+}
+
+:root[data-look='riso'] .shell > .mg-workbench {
+  padding: 0 22px 22px 14px;
+}
+
+:root[data-look='riso'] .mg-tabs {
+  background: none;
+  border-bottom: 3px solid var(--w-accent);
+  padding: 6px 8px;
+  gap: 6px;
+  min-height: 46px;
+}
+
+:root[data-look='riso'] .mg-tab {
+  height: 32px;
+  border-radius: 999px;
+  font-weight: 700;
+  color: var(--w-accent);
+}
+
+:root[data-look='riso'][data-tier] .mg-tab[aria-selected='true'] {
+  background: var(--w-pink);
+  color: var(--w-ink);
+}
+
+:root[data-look='riso'][data-tier] .mg-tab[aria-selected='true']::after {
+  display: none;
+}
+
+:root[data-look='riso'] .mg-tab[aria-selected='true'] .mg-tab-close {
+  color: var(--w-ink);
+}
+
+:root[data-look='riso'] .bar-name {
+  font-weight: 900;
+  font-size: 24px;
+  color: var(--w-accent);
+}
+
+:root[data-look='riso'][data-tier='full'] .bar-name {
+  text-shadow: 2px 2px 0 var(--w-pink);
+}
+
+:root[data-look='riso'] .steps li {
+  margin-right: 6px;
+  border-radius: 999px;
+  border: 2px solid var(--w-rule);
+  font-weight: 600;
+}
+
+:root[data-look='riso'] .steps li.is-done {
+  border-color: var(--w-accent);
+  color: var(--w-accent);
+}
+
+:root[data-look='riso'] .steps li.is-now {
+  background: var(--w-accent);
+  border-color: var(--w-accent);
+  color: var(--w-on-accent);
+}
+
+/* The stage: a full field of cobalt; what is chosen goes pink. */
+:root[data-look='riso'] .stage {
+  border-radius: 0 0 0 0;
+  --w-focus: #ffffff;
+}
+
+:root[data-look='riso'] .kicker-num {
+  color: #ffb3d1;
+}
+
+:root[data-look='riso'][data-tier='full'] .card-question,
+:root[data-look='riso'][data-tier='full'] .stage-title {
+  text-shadow: 4px 4px 0 rgba(255, 92, 158, 0.85);
+}
+
+:root[data-look='riso'] .option {
+  border-color: rgba(246, 241, 231, 0.7);
+  border-radius: 999px;
+  font-weight: 700;
+  padding-left: 12px;
+}
+
+:root[data-look='riso'] .option:hover {
+  border-color: var(--w-stage-ink);
+  background: rgba(246, 241, 231, 0.08);
+}
+
+:root[data-look='riso'] .option-key {
+  border-radius: 50%;
+}
+
+:root[data-look='riso'] .option[aria-checked='true'] {
+  background: var(--w-pink);
+  border-color: var(--w-pink);
+  color: var(--w-ink);
+  transform: rotate(-0.6deg);
+}
+
+:root[data-look='riso'] .stage .field {
+  background: var(--w-page);
+  border-color: var(--w-page);
+  color: var(--w-ink);
+}
+
+:root[data-look='riso'] .stage .mg-button {
+  color: var(--w-stage-ink);
+  border-color: rgba(246, 241, 231, 0.6);
+}
+
+:root[data-look='riso'] .stage .mg-button.quiet {
+  border-color: transparent;
+}
+
+:root[data-look='riso'] .stage .mg-button.primary {
+  background: var(--w-pink);
+  border-color: var(--w-pink);
+  color: var(--w-ink);
+}
+
+:root[data-look='riso'] .remark.agent {
+  background: rgba(246, 241, 231, 0.12);
+  border-radius: 14px;
+  padding: 12px 16px;
+}
+
+:root[data-look='riso'] .remark-who {
+  color: #ffb3d1;
+}
+
+:root[data-look='riso'] .composer {
+  border-top: 3px solid var(--w-accent);
+}
+
+:root[data-look='riso'] .row-num {
+  color: var(--w-accent);
+}
+
+:root[data-look='riso'] .log-head,
+:root[data-look='riso'] .known-head {
+  color: var(--w-accent);
+}
+
+/* The brief: stickers, each pressed on as it is written. */
+:root[data-look='riso'] .known-step li {
+  padding: 8px 12px;
+  border: 2px solid var(--w-accent);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 3px 3px 0 var(--w-pink);
+}
+
+:root[data-look='riso'] .known-step li.stamp {
+  animation: riso-sticker 650ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+@keyframes riso-sticker {
+  from {
+    opacity: 0;
+    transform: translate(-6px, -14px) rotate(-4deg) scale(1.08);
+    box-shadow: 10px 12px 0 var(--w-pink);
+  }
+}
+
+:root[data-look='riso'] .arrive {
+  animation: riso-arrive 560ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+@keyframes riso-arrive {
+  from {
+    opacity: 0;
+    transform: translate(-10px, -18px);
+  }
+}
+
+:root[data-look='riso'] .doc h2,
+:root[data-look='riso'] .doc h3 {
+  color: var(--w-accent);
+}
+
+:root[data-look='riso'] .doc h3 {
+  border-top-color: var(--w-pink);
+}
+
+:root[data-look='riso'] .doc h3::before {
+  color: var(--w-ink);
+  background: var(--w-pink);
+  padding: 0 6px;
+  border-radius: 6px;
+}
+
+:root[data-look='riso'] .approved {
+  background: #fff;
+  box-shadow: 5px 5px 0 var(--w-pink);
+}
