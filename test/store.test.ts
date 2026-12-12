@@ -2,12 +2,13 @@
 // kept as a hash.
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { ROOT } from '../shared/brand.ts';
 import { Doors } from '../server/auth.ts';
 import { Store } from '../server/store.ts';
+import { serve } from '../server/serve.ts';
 import { readSteps, writeSteps } from '../server/stepsfile.ts';
 import { DEFAULT_STEPS } from '../shared/steps.ts';
 import { Refused } from '../shared/session.ts';
@@ -162,4 +163,24 @@ test('a new session begins with no objectives; its folder mirrors them once ther
   assert.deepEqual(session.state.steps.map((one) => one.id), ['gather-more-information']);
   assert.equal(session.state.step, 'gather-more-information');
   assert.match(readFileSync(join(dir, 'sessions', session.id, 'steps.toml'), 'utf8'), /name = "Gather more information"/);
+});
+
+test('a session from before objectives, its seven steps untouched and nothing answered, has them dropped as the server starts', async () => {
+  const dir = scratch();
+  const folder = join(dir, 'sessions', '20261211-100000-abcd');
+  mkdirSync(folder, { recursive: true });
+  const old = [
+    { kind: 'started', from: 'system', seq: 1, at: 't' },
+    { kind: 'ask', from: 'agent', id: 'q1', question: 'What is it for?', options: [], why: '', multi: false, seq: 2, at: 't' },
+  ];
+  writeFileSync(join(folder, 'transcript.jsonl'), old.map((one) => JSON.stringify(one)).join('\n') + '\n');
+  writeFileSync(join(dir, 'open.json'), JSON.stringify({ id: '20261211-100000-abcd' }));
+  assert.equal(new Store(dir).open()!.state.steps.length, 7, 'before: the seven it began with');
+  const served = await serve({ port: 0, data: dir });
+  try {
+    const told = await (await fetch(`http://127.0.0.1:${served.port}/api/state`)).json();
+    assert.deepEqual(told.session.state.steps, []);
+  } finally {
+    await served.close();
+  }
 });

@@ -126,7 +126,12 @@ async function run(argv: string[]): Promise<void> {
         console.log(stepsTable(answer.state as Folded));
         return;
       }
-      if (words) throw new Said(`objectives takes no word but set: ${NAME} objectives, or ${NAME} objectives set < objectives.txt`);
+      if (words === 'clear') {
+        await call(url, 'POST', '/api/agent/objectives', { clear: true, steps: [] });
+        console.log('The objectives are cleared; the panel shows no bar until you propose some (after the first answer).');
+        return;
+      }
+      if (words) throw new Said(`objectives takes set or clear, or nothing: ${NAME} objectives, ${NAME} objectives set < objectives.txt, ${NAME} objectives clear`);
       const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
       console.log(stepsTable(seen.session.state));
       return;

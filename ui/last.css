@@ -310,3 +310,15 @@
   margin-bottom: 0;
   margin-top: 2vh;
 }
+
+/* The field a tad closer to the line (about 60 px from its baseline), the line where it was: the block shrinks by
+   30 px, so it is moved up by as much to keep its centre. */
+.front-inner {
+  gap: 26px;
+  margin-top: calc(2vh - 30px);
+}
+
+/* The front screen's line about 15% smaller: 37 px at its largest, bold and centred as before. */
+.front-line {
+  font-size: clamp(24px, 1rem + 1.7vw, 37px);
+}

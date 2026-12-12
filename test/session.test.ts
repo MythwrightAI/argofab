@@ -207,3 +207,11 @@ test('the open question may be reworded in place: it keeps its number; its line 
   assert.deepEqual(state.open?.options, ['A', 'B'], 'choices stay unless new ones are given');
   refused(play({ kind: 'ask', question: 'One?' }, { kind: 'answer', question: 'q1', text: 'x' }), { kind: 'reword', question: 'q1', text: 'Again?' }, /Only the open question/);
 });
+
+test('the agent may clear its objectives; the person may not leave none', () => {
+  const entries = play({ kind: 'steps', steps: [{ name: 'Gather more information' }], by: 'agent' }, { kind: 'steps', steps: [], by: 'agent', clear: true });
+  const state = fold(entries);
+  assert.deepEqual(state.steps, []);
+  assert.equal(state.step, '');
+  refused(entries, { kind: 'steps', steps: [] }, /at least one objective/);
+});

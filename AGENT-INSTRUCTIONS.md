@@ -46,7 +46,8 @@ command after this is `{{cli}} <command>`; below it is written `argofab <command
 - `argofab files`: what I attached, with where each file is on disk. `wait` names files too, with what they came with.
 - `argofab objectives set < objectives.txt`: proposes the interview's objectives, one a line, "name | what to learn or
   do"; run it again to revise them. `argofab objectives` lists them with where we stand. I see each revision and what
-  changed; I may add, rename, reorder or remove objectives too, and `wait` tells you when I do.
+  changed; I may add, rename, reorder or remove objectives too, and `wait` tells you when I do. `argofab objectives
+  clear` takes them all away, as when they were proposed before my first answer.
 - `argofab step <name>`: makes an objective the current one, the one the panel marks. Move it when your questions move
   on; go back if we do.
 - `argofab spec write < spec.md`: shows me the spec, with Approve and Ask for changes. Each write is a new version.

@@ -54,6 +54,14 @@ export function instructions(url: string, code: string): string {
 
 export async function serve(options: Options): Promise<{ port: number; server: Server; close: () => Promise<void> }> {
   const store = new Store(options.data, options.now);
+  // A session from before objectives began with the seven steps; where they were never touched and no question has
+  // been answered yet, they are dropped, so objectives come after the first answer there too.
+  for (const id of store.list()) {
+    const session = store.get(id);
+    if (session && !session.entries.some((one) => one.kind === 'steps' || one.kind === 'answer' || one.kind === 'brief')) {
+      store.write(session, { kind: 'steps', from: 'system', steps: [], change: 'dropped the seven steps it began with: objectives come after the first answer' });
+    }
+  }
   const doors = new Doors(options.data, options.now);
   const dist = options.dist ?? join(ROOT, 'dist');
   const streams = new Set<ServerResponse>();

@@ -176,7 +176,7 @@ export type Asked =
   | { kind: 'reword'; question: string; text: string; options?: string[]; why?: string }
   | { kind: 'answer'; question: string; chosen?: string[]; text?: string; skipped?: boolean; files?: Attached[] }
   | { kind: 'brief'; text: string; files?: Attached[] }
-  | { kind: 'steps'; steps: { id?: string; name: string; learn?: string }[]; by?: 'person' | 'agent' }
+  | { kind: 'steps'; steps: { id?: string; name: string; learn?: string }[]; by?: 'person' | 'agent'; clear?: boolean }
   | { kind: 'message'; text: string; files?: Attached[] }
   | { kind: 'say'; text: string }
   | { kind: 'unsay'; id: string }
@@ -254,6 +254,7 @@ export function admit(state: Folded, asked: Asked): Said {
       throw new Refused('This interview has begun already; start a new one to begin again.');
     case 'steps': {
       stopped();
+      if (asked.clear && asked.by === 'agent') return { kind: 'steps', from: 'agent', steps: [], change: 'cleared the objectives' };
       if (!Array.isArray(asked.steps) || !asked.steps.length) throw new Refused('Give at least one objective: it may be as small as "Gather more information".');
       if (asked.steps.length > MAX_STEPS) throw new Refused(`That is ${asked.steps.length} objectives; keep them to ${MAX_STEPS}, and fewer is better.`);
       const steps: Step[] = [];

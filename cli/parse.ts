@@ -83,14 +83,16 @@ in place of note n3, where the person changed their mind.`,
   objectives: {
     flags: {},
     words: 'optional',
-    line: 'objectives: list them; objectives set < lines: propose or revise them ("name | what to learn or do")',
+    line: 'objectives: list them; objectives set < lines: propose or revise them ("name | what to learn or do"); objectives clear',
     usage: `objectives
 objectives set < objectives.txt
+objectives clear
 
 Without a word, lists the interview's objectives in their order, each with what to learn or do there and whether it
 is done, current or to do. With set, proposes them (right after the person's first answer) or revises them: one a
 line on standard input, "name | what to learn or do". Each revision is shown to the person with what changed; they
-may add, rename, reorder and remove objectives too, and wait tells you when they do.`,
+may add, rename, reorder and remove objectives too, and wait tells you when they do. With clear, takes them all away
+(the panel then shows no bar), as when they were proposed too soon.`,
   },
   step: {
     flags: {},
