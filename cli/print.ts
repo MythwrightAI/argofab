@@ -31,6 +31,11 @@ export function describe(entry: Entry, state: Folded, name: string): string {
         state.questions.find((one) => one.id === entry.question),
         entry,
       );
+    case 'revise': {
+      const asked = state.questions.find((one) => one.id === entry.question);
+      const said = (chosen: string[], text: string) => [chosen.length ? `chose ${chosen.join('; ')}` : '', text ? `wrote "${text}"` : ''].filter(Boolean).join(', ') || 'skipped it';
+      return `The person changed their answer to ${entry.question}${asked ? ` (${asked.question})` : ''}: they ${said(entry.chosen, entry.text)}, where before they ${entry.was.skipped ? 'skipped it' : said(entry.was.chosen, entry.was.text)}.${attachedOf(entry.files)}\nNote what changed (${name} note --replaces ... where a note said otherwise)${state.spec ? `, and write the spec again (${name} spec write) since it is out` : ''}; then go on.`;
+    }
     case 'brief':
       return `The person began with what they want to build:\n${quoted(entry.text)}${attachedOf(entry.files)}\nThat answers the purpose question: do not ask it again. Note it (${name} note "..."), propose a few objectives fitted to it (${name} objectives set < lines), and go on.`;
     case 'steps':

@@ -70,8 +70,9 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   including any I add.
   Kinds of objective you may draw on, never a list to copy: what it is for, who uses it, the must-haves of a first
   version, look and feel, the platform, data and files, what the canvas is for and how a person works on it, and a
-  last one to play the idea back and agree on the spec.
-- **Always end with Extensions, then agreeing the spec.** The last objective before agreeing the spec is always
+  last one, "Approve the spec", to play the idea back and have me approve it.
+- **Always end with Extensions, then Approve the spec.** The last objective is always "Approve the spec", and the one
+  before it is always
   "Extensions". Ask it once, `--multi`: the services an editor of its kind is likely to connect to (cloud drives,
   sign-in, the kind's own services: a stock library for a photo editor, a market data feed for a terminal), at most
   twelve, with "None for now" among them; my own words may name others. Record what I chose with `argofab
@@ -105,6 +106,9 @@ The interview is yours to lead, by your own judgment. These are the ground rules
 - **Push back where a choice is poor.** If something I ask for fits badly (a stack that is poor at what I want, a
   first version too large to finish, a feature that fights another), say so plainly with `say`, recommend what you
   would do instead and why, and let me decide. There is no table of right answers: recommend by your own judgment.
+- **Take a changed answer.** I can go back to an objective and change an answer I gave; `wait` prints it as "The
+  person changed their answer to q2 …", with what it said before. Note what changed (replace the note it makes
+  wrong), let it change what you ask next, and if the spec is out, write it again.
 - **Answer my questions.** I can write to you at any time, in the panel's composer: under the question, or on its own
   while you are working;
   `wait` prints it as "The person wrote to you". An answer to your question may also hold a question for you, in my

@@ -1,15 +1,16 @@
-// The interview. The question open now is the page's headline: set large on the stage at the top, with its choices
-// as full rows and room for the person's own words; what the agent said since the person last spoke sits above it.
-// Nothing else: what was asked and answered before stays in the transcript, for the agent and the spec, and is not
-// shown here. To say something to the agent beside an answer, `/` opens a small composer (say.tsx).
+// The interview. The question open now is the page's headline, on the stage, with its choices and room for the
+// person's own words; what the agent said since the person last spoke sits above it. Above the stage, scrolled out of
+// the way while a question is open, the whole interview so far, by objective (history.tsx); once the spec is out, it
+// reads from the top.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Entry, Folded, Question } from '../shared/session.ts';
 import type { Told } from './live.ts';
 import { send, upload } from './live.ts';
 import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { StepRail } from './steprail.tsx';
+import { History } from './history.tsx';
 
 
 /**
@@ -18,15 +19,15 @@ import { StepRail } from './steprail.tsx';
  * (the composer's send or Enter, or Enter on a choice): the choices with the words, or the words alone. Alt+Shift+S
  * skips: the field holds the keyboard.
  */
-function Card({ question }: { question: Question }) {
-  const [chosen, setChosen] = useState<string[]>([]);
+export function Card({ question, revising }: { question: Question; revising?: { chosen: string[]; text: string; done: () => void } }) {
+  const [chosen, setChosen] = useState<string[]>(revising?.chosen ?? []);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
   // A new question takes the keyboard only where the person was not typing elsewhere (the / field).
   useEffect(() => {
     const at = document.activeElement;
-    if (!at || at === document.body || holder.current?.closest('.stage')?.contains(at)) holder.current?.querySelector<HTMLElement>('.option, textarea')?.focus({ preventScroll: true });
+    if (revising || !at || at === document.body || holder.current?.closest('.stage')?.contains(at)) holder.current?.querySelector<HTMLElement>('.option, textarea')?.focus({ preventScroll: true });
   }, [question.id]);
 
   // Reworded with other choices, a choice no longer offered is let go; what was typed stays.
@@ -38,7 +39,12 @@ function Card({ question }: { question: Question }) {
     setSending(true);
     try {
       const ids = await Promise.all(files.map(upload));
-      await send('/api/answer', { question: question.id, chosen: picked, text, skipped, files: ids });
+      if (revising) {
+        // A changed answer, from the objective it was asked under: it goes to the agent as one.
+        await send('/api/revise', { question: question.id, chosen: picked, text, files: ids });
+        setSending(false);
+        revising.done();
+      } else await send('/api/answer', { question: question.id, chosen: picked, text, skipped, files: ids });
       return true;
     } catch (failed) {
       setError((failed as Error).message);
@@ -93,6 +99,7 @@ function Card({ question }: { question: Question }) {
       {question.multi && <div class="card-hint">Choose any that apply.</div>}
       <Composer
         key={question.id}
+        initial={revising?.text ?? ''}
         label="Your answer, in your own words"
         placeholder={question.options.length ? (chosen.length ? 'Add your own words, or send' : 'Or answer in your own words') : 'Your answer'}
         disabled={sending}
@@ -184,9 +191,52 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     const timer = window.setTimeout(() => again((n) => n + 1), left + 500);
     return () => window.clearTimeout(timer);
   }, [pending?.since]);
+  // Where the interview stands is the stage, at the foot of the whole interview: a question open (or the agent at
+  // work) keeps it in view, the earlier sections above, scrolled out of the way; once the spec is out and nothing is
+  // asked, the whole interview reads from the top.
+  const stage = useRef<HTMLElement>(null);
+  const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+  const toStage = (behavior: ScrollBehavior = 'auto') => stage.current?.scrollIntoView({ block: 'start', inline: 'nearest', behavior });
+  const asking = Boolean(session?.state.open) || session?.state.phase === 'interview' || session?.state.phase === 'changes';
+  const placed = useRef(asking);
+  placed.current = asking;
+  const place = () => {
+    if (placed.current) toStage();
+    else scroller.current?.scrollTo({ top: 0 });
+  };
+  useLayoutEffect(place, [session?.state.open?.id, asking, session?.id]);
+  // A view hidden behind another has no size to scroll; it is placed again the moment it is shown.
+  useEffect(() => {
+    const at = scroller.current;
+    if (!at) return;
+    let shown = at.clientHeight > 0;
+    const watch = new ResizeObserver(() => {
+      const now = at.clientHeight > 0;
+      if (now && !shown) place();
+      shown = now;
+    });
+    watch.observe(at);
+    return () => watch.disconnect();
+  }, [Boolean(session)]);
+  // Esc goes back to where the interview stands, from a section the bar scrolled to.
+  useEffect(() => {
+    const back = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || !scroller.current?.offsetParent) return;
+      const at = document.activeElement;
+      if (at instanceof HTMLTextAreaElement || at instanceof HTMLInputElement) return;
+      toStage(smooth());
+    };
+    window.addEventListener('keydown', back);
+    return () => window.removeEventListener('keydown', back);
+  }, []);
   if (!session) return <div class="interview" />;
-  // With nothing but the question on the page, an objective jumps to the top of it.
-  const jump = () => scroller.current?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  // An objective scrolls to its section; the current one, to where the interview stands; "Approve the spec", to it.
+  const jump = (step: string) => {
+    const objective = session.state.steps.find((one) => one.id === step);
+    if (objective && /approve( the)? spec/i.test(objective.name) && session.state.spec) return openSpec();
+    if (step === session.state.step && asking) return toStage(smooth());
+    scroller.current?.querySelector<HTMLElement>(`#obj-${CSS.escape(step)}`)?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: smooth() });
+  };
   const state = session.state;
   const open = state.open;
   const unsaid = new Set(state.says.filter((one) => state.unsaid.includes(one.id)).map((one) => one.seq));
@@ -197,7 +247,8 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     <div class="with-rail">
       <StepRail state={state} jump={jump} label="Steps of the interview" />
     <div class="interview" ref={scroller}>
-      <section class="stage" aria-live="polite">
+      <History told={told} />
+      <section class="stage" aria-live="polite" ref={stage}>
         <div class="stage-inner arrive" key={stageKey}>
           {lately.map((entry) =>
             entry.kind === 'say' ? (

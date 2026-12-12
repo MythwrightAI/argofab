@@ -196,7 +196,7 @@ run(['objectives', 'set'], [
   'Look and feel | How it should look and feel',
   'Platform | Desktop, web or both',
   'Data and files | What it keeps and where',
-  'Confirm | Play it back and agree on the spec',
+  'Approve the spec | Play it back and have it approved',
 ].join('\n'));
 run(['step', 'purpose']);
 for (const question of QUESTIONS.slice(1)) {
@@ -206,7 +206,7 @@ for (const question of QUESTIONS.slice(1)) {
   run(['note', `${question.label}: ${answerOf(said)}`]);
 }
 run(['extensions', 'set'], ['Google Drive | open and save levels in their own Drive | their own OAuth client id', 'itch.io | publish a build of the level | their own API key'].join('\n'));
-run(['step', 'confirm']);
+run(['step', 'approve the spec']);
 run(['say', 'I have what I need. Here is the spec: approve it, or ask for changes.']);
 let version = 1;
 let prototypeVersion = 1;

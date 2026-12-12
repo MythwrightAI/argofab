@@ -151,6 +151,16 @@ try {
   said(first.text === 'and later my team' && first.chosen.length === 1, 'the answer went back with its choice and its words');
   said((await page.locator('.log, .log-rows, .row').count()) === 0, 'no history below the question: only the question, its choices and the composer');
 
+  // A done objective in the bar scrolls to its section: its question, the answer with its words; Esc goes back.
+  await page.click(`${shown} .steprail-list button[data-step="users"]`);
+  await page.waitForFunction(() => { const box = document.querySelector('.pane:not([hidden]) #obj-users')?.getBoundingClientRect(); return Boolean(box && box.top >= 0 && box.top < 300); });
+  const users = await page.locator(`${shown} #obj-users`).textContent();
+  said(users.includes('Who will use it?') && users.includes('and later my team') && users.includes('Done'), 'a done objective in the bar shows its question and the answer, with its words');
+  await page.locator(`${shown} #obj-users .past-name`).click();
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => { const box = document.querySelector('.pane:not([hidden]) .stage')?.getBoundingClientRect(); return Boolean(box && Math.abs(box.top - document.querySelector('.pane:not([hidden]) .interview').getBoundingClientRect().top) < 4); });
+  said(true, 'Esc goes back to the question');
+
   // The rest of the questions: the first two where several may be chosen; otherwise digits choose and Enter answers.
   for (let asked = 2; asked <= 5; asked++) {
     await page.waitForSelector(`.card[aria-labelledby="q-q${asked}"]`);
@@ -181,7 +191,26 @@ try {
   said(await page.evaluate(() => { const rail = document.querySelector('.pane:not([hidden]) .steprail'); const box = rail?.getBoundingClientRect(); return Boolean(box && box.left >= 0 && box.width > 150); }), 'the objectives bar beside the spec stands whole, not cut at the edge');
   said((await page.locator(`${shown} .spec-page h3`).count()) === 12, 'with its twelve sections, Keys and gestures and Extensions among them');
   said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Spec') && (await page.locator('#seg-spec').textContent()).includes('v1'), 'the Spec segment is chosen and says v1');
-  said((await look(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === 'Confirm', 'its steps bar marks Confirm');
+  said((await look(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === 'Approve the spec', 'its objectives bar marks Approve the spec');
+  // With the spec out, the Interview reads the whole interview from the top: every objective with its questions and
+  // answers; and an answer may be changed from there, reaching the agent as a changed answer.
+  await page.keyboard.press('Control+1');
+  await page.waitForSelector('#seg-interview[aria-selected="true"]');
+  await page.waitForFunction(() => document.querySelector('.pane:not([hidden]) .interview')?.scrollTop === 0);
+  said(true, 'with the spec out, the Interview reads from the top');
+  const sections = await page.locator(`${shown} .past[data-objective]`).count();
+  const objectives = (await (await fetch(`${url}/api/state`)).json()).session.state.steps.length;
+  said(sections === objectives && (await page.locator(`${shown} .past-q`).count()) === 5, `with the spec out, the Interview shows every objective (${sections}) with its questions and answers`);
+  await page.click(`${shown} .past-q[data-question="q1"] .past-change`);
+  await page.waitForSelector(`${shown} .whole .card .option`);
+  await page.click(`${shown} .whole .card .option >> nth=1`);
+  await page.click(`${shown} .whole .card .mg-composer-send`);
+  await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.state.questions[0].answer.chosen[0] === 'My team');
+  await page.waitForSelector(`${shown} .past-q[data-question="q1"] .past-chosen:has-text("My team")`);
+  said(true, 'Change this answer sends a changed answer, and the section shows it');
+  await page.keyboard.press('Control+2');
+  await page.waitForSelector('#seg-spec[aria-selected="true"]');
+
   // With no question open, the same composer stays under the status: what is sent reaches the agent, and it answers.
   await page.keyboard.press('Control+1');
   await page.waitForSelector('#seg-interview[aria-selected="true"]');
@@ -248,6 +277,7 @@ try {
   said((await agentEnded) === 0, 'the stand-in ended once the spec was approved');
   const kept = (await (await fetch(`${url}/api/state`)).json()).session.state.notes;
   said(kept.length === 6 && kept[0].text.startsWith('For: A level editor'), 'the agent\'s notes are still kept with the session, though the panel shows none');
+  said(agent.printed.includes('changed their answer to q1 (Who will use it?): they chose My team, wrote "and later my team", where before they chose Just me'), 'the agent was told of the changed answer, with what it said before');
   said(agent.printed.includes('mockup.png') && agent.printed.includes('argofab files → What the person attached'), 'the agent was told of the mockup, with its path, and listed the files');
   await page.screenshot({ path: join(shots, '4-approved.png') });
   await page.keyboard.press('Control+1');

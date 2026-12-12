@@ -40,6 +40,8 @@ export type Said =
   /** An open question reworded in place: it keeps its number, and the person's half-written answer. */
   | { kind: 'reword'; from: 'agent'; question: string; text: string; options: string[] | null; why: string | null }
   | { kind: 'answer'; from: 'person'; question: string; chosen: string[]; text: string; skipped: boolean; files?: Attached[] }
+  /** An answer the person changed later, from the objective it was asked under; `was` is what it said before. */
+  | { kind: 'revise'; from: 'person'; question: string; chosen: string[]; text: string; files?: Attached[]; was: { chosen: string[]; text: string; skipped: boolean } }
   | { kind: 'message'; from: 'person'; text: string; files?: Attached[] }
   /** The extensions the person chose, as the agent records them (whole, each time). */
   | { kind: 'extensions'; from: 'agent'; extensions: Extension[] }
@@ -91,6 +93,8 @@ export interface Folded {
   step: string;
   /** The objectives the interview has moved on from: done, wherever they now stand in the list. */
   done: string[];
+  /** Every name each objective's id has had, small letters: what was asked under an id later changed still belongs. */
+  aliases: Record<string, string>;
   phase: Phase;
   questions: Question[];
   open: Question | null;
@@ -114,7 +118,7 @@ export interface Folded {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], says: [], unsaid: [], last: 0 };
   // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
   const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
   const left: string[] = [];
@@ -134,6 +138,11 @@ export function fold(entries: readonly Entry[]): Folded {
           if (entry.options) asked.options = entry.options;
           if (entry.why !== null) asked.why = entry.why;
         }
+        break;
+      }
+      case 'revise': {
+        const asked = state.questions.find((one) => one.id === entry.question);
+        if (asked) asked.answer = { chosen: entry.chosen, text: entry.text, skipped: false, seq: entry.seq };
         break;
       }
       case 'answer': {
@@ -203,6 +212,7 @@ export function fold(entries: readonly Entry[]): Folded {
   const worked = new Set([...left, ...state.questions.filter((one) => one.answer).map((one) => one.step), ...state.notes.map((one) => one.step)].filter(Boolean));
   const workedNames = new Set([...worked].map((id) => names.get(id)).filter(Boolean));
   state.done = state.steps.filter((one) => one.id !== state.step && (worked.has(one.id) || workedNames.has(one.name.toLowerCase()))).map((one) => one.id);
+  state.aliases = Object.fromEntries(names);
   return state;
 }
 
@@ -211,6 +221,7 @@ export type Asked =
   | { kind: 'ask'; question: string; options?: string[]; why?: string; multi?: boolean }
   | { kind: 'reword'; question: string; text: string; options?: string[]; why?: string }
   | { kind: 'answer'; question: string; chosen?: string[]; text?: string; skipped?: boolean; files?: Attached[] }
+  | { kind: 'revise'; question: string; chosen?: string[]; text?: string; files?: Attached[] }
   | { kind: 'brief'; text: string; files?: Attached[] }
   | { kind: 'steps'; steps: { id?: string; name: string; learn?: string }[]; by?: 'person' | 'agent'; clear?: boolean }
   | { kind: 'message'; text: string; files?: Attached[] }
@@ -270,6 +281,22 @@ export function admit(state: Folded, asked: Asked): Said {
       if (options && options.length > MAX_OPTIONS) throw new Refused(`That is ${options.length} choices; give at most ${MAX_OPTIONS}.`);
       if (options && open.multi && options.length < 2) throw new Refused('A question where several may be chosen needs at least two choices.');
       return { kind: 'reword', from: 'agent', question: open.id, text, options, why: asked.why === undefined ? null : asked.why.trim() };
+    }
+    case 'revise': {
+      stopped();
+      const given = asked;
+      const question = state.questions.find((one) => one.id === String(given.question ?? '').trim());
+      if (!question?.answer) throw new Refused('Only an answered question can have its answer changed; answer the open one as usual.');
+      const chosen = given.chosen ?? [];
+      const unknown = chosen.find((one) => !question.options.includes(one));
+      if (unknown !== undefined) throw new Refused(`"${unknown}" is not one of the question's choices.`);
+      if (!question.multi && chosen.length > 1) throw new Refused('Only one choice may be given to this question.');
+      const text = String(given.text ?? '').trim();
+      if (text.length > MAX_TEXT) throw new Refused(`The answer is ${text.length} characters long; keep it under ${MAX_TEXT}.`);
+      const files = attachments(given.files);
+      if (!chosen.length && !text && !files) throw new Refused('Choose an answer or write one.');
+      const was = { chosen: question.answer.chosen, text: question.answer.text, skipped: question.answer.skipped };
+      return { kind: 'revise', from: 'person', question: question.id, chosen, text, ...(files ? { files } : {}), was };
     }
     case 'answer': {
       const open = state.open;
