@@ -25,6 +25,12 @@ export const COMMANDS: Record<string, Command> = {
 Joins the panel as the person's agent. The invitation works once, within an hour; the credential it is traded for
 is kept in a file only the person can read, and never printed. Run it again with a new invitation to connect again.`,
   },
+  instructions: {
+    flags: {},
+    words: 'none',
+    line: 'everything you are told about the interview, again: connect prints it first',
+    usage: 'instructions\n\nPrints the instructions in full, with their version at the top: what the interview is, every command, and how to behave. The panel shows the person the same text.',
+  },
   session: { flags: {}, words: 'none', line: 'which session is open, where it stands, and what to do next', usage: 'session\n\nSays the open session: its step, the question open, the notes, the spec, and what the person said last.' },
   ask: {
     flags: { options: 'string', why: 'string', multi: 'boolean', wait: 'boolean', timeout: 'string' },

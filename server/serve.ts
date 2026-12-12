@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
 import { brand, CLI, env, ROOT } from '../shared/brand.ts';
 import { writePlan } from '../shared/plan.ts';
@@ -62,10 +63,24 @@ class Answer extends Error {
   }
 }
 
-/** The instructions to paste to an agent: AGENT-INSTRUCTIONS.md with its opening comment left out and its blanks filled. */
-export function instructions(url: string, code: string): string {
-  const text = readFileSync(join(ROOT, 'AGENT-INSTRUCTIONS.md'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '');
-  return text.replaceAll('{{cli}}', CLI).replaceAll('{{url}}', url).replaceAll('{{code}}', code);
+/**
+ * Everything the agent is told (decision 0022): AGENT-INSTRUCTIONS.md with its opening comment left out and its blanks
+ * filled, its version (the first eight of its text's SHA-256) said at the top. `connect` prints it, `instructions`
+ * prints it again, and the panel shows the same text.
+ */
+export function instructions(url: string): { version: string; text: string } {
+  const body = readFileSync(join(ROOT, 'AGENT-INSTRUCTIONS.md'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '').replaceAll('{{cli}}', CLI).replaceAll('{{url}}', url);
+  const version = createHash('sha256').update(body).digest('hex').slice(0, 8);
+  return { version, text: `${brand.name}'s instructions, version ${version} (${CLI} instructions prints them again).\n\n${body}` };
+}
+
+/** What the person pastes to their agent: a few lines, the rest reaching the agent through the command line. */
+export function message(url: string, code: string, version: string): string {
+  return [
+    `Interview me through ${brand.name} about an application I want made, and do not build any of it.`,
+    `Connect with the command below (its invitation works once, within an hour); it prints your full instructions, version ${version}, and \`${CLI} instructions\` prints them again.`,
+    `printf '%s' '${code}' | ${CLI} connect --url ${url} --name "<your name, as the panel should show it>"`,
+  ].join('\n');
 }
 
 export async function serve(options: Options): Promise<{ port: number; server: Server; close: () => Promise<void> }> {
@@ -203,6 +218,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (method === 'GET' && !path.startsWith('/api/')) return file(response, dist, path);
     if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
+    if (method === 'GET' && path === '/api/instructions') return send(response, 200, instructions(`http://127.0.0.1:${port}`));
     if (method === 'GET' && path === '/api/sessions') return send(response, 200, { sessions: store.summaries(), open: store.open()?.id ?? null });
     const commented = method === 'GET' && path.match(/^\/api\/comments\/([A-Za-z0-9][A-Za-z0-9_-]{0,79})$/);
     if (commented) {
@@ -237,6 +253,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (path.startsWith('/api/agent/')) {
       asAgent(request);
       const what = path.slice('/api/agent/'.length);
+      if (what === 'instructions') return send(response, 200, instructions(`http://127.0.0.1:${port}`));
       if (what === 'session') return send(response, 200, { agent: doors.agent(), session: openSession(), unread: store.unread(openSession()).length });
       if (what === 'wait') {
         const seconds = Math.max(0, Math.min(MOST_WAIT_S, Number(url.searchParams.get('timeout') ?? 110) || 0));
@@ -319,7 +336,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     const body = await json(request);
     if (path === '/api/invitation') {
       const code = doors.invite();
-      return send(response, 200, { code, instructions: instructions(`http://127.0.0.1:${port}`, code) });
+      const full = instructions(`http://127.0.0.1:${port}`);
+      return send(response, 200, { code, instructions: message(`http://127.0.0.1:${port}`, code, full.version), version: full.version });
     }
     if (path === '/api/disconnect') {
       doors.leave();

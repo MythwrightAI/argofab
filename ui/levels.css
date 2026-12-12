@@ -281,3 +281,26 @@
 .interviews-say {
   padding: 12px 18px;
 }
+
+/* Everything the agent is told, read only. */
+.connect-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.everything {
+  width: min(900px, 94vw);
+}
+
+.everything-say {
+  margin: 10px 18px 0;
+}
+
+.everything-text {
+  margin: 0;
+  padding: 14px 18px 20px;
+  white-space: pre-wrap;
+  font-family: var(--w-mono);
+  font-size: 13px;
+  line-height: 1.5;
+}

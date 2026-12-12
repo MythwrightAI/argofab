@@ -42,7 +42,7 @@ function credentialFile(url: string): string {
 
 function credential(url: string): string {
   const file = credentialFile(url);
-  if (!existsSync(file)) throw new Said(`Not connected to ${url}. Ask the person for the instructions from the panel, which carry an invitation, and run ${NAME} connect.`);
+  if (!existsSync(file)) throw new Said(`Not connected to ${url}. Ask the person for a new invitation from the panel (the lines they paste carry it), and run ${NAME} connect.`);
   if ((statSync(file).mode & 0o077) !== 0) throw new Said(`${file} may be read by others than its owner; it is a password. Make it theirs alone (chmod 600) or connect again.`);
   return readFileSync(file, 'utf8').trim();
 }
@@ -108,7 +108,14 @@ async function run(argv: string[]): Promise<void> {
       chmodSync(file, 0o600);
       writeFileSync(join(configDir(), 'connected.json'), `${JSON.stringify({ url })}\n`, { mode: 0o600 });
       console.log(`Connected to ${url}; session ${answer.session} is open. Your credential is kept in ${file}, readable by the person alone.`);
-      console.log(`Next: ${NAME} session to see where it stands, then begin the interview.`);
+      // Everything the agent is told comes now, through the command line: the person pasted only a few lines.
+      const told = await call(url, 'GET', '/api/agent/instructions');
+      console.log(`\n${told.text}\n`);
+      console.log(`Next: follow the instructions above: ${NAME} session to see where it stands, then begin the interview.`);
+      return;
+    }
+    case 'instructions': {
+      process.stdout.write(`${(await call(url, 'GET', '/api/agent/instructions')).text}\n`);
       return;
     }
     case 'pins': {

@@ -1,8 +1,10 @@
-// First run: connect your agent. The instructions to paste to it, with an invitation inside that works once and is
-// shown here once (a new one is made each time this opens, and the one before stops working), and a wait until the
-// agent has connected, which the server's events say.
+// First run: connect your agent. A few lines to paste to it (interview me and build nothing, and the connect command
+// with an invitation inside, which works once and is shown here once: a new one is made each time this opens, and the
+// one before stops working); everything else the agent is told comes through the command line as it connects, and
+// "See everything your agent will be told" shows that same text here (decision 0022). Then a wait until the agent has
+// connected, which the server's events say.
 
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Meta } from './live.ts';
 import { send } from './live.ts';
 import { useAsked } from './keys.tsx';
@@ -12,13 +14,20 @@ export function Connect({ meta, brief, fresh, back }: { meta: Meta; brief: strin
   const [code, setCode] = useState('');
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
+  const [full, setFull] = useState<{ version: string; text: string } | null>(null);
+  const [version, setVersion] = useState('');
+  const seeAll = () =>
+    fetch('/api/instructions')
+      .then((answer) => answer.json())
+      .then(setFull, () => setError('The instructions could not be read; try again.'));
 
   const invite = () => {
     setCopied(false);
-    send<{ code: string; instructions: string }>('/api/invitation')
+    send<{ code: string; instructions: string; version: string }>('/api/invitation')
       .then((made) => {
         setText(made.instructions);
         setCode(made.code);
+        setVersion(made.version);
         setError('');
       })
       .catch((failed: Error) => setError(failed.message));
@@ -60,10 +69,15 @@ export function Connect({ meta, brief, fresh, back }: { meta: Meta; brief: strin
         <ol class="connect-steps">
           <li>
             <div class="connect-step-head">
-              <span>Copy these instructions and paste them to your agent.</span>
-              <button class="mg-button primary" onClick={copy} disabled={!text} title="Copy (C)">
-                {copied ? 'Copied' : 'Copy'}
-              </button>
+              <span>Copy these lines and paste them to your agent. Everything else it is told reaches it as it connects.</span>
+              <span class="connect-buttons">
+                <button class="mg-button quiet" onClick={() => void seeAll()} title="See everything your agent will be told">
+                  See everything your agent will be told
+                </button>
+                <button class="mg-button primary" onClick={copy} disabled={!text} title="Copy (C)">
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+              </span>
             </div>
             <pre class="instructions" tabIndex={0} aria-label="Instructions for your agent">
               {text || 'Making an invitation…'}
@@ -86,6 +100,45 @@ export function Connect({ meta, brief, fresh, back }: { meta: Meta; brief: strin
           </li>
         </ol>
         {error && <p class="error">{error}</p>}
+      </div>
+      {full && <Everything full={full} close={() => setFull(null)} pasted={version} />}
+    </div>
+  );
+}
+
+/** Everything the agent is told, as the command line prints it to the agent: read only, the same version. */
+function Everything({ full, close, pasted }: { full: { version: string; text: string }; close: () => void; pasted: string }) {
+  const holder = useRef<HTMLDivElement>(null);
+  useEffect(() => holder.current?.focus(), []);
+  return (
+    <div class="mg-scrim" onPointerDown={(event) => event.target === event.currentTarget && close()}>
+      <div
+        class="sheet everything"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Everything your agent will be told"
+        tabIndex={-1}
+        ref={holder}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+          }
+        }}
+      >
+        <div class="sheet-head">
+          <h2>
+            Everything your agent will be told <span class="dim">· version {full.version}</span>
+          </h2>
+          <button class="mg-button quiet" onClick={close}>
+            Close
+          </button>
+        </div>
+        {pasted && pasted !== full.version && <p class="error everything-say">These changed since the lines you copied were made (version {pasted}): make a new invitation to copy them again.</p>}
+        <pre class="everything-text" tabIndex={0}>
+          {full.text}
+        </pre>
       </div>
     </div>
   );

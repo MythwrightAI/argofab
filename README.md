@@ -57,10 +57,11 @@ small command line (decision 0013), the way an external agent joins Mythwright.
    From Windows with this checkout in WSL, open the same address in a Windows browser: WSL forwards localhost.
 2. The front screen asks **What kind of editor do you need?** Write it (Enter sends, Shift+Enter makes a new line).
    That answers the interview's first question, so your agent goes on from there.
-3. If no agent is connected, the panel shows **Connect your agent** next. Copy the instructions it shows and paste
-   them to your agent. They carry an invitation that lets one agent in, once, within an hour; the panel shows it once,
-   and makes a new one each time it is opened. The instructions are `AGENT-INSTRUCTIONS.md`, with the invitation, the
-   address and the command line's path filled in.
+3. If no agent is connected, the panel shows **Connect your agent** next. Copy the three lines it shows and paste
+   them to your agent: interview me and build nothing, and the connect command with an invitation that lets one agent
+   in, once, within an hour (the panel shows it once, and makes a new one each time it is opened). Connecting prints
+   everything the agent is told, `AGENT-INSTRUCTIONS.md` with its version at the top, and `argofab instructions`
+   prints it again; **See everything your agent will be told** shows you the same text (decision 0022).
 4. The interview: your agent's questions come one at a time, set large, with choices and room for your own words. A
    segmented control at the top chooses the **Interview**, the **Spec** and the **Prototype**; a steps bar down the
    left of the interview and the spec shows where things stand, and in the spec jumps to the section each step fed.

@@ -60,7 +60,7 @@ that exists, and this index to every entry with its status and date.
 | [0010](0010-moon-glass-lives-in-its-own-repository.md) | moon glass lives in a repository of its own | accepted | 2026-12-11 |
 | [0011](0011-renamed-argofab-the-name-written-once.md) | Renamed ArgoFab, and the name written once | accepted | 2026-12-11 |
 | [0012](0012-the-factory-project-is-argofab.md) | The factory project is argofab | accepted | 2026-12-11 |
-| [0013](0013-the-persons-agent-connects-through-a-command-line.md) | The person's own agent connects through a small command line, as an external agent joins Mythwright | proposed | 2026-12-11 |
+| [0013](0013-the-persons-agent-connects-through-a-command-line.md) | The person's own agent connects through a small command line, as an external agent joins Mythwright | superseded by [0022](0022-a-few-lines-pasted-everything-through-the-command-line.md) | 2026-12-11 |
 | [0014](0014-interview-sessions-are-plain-files.md) | Interview sessions are plain files, the transcript the one read back | proposed | 2026-12-11 |
 | [0015](0015-prototypes-beside-the-spec-in-a-sandbox.md) | A clickable prototype beside the spec, run with no origin and no network | proposed | 2026-12-11 |
 | [0016](0016-every-app-has-keys-for-every-command.md) | Every application ArgoFab ships has a key for every command, and the standard navigation set | accepted | 2026-12-11 |
@@ -69,3 +69,4 @@ that exists, and this index to every entry with its status and date.
 | [0019](0019-from-approval-on-the-build-is-made-with-mythwright.md) | From the approved spec on, the build is made with Mythwright, and the plan is its board | superseded by [0020](0020-the-plan-is-drafted-with-the-spec-on-the-real-board.md) | 2026-12-12 |
 | [0020](0020-the-plan-is-drafted-with-the-spec-on-the-real-board.md) | The plan is drafted with the spec, on the real board, and approved with it | accepted | 2026-12-12 |
 | [0021](0021-mythwright-through-its-http-api.md) | ArgoFab talks to Mythwright through its HTTP API and its event stream | accepted | 2026-12-12 |
+| [0022](0022-a-few-lines-pasted-everything-through-the-command-line.md) | The person pastes a few lines; everything else the agent is told comes through the command line | accepted | 2026-12-12 |

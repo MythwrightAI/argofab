@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Told } from '../server/serve.ts';
 import { serve } from '../server/serve.ts';
-import { envName, ROOT } from '../shared/brand.ts';
+import { brand, envName, ROOT } from '../shared/brand.ts';
 // @ts-expect-error: a plain module of the checks, with no types of its own
 import { standinFactory } from './standin-factory.mjs';
 
@@ -52,7 +52,11 @@ test('a stand-in agent connects, interviews the person, answers their question a
     const second = await post('/api/begin', { text: 'A level editor for a 2D platformer' });
     assert.notEqual(second.session, first.session);
     const { code, instructions } = await post('/api/invitation');
-    assert.ok(instructions.includes(code) && instructions.includes(url) && !instructions.includes('{{'), 'the instructions carry the invitation and the address');
+    assert.ok(instructions.includes(code) && instructions.includes(url) && !instructions.includes('{{'), 'the lines to paste carry the invitation and the address');
+    assert.ok(instructions.split('\n').length <= 4 && /do not build any of it/.test(instructions), 'and are a few lines: interview me, build nothing, and the connect command');
+    const everything = (await (await fetch(`${url}/api/instructions`)).json()) as { version: string; text: string };
+    assert.ok(everything.text.startsWith(`${brand.name}'s instructions, version ${everything.version}`) && everything.text.includes('## The commands') && !everything.text.includes('{{'), 'everything the agent is told, with its version at the top');
+    assert.ok(instructions.includes(`version ${everything.version}`), 'the lines pasted name the version the agent is told');
 
     // The person, following the page's events.
     const done = new Promise<Told>((resolve, reject) => {
@@ -166,6 +170,7 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.ok(kept.startsWith(join(scratch, 'data', 'sessions', session.id, 'files')));
     assert.match(printed, new RegExp(`attached \\(read them from disk[^\\n]*\\n\\s+f1 mockup one\\.png \\(1 KB, image/png\\): ${kept.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
     assert.match(printed, /argofab files → What the person attached/);
+    assert.match(printed, /argofab connect → Connected to/);
     const picture = await fetch(`${url}/api/files/${session.id}/f1`);
     assert.equal(picture.headers.get('content-type'), 'image/png');
     assert.match(picture.headers.get('content-security-policy') ?? '', /sandbox/);

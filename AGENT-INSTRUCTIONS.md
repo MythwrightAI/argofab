@@ -1,8 +1,9 @@
 <!--
-The instructions a person pastes to their own coding agent. The panel shows this file with this comment left out and
-its blanks filled in: {{cli}} is the command line's path, {{url}} the panel's address and {{code}} the invitation,
-made fresh each time the panel shows it. Read as it is here, the blanks stay blanks: copy the instructions from the
-panel instead, which carry a working invitation.
+Everything the person's agent is told (decision 0022). The person pastes only a few lines: interview me and build
+nothing, and the connect command with its invitation. `connect` then prints this file, with this comment left out,
+its blanks filled in ({{cli}} the command line's path, {{url}} the panel's address) and its version at the top;
+`instructions` prints it again any time, and the panel shows the same text under "See everything your agent will be
+told".
 -->
 # Interview me about the application I want
 
@@ -11,15 +12,11 @@ ArgoFab shows a panel in my browser; you work it from your terminal with a small
 application, and do not write any of its code.** The interview ends with a spec, a clickable prototype and a build plan
 on a Mythwright board, which I review together and approve; then you propose the team that builds it, and stop there.
 
-## Connect
+## You are connected
 
-Run this once. The invitation in it works once, within an hour:
-
-```sh
-printf '%s' '{{code}}' | {{cli}} connect --url {{url}} --name "<your name, as you would like the panel to show it>"
-```
-
-Your credential is then kept in a file only I can read; it is never printed, and you never need it yourself. Every
+You connected with the command I pasted (`{{cli}} connect --url {{url}}`), which printed these instructions; `{{cli}}
+instructions` prints them again any time. Your credential is kept in a file only I can read; it is never printed, and
+you never need it yourself. If you are ever disconnected, ask me for a new invitation from the panel. Every
 command after this is `{{cli}} <command>`; below it is written `argofab <command>`. `argofab help` lists them and
 `argofab help <command>` says one in full. If anything fails, read the sentence it prints: it says what to do.
 

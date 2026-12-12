@@ -53,7 +53,12 @@ try {
   said((await page.locator('.connect-brief').textContent()).includes('for a 2D platformer'), 'Enter sends it, and Connect your agent comes next, carrying it');
   const code = await page.locator('code.code').textContent();
   const instructions = await page.locator('.instructions').textContent();
-  said(instructions.includes(code) && instructions.includes(`--url ${url}`) && instructions.includes('Do not build'), 'the instructions to paste carry the invitation, the address, and say not to build');
+  said(instructions.includes(code) && instructions.includes(`--url ${url}`) && instructions.includes('do not build') && instructions.trim().split('\n').length <= 4, 'the lines to paste are a few: the invitation, the address, and not to build');
+  await page.click('.connect button:has-text("See everything your agent will be told")');
+  await page.waitForSelector('.everything-text');
+  said((await page.locator('.everything-text').textContent()).includes('## The commands') && (await page.locator('.everything h2').textContent()).includes('version'), 'See everything your agent will be told shows the whole of it, with its version');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.everything', { state: 'detached' });
   await page.screenshot({ path: join(shots, '1-connect.png') });
 
   agent = standin(code);

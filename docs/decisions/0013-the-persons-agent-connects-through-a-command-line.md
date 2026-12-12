@@ -2,7 +2,7 @@
 
 ## Status
 
-proposed
+superseded by [0022](0022-a-few-lines-pasted-everything-through-the-command-line.md)
 
 ## Date
 
