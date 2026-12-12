@@ -44,6 +44,61 @@ try {
   said((await page.locator('.front .front-connect').textContent()).trim() === 'Connect agent' && (await page.locator('.front .mg-composer-send').count()) === 0 , 'Connect agent stands where Send is until an agent is connected');
   await page.screenshot({ path: join(shots, '0-front.png') });
 
+  // Connect agent: the lines to paste pop from the field's top right (moon glass's presence) over the page, moving
+  // nothing, and leave softly however they are put away (Esc, a click outside, Connect agent again), kept in the page
+  // until they have left. With reduced motion asked of the system, they come and go at once.
+  const watchLines = () =>
+    page.evaluate(() => {
+      const seen = [];
+      const note = () => {
+        const found = document.querySelector('.front-lines');
+        const phase = found ? (found.dataset.presence ?? 'present') : 'gone';
+        if (seen.at(-1) !== phase) seen.push(phase);
+      };
+      note();
+      window.linesWatch?.disconnect();
+      window.linesWatch = new MutationObserver(note);
+      window.linesWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-presence'] });
+      window.linesSeen = seen;
+    });
+  const linesWent = async (phase) => {
+    await page.waitForFunction((phase) => window.linesSeen.at(-1) === phase, phase, { timeout: 5000 }).catch(() => {});
+    return page.evaluate(() => window.linesSeen.join(' → '));
+  };
+  const field = async () => JSON.stringify(await page.locator('.front .mg-composer').boundingBox());
+  const fieldBefore = await field();
+  await watchLines();
+  await page.click('.front .front-connect');
+  const appeared = await linesWent('shown');
+  said(appeared === 'gone → entering → shown', `Connect agent pops the lines to paste in (${appeared})`);
+  const origin = await page.evaluate(() => document.querySelector('.front-lines').style.transformOrigin);
+  said(['top right', 'right top'].includes(origin), `from the top right, under Connect agent (${origin})`);
+  said((await field()) === fieldBefore, 'and the field does not move as they appear');
+  for (const [how, put] of [
+    ['Esc', () => page.keyboard.press('Escape')],
+    ['a click outside', () => page.mouse.click(60, 800)],
+    ['Connect agent again', () => page.click('.front .front-connect')],
+  ]) {
+    if (how !== 'Esc') {
+      await page.click('.front .front-connect');
+      await page.waitForSelector('.front-lines[data-presence="shown"]');
+    }
+    await watchLines();
+    await put();
+    const left = await linesWent('gone');
+    said(left === 'shown → leaving → gone', `${how} puts them away softly, leaving before they are gone (${left})`);
+  }
+  said((await field()) === fieldBefore, 'and the field has not moved as they left');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await watchLines();
+  await page.click('.front .front-connect');
+  const calmIn = await linesWent('shown');
+  await watchLines();
+  await page.keyboard.press('Escape');
+  const calmOut = await linesWent('gone');
+  said(calmIn === 'gone → shown' && calmOut === 'shown → gone', `with reduced motion they come and go at once (${calmIn}; ${calmOut})`);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
   // The menu: the hamburger opens it, frosted where the browser blurs; it holds what the header held. It closes by
   // Esc, a click outside, the hamburger and choosing an item, sliding out first each time.
   const menu = '.sidenav.is-open';

@@ -5,9 +5,9 @@
 // agent is connected, Connect agent stands where Send is; pressed, it shows below the composer the lines that are pasted
 // to the agent (a fresh invitation each time it opens), with Copy and the whole of what the agent is told.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { Composer } from '../../moonglass/src/preact/index.ts';
-import type { Sent } from '../../moonglass/src/preact/index.ts';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { Composer, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
+import type { Presented, Sent } from '../../moonglass/src/preact/index.ts';
 import { send, upload } from './live.ts';
 import { Everything } from './connect.tsx';
 
@@ -75,6 +75,9 @@ function useTypewriter(running: boolean): string {
 export function Front({ connected, connect: _connect }: { connected: boolean; connect: () => void }) {
   const [error, setError] = useState('');
   const [asking, setAsking] = useState(false);
+  // The lines pop from Connect agent at the field's top right and leave the same way, however they are dismissed (Esc,
+  // a click outside, Connect agent again, the agent connecting); moon glass's presence decides whether they move.
+  const lines = usePresence(asking && !connected, { kind: 'pop', origin: 'top right' });
   useEffect(() => {
     if (connected) setAsking(false);
   }, [connected]);
@@ -116,7 +119,7 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
               )
             }
           />
-          {asking && !connected && <ConnectLines close={() => setAsking(false)} />}
+          {lines.rendered && <ConnectLines shown={lines} close={() => setAsking(false)} />}
         </div>
         {error && (
           <p class="front-error" role="alert">
@@ -128,8 +131,11 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
   );
 }
 
-/** Below the composer, as Connect agent is pressed: the lines pasted to the agent, with Copy and the whole text. */
-function ConnectLines({ close }: { close: () => void }) {
+/**
+ * Below the composer, as Connect agent is pressed: the lines pasted to the agent, with Copy and the whole text. Floating
+ * over the page, so nothing moves as they appear or leave.
+ */
+function ConnectLines({ shown, close }: { shown: Presented; close: () => void }) {
   const [text, setText] = useState('');
   const [version, setVersion] = useState('');
   const [copied, setCopied] = useState(false);
@@ -144,12 +150,27 @@ function ConnectLines({ close }: { close: () => void }) {
       })
       .catch((failed: Error) => setError(failed.message));
   }, []);
-  useEffect(() => {
+  // Listening from the moment they are drawn: with nothing to animate they are there at once, and so is Esc.
+  useLayoutEffect(() => {
+    // Heard first (the field keeps the keyboard, and the composer takes Esc for itself), and kept from the field: Esc
+    // puts the lines away and does nothing else.
     const away = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !full) close();
+      if (event.key !== 'Escape' || full || box.current?.inert) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
     };
-    window.addEventListener('keydown', away);
-    return () => window.removeEventListener('keydown', away);
+    // A press outside them (and outside Connect agent, which opens and closes them itself) puts them away too.
+    const outside = (event: PointerEvent) => {
+      const at = event.target as Element | null;
+      if (!full && !box.current?.inert && !box.current?.contains(at) && !at?.closest?.('.front-connect')) close();
+    };
+    window.addEventListener('keydown', away, true);
+    window.addEventListener('pointerdown', outside, true);
+    return () => {
+      window.removeEventListener('keydown', away, true);
+      window.removeEventListener('pointerdown', outside, true);
+    };
   }, [full]);
   const copy = () =>
     navigator.clipboard.writeText(text).then(
@@ -161,7 +182,7 @@ function ConnectLines({ close }: { close: () => void }) {
       .then((answer) => answer.json())
       .then(setFull, () => setError('The instructions could not be read; try again.'));
   return (
-    <div class="front-lines" ref={box} role="dialog" aria-label="Lines to paste to your agent">
+    <div {...presenceProps(shown, 'front-lines')} ref={box} role="dialog" aria-label="Lines to paste to your agent">
       <div class="front-lines-head">
         <button class="front-lines-copy" onClick={() => void copy()} disabled={!text}>
           {copied ? 'Copied' : 'Copy'}
