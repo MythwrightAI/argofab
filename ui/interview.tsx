@@ -215,10 +215,6 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     <div class="interview" ref={scroller}>
       <section class="stage" aria-live="polite">
         <div class="stage-inner arrive" key={stageKey}>
-          <div class="kicker">
-            {open ? <span class="kicker-num">Question {number(open.id)}</span> : <span class="kicker-num">{state.phase === 'interview' ? 'Interview' : 'Spec'}</span>}
-            <span class="kicker-step">{stepName(open ? open.step : state.step, state.steps)}</span>
-          </div>
           {lately.map((entry) =>
             entry.kind === 'say' ? (
               <p key={entry.seq} class="remark said agent">

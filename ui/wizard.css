@@ -957,3 +957,34 @@ a.mg-button {
 .mg-button kbd {
   background: var(--w-raised);
 }
+
+/* The question, centred in the page across and down, in a column of about 720 px: the question set centred above
+   its field, the choices and the field the column's width, Skip and Answer centred as a pair beneath. */
+.stage-inner {
+  max-width: 720px;
+  justify-content: center;
+  padding-top: 32px;
+  padding-bottom: 48px;
+}
+
+.card-question,
+.card-why,
+.stage-title,
+.stage-sub,
+.card-hint {
+  text-align: center;
+}
+
+.card-why,
+.stage-sub {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.status {
+  justify-items: center;
+}
+
+.card-actions {
+  justify-content: center;
+}
