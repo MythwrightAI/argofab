@@ -101,16 +101,18 @@ try {
 
   // The menu: the hamburger opens it, frosted where the browser blurs; it holds what the header held. It closes by
   // Esc, a click outside, the hamburger and choosing an item, sliding out first each time.
-  const menu = '.sidenav.is-open';
+  // Open: shown (entered). Closing: moon glass's presence marks it leaving in the very render that closes it, and it
+  // leaves the page once its slide is over.
+  const menu = '#sidenav.is-shown';
   const watchLeaving = () =>
     page.evaluate(() => {
       window.leavingSeen = false;
-      const element = document.querySelector('.sidenav');
+      const element = document.querySelector('#sidenav');
       new MutationObserver(() => element.classList.contains('is-leaving') && (window.leavingSeen = true)).observe(element, { attributes: true, attributeFilter: ['class'] });
     });
   const closed = async (how) => {
-    await page.waitForSelector('.sidenav:not(.is-open):not(.is-leaving)', { state: 'attached' });
-    return said(await page.evaluate(() => window.leavingSeen), `${how} closes the menu, sliding it out before it is hidden`);
+    await page.waitForSelector('#sidenav', { state: 'detached' });
+    return said(await page.evaluate(() => window.leavingSeen), `${how} closes the menu, sliding it out before it leaves`);
   };
   await page.click('.bar .hamburger');
   await page.waitForSelector(menu);

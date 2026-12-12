@@ -3,14 +3,12 @@
 // interview, Interviews, Connect your agent or Disconnect, the keyboard shortcuts) and the panel's settings (the look,
 // its tier). Esc, a click outside or the hamburger closes it; focus goes in as it opens and back to the hamburger as
 // it closes. During an interview the objectives bar stays where it is, beside the interview.
-//
-// TODO(moonglass 0.2.0): its slide is this file's own CSS (levels.css, `.sidenav`) for now; switch to moon glass's
-// presence primitive (`slide-right`) when it lands.
+// It comes and goes by moon glass's presence (`slide-right`), which keeps it in the page while it leaves.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Tier } from '../../moonglass/src/core/tiers.ts';
 import { TIERS } from '../../moonglass/src/core/tiers.ts';
-import { mac } from '../../moonglass/src/preact/index.ts';
+import { mac, usePresence } from '../../moonglass/src/preact/index.ts';
 import { useAsked } from './keys.tsx';
 
 /** The tier the person chose, kept in this browser: none means what the machine and their settings allow. */
@@ -52,39 +50,18 @@ export function Hamburger({ open, toggle }: { open: boolean; toggle: () => void 
   );
 }
 
-/** How long the slide takes, in and out (as levels.css says it); the fallback for a slide that says nothing as it ends. */
-const SLIDE_MS = 220;
-/** Whether it moves at all: not with reduced motion, nor at the flat tier. */
-const moving = () => !matchMedia('(prefers-reduced-motion: reduce)').matches && document.documentElement.dataset.tier !== 'flat';
-
 export function SideNav({ open, close, items, retier }: { open: boolean; close: () => void; items: MenuItem[]; retier: () => void }) {
   const panel = useRef<HTMLElement>(null);
   const [tier, setTier] = useState<Tier | null>(chosenTier());
-  // However it closes, it slides out before it is hidden: kept drawn, `is-leaving`, until the slide ends (or its time
-  // is up, where the browser says nothing); with reduced motion or at the flat tier, at once.
-  const [leaving, setLeaving] = useState(false);
-  const was = useRef(open);
-  useEffect(() => {
-    const closing = was.current && !open;
-    was.current = open;
-    if (!closing || !moving()) return setLeaving(false);
-    setLeaving(true);
-    const element = panel.current;
-    const done = () => setLeaving(false);
-    const ended = (event: TransitionEvent) => event.target === element && event.propertyName === 'transform' && done();
-    element?.addEventListener('transitionend', ended);
-    const timer = setTimeout(done, SLIDE_MS + 50);
-    return () => {
-      element?.removeEventListener('transitionend', ended);
-      clearTimeout(timer);
-    };
-  }, [open]);
-  // Focus goes in as it opens, and back to the hamburger as it closes.
-  useEffect(() => {
+  // However it closes, it slides out before it leaves the page: moon glass's presence keeps it, leaving, in the very
+  // render that closes it, for as long as its slide lasts; reduced motion and the flat tier close it at once, and the
+  // reduced tier makes the slide a short fade.
+  const shown = usePresence(open, { kind: 'slide-right' });
+  // Focus goes in as it opens, and back to the hamburger as it closes: before the page is painted, not a moment after.
+  useLayoutEffect(() => {
     const active = document.activeElement;
     if (open) panel.current?.querySelector<HTMLElement>('button, select')?.focus();
-    // Closed with the keyboard in it (or lost as the panel went inert): back to the hamburger.
-    else if (panel.current?.contains(active) || active === document.body || !active) document.querySelector<HTMLElement>('.hamburger')?.focus();
+    else if (!active || active === document.body || panel.current?.contains(active)) document.querySelector<HTMLElement>('.hamburger')?.focus();
   }, [open]);
   useAsked('menu-close', () => open && close());
   const choose = (value: string) => {
@@ -97,13 +74,15 @@ export function SideNav({ open, close, items, retier }: { open: boolean; close: 
   return (
     <>
       {open && <div class="sidenav-outside" onPointerDown={close} aria-hidden="true" />}
+      {shown.rendered && (
       <aside
         id="sidenav"
-        class={`sidenav ${open ? 'is-open' : ''} ${leaving ? 'is-leaving' : ''}`}
+        class={`sidenav ${shown.class}`}
+        style={shown.style}
+        data-presence={shown.phase}
         ref={panel}
         aria-label="Menu"
-        aria-hidden={!open}
-        inert={!open}
+        inert={shown.inert}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             event.preventDefault();
@@ -142,6 +121,7 @@ export function SideNav({ open, close, items, retier }: { open: boolean; close: 
           </label>
         </section>
       </aside>
+      )}
     </>
   );
 }

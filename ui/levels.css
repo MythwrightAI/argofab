@@ -307,7 +307,7 @@
 
 /* The menu: a hamburger at the header's left, and a side panel sliding in over the page from the left, frosted glass
    where the browser blurs what is behind (a lighter blur at the reduced tier; solid at the flat tier and where it
-   cannot), moving nothing in the page. Its slide is its own for now (TODO: moon glass's presence, `slide-right`). */
+   cannot), moving nothing in the page. It comes and goes by moon glass's presence (`slide-right`). */
 .hamburger {
   /* Above the open panel, so the same button closes it. */
   position: relative;
@@ -361,16 +361,6 @@
   padding: 56px 12px 16px;
   background: var(--w-panel);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
-  transform: translateX(-104%);
-  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.sidenav.is-open {
-  transform: translateX(0);
-}
-
-.sidenav:not(.is-open):not(.is-leaving) {
-  visibility: hidden;
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
@@ -391,13 +381,6 @@
   background: var(--w-panel);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sidenav {
-    transition: none;
-  }
 }
 
 .sidenav-items {
