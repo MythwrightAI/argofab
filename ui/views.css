@@ -336,7 +336,7 @@
   color: var(--w-faint);
 }
 
-/* The steps table: moon glass's table in a dialog, a strip beneath it for the row being edited. */
+/* The steps table: moon glass's table in a dialog, its cells edited in place. */
 .steps-table {
   width: min(900px, 96vw);
   max-height: 86vh;
@@ -370,20 +370,7 @@
   overflow: hidden;
 }
 
-.steps-edit {
-  display: grid;
-  grid-template-columns: 200px 1fr auto;
-  align-items: end;
-  gap: 10px;
-  padding: 0 18px 14px;
-}
 
-.steps-edit label {
-  display: grid;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--w-dim);
-}
 
 .steps-table-error {
   padding: 0 18px 14px;
@@ -396,11 +383,6 @@
   font-size: 13px;
 }
 
-@media (max-width: 760px) {
-  .steps-edit {
-    grid-template-columns: 1fr;
-  }
-}
 
 /* The shortcuts sheet. */
 .sheet {

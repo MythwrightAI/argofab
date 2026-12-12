@@ -76,25 +76,43 @@ try {
   said(['Approve the spec', 'Ask for changes', 'Start a new interview', 'Write to your agent', 'Skip the question', 'Select a choice'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
   await page.keyboard.press('Escape');
   said((await page.locator('.sheet').count()) === 0, 'Esc closes it');
-  // The steps are a table the person edits: T opens it; End reaches the New row, Enter edits, Tab moves across, Enter
-  // keeps; Alt+↑ moves the row up; Esc closes.
+  // The steps are a table the person edits in place: T opens it; End reaches the New row, Enter edits its first cell,
+  // Tab goes on to the next, Enter adds it; the New row is chosen again, ↑ the one added and Alt+↑ moves it up; a cell
+  // is edited where it is (typing begins it, Enter keeps it); Esc closes.
   await page.keyboard.press('t');
   await page.waitForSelector('.steps-table .mg-row');
   said((await page.locator('.steps-table .mg-row').count()) === 8, 'T opens the objectives table: the seven the agent proposed and a New row');
   await page.focus('.steps-table .mg-table');
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.activeElement?.matches('.steps-edit input'));
+  await page.waitForFunction(() => document.activeElement?.matches('.steps-table .mg-cell-input'));
   await page.keyboard.type('Budget');
   await page.keyboard.press('Tab');
   await page.keyboard.type('How much it may cost to make and run');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelectorAll('.steps-table .mg-row').length === 9);
   said((await page.locator('.steps-table .mg-row').nth(7).textContent()).includes('Budget'), 'a new step is added at the foot');
-  await page.focus('.steps-table .mg-table');
+  await page.waitForFunction(() => document.activeElement?.matches('.steps-table .mg-table'));
+  await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Alt+ArrowUp');
   await page.waitForFunction(() => document.querySelectorAll('.steps-table .mg-row')[6]?.textContent.includes('Budget'));
   said(true, 'Alt+↑ moves it up');
+  // A cell edited in place: typing on the objective chosen begins it, Enter keeps it; an empty name is refused with a sentence.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.type('What it may cost');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.steps-table .mg-row')[6]?.textContent.includes('What it may cost'));
+  said(true, 'typing on a cell edits it in place, and Enter keeps it');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.steps-table .mg-table-said');
+  said((await page.locator('.steps-table .mg-table-said').textContent()) === 'An objective needs a name.', 'an objective left with no name is refused with a sentence');
+  await page.keyboard.press('Escape');
+  said((await page.locator('.steps-table .mg-row').nth(6).textContent()).includes('Budget'), 'and Esc leaves it as it was, the table still open');
   await page.keyboard.press('Escape');
   await page.waitForSelector('.steps-table', { state: 'detached' });
   said((await page.locator(`${shown} .steprail-list li`).allTextContents()).some((one) => one.includes('Budget')), 'the objectives bar shows the one added');

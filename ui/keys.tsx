@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Binding } from '../../moonglass/src/core/commands.ts';
 import { keysOf } from '../../moonglass/src/core/commands.ts';
+import { TABLE_BINDINGS, tableKeysSaid } from '../../moonglass/src/core/cells.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { now } from './live.ts';
 import type { ViewId } from './views.ts';
@@ -65,11 +66,13 @@ const IN_PLACE: [string, [string, string][]][] = [
   [
     'The objectives table',
     [
-      ['Enter', 'Edit the row chosen; Enter again keeps it'],
-      ['Tab', 'Move across its cells'],
+      // moon glass's table keys, as its table hears them (Enter or typing edits, Enter saves and goes down, Tab across).
+      ...tableKeysSaid(TABLE_BINDINGS, mac)
+        .filter((one) => one.name !== 'Tick or untick a checkbox cell')
+        .map((one): [string, string] => [one.keys.join(' '), one.editing ? `${one.name} (editing)` : one.name]),
       ['Alt+↑ Alt+↓', 'Move the row up or down (or drag it)'],
       ['Delete', 'Take the row away'],
-      ['Esc', 'Leave the row, or close the table'],
+      ['Esc', 'Close the table (when no cell is being edited)'],
     ],
   ],
   [
