@@ -46,7 +46,8 @@ const stageOf = (told: Told | null): Stage => {
   if (!told.session || !begun(told.session.state)) return 'front';
   if (told.agent) return 'session';
   if (connectAsked) return 'connect';
-  return told.session.entries.some((one) => one.kind === 'connected') ? 'session' : 'connect';
+  // An interview an agent has worked in (it joined it, or said or asked something there) stays in view.
+  return told.session.entries.some((one) => one.kind === 'connected' || one.from === 'agent') ? 'session' : 'connect';
 };
 
 // The dock holds one panel, the whole width: Connect your agent, or the session (its views behind a segmented
@@ -131,7 +132,7 @@ app.views.add({
   title: 'Connect your agent',
   body: {
     kind: 'custom',
-    component: () => <Live draw={(told) => <Connect meta={meta} brief={told.session?.state.brief ?? null} fresh={fresh} back={told.session?.entries.some((one) => one.kind === 'connected') ? () => askConnect(false) : null} />} />,
+    component: () => <Live draw={(told) => <Connect meta={meta} brief={told.session?.state.brief ?? null} fresh={fresh} back={told.session?.entries.some((one) => one.kind === 'connected' || one.from === 'agent') ? () => askConnect(false) : null} />} />,
   },
 });
 app.views.add({ id: 'session', title: 'Session', body: { kind: 'custom', component: () => <Live draw={(told) => <SessionViews told={told} />} /> } });
