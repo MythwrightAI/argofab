@@ -8,8 +8,8 @@ panel instead, which carry a working invitation.
 
 I would like you to interview me about a desktop application I want made, through ArgoFab, and end with a spec of it.
 ArgoFab shows a panel in my browser; you work it from your terminal with a small command line. **Do not build the
-application, and do not write any of its code: this version stops at an approved spec and a clickable prototype of
-it.**
+application, and do not write any of its code.** The interview ends with a spec and a clickable prototype I approve;
+then you break the spec into a build plan on a Mythwright board, and stop there.
 
 ## Connect
 
@@ -49,6 +49,8 @@ command after this is `{{cli}} <command>`; below it is written `argofab <command
   Extensions section for them.
 - `argofab pins`: the comments I pinned to spots of the prototype or the spec's figures, with their threads.
   `argofab reply p3 "<words>"` answers in a pin's thread.
+- `argofab plan`, `argofab plan toml`, `argofab plan write < plan.toml`: after I approve, the build plan on the
+  Mythwright board (see *The plan*).
 - `argofab files`: what I attached, with where each file is on disk. `wait` names files too, with what they came with.
 - `argofab objectives set < objectives.txt`: proposes the interview's objectives, one a line, "name | what to learn or
   do"; run it again to revise them. `argofab objectives` lists them with where we stand. I see each revision and what
@@ -212,6 +214,50 @@ visible label on it saying it is a prototype, not the application, and show noth
 does not say. Then `argofab prototype write prototype.html` and `argofab wait`.
 
 I approve the spec and the prototype together. If I ask for changes, `wait` says whether they are to the spec, the
-prototype or both: make them and write again what they were about. When I approve, thank me in one line with `say`,
-and **stop: do not start building**. Building from an approved spec is the second half of ArgoFab, which this version
-does not have yet; the prototype is a sketch for us to agree on, not its beginning.
+prototype or both: make them and write again what they were about. The prototype is a sketch for us to agree on, not
+the application's beginning.
+
+## The plan
+
+When I approve, the build is made with Mythwright: ArgoFab makes a Mythwright project for it, and the plan is the
+cards of that project's board. Nothing is kept anywhere else: `argofab plan write` writes the cards to the board (as
+me), and the panel draws them from there, as a board and as a graph from start to finish. If no Mythwright factory
+answers, the command says so and how to point ArgoFab at one; tell me in one line with `say`, and `wait`.
+
+Break the approved spec into a plan.toml, a `[[card]]` each:
+
+```toml
+[[card]]
+id = "canvas"                       # your own id; others wait on it by this
+title = "Tile canvas with pan and zoom"
+kind = "feature"                    # feature, task or bug
+priority = "high"                   # urgent, high, normal or low
+labels = ["canvas"]                 # its workstreams; the first is its lane in the graph
+after = []                          # the ids of the cards it waits on
+milestone = "First playable"        # a release of the board; cards of one milestone are built together
+done = "The level draws; the wheel zooms about the pointer; space-drag pans."
+```
+
+How to write a good plan:
+
+- **Small cards, each worth reviewing on its own**: a day's work or less, with what it must do to be done (`done`)
+  said so that someone else could check it. A card that needs "and" in its title is two cards.
+- **Features for what I asked for, tasks for what they need underneath, bugs only for what is known broken.** Every
+  must-have of the spec is a card, and every key, gesture and extension the spec lists is in one.
+- **Workstreams that could be worked side by side**: the canvas, the panels, files, the extensions; a few, named
+  plainly. Their first label is how the graph lays them out, and later how the work is shared out.
+- **`after` only where one truly cannot start before the other is done.** Fewer edges means more can start at once.
+  Keep the longest chain short; the graph marks it.
+- **Milestones in order**: the first is the smallest version I could use; then what makes it good; extensions last.
+  The first cards (those waiting on nothing) are what is begun first.
+- No circles: a plan whose cards would wait on each other in a circle is refused whole, saying which.
+
+Then `argofab plan write plan.toml` (or `< plan.toml`). It prints each new card's id on the board, which is
+Mythwright's own (`a-level-editor-3`): from then on change the plan by those ids. `argofab plan` lists the board as it
+is, with what can start now; `argofab plan toml` prints it as plan.toml, to change and write back: a card with the
+board's id is changed, one with an id of your own is added, `remove = true` takes one away, and cards left out stay
+as they are.
+
+Then `argofab wait`. I may move cards, add or change them, make one wait on another, and pin comments on cards:
+`wait` tells you, and a pinned comment is answered in its thread (`argofab reply`) and taken into the plan. **Do not
+start building**, and do not move cards out of the backlog: starting the build is mine to say.

@@ -294,15 +294,86 @@ try {
   await page.locator(`${shown} .spec-title`).click();
   await page.keyboard.press('Control+Enter');
   await page.waitForSelector(`${shown} .approved`);
-  said((await look(`${shown} .approved`).textContent()).includes('nothing is built yet'), 'Ctrl+Enter approves both, and says on screen that nothing is built in this version');
+  said((await look(`${shown} .approved`).textContent()).includes('the build is made with Mythwright'), 'Ctrl+Enter approves both, and says on screen that the build is made with Mythwright');
   said((await page.locator(`${shown} .steprail-list .is-done`).count()) === (await page.locator(`${shown} .steprail-list li`).count()), 'every step is marked done');
-  said((await agentEnded) === 0, 'the stand-in ended once the spec was approved');
+  await page.screenshot({ path: join(shots, '4-approved.png') });
+
+  // The plan: the agent writes it to the Mythwright board (the stand-in mw here), and the Plan comes forward.
+  await page.waitForSelector('#seg-plan[aria-selected="true"]');
+  await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .plan-card').length >= 9);
+  const columns = await page.locator(`${shown} .plan-column-head`).allTextContents();
+  said(columns[0].startsWith('Backlog') && columns.length === 5, `the Plan comes forward as a board of Mythwright's columns, Backlog first (${columns.map((one) => one.split(' ')[0]).join(', ')})`);
+  said((await page.locator(`${shown} .plan-card .plan-ready`).count()) === 2, 'the two cards that wait on nothing are marked as able to start');
+  await page.locator(`${shown} .plan-card`).filter({ has: page.locator('.plan-card-title', { hasText: 'Tile canvas' }) }).focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await page.waitForSelector(`${shown} .plan-column:nth-child(2) .plan-card-title:has-text("Tile canvas")`);
+  said(true, 'Alt+→ moves a card to the next column, in Mythwright, and it comes back drawn there');
+  await page.locator(`${shown} .plan-group select`).selectOption('lane');
+  said((await page.locator(`${shown} .plan-column:first-child .plan-group-head`).allTextContents()).includes('panels'), 'the cards group by workstream');
+  await page.locator(`${shown} .plan-group select`).selectOption('none');
+  await page.screenshot({ path: join(shots, '6-plan-board.png') });
+
+  // The graph: G, laid out from start to finish, the longest chain strong; a drag that would make a circle refused.
+  await page.locator(`${shown} .spec-title`).click();
+  await page.keyboard.press('g');
+  await page.waitForSelector(`${shown} .plan-node`);
+  await page.waitForTimeout(100);
+  said((await page.locator(`${shown} .plan-node`).count()) === 9 && (await page.locator(`${shown} .plan-edge.is-strong`).count()) >= 2, 'G shows the graph: every card, with the longest chain drawn strong');
+  await page.screenshot({ path: join(shots, '7-plan-graph.png') });
+  const centre = async (title) => {
+    const at = await page.locator(`${shown} .plan-node:has-text("${title}")`).boundingBox();
+    return { x: at.x + at.width / 2, y: at.y + at.height / 2 };
+  };
+  const drag = async (from, to) => {
+    const a = await centre(from);
+    const b = await centre(to);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
+    await page.mouse.move(b.x, b.y, { steps: 4 });
+    await page.mouse.up();
+  };
+  await drag('Save levels', 'Tile canvas');
+  await page.waitForSelector(`${shown} .plan-error:has-text("cannot wait on")`);
+  said(true, 'a card dragged onto one it waits on is refused with a sentence: they would wait on each other in a circle');
+  await drag('Keys for every', 'Minimap');
+  await page.waitForFunction(async () => {
+    const board = (await (await fetch('/api/state')).json()).making.board;
+    const card = (title) => board.cards.find((one) => one.title.startsWith(title));
+    return card('Minimap').after.includes(card('Keys for every').id);
+  });
+  said(true, 'a card dragged onto another makes that one wait on it, written to Mythwright');
+
+  // A card added by N, with what it waits on chosen in the editor.
+  await page.keyboard.press('n');
+  await page.waitForFunction(() => document.activeElement?.matches('.plan-editor input'));
+  await page.keyboard.type('Tile palette');
+  await page.locator('.plan-after-one:has-text("Tile canvas") input').check();
+  await page.keyboard.press('Control+Enter');
+  await page.waitForSelector(`${shown} .plan-node:has-text("Tile palette")`);
+  said(true, 'N adds a card, with what it waits on, and it is drawn where it belongs');
+
+  // A comment pinned on a card of the graph, answered by the agent in its thread.
+  await page.locator(`${shown} .spec-title`).click();
+  await page.keyboard.press('m');
+  await page.waitForSelector(`${shown} .plan-graph.is-commenting`);
+  const undo = await page.locator(`${shown} .plan-node:has-text("Undo and redo") .mg-pins-layer`).boundingBox();
+  await page.mouse.click(undo.x + undo.width / 2, undo.y + undo.height / 2);
+  await page.waitForSelector(`${shown} .mg-pin-dialog .mg-composer-field`);
+  await page.fill(`${shown} .mg-pin-dialog .mg-composer-field`, 'Split undo from redo');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(`${shown} .plan-node .mg-pin`);
+  await page.click(`${shown} .plan-node .mg-pin`);
+  await page.waitForSelector(`${shown} .mg-pin-thread li.is-other:has-text("split it into two cards")`);
+  said(true, 'a comment pinned on a card of the plan is answered by the agent in its thread');
+  await page.keyboard.press('Escape');
+  said((await agentEnded) === 0, 'the stand-in ended once the plan was on the board and the comment answered');
   const kept = (await (await fetch(`${url}/api/state`)).json()).session.state.notes;
   said(kept.length === 6 && kept[0].text.startsWith('For: A level editor'), 'the agent\'s notes are still kept with the session, though the panel shows none');
   said(agent.printed.includes('changed their answer to q1 (Who will use it?): they chose My team, wrote "and later my team", where before they chose Just me'), 'the agent was told of the changed answer, with what it said before');
   said(/commented at pin p1 on the prototype \(version 1; [^)]*at: [^)]*path [^)]*aside/.test(agent.printed), 'the agent was told the spot, the view and what is there');
   said(agent.printed.includes('mockup.png') && agent.printed.includes('argofab files → What the person attached'), 'the agent was told of the mockup, with its path, and listed the files');
-  await page.screenshot({ path: join(shots, '4-approved.png') });
+  said(agent.printed.includes('The person changed the plan on the board: moved "Tile canvas with pan and zoom" to ready'), 'the agent was told of the person\'s changes to the plan');
   await page.keyboard.press('Control+1');
   await page.waitForSelector('.remark.agent:has-text("Thank you")');
   await page.screenshot({ path: join(shots, '5-interview.png') });

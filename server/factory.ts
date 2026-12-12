@@ -1,0 +1,222 @@
+// The Mythwright factory the approved spec is built in (decision 0019), reached through its command line, `mw`, run
+// as the person who runs this server: the project made for the session, the plan's cards written to its board, the
+// board read back as Mythwright says it is, and its events followed so the panel is told when the board changes,
+// whoever changed it. Nothing of the board is kept here: Mythwright holds the cards.
+//
+// Which `mw` is run is `ARGOFAB_MW` (the program; `mw` on the path unless said), and which factory it asks is
+// `ARGOFAB_MW_URL`, else `factory_url` in `<data>/settings.toml`, else the one `mw` finds by itself. A check gives
+// a stand-in for the program, or a factory of its own on a port of its own: never the person's.
+
+import type { ChildProcess } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import type { Board, PlanCard, Written } from '../shared/plan.ts';
+import { differs } from '../shared/plan.ts';
+
+/** A sentence saying what went wrong in the factory, and what to do. */
+export class FactoryRefused extends Error {}
+
+export interface FactoryOptions {
+  /** The `mw` program. */
+  program: string;
+  /** The factory's address, or none for the one `mw` finds. */
+  url: () => string;
+  /** Where the address is set, for the sentence that says how to point at another. */
+  settingsFile: string;
+}
+
+const kindName = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1);
+
+export class Factory {
+  private options: FactoryOptions;
+
+  constructor(options: FactoryOptions) {
+    this.options = options;
+  }
+
+  /** The factory's address as said, or how `mw` finds one. */
+  where(): string {
+    return this.options.url() || 'the factory mw finds (http://127.0.0.1:7700 unless MW_URL or its sign-in says another)';
+  }
+
+  private args(args: string[]): string[] {
+    const url = this.options.url();
+    return [...args, '--json', ...(url ? ['--url', url] : [])];
+  }
+
+  /** One `mw` command, what it answered as JSON, or a sentence saying why not. */
+  mw(args: string[]): Promise<any> {
+    return new Promise((done, failed) => {
+      execFile(this.options.program, this.args(args), { timeout: 60_000, maxBuffer: 64 << 20 }, (error, stdout, stderr) => {
+        if (error && (error as NodeJS.ErrnoException).code === 'ENOENT')
+          return failed(new FactoryRefused(`From the approved spec on, the build is made with Mythwright, and there is no \`${this.options.program}\` here to reach it with: install Mythwright, or say where its mw is with ARGOFAB_MW.`));
+        if (error) {
+          const said = String(stderr || error.message).trim().replace(/^error:\s*/i, '').split('\n')[0]!;
+          if (/connect|refused|answer|reach|no daemon|not running/i.test(said) && !/^`/.test(said))
+            return failed(new FactoryRefused(`No Mythwright factory answers at ${this.where()} (${said}). From the approved spec on, the build is made with Mythwright: start it (mw up), or point at the one to use with factory_url in ${this.options.settingsFile}.`));
+          return failed(new FactoryRefused(`Mythwright said: ${said}`));
+        }
+        try {
+          done(stdout.trim() ? JSON.parse(stdout) : {});
+        } catch {
+          done({ text: stdout });
+        }
+      });
+    });
+  }
+
+  /** Whether a factory answers, as whom; a sentence saying how to reach one where none does. */
+  async answers(): Promise<string> {
+    const me = await this.mw(['whoami']);
+    return String(me.account?.name ?? me.name ?? 'someone');
+  }
+
+  /** A new project for the build, named as asked (or with a number after, where the name is taken); its id. */
+  async project(name: string): Promise<string> {
+    let last: unknown;
+    for (const tried of [name, `${name} 2`, `${name} 3`]) {
+      try {
+        const made = await this.mw(['project', 'create', tried]);
+        return String(made.id);
+      } catch (error) {
+        last = error;
+        if (!(error instanceof FactoryRefused) || /No Mythwright factory|no `/.test(error.message)) throw error;
+      }
+    }
+    throw last;
+  }
+
+  /** The project's board as Mythwright says it is, with each card's kind and release by name. */
+  async board(project: string): Promise<Board> {
+    const [board, kinds, releases] = await Promise.all([this.mw(['board', project]), this.mw(['board', 'kinds', project]), this.mw(['record', 'list', project, 'releases'])]);
+    const named = (rows: any[]) => new Map<string, string>((rows ?? []).map((one: any) => [String(one.id), String(one.data?.title ?? one.title ?? '')]));
+    const kindOf = named(kinds.kinds);
+    const releaseOf = named(releases.records);
+    const cards: PlanCard[] = (board.items ?? []).map((item: any) => {
+      const more = item.more ?? {};
+      return {
+        id: String(item.id),
+        title: String(item.title ?? ''),
+        kind: (kindOf.get(String(more.kind ?? '')) ?? '').toLowerCase(),
+        priority: String(more.priority ?? 'normal'),
+        labels: (item.labels ?? []).map(String),
+        after: (more.after ?? []).map(String),
+        milestone: releaseOf.get(String(more.release ?? '')) ?? '',
+        done: String(item.body ?? ''),
+        status: String(item.status ?? ''),
+      };
+    });
+    // What a card waits on is what is on the board: Mythwright goes on naming a card in the Trash (so a restore puts
+    // it back as it was), which the plan takes as nothing.
+    const there = new Set(cards.map((one) => one.id));
+    for (const card of cards) card.after = card.after.filter((one) => there.has(one));
+    return { project, columns: (board.columns ?? []).map(String), cards };
+  }
+
+  /** Each milestone a release of the board, made where there is none of its name yet. */
+  private async releases(project: string, names: string[]): Promise<void> {
+    const there = await this.mw(['record', 'list', project, 'releases']);
+    const have = new Set((there.records ?? []).map((one: any) => String(one.data?.title ?? '')));
+    for (const name of new Set(names.filter(Boolean))) if (!have.has(name)) await this.mw(['record', 'add', project, 'releases', `title=${name}`]);
+  }
+
+  /**
+   * A plan written to the board: releases for its milestones, its new cards added to the first column, every card's
+   * Waits on set once all are there (so a new card may wait on another new one), the cards it changes changed and
+   * those it takes away put in Mythwright's Trash. The ids each card has on the board, and the cards touched.
+   */
+  async write(board: Board, plan: readonly Written[]): Promise<{ ids: Record<string, string>; touched: string[] }> {
+    const project = board.project;
+    await this.releases(project, plan.filter((one) => !one.remove).map((one) => one.milestone));
+    const ids: Record<string, string> = {};
+    const touched: string[] = [];
+    for (const card of plan) if (card.there) ids[card.id] = card.id;
+    for (const card of plan.filter((one) => !one.there && !one.remove)) {
+      const args = ['board', 'add', project, card.title, '--status', board.columns[0] ?? 'backlog', '--field', `kind=${kindName(card.kind)}`, '--field', `priority=${card.priority}`];
+      if (card.done) args.push('--body', card.done);
+      for (const label of card.labels) args.push('--label', label);
+      if (card.milestone) args.push('--field', `release=${card.milestone}`);
+      const added = await this.mw(args);
+      ids[card.id] = String(added.id);
+      touched.push(String(added.id));
+    }
+    const real = (id: string) => ids[id] ?? id;
+    for (const card of plan.filter((one) => !one.remove)) {
+      const after = card.after.map(real);
+      const was = board.cards.find((one) => one.id === card.id);
+      if (!card.there) {
+        if (after.length) await this.mw(['board', 'set', real(card.id), `after=${after.join(',')}`]);
+        continue;
+      }
+      if (!was || !differs({ ...card, after }, was)) continue;
+      await this.mw(['board', 'set', card.id, `title=${card.title}`, `body=${card.done}`, `kind=${kindName(card.kind)}`, `priority=${card.priority}`, `release=${card.milestone}`, `labels=${card.labels.join(',')}`, `after=${after.join(',')}`]);
+      touched.push(card.id);
+    }
+    for (const card of plan.filter((one) => one.there && one.remove)) {
+      await this.mw(['api', 'DELETE', `/api/board/items/${card.id}`]);
+      touched.push(card.id);
+    }
+    return { ids, touched };
+  }
+
+  /** One card changed as the person asked in the panel; only the fields given. */
+  async change(card: string, fields: Partial<Pick<PlanCard, 'title' | 'kind' | 'priority' | 'labels' | 'after' | 'milestone' | 'done'>>, project: string): Promise<void> {
+    const said: string[] = [];
+    if (fields.title !== undefined) said.push(`title=${fields.title}`);
+    if (fields.done !== undefined) said.push(`body=${fields.done}`);
+    if (fields.kind !== undefined) said.push(`kind=${kindName(fields.kind)}`);
+    if (fields.priority !== undefined) said.push(`priority=${fields.priority}`);
+    if (fields.labels !== undefined) said.push(`labels=${fields.labels.join(',')}`);
+    if (fields.after !== undefined) said.push(`after=${fields.after.join(',')}`);
+    if (fields.milestone !== undefined) {
+      if (fields.milestone) await this.releases(project, [fields.milestone]);
+      said.push(`release=${fields.milestone}`);
+    }
+    if (said.length) await this.mw(['board', 'set', card, ...said]);
+  }
+
+  /** A card moved to another column of its board. */
+  async move(card: string, column: string): Promise<void> {
+    await this.mw(['board', 'move', card, column]);
+  }
+
+  /**
+   * Follows the factory's board events, calling `changed` for each that is about `project`; begun again two seconds
+   * after `mw events` ends (the factory went down, or was started again), until stopped. Returns what stops it.
+   */
+  follow(project: string, changed: () => void): () => void {
+    let child: ChildProcess | null = null;
+    let stopped = false;
+    let again: ReturnType<typeof setTimeout> | null = null;
+    const start = () => {
+      if (stopped) return;
+      child = spawn(this.options.program, this.args(['events', '--follow', '--topics', 'board.**,record.**']), { stdio: ['ignore', 'pipe', 'ignore'] });
+      let rest = '';
+      child.stdout!.on('data', (part: Buffer) => {
+        rest += part.toString('utf8');
+        const lines = rest.split('\n');
+        rest = lines.pop() ?? '';
+        for (const line of lines) {
+          try {
+            const event = JSON.parse(line) as { data?: { project?: string } };
+            if (event.data?.project === project) changed();
+          } catch {
+            // a line that is not an event: nothing to follow in it
+          }
+        }
+      });
+      child.on('error', () => undefined);
+      child.on('exit', () => {
+        child = null;
+        // The one timer here: mw events ended (the factory went down or was started again), and nothing tells us
+        // when it is back, so it is asked again after a pause.
+        if (!stopped) again = setTimeout(start, 2_000);
+      });
+    };
+    start();
+    return () => {
+      stopped = true;
+      if (again) clearTimeout(again);
+      child?.kill();
+    };
+  }
+}

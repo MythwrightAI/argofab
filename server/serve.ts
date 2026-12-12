@@ -9,10 +9,14 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
-import { brand, CLI, ROOT } from '../shared/brand.ts';
+import { brand, CLI, env, ROOT } from '../shared/brand.ts';
+import { writePlan } from '../shared/plan.ts';
 import type { Asked, Entry } from '../shared/session.ts';
 import { begun, briefOf, FIGURE_NAME, Refused } from '../shared/session.ts';
 import { Doors } from './auth.ts';
+import type { BuildTold } from './building.ts';
+import { BuildRefused, Building } from './building.ts';
+import { Factory } from './factory.ts';
 import { isPicture, keep, kept, PICTURES, settings } from './uploads.ts';
 import type { Session } from './store.ts';
 import { Store } from './store.ts';
@@ -22,6 +26,10 @@ export interface Options {
   data: string;
   dist?: string;
   now?: () => Date;
+  /** The `mw` program the build is made with (decision 0019): `ARGOFAB_MW`, else `mw`. */
+  mw?: string;
+  /** The factory it asks: `ARGOFAB_MW_URL`, else `factory_url` in the settings, else the one mw finds. */
+  mwUrl?: string;
 }
 
 /** What the page is told, whole, each time anything changes. */
@@ -34,6 +42,8 @@ export interface Told {
   /** How far the agent has read what the person said: the number of the last entry `wait` handed it. */
   read: number;
   session: (Session & { brief: string }) | null;
+  /** From the approved spec on: the Mythwright project and its board as Mythwright says it is. */
+  making: BuildTold | null;
 }
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.svg': 'image/svg+xml' };
@@ -70,13 +80,20 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   const streams = new Set<ServerResponse>();
   const waiters = new Set<() => void>();
   let port = options.port;
+  const factory = new Factory({
+    program: options.mw ?? env('MW') ?? 'mw',
+    url: () => options.mwUrl ?? env('MW_URL') ?? settings(store.dir).factoryUrl,
+    settingsFile: join(store.dir, 'settings.toml'),
+  });
+  const building = new Building(store, factory, () => changed());
 
   const told = (): Told => {
     const session = store.open();
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, read: session ? store.cursor(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) } };
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, read: session ? store.cursor(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session) };
   };
 
   const changed = () => {
+    building.watch(store.open());
     const data = `event: state\ndata: ${JSON.stringify(told())}\n\n`;
     for (const stream of streams) stream.write(data);
     for (const wake of [...waiters]) wake();
@@ -230,16 +247,26 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         changed();
         return send(response, 200, { figure: { version, name, size: bytes.length } });
       }
+      if (what === 'plan' && method === 'GET') {
+        const board = await built(() => building.current(openSession()));
+        return send(response, 200, { project: board.project, factory: factory.where(), board, toml: writePlan(board) });
+      }
+      if (what === 'plan') {
+        const body = await json(request);
+        const written = await built(() => building.write(openSession(), body.cards));
+        changed();
+        return send(response, 200, { ...written, state: openSession().state });
+      }
       if (what === 'leave') {
         doors.leave();
         changed();
         return send(response, 200, { left: true });
       }
       const body = await json(request);
-      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply' };
+      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
-      const entry = add({ ...body, kind, ...(kind === 'steps' || kind === 'pin-reply' ? { by: 'agent' } : {}) } as Asked);
+      const entry = add({ ...body, kind, ...(kind === 'steps' || kind === 'pin-reply' || kind === 'plan' ? { by: 'agent' } : {}) } as Asked);
       changed();
       return send(response, 200, { entry, state: openSession().state });
     }
@@ -279,18 +306,44 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         throw error;
       }
     }
+    if (path === '/api/factory') {
+      // Try the factory again: the project made where it was not, the board read.
+      const session = openSession();
+      await built(async () => (session.state.project ? building.read(session.state.project) : building.project(session)));
+      changed();
+      return send(response, 200, {});
+    }
+    if (path === '/api/plan') {
+      const entry = await built(() => building.edit(openSession(), body));
+      changed();
+      return send(response, 200, { entry });
+    }
     if (path === '/api/sessions') {
       const session = store.create('person');
       changed();
       return send(response, 200, { session: session.id });
     }
-    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve' };
+    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve', plan: 'plan' };
     const kind = kinds[path.slice('/api/'.length)];
     if (!kind) throw new Answer(404, `There is nothing at ${path}.`);
     const files = body.files === undefined ? undefined : filesFor(openSession(), body.files);
+    if (kind === 'pin' && body.target === 'plan' && !building.told(openSession())?.board?.cards.some((one) => one.id === body.figure)) throw new Answer(409, `The board has no card ${String(body.figure)} to pin a comment to.`);
     const entry = add({ ...body, files, kind } as Asked);
     changed();
+    // The spec approved: its Mythwright project is made at once, so the plan has a board to go on. A factory that
+    // does not answer leaves the approval as it is, and the panel says how to reach one.
+    if (kind === 'approved') void building.project(openSession()).catch(() => undefined);
     return send(response, 200, { entry });
+  };
+
+  /** Something of the build; a refusal answered with its status and sentence. */
+  const built = async <T>(work: () => Promise<T>): Promise<T> => {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof BuildRefused) throw new Answer(error.status, error.message);
+      throw error;
+    }
   };
 
   /** The files a person's send names, by their ids, as kept in the session's folder. */
@@ -316,11 +369,13 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   });
   const address = server.address();
   port = typeof address === 'object' && address ? address.port : options.port;
+  building.watch(store.open());
   return {
     port,
     server,
     close: () =>
       new Promise((done) => {
+        building.stop();
         for (const stream of streams) stream.end();
         server.closeAllConnections();
         server.close(() => done());

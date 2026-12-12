@@ -223,8 +223,7 @@ const scratch = mkdtempSync(join(tmpdir(), 'standin-'));
 for (;;) {
   const said = waitForAnswer();
   if (said.includes('approved')) {
-    run(['say', 'Thank you. The spec is approved; building it is the second half, not in this version.']);
-    console.log('[stand-in] done: the spec is approved');
+    plan();
     break;
   }
   if (said.includes('asks for changes')) {
@@ -242,3 +241,50 @@ for (;;) {
   }
 }
 rmSync(scratch, { recursive: true, force: true });
+
+/** What a run that is to fail said, or a throw where it did not fail. */
+function refused(args, input) {
+  const done = spawnSync(process.execPath, [cli, ...args, '--url', url], { input, encoding: 'utf8' });
+  if (done.status === 0) throw new Error(`${id} ${args.join(' ')} was to be refused, and was not`);
+  console.log(`[stand-in] ${id} ${args[0]} (refused) → ${done.stderr.trim().split('\n')[0]}`);
+  return done.stderr;
+}
+
+/**
+ * After approval: the build plan written to the Mythwright board (a plan with a circle refused first), one card
+ * changed by its id there, then the person's changes and comments on the plan waited for, a pin answered.
+ */
+function plan() {
+  const card = (id, title, kind, priority, labels, after, milestone, done) =>
+    `[[card]]\nid = "${id}"\ntitle = "${title}"\nkind = "${kind}"\npriority = "${priority}"\nlabels = [${labels.map((one) => `"${one}"`).join(', ')}]\nafter = [${after.map((one) => `"${one}"`).join(', ')}]\nmilestone = "${milestone}"\ndone = "${done}"\n`;
+  const cards = [
+    card('canvas', 'Tile canvas with pan and zoom', 'feature', 'high', ['canvas'], [], 'First playable', 'The level draws; wheel zooms about the pointer; space-drag pans.'),
+    card('tiles', 'Place and move tiles', 'feature', 'high', ['canvas'], ['canvas'], 'First playable', 'Click places the chosen tile; drag moves a selection.'),
+    card('layers', 'Layers panel', 'feature', 'normal', ['panels'], ['canvas'], 'First playable', 'Add, hide, reorder and lock layers.'),
+    card('undo', 'Undo and redo', 'task', 'normal', ['core'], ['tiles'], 'First playable', 'Every edit undoes; Ctrl+Z and Ctrl+Shift+Z.'),
+    card('save', 'Save levels as JSON', 'feature', 'high', ['files'], ['tiles', 'layers'], 'First playable', 'Save and open a level; the file round-trips.'),
+    card('minimap', 'Minimap', 'feature', 'low', ['panels'], ['canvas'], 'Polish', 'Shows the whole level; a click moves the view.'),
+    card('keys', 'Keys for every command and the ? sheet', 'task', 'normal', ['core'], [], 'Polish', 'Every command has a key; ? lists them.'),
+    card('drive', 'Google Drive extension', 'feature', 'low', ['extensions'], ['save'], 'Polish', 'Off until connected with their OAuth client id.'),
+    card('zoom-bug', 'Zoom jumps on trackpads', 'bug', 'normal', ['canvas'], ['canvas'], '', 'Pinch zoom is smooth on a trackpad.'),
+  ];
+  // A plan whose cards wait on each other in a circle is refused whole, saying which.
+  refused(['plan', 'write'], cards.join('\n').replace('after = []\nmilestone = "First playable"', 'after = ["save"]\nmilestone = "First playable"'));
+  run(['plan', 'write'], cards.join('\n'));
+  // The plan read back with the board's ids, one card changed by its id there, and written again.
+  const toml = run(['plan', 'toml']);
+  const first = toml.match(/id = "([^"]+)"\ntitle = "Minimap"\nkind = "feature"\npriority = "low"/)[1];
+  run(['plan', 'write'], toml.replace(`id = "${first}"\ntitle = "Minimap"\nkind = "feature"\npriority = "low"`, `id = "${first}"\ntitle = "Minimap"\nkind = "feature"\npriority = "normal"`));
+  run(['plan']);
+  for (let tries = 0; tries < 200; tries++) {
+    const said = run(['wait', '--timeout', '30']);
+    const pin = said.match(/commented at pin (p\d+) on card/);
+    if (pin) {
+      run(['reply', pin[1], 'I will split it into two cards: undo first, then redo.']);
+      run(['say', 'Thank you. The plan is on the board; start building when it looks right.']);
+      console.log('[stand-in] done: the plan is on the board');
+      return;
+    }
+  }
+  throw new Error('the person said nothing of the plan in 200 waits');
+}

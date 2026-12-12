@@ -33,11 +33,15 @@ export interface Spot {
   path: string;
 }
 
-/** A comment pinned to a spot of the prototype or of a spec figure, with its thread. */
+/** What a comment may be pinned to: the prototype, a figure of the spec, or a card of the plan. */
+export type PinTarget = 'prototype' | 'figure' | 'plan';
+
+/** A comment pinned to a spot of the prototype, of a spec figure or of a plan's card, with its thread. */
 export interface PinFolded {
   id: string;
   number: number;
-  target: 'prototype' | 'figure';
+  target: PinTarget;
+  /** The figure's name, or the plan card's id; empty for the prototype. */
   figure: string;
   version: number;
   x: number;
@@ -67,7 +71,7 @@ export type Said =
   | { kind: 'revise'; from: 'person'; question: string; chosen: string[]; text: string; files?: Attached[]; was: { chosen: string[]; text: string; skipped: boolean } }
   | { kind: 'message'; from: 'person'; text: string; files?: Attached[] }
   /** A comment the person pinned to a spot: of the prototype (with the view it showed and what was there), or of a figure. */
-  | { kind: 'pin'; from: 'person'; id: string; target: 'prototype' | 'figure'; figure: string; version: number; x: number; y: number; view: string; spot: Spot | null; text: string }
+  | { kind: 'pin'; from: 'person'; id: string; target: PinTarget; figure: string; version: number; x: number; y: number; view: string; spot: Spot | null; text: string }
   /** What was said in a pin's thread after it: the person, or the agent answering. */
   | { kind: 'pin-reply'; from: 'person' | 'agent'; pin: string; text: string }
   | { kind: 'pin-resolve'; from: 'person'; pin: string; resolved: boolean }
@@ -83,6 +87,13 @@ export type Said =
   | { kind: 'spec'; from: 'agent'; version: number; text: string; figures?: string[] }
   /** A clickable prototype of the main screen: one self-contained HTML file, versioned as the spec is. */
   | { kind: 'prototype'; from: 'agent'; version: number; html: string }
+  /** The Mythwright project the approved spec is built in, made for it (decision 0019). */
+  | { kind: 'project'; from: 'system'; project: string; name: string }
+  /**
+   * The build plan written to the project's board, or changed there, by the agent or by the person through the panel:
+   * what it did, and the cards it touched. The cards themselves are Mythwright's; this is the session's record of it.
+   */
+  | { kind: 'plan'; from: 'person' | 'agent'; version: number; change: string; cards: string[] }
   /** The spec approved, and the prototype shown beside it with it (none in a session from before prototypes). */
   | { kind: 'approved'; from: 'person'; version: number; prototype?: number | null }
   /** Changes asked for; `about` says to which (the spec where a session from before prototypes says nothing). */
@@ -136,8 +147,12 @@ export interface Folded {
   approvedPrototype: number | null;
   /** The extensions chosen. */
   extensions: Extension[];
-  /** The comments pinned to the prototype and the spec's figures, with their threads. */
+  /** The comments pinned to the prototype, the spec's figures and the plan's cards, with their threads. */
   pins: PinFolded[];
+  /** The Mythwright project the spec is built in, once made. */
+  project: string | null;
+  /** The last change of the build plan, or none yet: its cards are on the project's board. */
+  plan: { version: number; seq: number; from: 'person' | 'agent'; change: string } | null;
   /** The agent's messages, numbered m1, m2, … by their entries' numbers. */
   says: { id: string; seq: number; text: string }[];
   /** The ids of the agent's messages taken back. */
@@ -148,7 +163,7 @@ export interface Folded {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], pins: [], says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, plan: null, says: [], unsaid: [], last: 0 };
   // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
   const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
   const left: string[] = [];
@@ -244,6 +259,12 @@ export function fold(entries: readonly Entry[]): Folded {
       case 'changes':
         state.phase = 'changes';
         break;
+      case 'project':
+        state.project = entry.project;
+        break;
+      case 'plan':
+        state.plan = { version: entry.version, seq: entry.seq, from: entry.from, change: entry.change };
+        break;
       case 'approved':
         state.approved = entry.version;
         state.approvedPrototype = entry.prototype ?? null;
@@ -281,6 +302,8 @@ export type Asked =
   | { kind: 'step'; step: string }
   | { kind: 'spec'; text: string; figures?: string[] }
   | { kind: 'prototype'; html: string }
+  | { kind: 'project'; project: string; name: string }
+  | { kind: 'plan'; change: string; cards: string[]; by?: 'person' | 'agent' }
   | { kind: 'approved'; version: number; prototype?: number | null }
   | { kind: 'changes'; version: number; text: string; about?: string };
 
@@ -308,7 +331,7 @@ function words(text: unknown, what: string, most = MAX_TEXT): string {
  */
 export function admit(state: Folded, asked: Asked): Said {
   const stopped = () => {
-    if (state.phase === 'approved') throw new Refused('The person approved the spec, and this version of the wizard stops there: nothing more is asked or built.');
+    if (state.phase === 'approved') throw new Refused('The person approved the spec: the interview is over and nothing more is asked of it. What comes next is the build plan, on the Mythwright board (plan write).');
   };
   switch (asked.kind) {
     case 'ask': {
@@ -394,13 +417,15 @@ export function admit(state: Folded, asked: Asked): Said {
     case 'say':
       return { kind: 'say', from: 'agent', text: words(asked.text, 'What you say'), id: `m${state.says.length + 1}` };
     case 'pin': {
-      stopped();
-      const target = asked.target === 'figure' ? 'figure' : asked.target === 'prototype' ? 'prototype' : null;
-      if (!target) throw new Refused('A comment is pinned to the prototype or to a figure of the spec.');
-      const current = target === 'prototype' ? state.prototype?.version : state.spec?.version;
-      if (!current) throw new Refused(`There is no ${target === 'prototype' ? 'prototype' : 'spec'} yet to comment on.`);
-      const figure = target === 'figure' ? String(asked.figure ?? '') : '';
+      const target = asked.target === 'figure' || asked.target === 'prototype' || asked.target === 'plan' ? asked.target : null;
+      if (!target) throw new Refused('A comment is pinned to the prototype, to a figure of the spec or to a card of the plan.');
+      // The plan comes after the spec is approved: comments on it are taken then, and only on it.
+      if (target !== 'plan') stopped();
+      const current = target === 'prototype' ? state.prototype?.version : target === 'plan' ? state.plan?.version : state.spec?.version;
+      if (!current) throw new Refused(`There is no ${target === 'figure' ? 'spec' : target} yet to comment on.`);
+      const figure = target === 'prototype' ? '' : String(asked.figure ?? '');
       if (target === 'figure' && !(state.spec?.figures ?? []).includes(figure)) throw new Refused(`The spec has no figure "${figure}".`);
+      if (target === 'plan' && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(figure)) throw new Refused('A comment on the plan is pinned to one of its cards, by its id.');
       const spotAt = (value: unknown) => Math.max(0, Math.min(1, Number(value) || 0));
       const clean = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
       const spot = asked.spot ? { role: clean(asked.spot.role), label: clean(asked.spot.label), text: clean(asked.spot.text), path: clean(asked.spot.path) } : null;
@@ -411,7 +436,7 @@ export function admit(state: Folded, asked: Asked): Said {
       const pin = state.pins.find((one) => one.id === String(asked.pin ?? '').trim());
       if (!pin) throw new Refused(`There is no pin ${asked.pin}; the pins are ${state.pins.map((one) => one.id).join(', ') || 'none yet'}.`);
       if (asked.kind === 'pin-resolve') return { kind: 'pin-resolve', from: 'person', pin: pin.id, resolved: asked.resolved !== false };
-      stopped();
+      if (pin.target !== 'plan') stopped();
       return { kind: 'pin-reply', from: asked.by ?? 'person', pin: pin.id, text: words(asked.text, 'What you say in the thread') };
     }
     case 'extensions': {
@@ -465,6 +490,14 @@ export function admit(state: Folded, asked: Asked): Said {
       if (!html.includes('<')) throw new Refused('The prototype is not HTML; write one self-contained HTML file.');
       return { kind: 'prototype', from: 'agent', version: (state.prototype?.version ?? 0) + 1, html };
     }
+    case 'project':
+      planning(state);
+      if (state.project) throw new Refused(`The spec is built in Mythwright project ${state.project} already.`);
+      return { kind: 'project', from: 'system', project: words(asked.project, 'The project', 80), name: words(asked.name, "The project's name", 120) };
+    case 'plan':
+      planning(state);
+      if (!state.project) throw new Refused('There is no Mythwright project yet for the plan to be written to.');
+      return { kind: 'plan', from: asked.by ?? 'person', version: (state.plan?.version ?? 0) + 1, change: words(asked.change, 'What changed', 2_000), cards: (asked.cards ?? []).map(String).slice(0, 300) };
     case 'approved':
     case 'changes': {
       if (!state.spec) throw new Refused('There is no spec yet to answer.');
@@ -481,6 +514,11 @@ export function admit(state: Folded, asked: Asked): Said {
       return { kind: 'changes', from: 'person', version: asked.version, text: words(asked.text, 'What to change'), about };
     }
   }
+}
+
+/** The plan is how the approved spec is built: it comes once the person approved it, where everything else stops. */
+export function planning(state: Folded): void {
+  if (state.phase !== 'approved') throw new Refused(state.spec ? 'The plan is made from the approved spec: the person has not approved it yet. Run wait for their verdict.' : 'There is no spec yet: the plan is made from the spec, once it is written and approved.');
 }
 
 const MAX_ATTACHED = 20;

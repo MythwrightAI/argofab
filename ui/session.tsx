@@ -1,6 +1,7 @@
-// A session's views behind one segmented control: the Interview, the Spec and the Prototype. Three views of one
+// A session's views behind one segmented control: the Interview, the Spec, the Prototype and, once the spec is
+// approved, the Plan. Three views of one
 // session, not documents: chosen, never closed or moved. It shows only once there is a spec or a prototype to switch to. Each segment has its icon, its name, the version where there is one and a dot where something arrived that
-// the person has not looked at. It is a tablist: Ctrl/Cmd+1 to 3 (Alt in a browser that keeps Ctrl+number for its
+// the person has not looked at. It is a tablist: Ctrl/Cmd+1 to 4 (Alt in a browser that keeps Ctrl+number for its
 // own tabs) choose a view, and the arrow keys move along it when it has the keyboard.
 
 import type { ComponentChildren } from 'preact';
@@ -14,9 +15,10 @@ const ICONS: Record<ViewId, string> = {
   interview: 'M4 5h16v10H9l-5 4z',
   spec: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5',
   prototype: 'M4 5h16v14H4zM4 9h16M9 9v10',
+  plan: 'M3 5h5v5H3zM16 5h5v5h-5zM9.5 14h5v5h-5zM8 7.5h8M18.5 10v3l-4 3.5M5.5 10v3l4 3.5',
 };
 
-export const VIEW_NAMES: Record<ViewId, string> = { interview: 'Interview', spec: 'Spec', prototype: 'Prototype' };
+export const VIEW_NAMES: Record<ViewId, string> = { interview: 'Interview', spec: 'Spec', prototype: 'Prototype', plan: 'Plan' };
 
 function Icon({ view }: { view: ViewId }) {
   return (
@@ -31,8 +33,9 @@ export function Segments({ told, views }: { told: Told; views: ViewId[] }) {
   const holder = useRef<HTMLDivElement>(null);
   const state = told.session?.state;
   const now = chosenView();
-  const available = (view: ViewId) => (view === 'spec' ? Boolean(state?.spec) : view === 'prototype' ? Boolean(state?.prototype) : true);
-  const badge = (view: ViewId) => (view === 'spec' && state?.spec ? `v${state.spec.version}` : view === 'prototype' && state?.prototype ? `v${state.prototype.version}` : '');
+  const available = (view: ViewId) => (view === 'spec' ? Boolean(state?.spec) : view === 'prototype' ? Boolean(state?.prototype) : view === 'plan' ? Boolean(told.making) : true);
+  const cards = told.making?.board?.cards.length ?? 0;
+  const badge = (view: ViewId) => (view === 'spec' && state?.spec ? `v${state.spec.version}` : view === 'prototype' && state?.prototype ? `v${state.prototype.version}` : view === 'plan' && cards ? String(cards) : '');
   const onKeyDown = (event: KeyboardEvent) => {
     const open = views.filter(available);
     const here = open.indexOf(now);
@@ -92,10 +95,10 @@ export function SessionHead({ told, views }: { told: Told; views: ViewId[] }) {
   // During the interview, with nothing to switch to, there is no control at all; it comes (gently) with the first
   // spec or prototype, and holds only the views there are.
   const state = told.session?.state;
-  const there = views.filter((view) => view === 'interview' || (view === 'spec' && state?.spec) || (view === 'prototype' && state?.prototype));
+  const there = views.filter((view) => view === 'interview' || (view === 'spec' && state?.spec) || (view === 'prototype' && state?.prototype) || (view === 'plan' && told.making));
   if (there.length < 2) return null;
   return (
-    <div class={`session-head arrive ${chosenView() === 'prototype' ? '' : 'beside-rail'}`}>
+    <div class={`session-head arrive ${chosenView() === 'prototype' || chosenView() === 'plan' ? '' : 'beside-rail'}`}>
       <Segments told={told} views={there} />
     </div>
   );

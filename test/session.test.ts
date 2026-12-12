@@ -97,8 +97,8 @@ test('a spec is versioned, answered by the person for the version they read, and
   refused(written, { kind: 'approved', version: 1 }, /Version 2 .* has arrived/);
   const approved = play({ kind: 'spec', text: '# One' }, { kind: 'approved', version: 1 });
   assert.equal(fold(approved).phase, 'approved');
-  refused(approved, { kind: 'ask', question: 'More?' }, /approved the spec.*stops there/);
-  refused(approved, { kind: 'spec', text: '# Again' }, /stops there/);
+  refused(approved, { kind: 'ask', question: 'More?' }, /approved the spec: the interview is over/);
+  refused(approved, { kind: 'spec', text: '# Again' }, /the interview is over/);
   refused(approved, { kind: 'approved', version: 1 }, /approved already/);
   assert.equal(admit(fold(approved), { kind: 'say', text: 'Thank you' }).kind, 'say');
   refused(play(), { kind: 'approved', version: 1 }, /no spec/);
@@ -127,7 +127,7 @@ test('a prototype is versioned beside the spec, approved with it, and changes ma
   const approved = fold([...changed, { ...admit(state, { kind: 'approved', version: 1, prototype: 2 }), seq: 99, at: 't' } as Entry]);
   assert.equal(approved.approvedPrototype, 2);
   assert.equal(approved.phase, 'approved');
-  refused(play({ kind: 'spec', text: '# One' }, { kind: 'approved', version: 1 }), { kind: 'prototype', html: '<p>late</p>' }, /stops there/);
+  refused(play({ kind: 'spec', text: '# One' }, { kind: 'approved', version: 1 }), { kind: 'prototype', html: '<p>late</p>' }, /the interview is over/);
 });
 
 test('a session from before prototypes still folds: an approval names none, changes are to the spec', () => {
@@ -266,4 +266,28 @@ test('a comment pinned to the prototype keeps its spot, view and what is there, 
   refused(entries, { kind: 'pin', target: 'figure', figure: 'nope.png', version: 1, x: 0, y: 0, text: 'x' }, /no figure "nope.png"/);
   refused(play(), { kind: 'pin', target: 'prototype', version: 1, x: 0, y: 0, text: 'x' }, /no prototype yet/);
   refused(entries, { kind: 'pin-reply', pin: 'p9', text: 'x' }, /no pin p9/);
+});
+
+test('the plan comes once the spec is approved, in the project made for it, and comments are pinned on its cards then', () => {
+  const spec = play({ kind: 'spec', text: '# Tile Forge' });
+  refused(spec, { kind: 'project', project: 'tile-forge', name: 'Tile Forge' }, /not approved it yet/);
+  const approved = play({ kind: 'spec', text: '# Tile Forge' }, { kind: 'approved', version: 1, prototype: null });
+  refused(approved, { kind: 'plan', change: 'added 3 cards', cards: [] }, /no Mythwright project yet/);
+  const made = play({ kind: 'spec', text: '# Tile Forge' }, { kind: 'approved', version: 1, prototype: null }, { kind: 'project', project: 'tile-forge', name: 'Tile Forge' });
+  refused(made, { kind: 'project', project: 'again', name: 'Again' }, /built in Mythwright project tile-forge already/);
+  refused(made, { kind: 'pin', target: 'plan', figure: 'tile-forge-1', version: 1, x: 0.5, y: 0.5, text: 'Split it' }, /no plan yet/);
+  const planned = play(
+    { kind: 'spec', text: '# Tile Forge' },
+    { kind: 'approved', version: 1, prototype: null },
+    { kind: 'project', project: 'tile-forge', name: 'Tile Forge' },
+    { kind: 'plan', by: 'agent', change: 'added 2 cards', cards: ['tile-forge-1', 'tile-forge-2'] },
+    { kind: 'pin', target: 'plan', figure: 'tile-forge-1', version: 1, x: 0.5, y: 0.5, view: 'graph', text: 'Split it' },
+    { kind: 'pin-reply', pin: 'p1', text: 'Will do', by: 'agent' },
+  );
+  const state = fold(planned);
+  assert.equal(state.project, 'tile-forge');
+  assert.deepEqual(state.plan, { version: 1, seq: 5, from: 'agent', change: 'added 2 cards' });
+  assert.deepEqual(state.pins[0]!.thread.map((one) => one.who), ['person', 'agent']);
+  // Everything else stays stopped after approval: no comment on the prototype, no new question.
+  refused(planned, { kind: 'ask', question: 'More?' }, /approved the spec/);
 });

@@ -1,0 +1,156 @@
+// The build's door to Mythwright against a real factory of its own (decision 0019): the program `mw` is, started on
+// a free port with a home and data under target/, never the person's factory. A session approved beforehand, its
+// project made, a plan written by the agent (a circle refused first), the person's edits from the panel, a card
+// changed in Mythwright itself and seen by the panel through its events, and a card taken away. It keeps the stand-in
+// mw (test/standin-mw.mjs) honest: the same commands, answered by the real thing.
+//
+//   node test/factory.ts
+//
+// Not part of ./check: it needs Mythwright installed (`mw` on the path, or MW_PROGRAM naming it).
+
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { join } from 'node:path';
+import { serve } from '../server/serve.ts';
+import { Store } from '../server/store.ts';
+import { ROOT } from '../shared/brand.ts';
+
+const which = spawnSync('sh', ['-c', 'command -v mw'], { encoding: 'utf8' }).stdout.trim();
+const program = process.env.MW_PROGRAM ?? (which ? realpathSync(which) : '');
+if (!program) {
+  console.error('There is no mw here: install Mythwright, or name its program with MW_PROGRAM.');
+  process.exit(1);
+}
+const port = await new Promise<number>((done) => {
+  const probe = createServer().listen(0, '127.0.0.1', () => {
+    const at = (probe.address() as { port: number }).port;
+    probe.close(() => done(at));
+  });
+});
+const factory = `http://127.0.0.1:${port}`;
+mkdirSync(join(ROOT, 'target'), { recursive: true });
+const scratch = mkdtempSync(join(ROOT, 'target', 'factory-'));
+const home = join(scratch, 'home');
+mkdirSync(home);
+const env = { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home };
+const mw = (...args: string[]) => {
+  const done = spawnSync(program, [...args, '--json', '--url', factory], { env, encoding: 'utf8' });
+  if (done.status !== 0) throw new Error(`mw ${args.join(' ')}: ${done.stderr}`);
+  return JSON.parse(done.stdout || '{}');
+};
+
+const daemon = spawn(program, ['up', '--data', join(scratch, 'mw'), '--listen', `127.0.0.1:${port}`], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+let served: Awaited<ReturnType<typeof serve>> | null = null;
+const said = (line: string) => console.log(`ok     ${line}`);
+try {
+  await new Promise<void>((done, failed) => {
+    let kept = '';
+    daemon.stdout!.on('data', (part: Buffer) => {
+      kept += part.toString();
+      if (kept.includes('is running at')) done();
+    });
+    daemon.once('exit', (code) => failed(new Error(`the factory stopped as it started (${code})`)));
+  });
+  said(`a factory of its own runs at ${factory}, with its home under target/`);
+
+  // A session approved beforehand, as an interview leaves one.
+  const data = join(scratch, 'data');
+  const store = new Store(data);
+  const session = store.create('person');
+  store.write(session, { kind: 'brief', from: 'person', text: 'A level editor' });
+  store.write(session, { kind: 'spec', from: 'agent', version: 1, text: '# Tile Forge\n' });
+  store.write(session, { kind: 'approved', from: 'person', version: 1, prototype: null });
+
+  // The server asks the factory as the person, signed in at the scratch home.
+  process.env.HOME = home;
+  served = await serve({ port: 0, data, mw: program, mwUrl: factory });
+  const url = `http://127.0.0.1:${served.port}`;
+  const call = async (path: string, body: unknown, credential?: string) => {
+    const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: `Bearer ${credential}` } : {}) }, body: JSON.stringify(body) });
+    return { status: response.status, body: (await response.json()) as any };
+  };
+  const state = async () => (await (await fetch(`${url}/api/state`)).json()) as any;
+  const until = async (what: string, test: (told: any) => boolean) => {
+    for (let tries = 0; tries < 100; tries++) {
+      const told = await state();
+      if (test(told)) return told;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    throw new Error(`waited in vain for ${what}`);
+  };
+
+  assert.equal((await call('/api/factory', {})).status, 200);
+  const made = await until('the project', (told) => told.making?.board);
+  assert.equal(made.making.project, 'a-level-editor');
+  said('the session\'s Mythwright project is made, and its board read');
+
+  const { code } = (await call('/api/invitation', {})).body;
+  const { credential } = (await call('/api/agent/join', { invitation: code, name: 'Check' })).body;
+  const cards = [
+    { id: 'canvas', title: 'Tile canvas, with zoom', kind: 'feature', priority: 'high', labels: ['canvas'], milestone: 'First playable', done: 'The level draws.' },
+    { id: 'tiles', title: 'Place tiles', kind: 'feature', labels: ['canvas'], after: ['canvas'], milestone: 'First playable' },
+    { id: 'save', title: 'Save as JSON', kind: 'task', labels: ['files'], after: ['tiles'] },
+    { id: 'zoom', title: 'Zoom jumps', kind: 'bug', priority: 'low', labels: ['canvas'], after: ['canvas'] },
+  ];
+  const circle = await call('/api/agent/plan', { cards: cards.map((one) => (one.id === 'canvas' ? { ...one, after: ['save'] } : one)) }, credential);
+  assert.equal(circle.status, 409);
+  assert.match(circle.body.error, /circle/);
+  assert.equal(mw('board', 'a-level-editor').items.length, 0, 'nothing of a refused plan is written');
+  said('a plan with a circle is refused whole, and nothing of it is written');
+
+  const written = await call('/api/agent/plan', { cards }, credential);
+  assert.equal(written.status, 200, JSON.stringify(written.body));
+  const ids = written.body.ids as Record<string, string>;
+  const board = mw('board', 'a-level-editor');
+  const card = (mine: string) => board.items.find((one: any) => one.id === ids[mine]);
+  assert.equal(board.items.length, 4);
+  assert.deepEqual(card('tiles').more.after, [ids.canvas]);
+  assert.equal(card('canvas').more.priority, 'high');
+  assert.equal(card('canvas').body, 'The level draws.');
+  assert.equal(card('canvas').title, 'Tile canvas, with zoom');
+  assert.equal(card('canvas').status, 'backlog');
+  const kinds = new Map(mw('board', 'kinds', 'a-level-editor').kinds.map((one: any) => [one.id, one.data.title]));
+  assert.equal(kinds.get(card('zoom').more.kind), 'Bug');
+  const releases = mw('record', 'list', 'a-level-editor', 'releases').records.map((one: any) => one.data.title);
+  assert.deepEqual(releases, ['First playable']);
+  said('the plan is written as real cards in Backlog: kinds, priorities, labels, Waits on, a release, bodies');
+
+  const told = await until('the board drawn', (one) => one.making.board.cards.length === 4);
+  assert.equal(told.making.board.cards.find((one: any) => one.id === ids.zoom).kind, 'bug');
+  said('the page is told the board as Mythwright says it is');
+
+  assert.equal((await call('/api/plan', { id: ids.save, after: [ids.tiles, ids.zoom] })).status, 200);
+  assert.deepEqual(mw('board', 'a-level-editor').items.find((one: any) => one.id === ids.save).more.after, [ids.tiles, ids.zoom]);
+  const refused = await call('/api/plan', { id: ids.canvas, after: [ids.save] });
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /cannot wait on/);
+  assert.equal((await call('/api/plan', { id: ids.canvas, status: 'ready' })).status, 200);
+  assert.notEqual(mw('board', 'a-level-editor').items.find((one: any) => one.id === ids.canvas).status, 'backlog', 'moved (and, in Ready, taken up by the fleet)');
+  said('the person\'s edits are written to Mythwright: a dependency added, a circle refused, a card moved');
+
+  mw('board', 'set', ids.zoom!, 'priority=urgent');
+  await until('the change made in Mythwright itself', (one) => one.making.board.cards.find((each: any) => each.id === ids.zoom).priority === 'urgent');
+  said('a card changed in Mythwright itself is seen by the panel through the factory\'s events');
+
+  const again = await call('/api/agent/plan', { cards: [{ id: ids.zoom, title: 'Zoom jumps', remove: true }] }, credential);
+  assert.equal(again.status, 200, JSON.stringify(again.body));
+  assert.equal(mw('board', 'a-level-editor').items.length, 3);
+  // Mythwright keeps a card's Waits on naming one in the Trash (so a restore puts it back as it was); the plan draws
+  // what names nothing on the board as nothing.
+  const drawn = await until('the card taken away', (one) => one.making.board.cards.length === 3);
+  assert.ok(mw('board', 'a-level-editor').items.find((one: any) => one.id === ids.save).more.after.includes(ids.zoom));
+  assert.deepEqual(drawn.making.board.cards.find((one: any) => one.id === ids.save).after, [ids.tiles]);
+  assert.ok(!drawn.making.board.cards.some((one: any) => one.id === ids.zoom));
+  said('a card the plan takes away goes to Mythwright\'s Trash; what still names it there is drawn as waiting on nothing');
+  console.log('factory check passed');
+} catch (error) {
+  console.error(`failed ${(error as Error).stack ?? error}`);
+  process.exitCode = 1;
+} finally {
+  await served?.close();
+  spawnSync(program, ['down', '--url', factory], { env, encoding: 'utf8' });
+  if (daemon.exitCode === null) daemon.kill();
+  rmSync(scratch, { recursive: true, force: true });
+}

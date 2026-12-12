@@ -10,10 +10,10 @@ import { keysOf } from '../../moonglass/src/core/commands.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { now } from './live.ts';
 import type { ViewId } from './views.ts';
-import { choose } from './views.ts';
+import { choose, chosenView } from './views.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment';
+export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -73,6 +73,15 @@ const IN_PLACE: [string, [string, string][]][] = [
     ],
   ],
   [
+    'The plan',
+    [
+      ['Enter', 'Open the card chosen, to edit it'],
+      ['Alt+← Alt+→', 'Move the card chosen to the column before or after (the board)'],
+      ['Drag a card onto another', 'Make that one wait on it (the graph)'],
+      [mac ? '⌘+Enter' : 'Ctrl+Enter', 'Save the card being edited'],
+    ],
+  ],
+  [
     'Asking for changes',
     [
       [mac ? '⌘+Enter' : 'Ctrl+Enter', 'Send them to your agent'],
@@ -116,6 +125,13 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   add('view.interview', 'Show the interview', view('interview', switching), switching);
   add('view.spec', 'Show the spec', view('spec', () => Boolean(state()?.spec)), () => switching() && Boolean(state()?.spec));
   add('view.prototype', 'Show the prototype', view('prototype', () => Boolean(state()?.prototype)), () => switching() && Boolean(state()?.prototype));
+  const planning = () => !actions.connecting() && Boolean(now()?.making);
+  const inPlan = () => planning() && chosenView() === 'plan';
+  add('view.plan', 'Show the plan', view('plan', planning), planning);
+  add('plan.board', 'Show the plan as a board', () => (typing() || !inPlan() ? false : ask('plan-board')), planning);
+  add('plan.graph', 'Show the plan as a graph from start to finish', () => (typing() || !inPlan() ? false : ask('plan-graph')), planning);
+  add('plan.add', 'Add a card to the plan', () => (typing() || !inPlan() || !now()?.making?.board ? false : ask('plan-add')), planning);
+  add('plan.filter', 'Filter the plan\'s cards', () => (typing() || !inPlan() ? false : ask('plan-filter')), planning);
   add('spec.approve', 'Approve the spec and its prototype', () => {
     if (typing() || state()?.phase !== 'spec') return false;
     ask('approve');
@@ -126,9 +142,9 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   });
   add(
     'comment.toggle',
-    'Comment on a spot of the prototype or a figure',
+    'Comment on a spot of the prototype, a figure or a card of the plan',
     () => {
-      if (typing() || !(state()?.prototype || state()?.spec) || state()?.phase === 'approved') return false;
+      if (typing() || !(state()?.prototype || state()?.spec) || (state()?.phase === 'approved' && chosenView() !== 'plan')) return false;
       ask('comment');
     },
     () => Boolean(state()?.prototype || state()?.spec),
@@ -165,6 +181,12 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         'alt+1': 'view.interview',
         'alt+2': 'view.spec',
         'alt+3': 'view.prototype',
+        'mod+4': 'view.plan',
+        'alt+4': 'view.plan',
+        b: 'plan.board',
+        g: 'plan.graph',
+        n: 'plan.add',
+        f: 'plan.filter',
         'mod+enter': 'spec.approve',
         c: 'spec.changes',
         o: 'prototype.alone',

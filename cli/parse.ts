@@ -144,6 +144,25 @@ is a new version; the person approves the spec and the prototype together, or as
     line: 'reply p3 "<words>": answer in a pin\'s thread',
     usage: 'reply <pin> "<words>"\n\nAnswers in the thread of a pin the person made: say what you will change, or what you changed.',
   },
+  plan: {
+    flags: {},
+    words: 'optional',
+    line: 'plan: the build plan on the Mythwright board; plan toml: it as plan.toml; plan write < plan.toml: write it there',
+    usage: `plan
+plan toml
+plan write [<plan.toml>]      (or: plan write < plan.toml)
+
+The build plan, after the person approves the spec. Its cards are the cards of the session's Mythwright project's
+board, made at approval; the panel draws them as a board and as a graph from start to finish.
+
+Without a word, lists the cards by column, with what each waits on, which can start now and the longest chain.
+With toml, prints the plan as plan.toml, each card with its id on the board, to change and write back. With write,
+writes plan.toml to the board as the person: a [[card]] each, with title, kind (feature, task or bug), priority
+(urgent, high, normal or low), labels (its workstreams; the first is its lane), after (the ids it waits on),
+milestone (a release of the board) and done (what it must do to be done). A card with an id of the board's is
+changed; one with an id of your own, or none, is added (others may wait on it by that id); remove = true takes one
+away. Cards left out stay as they are. A plan whose cards would wait on each other in a circle is refused whole.`,
+  },
   leave: { flags: {}, words: 'none', line: 'disconnect: the credential stops working and its file is removed', usage: 'leave\n\nDisconnects you from the panel and removes your credential.' },
   serve: {
     flags: { port: 'string', data: 'string', 'no-build': 'boolean', background: 'boolean', stop: 'boolean' },

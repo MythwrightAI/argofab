@@ -13,7 +13,9 @@ import { missingSections, stepIndex, stepName } from '../shared/steps.ts';
 import type { Asked } from './parse.ts';
 import { help, Misread, optionsOf, parse, secondsOf } from './parse.ts';
 import type { Seen } from './print.ts';
-import { describe, extensionsSection, filesTable, next, pinsTable, standing, stepsTable } from './print.ts';
+import { describe, extensionsSection, filesTable, next, pinsTable, planTable, standing, stepsTable } from './print.ts';
+import type { Board } from '../shared/plan.ts';
+import { readPlan } from '../shared/plan.ts';
 
 const NAME = brand.id;
 const WAIT_S = 110;
@@ -273,6 +275,39 @@ async function run(argv: string[]): Promise<void> {
       const fetched = [...new Set(html.match(/(?:src|href|action)\s*=\s*["']?(?:https?:)?\/\/[^"'\s>]+|url\(\s*["']?(?:https?:)?\/\/[^)"']+|@import\s+["']?(?:https?:)?\/\/[^"';]+/gi) ?? [])];
       if (fetched.length) console.log(`It names addresses on the network, which the sandbox blocks: ${fetched.slice(0, 5).join(', ')}${fetched.length > 5 ? ', …' : ''}. Put what it needs inside the file.`);
       console.log(`Next: ${NAME} wait for the person to try it, and approve or ask for changes.`);
+      return;
+    }
+    case 'plan': {
+      const [verb, ...rest] = words.split(' ');
+      if (!verb) {
+        const answer = await call(url, 'GET', '/api/agent/plan');
+        console.log(planTable(answer.board as Board, NAME));
+        return;
+      }
+      if (verb === 'toml') {
+        process.stdout.write((await call(url, 'GET', '/api/agent/plan')).toml as string);
+        return;
+      }
+      if (verb !== 'write') throw new Said(`plan takes toml or write, or nothing: ${NAME} plan write < plan.toml`);
+      const path = rest.join(' ').trim();
+      let text: string;
+      if (path) {
+        if (!existsSync(path)) throw new Said(`There is no file ${path}.`);
+        text = readFileSync(path, 'utf8');
+      } else if (process.stdin.isTTY) throw new Said(`Name the file, or hand it on standard input: ${NAME} plan write plan.toml`);
+      else text = await readAll();
+      let cards;
+      try {
+        cards = readPlan(text, path || 'plan.toml');
+      } catch (error) {
+        throw new Said(error instanceof Error ? error.message : String(error));
+      }
+      const answer = await call(url, 'POST', '/api/agent/plan', { cards });
+      const board = answer.board as Board | null;
+      console.log(`The plan is on the board of Mythwright project ${board?.project ?? '(unread)'}: ${answer.entry.change}.`);
+      const renamed = Object.entries(answer.ids as Record<string, string>).filter(([mine, theirs]) => mine !== theirs);
+      if (renamed.length) console.log(`Each new card's id on the board: ${renamed.map(([mine, theirs]) => `${mine} is ${theirs}`).join(', ')}. Use those from now on (${NAME} plan toml prints them).`);
+      if (board) console.log(`\n${planTable(board, NAME)}`);
       return;
     }
     case 'leave': {

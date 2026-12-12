@@ -1,5 +1,5 @@
 // The spec drawn as a document beside its steps bar, the prototype beside it, and the bar over both with Approve and
-// Ask for changes. Approving marks them approved and stops there: this version builds nothing.
+// Ask for changes. Approving hands the build to Mythwright, where the plan is made (decision 0019).
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { About } from '../shared/session.ts';
@@ -15,6 +15,7 @@ import { Markdown } from './markdown.tsx';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { useAsked } from './keys.tsx';
 import { StepRail } from './steprail.tsx';
+import { choose } from './views.ts';
 
 export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   const session = told.session;
@@ -144,8 +145,13 @@ export function Verdict({ told, meta, what, commenting, setCommenting }: { told:
       </div>
       {state.phase === 'approved' && (
         <div class="approved" role="status">
-          <strong>Approved.</strong> {meta.name} stops here in this version: nothing is built yet. Building from this spec is the wizard's second half, still to come. The spec
-          {state.approvedPrototype ? ' and its prototype are' : ' is'} kept in <code class="code">{folder}</code>.
+          <strong>Approved.</strong> From here the build is made with Mythwright{state.project ? <>, in project <code class="code">{state.project}</code></> : ''}: your agent breaks the spec into a plan on its board, shown in the Plan. The spec
+          {state.approvedPrototype ? ' and its prototype are' : ' is'} kept in <code class="code">{folder}</code>.{' '}
+          {told.making && (
+            <button class="mg-button quiet" onClick={() => choose('plan')}>
+              Show the plan
+            </button>
+          )}
         </div>
       )}
       {asking && spec && (
@@ -263,7 +269,7 @@ export function PinsOn({
   current: number;
   commenting: boolean;
   done: () => void;
-  target: { target: 'prototype' | 'figure'; figure?: string };
+  target: { target: 'prototype' | 'figure' | 'plan'; figure?: string };
   look?: (x: number, y: number) => Promise<{ spot: Spot | null; view: string }>;
   children: ComponentChildren;
 }) {

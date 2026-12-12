@@ -18,6 +18,7 @@ import { follow, isLost, isStale, listen, meta as readMeta, now, send, useFollow
 import { Sheet, wireKeys } from './keys.tsx';
 import { StepsTable } from './stepstable.tsx';
 import { Pane, SessionHead } from './session.tsx';
+import { Plan } from './plan.tsx';
 import { Prototype, Spec } from './sides.tsx';
 import type { ViewId } from './views.ts';
 import { choose, seenAll, track } from './views.ts';
@@ -67,7 +68,7 @@ function Live({ draw }: { draw: (told: Told) => preact.ComponentChildren }) {
 
 /** The session: its views behind the segmented control, each drawn always and shown when chosen. */
 function SessionViews({ told }: { told: Told }) {
-  const views: ViewId[] = ['interview', 'spec', 'prototype'];
+  const views: ViewId[] = ['interview', 'spec', 'prototype', 'plan'];
   return (
     <div class="session">
       <SessionHead told={told} views={views} />
@@ -80,6 +81,9 @@ function SessionViews({ told }: { told: Told }) {
         </Pane>
         <Pane view="prototype">
           <Prototype told={told} meta={meta} />
+        </Pane>
+        <Pane view="plan">
+          <Plan told={told} app={app} />
         </Pane>
       </div>
     </div>
@@ -106,6 +110,7 @@ wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect });
 // The first prototype joins as a segment marked new, leaving the spec in front to be read first.
 let specVersion = 0;
 let prototypeVersion = 0;
+let planVersion = 0;
 let sessionId = '';
 listen(() => {
   const told = now();
@@ -118,16 +123,18 @@ listen(() => {
     // A page opened, or a new interview: it has seen what is there; the spec is in front if there is one.
     track(told);
     seenAll();
-    choose(version ? 'spec' : 'interview');
+    choose(session.state.plan ? 'plan' : version ? 'spec' : 'interview');
   } else {
     track(told);
-    if (version > specVersion) choose('spec');
+    if ((session?.state.plan?.version ?? 0) > 0 && planVersion === 0) choose('plan');
+    else if (version > specVersion) choose('spec');
     else if (tried > prototypeVersion && prototypeVersion > 0) choose('prototype');
   }
   stage = next;
   sessionId = session?.id ?? '';
   specVersion = version;
   prototypeVersion = tried;
+  planVersion = session?.state.plan?.version ?? 0;
 });
 
 

@@ -11,7 +11,8 @@
 //   cursor.json        how far the agent has read what the person said
 //
 // `<data>/open.json` names the session open now. Everything but the transcript is written from it again, so a folder
-// can be read, copied or deleted with nothing else to keep in step.
+// can be read, copied or deleted with nothing else to keep in step. The build plan is not here: its cards are the
+// Mythwright project's (decision 0019), and the transcript says only what each change of it did.
 
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -124,6 +125,8 @@ export class Store {
       prototype: state.prototype?.version ?? null,
       approved: state.approved,
       approvedPrototype: state.approvedPrototype,
+      project: state.project,
+      plan: state.plan?.version ?? null,
     };
     writeWhole(join(folder, 'session.json'), `${JSON.stringify(summary, null, 2)}\n`);
     writeWhole(join(folder, 'answers.json'), `${JSON.stringify(state.questions, null, 2)}\n`);

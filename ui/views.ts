@@ -1,16 +1,16 @@
-// Which of a session's views is in front (the interview, the spec, the prototype), and what arrived in each that the
+// Which of a session's views is in front (the interview, the spec, the prototype, the plan), and what arrived in each that the
 // person has not looked at yet: plain state the segmented control and the keys share. These are three views of one session, not documents, so they are chosen, never closed or moved.
 
 import type { Told } from './live.ts';
 
-export type ViewId = 'interview' | 'spec' | 'prototype';
+export type ViewId = 'interview' | 'spec' | 'prototype' | 'plan';
 
 type Heard = () => void;
 const heard = new Set<Heard>();
 let chosen: ViewId = 'interview';
 /** What each view showed when last in front: an entry count, or a spec or prototype version. */
-const seen: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0 };
-const latest: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0 };
+const seen: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0, plan: 0 };
+const latest: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0, plan: 0 };
 
 export function listenViews(one: Heard): () => void {
   heard.add(one);
@@ -43,6 +43,7 @@ export function track(told: Told | null): void {
   latest.interview = session.entries.filter((one) => one.from === 'agent' && (one.kind === 'ask' || one.kind === 'say')).length;
   latest.spec = session.state.spec?.version ?? 0;
   latest.prototype = session.state.prototype?.version ?? 0;
+  latest.plan = session.state.plan?.version ?? 0;
   seen[chosen] = latest[chosen];
   tell();
 }

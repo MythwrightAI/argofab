@@ -3,6 +3,8 @@
 import type { Attached, Entry, Folded, Question, Spot } from '../shared/session.ts';
 import { filesOf } from '../shared/session.ts';
 import { stepIndex, stepName } from '../shared/steps.ts';
+import type { Board } from '../shared/plan.ts';
+import { criticalPath, doneColumn, readyNow } from '../shared/plan.ts';
 
 const quoted = (text: string) => text.split('\n').map((line) => `  > ${line}`).join('\n');
 
@@ -25,6 +27,7 @@ function answerOf(question: Question | undefined, entry: Extract<Entry, { kind: 
 
 /** Where a pin is, in words: the prototype's version, its view and what is there, or a figure of the spec. */
 function where(pin: { target: string; figure: string; version: number; view: string; spot: Spot | null }, state: Folded): string {
+  if (pin.target === 'plan') return `card ${pin.figure} of the plan${pin.view ? ` (seen in its ${pin.view})` : ''}${pin.spot?.text ? `, "${pin.spot.text}"` : ''}`;
   if (pin.target === 'figure') return `the spec's figure ${pin.figure} (version ${pin.version}${state.spec && state.spec.version !== pin.version ? `; the spec is at version ${state.spec.version} now` : ''})`;
   const spot = pin.spot ? `; at: ${pin.spot.role}${pin.spot.label || pin.spot.text ? ` "${pin.spot.label || pin.spot.text}"` : ''}${pin.spot.path ? `, path ${pin.spot.path}` : ''}` : '';
   return `the prototype (version ${pin.version}${state.prototype && state.prototype.version !== pin.version ? `, made before version ${state.prototype.version}` : ''}${pin.view ? `; ${pin.view} view` : ''}${spot})`;
@@ -48,7 +51,7 @@ export function describe(entry: Entry, state: Folded, name: string): string {
         entry,
       );
     case 'pin':
-      return `The person commented at pin ${entry.id} on ${where(entry, state)}:\n${quoted(entry.text)}\nTake it as a change request: answer in its thread (${name} reply ${entry.id} "..."), revise the ${entry.target === 'figure' ? 'spec' : 'prototype'}, and say in the thread what changed.`;
+      return `The person commented at pin ${entry.id} on ${where(entry, state)}:\n${quoted(entry.text)}\nTake it as a change request: answer in its thread (${name} reply ${entry.id} "..."), ${entry.target === 'plan' ? `change the plan (${name} plan toml, then ${name} plan write)` : `revise the ${entry.target === 'figure' ? 'spec' : 'prototype'}`}, and say in the thread what changed.`;
     case 'pin-reply':
       return `The person wrote in the thread of pin ${entry.pin}:\n${quoted(entry.text)}\nAnswer there: ${name} reply ${entry.pin} "...".`;
     case 'pin-resolve':
@@ -65,7 +68,9 @@ export function describe(entry: Entry, state: Folded, name: string): string {
     case 'message':
       return `The person wrote to you:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer them with ${name} say "...", then go on.`;
     case 'approved':
-      return `The person approved version ${entry.version} of the spec${entry.prototype ? ` and version ${entry.prototype} of the prototype` : ''}. Stop here: this version of the wizard builds nothing. Thank them in one line with ${name} say "...", and end.`;
+      return `The person approved version ${entry.version} of the spec${entry.prototype ? ` and version ${entry.prototype} of the prototype` : ''}. The interview is over; the build is made with Mythwright. Next: break the spec into a build plan and write it to the project's board (${name} plan write < plan.toml; ${name} help plan says how), then ${name} wait.`;
+    case 'plan':
+      return `The person changed the plan on the board: ${entry.change}.\nRun ${name} plan to see it as it is now; take it into account in what you plan next.`;
     case 'changes': {
       const about = entry.about ?? 'spec';
       const what = { spec: `version ${entry.version} of the spec`, prototype: `the prototype (version ${state.prototype?.version ?? '?'})`, both: `the spec (version ${entry.version}) and the prototype` }[about];
@@ -98,7 +103,7 @@ export interface Seen {
 export function standing(seen: Seen, name: string): string {
   const { state, id, entries } = seen.session;
   const lines: string[] = [];
-  const phase = { interview: 'interviewing', spec: `spec version ${state.spec?.version} waiting for the person`, changes: 'the person asked for changes to the spec', approved: `spec version ${state.approved} approved: this version stops here` }[state.phase];
+  const phase = { interview: 'interviewing', spec: `spec version ${state.spec?.version} waiting for the person`, changes: 'the person asked for changes to the spec', approved: `spec version ${state.approved} approved${state.project ? `, built in Mythwright project ${state.project}` : ''}${state.plan ? `, plan written (${state.plan.change})` : ', no plan yet'}` }[state.phase];
   const steps = state.steps;
   lines.push(`Session ${id}: ${steps.length ? `objective ${stepName(state.step, steps)} (${stepIndex(state.step, steps) + 1} of ${steps.length})` : 'no objectives yet'}, ${phase}.`);
   if (seen.agent) lines.push(`Connected as ${seen.agent.name}.`);
@@ -124,7 +129,8 @@ export function standing(seen: Seen, name: string): string {
 }
 
 function nextFor(state: Folded, unread: number, name: string): string {
-  if (state.phase === 'approved') return 'Next: nothing. The spec is approved; building it is the second half, not in this version.';
+  if (state.phase === 'approved' && !state.plan) return `Next: the spec is approved; write the build plan to the Mythwright board (${name} plan write < plan.toml; ${name} help plan), then ${name} wait.`;
+  if (state.phase === 'approved') return `Next: the plan is on the board (${name} plan); ${name} wait for what the person changes or comments on it.`;
   if (unread) return `Next: ${name} wait.`;
   if (state.open) return `Next: ${name} wait for the answer to ${state.open.id}.`;
   if (state.phase === 'spec' && !state.prototype) return `Next: ${name} prototype write <file.html>, a clickable prototype of the main screen, then ${name} wait.`;
@@ -162,4 +168,25 @@ export function filesTable(entries: readonly Entry[]): string {
   const files = filesOf(entries);
   if (!files.length) return 'The person has attached nothing yet.';
   return `What the person attached (read each from disk; you run as them):\n${files.map((one) => `  ${one.id}  ${one.name}  ${size(one.size)}  ${one.type}  with ${one.with}\n      ${one.path}`).join('\n')}`;
+}
+
+/** The plan as the board holds it, as `plan` prints it: the cards by column, what each waits on, what can start. */
+export function planTable(board: Board, name: string): string {
+  if (!board.cards.length) return `The board of Mythwright project ${board.project} has no cards yet: write the plan (${name} plan write < plan.toml).`;
+  const ready = new Set(readyNow(board));
+  const chain = criticalPath(board.cards);
+  const title = (id: string) => board.cards.find((one) => one.id === id)?.title ?? id;
+  const lines = [`The plan: Mythwright project ${board.project}'s board, ${board.cards.length} cards.`];
+  for (const column of board.columns) {
+    const cards = board.cards.filter((one) => one.status === column);
+    if (!cards.length) continue;
+    lines.push('', `${column} (${cards.length}):`);
+    for (const card of cards) {
+      const marks = [card.kind || 'card', card.priority, ...(card.labels.length ? [card.labels.join(',')] : []), ...(card.milestone ? [`milestone ${card.milestone}`] : [])].join(', ');
+      lines.push(`  ${card.id}  ${card.title}  (${marks})${ready.has(card.id) && column !== doneColumn(board) ? '  can start now' : ''}`);
+      if (card.after.length) lines.push(`      waits on ${card.after.map((one) => `${one} "${title(one)}"`).join(', ')}`);
+    }
+  }
+  lines.push('', `The longest chain (${chain.length}): ${chain.map(title).join(' → ')}.`);
+  return lines.join('\n');
 }

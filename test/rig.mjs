@@ -32,7 +32,9 @@ export async function rig() {
   mkdirSync(join(root, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(root, 'target', 'browser-'));
   // The panel is built into the check's own folder and served from there: dist/ is the page a running server shows.
-  const env = { ...process.env, [`${ENV}_CONFIG_DIR`]: join(scratch, 'config'), [`${ENV}_DIST`]: join(scratch, 'dist') };
+  // From approval on the build is made with Mythwright: here the stand-in mw, its board a file of the scratch folder.
+  const env = { ...process.env, [`${ENV}_CONFIG_DIR`]: join(scratch, 'config'), [`${ENV}_DIST`]: join(scratch, 'dist'), [`${ENV}_MW`]: join(root, 'test', 'standin-mw.mjs'), STANDIN_MW_STATE: join(scratch, 'mw.json') };
+  delete env[`${ENV}_MW_URL`];
   if (spawnSync(join(root, 'build'), { stdio: 'inherit', env }).status !== 0) throw new Error('the panel did not build');
   const server = spawn(process.execPath, [join(root, id), 'serve', '--port', '0', '--data', join(scratch, 'data'), '--no-build'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   const url = await new Promise((done, fail) => {

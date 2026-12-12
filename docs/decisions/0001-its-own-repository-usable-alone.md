@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+superseded by [0019](0019-from-approval-on-the-build-is-made-with-mythwright.md)
 
 ## Date
 

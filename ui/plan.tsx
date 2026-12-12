@@ -1,0 +1,318 @@
+// The Plan: the approved spec broken into cards, drawn as Mythwright says they are (decision 0019): a Board (the
+// board's columns, Backlog first, grouped by kind or workstream, filtered) and a Graph (the build order from start to
+// finish, lanes by workstream, milestones over their columns, the longest chain marked, what can start now plain to
+// see). Both are editable: what the person changes is written to Mythwright, and comes back drawn from there. A
+// comment may be pinned on any card, in either.
+
+import type { MoonGlass } from '../../moonglass/src/core/app.ts';
+import { Segmented } from '../../moonglass/src/preact/index.ts';
+import { mac } from '../../moonglass/src/preact/index.ts';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { Board, PlanCard } from '../shared/plan.ts';
+import { criticalPath, doneColumn, KINDS, PRIORITIES, readyNow } from '../shared/plan.ts';
+import { BoardView } from './board.tsx';
+import { GraphView } from './graph.tsx';
+import { useAsked } from './keys.tsx';
+import type { Told } from './live.ts';
+import { send } from './live.ts';
+import { PinsOn } from './sides.tsx';
+
+export type PlanMode = 'board' | 'graph';
+export type Grouping = 'none' | 'kind' | 'lane';
+
+/** What the board's cards come to for drawing: which can start, which are on the longest chain, which are done. */
+export interface Marks {
+  ready: Set<string>;
+  critical: Set<string>;
+  done: Set<string>;
+}
+
+export function marksOf(board: Board): Marks {
+  const finished = doneColumn(board);
+  return { ready: new Set(readyNow(board)), critical: new Set(criticalPath(board.cards)), done: new Set(board.cards.filter((one) => one.status === finished).map((one) => one.id)) };
+}
+
+/** Writes a change of the plan to Mythwright through the server; the sentence it was refused with, or none. */
+export async function change(body: Record<string, unknown>): Promise<string> {
+  try {
+    await send('/api/plan', body);
+    return '';
+  } catch (failed) {
+    return (failed as Error).message;
+  }
+}
+
+const COLUMN_NAMES: Record<string, string> = { backlog: 'Backlog', ready: 'Ready', doing: 'Doing', review: 'Review', done: 'Done' };
+export const columnName = (column: string) => COLUMN_NAMES[column] ?? column.charAt(0).toUpperCase() + column.slice(1);
+
+export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
+  const making = told.making;
+  const session = told.session;
+  const [mode, setMode] = useState<PlanMode>('board');
+  const [filter, setFilter] = useState('');
+  const [grouping, setGrouping] = useState<Grouping>('none');
+  const [editing, setEditing] = useState<string | null>(null);
+  const [commenting, setCommenting] = useState(false);
+  const [error, setError] = useState('');
+  const [trying, setTrying] = useState(false);
+  const holder = useRef<HTMLDivElement>(null);
+  const inFront = () => Boolean(holder.current && holder.current.offsetParent !== null);
+  useAsked('plan-board', () => inFront() && setMode('board'));
+  useAsked('plan-graph', () => inFront() && setMode('graph'));
+  useAsked('plan-add', () => inFront() && making?.board && setEditing('new'));
+  useAsked('plan-filter', () => inFront() && holder.current?.querySelector<HTMLInputElement>('.plan-filter')?.focus());
+  useAsked('comment', () => inFront() && making?.board?.cards.length && setCommenting(!commenting));
+  if (!making || !session) return <div class="spec empty">The plan comes once the spec is approved.</div>;
+  const retry = () => {
+    setTrying(true);
+    send('/api/factory')
+      .catch(() => undefined)
+      .finally(() => setTrying(false));
+  };
+  const board = making.board;
+  if (!board) {
+    return (
+      <div class="plan" ref={holder}>
+        <div class="plan-empty">
+          {making.error ? (
+            <div class="plan-notice" role="alert">
+              <strong>{making.project ? 'The board cannot be read.' : 'There is no Mythwright factory to build in.'}</strong>
+              <p>{making.error}</p>
+              <button class="mg-button primary" onClick={retry} disabled={trying}>
+                {trying ? 'Trying…' : 'Try again'}
+              </button>
+            </div>
+          ) : making.project ? (
+            <p class="dim">Reading the board of Mythwright project {making.project}…</p>
+          ) : (
+            <div class="plan-notice">
+              <strong>The build is made with Mythwright.</strong>
+              <p>
+                Its project is made in the factory at {making.factory} as the spec is approved. If it was not (the spec was approved before the panel could make it), make it now.
+              </p>
+              <button class="mg-button primary" onClick={retry} disabled={trying}>
+                {trying ? 'Making it…' : 'Make the Mythwright project'}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+  const marks = marksOf(board);
+  const words = filter.trim().toLowerCase();
+  const shown = words ? board.cards.filter((one) => [one.title, one.kind, one.priority, one.milestone, one.id, ...one.labels].join(' ').toLowerCase().includes(words)) : board.cards;
+  const act = async (body: Record<string, unknown>) => {
+    const refused = await change(body);
+    setError(refused);
+    return !refused;
+  };
+  const pinned = (card: PlanCard, face: preact.ComponentChildren) => (
+    <PinsOn
+      told={told}
+      pins={session.state.pins.filter((one) => one.target === 'plan' && one.figure === card.id)}
+      current={session.state.plan?.version ?? 1}
+      commenting={commenting}
+      done={() => setCommenting(false)}
+      target={{ target: 'plan', figure: card.id }}
+      look={() => Promise.resolve({ spot: { role: 'card', label: card.id, text: card.title, path: '' }, view: mode })}
+    >
+      {face}
+    </PinsOn>
+  );
+  const ready = board.cards.filter((one) => marks.ready.has(one.id) && !marks.done.has(one.id)).length;
+  return (
+    <div class="plan" ref={holder}>
+      <div class="plan-bar">
+        <div class="spec-title">
+          Plan <span class="dim">· Mythwright project {board.project} · {board.cards.length} cards · {ready} can start now</span>
+        </div>
+        <div class="plan-tools">
+          <Segmented label="Show the plan as" options={['board', 'graph'] as const} value={mode} onChange={setMode} names={{ board: 'Board', graph: 'Graph' }} />
+          <input
+            class="field plan-filter"
+            type="search"
+            placeholder="Filter cards"
+            aria-label="Filter the cards (F)"
+            value={filter}
+            onInput={(event) => setFilter((event.target as HTMLInputElement).value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                setFilter('');
+                (event.target as HTMLInputElement).blur();
+              }
+            }}
+          />
+          {mode === 'board' && (
+            <label class="plan-group">
+              <span class="dim">Group</span>
+              <select class="field" value={grouping} onChange={(event) => setGrouping((event.target as HTMLSelectElement).value as Grouping)} aria-label="Group the cards in each column by">
+                <option value="none">None</option>
+                <option value="kind">Kind</option>
+                <option value="lane">Workstream</option>
+              </select>
+            </label>
+          )}
+          <button class={`mg-button ${commenting ? 'primary' : 'quiet'}`} aria-pressed={commenting} onClick={() => setCommenting(!commenting)} title="Comment on a card (M)">
+            {commenting ? 'Commenting: click a card' : 'Comment'}
+          </button>
+          <button class="mg-button" onClick={() => setEditing('new')} title="Add a card (N)">
+            Add card
+          </button>
+        </div>
+      </div>
+      {(error || making.error) && (
+        <p class="error plan-error" role="alert">
+          {error || making.error}
+          {error && (
+            <button class="mg-button quiet" onClick={() => setError('')}>
+              Dismiss
+            </button>
+          )}
+        </p>
+      )}
+      {!board.cards.length ? (
+        <div class="plan-empty">
+          <p class="dim">Your agent is breaking the spec into cards on the board of Mythwright project {board.project}. They show here as they are written.</p>
+        </div>
+      ) : mode === 'board' ? (
+        <BoardView board={board} cards={shown} marks={marks} grouping={grouping} edit={setEditing} act={act} pinned={pinned} />
+      ) : (
+        <GraphView app={app} board={board} cards={shown} marks={marks} edit={setEditing} act={act} pinned={pinned} commenting={commenting} />
+      )}
+      {editing && <CardEditor board={board} card={board.cards.find((one) => one.id === editing) ?? null} close={() => setEditing(null)} act={act} />}
+    </div>
+  );
+}
+
+/** A card's kind, priority and marks, as a short line of chips. */
+export function Chips({ card, marks }: { card: PlanCard; marks: Marks }) {
+  return (
+    <span class="plan-chips">
+      <span class={`plan-kind kind-${card.kind || 'none'}`}>{card.kind || 'card'}</span>
+      {(card.priority === 'urgent' || card.priority === 'high') && <span class={`plan-priority is-${card.priority}`}>{card.priority}</span>}
+      {marks.ready.has(card.id) && !marks.done.has(card.id) && <span class="plan-ready">can start</span>}
+      {marks.critical.has(card.id) && <span class="plan-critical" title="On the longest chain: it decides how long the build takes">longest chain</span>}
+    </span>
+  );
+}
+
+/** The card editor: every field of a card, or a new one; what it waits on chosen from the board's other cards. */
+function CardEditor({ board, card, close, act }: { board: Board; card: PlanCard | null; close: () => void; act: (body: Record<string, unknown>) => Promise<boolean> }) {
+  const [title, setTitle] = useState(card?.title ?? '');
+  const [kind, setKind] = useState(card?.kind || 'task');
+  const [priority, setPriority] = useState(card?.priority || 'normal');
+  const [labels, setLabels] = useState(card?.labels.join(', ') ?? '');
+  const [milestone, setMilestone] = useState(card?.milestone ?? '');
+  const [done, setDone] = useState(card?.done ?? '');
+  const [after, setAfter] = useState<string[]>(card?.after ?? []);
+  const [busy, setBusy] = useState(false);
+  const first = useRef<HTMLInputElement>(null);
+  const before = useRef<Element | null>(document.activeElement);
+  useLayoutEffect(() => first.current?.focus(), []);
+  const shut = () => {
+    close();
+    (before.current as HTMLElement | null)?.focus?.();
+  };
+  const milestones = [...new Set(board.cards.map((one) => one.milestone).filter(Boolean))];
+  const save = async () => {
+    if (!title.trim()) return;
+    setBusy(true);
+    const body: Record<string, unknown> = { title, kind, priority, labels: labels.split(',').map((one) => one.trim()).filter(Boolean), milestone, done, after };
+    if (card) body.id = card.id;
+    const kept = await act(body);
+    setBusy(false);
+    if (kept) shut();
+  };
+  return (
+    <div class="mg-scrim" onPointerDown={(event) => event.target === event.currentTarget && shut()}>
+      <div class="sheet plan-editor" role="dialog" aria-modal="true" aria-label={card ? `Edit ${card.title}` : 'Add a card'}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            shut();
+          } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            void save();
+          }
+        }}
+      >
+        <div class="sheet-head">
+          <h2>{card ? card.title : 'A new card'}</h2>
+          {card && <span class="dim">{card.id} · {columnName(card.status)}</span>}
+        </div>
+        <label class="plan-field">
+          <span>Title</span>
+          <input ref={first} class="field" value={title} maxLength={120} onInput={(event) => setTitle((event.target as HTMLInputElement).value)} />
+        </label>
+        <div class="plan-row">
+          <label class="plan-field">
+            <span>Kind</span>
+            <select class="field" value={kind} onChange={(event) => setKind((event.target as HTMLSelectElement).value)}>
+              {KINDS.map((one) => (
+                <option key={one} value={one}>
+                  {one}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label class="plan-field">
+            <span>Priority</span>
+            <select class="field" value={priority} onChange={(event) => setPriority((event.target as HTMLSelectElement).value)}>
+              {PRIORITIES.map((one) => (
+                <option key={one} value={one}>
+                  {one}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label class="plan-field">
+            <span>Milestone</span>
+            <input class="field" list="plan-milestones" value={milestone} maxLength={60} onInput={(event) => setMilestone((event.target as HTMLInputElement).value)} />
+            <datalist id="plan-milestones">
+              {milestones.map((one) => (
+                <option key={one} value={one} />
+              ))}
+            </datalist>
+          </label>
+        </div>
+        <label class="plan-field">
+          <span>Workstreams (labels, the first is its lane)</span>
+          <input class="field" value={labels} onInput={(event) => setLabels((event.target as HTMLInputElement).value)} placeholder="canvas, files" />
+        </label>
+        <label class="plan-field">
+          <span>Done when</span>
+          <textarea class="field" rows={3} value={done} onInput={(event) => setDone((event.target as HTMLTextAreaElement).value)} />
+        </label>
+        <fieldset class="plan-field plan-after">
+          <legend>Waits on</legend>
+          <div class="plan-after-list">
+            {board.cards
+              .filter((one) => one.id !== card?.id)
+              .map((one) => (
+                <label key={one.id} class="plan-after-one">
+                  <input type="checkbox" checked={after.includes(one.id)} onChange={(event) => setAfter((event.target as HTMLInputElement).checked ? [...after, one.id] : after.filter((id) => id !== one.id))} />
+                  <span>{one.title}</span>
+                </label>
+              ))}
+          </div>
+        </fieldset>
+        <div class="card-actions">
+          <button type="button" class="mg-button quiet" onClick={shut}>
+            Cancel
+          </button>
+          <button type="submit" class="mg-button primary" disabled={!title.trim() || busy} title={`${mac ? '⌘' : 'Ctrl'}+Enter`}>
+            {busy ? 'Writing to Mythwright…' : card ? 'Save' : 'Add to the board'}
+          </button>
+        </div>
+      </form>
+      </div>
+    </div>
+  );
+}

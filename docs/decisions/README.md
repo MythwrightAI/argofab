@@ -48,7 +48,7 @@ that exists, and this index to every entry with its status and date.
 
 | Number | Title | Status | Date |
 |---|---|---|---|
-| [0001](0001-its-own-repository-usable-alone.md) | Its own repository, usable with no factory at all | accepted | 2026-12-11 |
+| [0001](0001-its-own-repository-usable-alone.md) | Its own repository, usable with no factory at all | superseded by [0019](0019-from-approval-on-the-build-is-made-with-mythwright.md) | 2026-12-11 |
 | [0002](0002-a-local-mythwright-package-never-shipped.md) | A local Mythwright package, never shipped with Mythwright | accepted | 2026-12-11 |
 | [0003](0003-the-interview-is-led-by-the-persons-own-agent.md) | The interview is led by the person's own agent, by its own judgment, with no table of verdicts | accepted | 2026-12-11 |
 | [0004](0004-templates-are-starting-points.md) | Starting templates are starting points | accepted | 2026-12-11 |
@@ -66,3 +66,4 @@ that exists, and this index to every entry with its status and date.
 | [0016](0016-every-app-has-keys-for-every-command.md) | Every application ArgoFab ships has a key for every command, and the standard navigation set | accepted | 2026-12-11 |
 | [0017](0017-the-steps-are-a-table-the-person-edits.md) | The interview's steps are a table the person edits, kept as a file shaped like a Mythwright table | superseded by [0018](0018-objectives-proposed-by-the-agent-after-the-first-answer.md) | 2026-12-11 |
 | [0018](0018-objectives-proposed-by-the-agent-after-the-first-answer.md) | Objectives, proposed by the agent after the first answer, in place of fixed steps | proposed | 2026-12-11 |
+| [0019](0019-from-approval-on-the-build-is-made-with-mythwright.md) | From the approved spec on, the build is made with Mythwright, and the plan is its board | accepted | 2026-12-12 |

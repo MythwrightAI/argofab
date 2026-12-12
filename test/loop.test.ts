@@ -16,7 +16,9 @@ const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(
 test('a stand-in agent connects, interviews the person, answers their question and has its spec and prototype approved', { timeout: 120_000 }, async () => {
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'loop-'));
-  const served = await serve({ port: 0, data: join(scratch, 'data') });
+  // The build is made with Mythwright from approval on: here a stand-in mw, its board a file of the scratch folder.
+  process.env.STANDIN_MW_STATE = join(scratch, 'mw.json');
+  const served = await serve({ port: 0, data: join(scratch, 'data'), mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: '' });
   const url = `http://127.0.0.1:${served.port}`;
   const post = async (path: string, body: unknown = {}) => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -25,6 +27,7 @@ test('a stand-in agent connects, interviews the person, answers their question a
     return answer;
   };
   const events = new AbortController();
+  let circleSaid = '';
   let agent: ReturnType<typeof spawn> | null = null;
   try {
     // Requests that do not name this server as their host are refused, and the person's routes take JSON alone.
@@ -49,6 +52,7 @@ test('a stand-in agent connects, interviews the person, answers their question a
       const answered = new Set<string>();
       const answeredSpecs = new Set<number>();
       let asked = false;
+      let planned = false;
       const react = async (told: Told) => {
         const state = told.session?.state;
         if (!state) return;
@@ -84,7 +88,20 @@ test('a stand-in agent connects, interviews the person, answers their question a
             await post('/api/approve', { version: state.spec.version, prototype: state.prototype.version });
           }
         }
-        if (state.phase === 'approved' && told.session!.entries.some((one) => one.kind === 'say' && one.text.startsWith('Thank you'))) resolve(told);
+        // The plan on the board: the person makes a circle (refused), adds a dependency, moves a card, pins a comment.
+        const board = told.making?.board;
+        if (board && board.cards.length >= 9 && (state.plan?.version ?? 0) >= 2 && !planned) {
+          planned = true;
+          const id = (title: string) => board.cards.find((one) => one.title.startsWith(title))!.id;
+          const circle = await fetch(`${url}/api/plan`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: id('Tile canvas'), after: [id('Save levels')] }) });
+          assert.equal(circle.status, 409);
+          circleSaid = (await circle.json()).error;
+          await post('/api/plan', { id: id('Keys for'), after: [id('Tile canvas')] });
+          await post('/api/plan', { id: id('Tile canvas'), status: 'ready' });
+          await post('/api/plan', { title: 'Tile palette', kind: 'feature', priority: 'high', labels: ['panels'], after: [id('Tile canvas')], milestone: 'First playable', done: 'Pick a tile to place.' });
+          await post('/api/pin', { target: 'plan', figure: id('Undo and redo'), version: told.session!.state.plan!.version, x: 0.5, y: 0.5, view: 'graph', spot: { role: 'card', text: 'Undo and redo' }, text: 'Split undo from redo' });
+        }
+        if (state.phase === 'approved' && told.session!.entries.some((one) => one.kind === 'say' && one.text.startsWith('Thank you. The plan'))) resolve(told);
       };
       fetch(`${url}/api/events`, { signal: events.signal })
         .then(async (response) => {
@@ -195,6 +212,27 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.match(printed, /argofab extensions → Recorded Google Drive, itch\.io; each is in the brief/);
     assert.equal(JSON.parse(readFileSync(join(folder, 'session.json'), 'utf8')).phase, 'approved');
     assert.equal(readFileSync(join(folder, 'transcript.jsonl'), 'utf8').trim().split('\n').length, session.entries.length);
+    // The plan: made in the Mythwright project the approval made, its cards there and drawn from there.
+    assert.equal(state.project, 'a-level-editor-for-a-2d-platformer');
+    assert.match(printed, /plan \(refused\) → The cards would wait on each other in a circle, so none could start: "Tile canvas with pan and zoom" waits on "Save levels as JSON"/);
+    assert.match(printed, /argofab plan → The plan is on the board of Mythwright project a-level-editor-for-a-2d-platformer: added 9 cards\./);
+    assert.match(printed, /argofab plan → The plan is on the board of Mythwright project [a-z0-9-]+: changed "Minimap"\./);
+    assert.match(circleSaid, /"Tile canvas with pan and zoom" cannot wait on "Save levels as JSON"/);
+    assert.match(printed, /The person changed the plan on the board: changed what it waits on of "Keys for every command and the \? sheet"/);
+    const mw = JSON.parse(readFileSync(join(scratch, 'mw.json'), 'utf8')).projects['a-level-editor-for-a-2d-platformer'];
+    const by = (title: string) => mw.items.find((one: { title: string }) => one.title.startsWith(title));
+    assert.equal(mw.items.length, 10);
+    assert.deepEqual(by('Save levels').more.after, [by('Place and move').id, by('Layers panel').id]);
+    assert.equal(by('Minimap').more.priority, 'normal');
+    assert.equal(by('Tile canvas').status, 'ready');
+    assert.deepEqual(by('Keys for').more.after, [by('Tile canvas').id]);
+    assert.equal(by('Zoom jumps').more.kind, 'a-level-editor-for-a-2d-platformer-kinds-3', 'a bug is the board\'s Bug');
+    assert.deepEqual(mw.releases.map((one: { data: { title: string } }) => one.data.title), ['First playable', 'Polish']);
+    const drawn = told.making!.board!;
+    assert.equal(drawn.cards.length, 10, 'the page is told the board as Mythwright says it is');
+    assert.equal(drawn.cards.find((one) => one.title === 'Tile palette')?.milestone, 'First playable');
+    assert.equal(state.pins.at(-1)!.thread.at(-1)!.text, 'I will split it into two cards: undo first, then redo.');
+    assert.ok(!existsSync(join(folder, 'plan.toml')), 'no copy of the plan is kept beside the session');
     // The credential is in the person's config folder, readable by them alone, and nowhere in what the server keeps.
     const credential = readFileSync(join(scratch, 'config', `agent-127.0.0.1-${served.port}.token`), 'utf8').trim();
     assert.ok(!readFileSync(join(scratch, 'data', 'agent.json'), 'utf8').includes(credential));
