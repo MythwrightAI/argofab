@@ -318,10 +318,16 @@ try {
 
   // The plan: the agent writes it to the Mythwright board (the stand-in mw here), and the Plan comes forward.
   await page.waitForSelector('#seg-plan[aria-selected="true"]');
+  // The agent writes the plan twice (all of it, then one card changed): its second write done, the board is whole.
+  await page.waitForFunction(async () => ((await (await fetch('/api/state')).json()).session.state.plan?.version ?? 0) >= 2, null, { timeout: 60_000 });
   await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .plan-card').length >= 9);
   const columns = await page.locator(`${shown} .plan-column-head`).allTextContents();
   said(columns[0].startsWith('Backlog') && columns.length === 5, `the Plan comes forward as a board of Mythwright's columns, Backlog first (${columns.map((one) => one.split(' ')[0]).join(', ')})`);
-  said((await page.locator(`${shown} .plan-card .plan-ready`).count()) === 2, 'the two cards that wait on nothing are marked as able to start');
+  // The board drawn is the one read after that write: what each card waits on is set once all of them are there.
+  const marked = await page
+    .waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .plan-card .plan-ready').length === 2, null, { timeout: 10_000 })
+    .then(() => true, () => false);
+  said(marked, `the two cards that wait on nothing are marked as able to start${marked ? '' : ` (${await page.locator(`${shown} .plan-card .plan-ready`).count()} are)`}`);
   await page.locator(`${shown} .plan-card`).filter({ has: page.locator('.plan-card-title', { hasText: 'Tile canvas' }) }).focus();
   await page.keyboard.press('Alt+ArrowRight');
   await page.waitForSelector(`${shown} .plan-column:nth-child(2) .plan-card-title:has-text("Tile canvas")`);
@@ -382,8 +388,9 @@ try {
   await page.waitForSelector(`${shown} .mg-pin-dialog .mg-composer-field`);
   await page.fill(`${shown} .mg-pin-dialog .mg-composer-field`, 'Split undo from redo');
   await page.keyboard.press('Enter');
-  await page.waitForSelector(`${shown} .plan-node .mg-pin`);
-  await page.click(`${shown} .plan-node .mg-pin`);
+  // The pin's own marker, by its id once the server has it (not the draft drawn while it is being posted).
+  const planPin = await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.state.pins.find((one) => one.target === 'plan')?.id, null, { timeout: 15_000 }).then((found) => found.jsonValue());
+  await page.click(`${shown} .plan-node .mg-pin[data-pin="${planPin}"]`);
   await page.waitForSelector(`${shown} .mg-pin-thread li.is-other:has-text("split it into two cards")`);
   said(true, 'a comment pinned on a card of the plan is answered by the agent in its thread');
   await page.keyboard.press('Escape');

@@ -103,7 +103,15 @@ export function StepsTable({ told }: { told: Told }) {
     const next = [...steps];
     const [one] = next.splice(from, 1);
     next.splice(to, 0, one!);
-    void put(next).then((no) => (typeof no === 'string' ? setError(no) : setChosen(to)));
+    // The choice goes with the row at once, before the server answers (its new state may come first): a key pressed
+    // next acts on the row moved. A no puts it back.
+    setChosen(to);
+    void put(next).then((no) => {
+      if (typeof no === 'string') {
+        setError(no);
+        setChosen(from);
+      }
+    });
   };
   const remove = (at: number) => {
     const one = steps[at];
