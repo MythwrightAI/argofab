@@ -1,0 +1,4 @@
+/* The panel's stylesheet: the layout (wizard.css, which brings moon glass, the theme and the views), then what
+   overrides it (last.css). */
+@import './wizard.css';
+@import './last.css';

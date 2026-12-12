@@ -46,8 +46,8 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   (`store.ts`, decision 0014) and the agent's door (`auth.ts`, decision 0013).
 - `cli/` and `./argofab`: the agent's command line, and the person's `serve`.
 - `ui/`: the panel, on moon glass (read only, `../moonglass`), bundled by `./build` into `dist/`. `theme.css` is
-  its dark theme (colours, type, the one motion; every text pair WCAG AA, written at its top), `wizard.css` and
-  `views.css` its layout. The front screen is `front.tsx`; the session's views and their segmented control
+  its dark theme (colours, type, the one motion; every text pair WCAG AA, written at its top), `panel.css` its
+  stylesheet: `wizard.css`, `views.css` and `doc.css` the layout, `last.css` what overrides it. The front screen is `front.tsx`; the session's views and their segmented control
   `session.tsx`; the steps bar `steprail.tsx` and the Steps table `stepstable.tsx` (the
   defaults in `server/stepsfile.ts`, decision 0017); every key and the `?` sheet `keys.tsx` (decision 0016: every action
   has a key, and the browser check fails on a palette command with none).
