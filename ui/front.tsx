@@ -8,20 +8,73 @@ import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { send, upload } from './live.ts';
 
-/** Kinds of editor the front screen's field suggests in turn. */
-const EXAMPLES = ['e.g. a manga drawing app', 'e.g. a factory simulator', 'e.g. a level editor for my game', 'e.g. a node-based shader editor', 'e.g. a timeline for video'];
+/** Kinds of editor the front screen's field types out in turn, in an order shuffled on each load. */
+const EXAMPLES = ['photo editor', 'video editor', 'bloomberg terminal', 'game engine workbench'];
+
+function shuffled<T>(list: readonly T[]): T[] {
+  const out = [...list];
+  for (let at = out.length - 1; at > 0; at--) {
+    const other = Math.floor(Math.random() * (at + 1));
+    [out[at], out[other]] = [out[other]!, out[at]!];
+  }
+  return out;
+}
+
+/**
+ * A placeholder that types each example a letter at a time, holds it with a blinking caret, backspaces it and types
+ * the next, round the shuffled order, for as long as `running`. With reduced motion, one example, still.
+ */
+function useTypewriter(running: boolean): string {
+  const order = useRef(shuffled(EXAMPLES));
+  const calm = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [shown, setShown] = useState(calm.current ? order.current[0]! : '');
+  useEffect(() => {
+    if (!running || calm.current) return;
+    let word = 0;
+    let letters = 0;
+    let caret = true;
+    let timer = 0;
+    const draw = () => setShown(order.current[word]!.slice(0, letters) + (caret ? '▏' : ''));
+    const typing = () => {
+      const full = order.current[word]!;
+      if (letters < full.length) {
+        letters += 1;
+        draw();
+        timer = window.setTimeout(typing, 60 + Math.random() * 30);
+      } else holding(0);
+    };
+    const holding = (blinks: number) => {
+      caret = blinks % 2 === 0;
+      draw();
+      if (blinks < 4) timer = window.setTimeout(() => holding(blinks + 1), 300);
+      else {
+        caret = true;
+        timer = window.setTimeout(deleting, 60);
+      }
+    };
+    const deleting = () => {
+      if (letters > 0) {
+        letters -= 1;
+        draw();
+        timer = window.setTimeout(deleting, 35);
+      } else {
+        word = (word + 1) % order.current.length;
+        timer = window.setTimeout(typing, 320);
+      }
+    };
+    draw();
+    timer = window.setTimeout(typing, 400);
+    return () => window.clearTimeout(timer);
+  }, [running]);
+  return running ? shown : '';
+}
 
 export function Front() {
   const [error, setError] = useState('');
-  // While the field is empty its placeholder turns through a few kinds of editor, so the line does not read as
-  // drawing alone; the words change in place, with no motion.
+  // While the field is empty, focused or not, its placeholder types kinds of editor, so the line does not read as
+  // drawing alone; it stops the moment the person types. A screen reader hears the field's steady label instead.
   const [empty, setEmpty] = useState(true);
-  const [shown, setShown] = useState(0);
-  useEffect(() => {
-    if (!empty) return;
-    const turn = setInterval(() => setShown((at) => (at + 1) % EXAMPLES.length), 3500);
-    return () => clearInterval(turn);
-  }, [empty]);
+  const placeholder = useTypewriter(empty);
   const holder = useRef<HTMLDivElement>(null);
   useEffect(() => holder.current?.querySelector<HTMLElement>('textarea')?.focus(), []);
   const begin = async ({ text, files }: Sent): Promise<boolean> => {
@@ -42,7 +95,7 @@ export function Front() {
           What kind of editor do you need?
         </h1>
         <div class="front-composer">
-          <Composer label="What kind of editor do you need? Enter to start, Shift and Enter for a new line" placeholder={empty ? EXAMPLES[shown]! : ''} rows={10} onText={(text) => setEmpty(!text)} onSend={begin} />
+          <Composer label="What kind of editor do you need? Enter to start, Shift and Enter for a new line" placeholder={placeholder} rows={10} onText={(text) => setEmpty(!text)} onSend={begin} />
         </div>
         {error && (
           <p class="front-error" role="alert">
