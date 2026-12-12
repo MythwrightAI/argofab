@@ -551,20 +551,22 @@
   margin: 0 0 8px;
 }
 
-/* Until an agent is connected: a quiet line under the front composer, saying one runs the interview. */
-.front-hint {
-  margin: 0;
-  text-align: center;
-  color: var(--w-faint);
-  font-size: 13px;
-}
-
-.front-hint-link {
+/* Until an agent is connected, Connect agent stands where the front composer's Send button is. */
+.front-connect {
+  flex: none;
+  align-self: center;
+  margin: 0 8px 0 6px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--w-accent);
   font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
-  text-decoration: underline;
+}
+
+.front-connect:hover {
+  color: color-mix(in srgb, var(--w-accent) 75%, white);
 }

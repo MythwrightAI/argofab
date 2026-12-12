@@ -2,12 +2,14 @@
 // it (+ to attach mockups and references, an inline send). Nothing
 // else is drawn; a layer behind the line is kept for a visual later. What is sent becomes the answer to the purpose
 // question of a new interview; the panel then shows the next screen (Connect your agent, or the interview). Until an
-// agent is connected, a quiet line under the composer says that one runs the interview, and connects it on asking.
+// agent is connected, Connect agent stands where Send is; pressed, it shows below the composer the lines that are pasted
+// to the agent (a fresh invitation each time it opens), with Copy and the whole of what the agent is told.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { send, upload } from './live.ts';
+import { Everything } from './connect.tsx';
 
 /** Kinds of editor the front screen's field types out in turn, in an order shuffled on each load. */
 const EXAMPLES = ['photo editor', 'video editor', 'bloomberg terminal', 'game engine workbench'];
@@ -70,8 +72,12 @@ function useTypewriter(running: boolean): string {
   return running ? shown : '';
 }
 
-export function Front({ connected, connect }: { connected: boolean; connect: () => void }) {
+export function Front({ connected, connect: _connect }: { connected: boolean; connect: () => void }) {
   const [error, setError] = useState('');
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (connected) setAsking(false);
+  }, [connected]);
   // While the field is empty, focused or not, its placeholder types kinds of editor, so the line does not read as
   // drawing alone; it stops the moment the person types. A screen reader hears the field's steady label instead.
   const [empty, setEmpty] = useState(true);
@@ -96,15 +102,22 @@ export function Front({ connected, connect }: { connected: boolean; connect: () 
           What kind of editor do you need?
         </h1>
         <div class="front-composer">
-          <Composer label="What kind of editor do you need? Enter to start, Shift and Enter for a new line" placeholder={placeholder} rows={10} onText={(text) => setEmpty(!text)} onSend={begin} />
+          <Composer
+            label="What kind of editor do you need? Enter to start, Shift and Enter for a new line"
+            placeholder={placeholder}
+            rows={10}
+            onText={(text) => setEmpty(!text)}
+            onSend={begin}
+            end={
+              connected ? undefined : (
+                <button type="button" class="front-connect" onMouseDown={(event) => event.preventDefault()} onClick={() => setAsking((open) => !open)} aria-expanded={asking}>
+                  Connect agent
+                </button>
+              )
+            }
+          />
         </div>
-        {!connected && (
-          <p class="front-hint">
-            <button class="front-hint-link" onClick={connect}>
-              Connect agent
-            </button>
-          </p>
-        )}
+        {asking && !connected && <ConnectLines close={() => setAsking(false)} />}
         {error && (
           <p class="front-error" role="alert">
             {error}
@@ -112,5 +125,56 @@ export function Front({ connected, connect }: { connected: boolean; connect: () 
         )}
       </div>
     </main>
+  );
+}
+
+/** Below the composer, as Connect agent is pressed: the lines pasted to the agent, with Copy and the whole text. */
+function ConnectLines({ close }: { close: () => void }) {
+  const [text, setText] = useState('');
+  const [version, setVersion] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState('');
+  const [full, setFull] = useState<{ version: string; text: string } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    send<{ code: string; instructions: string; version: string }>('/api/invitation')
+      .then((made) => {
+        setText(made.instructions);
+        setVersion(made.version);
+      })
+      .catch((failed: Error) => setError(failed.message));
+  }, []);
+  useEffect(() => {
+    const away = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !full) close();
+    };
+    window.addEventListener('keydown', away);
+    return () => window.removeEventListener('keydown', away);
+  }, [full]);
+  const copy = () =>
+    navigator.clipboard.writeText(text).then(
+      () => setCopied(true),
+      () => setError('The browser would not copy; select the lines and copy them yourself.'),
+    );
+  const seeAll = () =>
+    fetch('/api/instructions')
+      .then((answer) => answer.json())
+      .then(setFull, () => setError('The instructions could not be read; try again.'));
+  return (
+    <div class="front-lines" ref={box} role="dialog" aria-label="Lines to paste to your agent">
+      <pre class="front-lines-text" tabIndex={0}>
+        {text || 'Making an invitation…'}
+      </pre>
+      <div class="front-lines-foot">
+        <button class="mg-button quiet" onClick={() => void seeAll()}>
+          See everything your agent will be told
+        </button>
+        <button class="mg-button primary" onClick={() => void copy()} disabled={!text}>
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+      {error && <p class="error">{error}</p>}
+      {full && <Everything full={full} close={() => setFull(null)} pasted={version} />}
+    </div>
   );
 }

@@ -110,7 +110,7 @@ export function Connect({ meta, brief, fresh, back, backTo = 'the interview' }: 
 }
 
 /** Everything the agent is told, as the command line prints it to the agent: read only, the same version. */
-function Everything({ full, close, pasted }: { full: { version: string; text: string }; close: () => void; pasted: string }) {
+export function Everything({ full, close, pasted }: { full: { version: string; text: string }; close: () => void; pasted: string }) {
   const holder = useRef<HTMLDivElement>(null);
   useEffect(() => holder.current?.focus(), []);
   return (

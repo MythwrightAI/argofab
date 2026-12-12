@@ -41,7 +41,7 @@ try {
   said(true, 'its field (moon glass\'s composer) has the keyboard as the page opens');
   said((await page.locator('.front .mg-composer-button[aria-label="Attach"]').count()) === 1 && (await page.locator('.front .mg-composer-send').count()) === 1, 'with + to attach at its start and an inline send at its end');
   said((await page.locator('.mg-group, .segments, .steprail').count()) === 0 && (await page.locator('.bar-name').count()) === 1, 'and nothing else but the header is drawn: no panels, views or objectives');
-  said((await page.locator('.front-hint').textContent()).trim() === 'Connect agent' && (await page.locator('.bar button:has-text("Connect your agent")').count()) === 1, 'a quiet Connect agent link sits under the field, and the header has Connect your agent');
+  said((await page.locator('.front .front-connect').textContent()).trim() === 'Connect agent' && (await page.locator('.front .mg-composer-send').count()) === 0 && (await page.locator('.bar button:has-text("Connect your agent")').count()) === 1, 'Connect agent stands where Send is until an agent is connected, and the header has Connect your agent');
   await page.screenshot({ path: join(shots, '0-front.png') });
 
   // Connecting first, before anything is written: Connect your agent from the header, the few lines to paste.
@@ -63,7 +63,7 @@ try {
   // The agent joined: back to the front screen, the line about connecting gone; then what is wanted is written.
   await page.waitForSelector('.bar-agent');
   await page.waitForSelector('.front-line');
-  said((await page.locator('.front-hint').count()) === 0, 'once the agent has connected, the front screen comes back, and the line about connecting goes');
+  said((await page.locator('.front .front-connect').count()) === 0 && (await page.locator('.front .mg-composer-send').count()) === 1, 'once the agent has connected, the front screen comes back with Send where Connect agent was');
   await page.locator('.front .mg-composer-field').focus();
   await page.keyboard.type('A level editor');
   await page.keyboard.press('Shift+Enter');
