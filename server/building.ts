@@ -281,9 +281,9 @@ export class Building {
     const work = stages.find((one) => one.does === 'work');
     if (!work) throw new BuildRefused(409, `The board of ${project} has no stage that gives out work (does = work): add one in its Board settings, then start again.`);
     const route = routing(team, project);
-    await this.mythwright(() => this.factory.set(work.id, route.givesTo.length ? ['gives=labels', `gives_to=${route.givesTo.join(',')}`, `role=${route.role}`] : ['gives=role', 'gives_to=', `role=${route.role}`]));
+    await this.mythwright(() => this.factory.set(work.id, route.givesTo.length ? { gives: 'labels', gives_to: route.givesTo, role: route.role } : { gives: 'role', gives_to: [], role: route.role }));
     const review = stages.find((one) => one.does === 'review');
-    if (review) await this.mythwright(() => this.factory.set(review.id, [`seats=${team.seats}`, `needed=${team.needed}`]));
+    if (review) await this.mythwright(() => this.factory.set(review.id, { seats: team.seats, needed: team.needed }));
     const invitations: { name: string; invitation: string }[] = [];
     const there = await this.mythwright(() => this.factory.agents(project));
     for (const one of team.members.filter((member) => member.brought)) {
@@ -312,29 +312,8 @@ export class Building {
     const was = state.project;
     const project = await this.mythwright(() => this.factory.rename(was, state.naming!.title, state.naming!.name));
     this.error = null;
-    const entry = this.store.add(session, { kind: 'renamed', was, project });
-    void this.again(project);
-    return entry;
-  }
-
-  /**
-   * The board read again once the factory answers after starting again to carry a new id. Nothing says when it is
-   * back (its events stream may carry on over the restart and say nothing of it), so it is asked, a quarter second
-   * apart, for at most half a minute: the one wait of its kind here.
-   */
-  private async again(project: string): Promise<void> {
-    for (let tries = 0; tries < 120 && !this.closed; tries++) {
-      await new Promise((done) => setTimeout(done, 250));
-      if (this.following?.project !== project) return;
-      try {
-        this.board = await this.factory.board(project);
-        this.error = null;
-        this.changed();
-        return;
-      } catch {
-        // not answering yet
-      }
-    }
+    // The factory starts again to carry the new id; the board is read again when its event stream is open again.
+    return this.store.add(session, { kind: 'renamed', was, project });
   }
 
   /** The draft project taken out of the factory, into its Trash, with what runs for it stopped; the plan goes with it. */

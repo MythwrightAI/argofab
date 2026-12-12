@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+// A stand-in for a Mythwright factory's HTTP API and its event stream, for the checks: the routes the wizard asks
+// (decision 0020), answering as the real one does (test/factory.ts runs the same against a real factory of its own,
+// to keep the two alike), held to one credential. Its state is written whole to a JSON file after each change, for a
+// check to read. Never the person's factory: it answers on a free port of its own.
+//
+//   import { standinFactory } from './standin-factory.mjs';   const factory = await standinFactory({ file, token });
+//   node test/standin-factory.mjs <state.json> <token>        (prints its address)
+
+import { renameSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { readToml } from '../shared/toml.ts';
+
+const KINDS = [
+  { title: 'Feature', colour: 'purple', description: 'A new capability or request' },
+  { title: 'Task', colour: 'blue', description: 'A specific piece of work' },
+  { title: 'Bug', colour: 'red', description: "Something isn't working" },
+  { title: 'Issue', colour: 'amber', description: 'A problem or question to look into' },
+];
+const COLOURS = ['grey', 'accent', 'amber', 'green', 'blue', 'red', 'purple', 'rose', 'olive'];
+const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+class Refused extends Error {
+  constructor(status, message, kind = 'invalid') {
+    super(message);
+    this.status = status;
+    this.kind = kind;
+  }
+}
+
+export async function standinFactory({ file, token }) {
+  const state = { projects: {}, agents: [], aliases: {}, forgotten: [], seq: 0 };
+  const streams = new Set();
+  const save = () => {
+    writeFileSync(`${file}.next`, JSON.stringify(state, null, 2));
+    renameSync(`${file}.next`, file);
+  };
+  const emit = (topic, data) => {
+    const event = { seq: ++state.seq, ts: Date.now(), topic, source: { actor: 'user:standin' }, data };
+    for (const stream of streams) stream.write(`data: ${JSON.stringify(event)}\nid: at-${state.seq}\n\n`);
+  };
+  const projectOf = (id) => {
+    const project = state.projects[id] ?? state.projects[state.aliases[id]];
+    if (!project) throw new Refused(404, `there is no project ${id}`, 'not_found');
+    return project;
+  };
+  const idOf = (id) => (state.projects[id] ? id : state.aliases[id] ?? id);
+  const cardOf = (id) => {
+    for (const [name, project] of Object.entries(state.projects)) {
+      const card = project.items.find((one) => one.id === id);
+      if (card) return { name, project, card };
+    }
+    throw new Refused(404, `there is no card ${id}`, 'not_found');
+  };
+  const recordOf = (id) => {
+    for (const project of Object.values(state.projects)) for (const table of ['releases', 'stages']) for (const one of project[table]) if (one.id === id) return one;
+    throw new Refused(404, `there is no record ${id}`, 'not_found');
+  };
+  const ring = (project, card, after) => {
+    const by = new Map(project.items.map((one) => [one.id, one.id === card ? after : (one.more.after ?? [])]));
+    const seen = new Set();
+    const visit = (id, path) => {
+      if (path.includes(id)) return [...path.slice(path.indexOf(id)), id];
+      if (seen.has(id)) return null;
+      seen.add(id);
+      for (const next of by.get(id) ?? []) {
+        const found = visit(next, [...path, id]);
+        if (found) return found;
+      }
+      return null;
+    };
+    return visit(card, []);
+  };
+  const setField = (name, project, card, key, value) => {
+    const record = (table, id) => {
+      if (!project[table].some((one) => one.id === id)) throw new Refused(400, `\`${id}\` is not a record of \`${table}\``);
+    };
+    if (value === null || value === '' || (Array.isArray(value) && !value.length)) return void delete card.more[key];
+    if (key === 'priority') {
+      if (!['urgent', 'high', 'normal', 'low'].includes(value)) throw new Refused(400, `\`${value}\` is not a priority`);
+    } else if (key === 'kind') {
+      if (!project.kinds.some((_, at) => `${name}-kinds-${at + 1}` === value)) throw new Refused(400, `\`${value}\` is not a record of \`kinds\`, which is what the \`kind\` of \`board\` names`);
+    } else if (key === 'release') record('releases', value);
+    else if (key === 'part_of') {
+      if (!project.items.some((one) => one.id === value)) throw new Refused(400, `\`${value}\` is not a record of \`board\``);
+    } else if (key === 'after') {
+      for (const one of value) if (!project.items.some((other) => other.id === one)) throw new Refused(400, `\`${one}\` is not a record of \`board\``);
+      const circle = ring(project, card.id, value);
+      if (circle) throw new Refused(400, `${card.id} cannot wait on what waits on it: ${circle.join(' waits on ')}, and they would each wait on the next for ever. Leave one of them out of what it waits on instead`);
+    } else throw new Refused(400, `a card has no field \`${key}\``);
+    card.more[key] = value;
+  };
+
+  const route = async (method, path, query, body) => {
+    let found;
+    if (method === 'GET' && path === '/api/me') return { account: { name: 'Stand-in', role: 'owner' } };
+    if (method === 'GET' && path === '/api/meta') return { project_starts: [{ name: 'board', on: true }, { name: 'fleet', on: true }, { name: 'docs', on: true }, { name: 'ab', on: false }] };
+    if (method === 'POST' && path === '/api/projects') {
+      const id = slug(String(body.name ?? ''));
+      if (state.projects[id] || state.aliases[id]) throw new Refused(409, `there is a project ${id} already: give another name`, 'conflict');
+      if (!(body.set_up ?? []).includes('board')) throw new Refused(400, 'the stand-in makes only projects set up with a board');
+      state.projects[id] = {
+        name: body.name,
+        columns: ['backlog', 'ready', 'doing', 'review', 'done'],
+        items: [],
+        kinds: KINDS.map((one) => ({ ...one })),
+        releases: [],
+        next: 1,
+        team: 1,
+        stages: [
+          { id: `${id}-stages-1`, data: { title: 'work', column: 'ready', does: 'work', role: 'worker', pass: 'review' } },
+          { id: `${id}-stages-2`, data: { title: 'review', column: 'review', does: 'review', role: 'reviewer', pass: 'done' } },
+        ],
+        running: [`in_${id}_board`, `in_${id}_fleet`],
+      };
+      for (const role of ['architect', 'worker']) state.agents.push({ name: `${id}-${role}-1`, project: id, adapter: 'builtin', role, active: true });
+      return { id, name: body.name };
+    }
+    if ((found = path.match(/^\/api\/projects\/([^/]+)$/))) {
+      const id = idOf(decodeURIComponent(found[1]));
+      const project = projectOf(id);
+      if (method === 'PATCH') {
+        if (body.name) project.name = body.name;
+        if (body.id) {
+          if (state.projects[body.id]) throw new Refused(409, `there is a project ${body.id} already`, 'conflict');
+          state.projects[body.id] = project;
+          delete state.projects[id];
+          state.aliases[id] = body.id;
+          for (const one of state.agents) if (one.project === id) one.project = body.id;
+          // The factory starts again to carry it: every stream ends, and opens again from where it was.
+          for (const stream of streams) stream.end();
+          return { id, name: project.name, id_change: { to: body.id, restarts: true } };
+        }
+        return { id, name: project.name };
+      }
+      if (method === 'DELETE') {
+        if (project.running.length) throw new Refused(409, `${id} still runs ${project.running.join(', ')}: stop them first`, 'conflict');
+        state.forgotten.push(id);
+        delete state.projects[id];
+        return { ok: true, trash: `trash_${id}` };
+      }
+    }
+    if ((found = path.match(/^\/api\/projects\/([^/]+)\/settings\/team(\/apply)?$/))) {
+      const id = idOf(decodeURIComponent(found[1]));
+      const project = projectOf(id);
+      if (method === 'GET') return { kind: 'team', version: project.team, text: `kind = "team"\nname = "${id}"\nversion = ${project.team}\n` };
+      const read = readToml(String(body.text ?? ''), 'team.toml');
+      if (Number(read.tables['']?.version) !== project.team) throw new Refused(409, `the file was written from version ${read.tables['']?.version}, and the rows are at version ${project.team}`, 'conflict');
+      for (const one of state.agents) if (one.project === id && one.adapter !== 'external') one.active = false;
+      for (const row of read.arrays.agents ?? []) {
+        if (!row.adapter) throw new Refused(400, `row ${row.title} says no adapter`);
+        for (let at = 1; at <= Number(row.count ?? 1); at++) state.agents.push({ name: `${id}-${row.title}-${at}`, project: id, adapter: row.adapter, role: row.role, active: true });
+      }
+      project.team += 1;
+      project.applied = read.arrays.agents;
+      return { applied: true };
+    }
+    if ((found = path.match(/^\/api\/board\/([^/]+)$/)) && method === 'GET') {
+      const id = idOf(decodeURIComponent(found[1]));
+      const project = projectOf(id);
+      return { project: id, columns: project.columns, items: project.items };
+    }
+    if ((found = path.match(/^\/api\/board\/([^/]+)\/kinds$/))) {
+      const id = idOf(decodeURIComponent(found[1]));
+      const project = projectOf(id);
+      if (method === 'POST') {
+        const kind = { title: String(body.add), colour: body.colour ?? 'grey', description: body.description ?? '' };
+        if (!COLOURS.includes(kind.colour)) throw new Refused(400, `\`${kind.colour}\` is not a \`colour\` of \`kinds\``);
+        if (project.kinds.some((one) => one.title.toLowerCase() === kind.title.toLowerCase())) throw new Refused(409, `the board has a kind ${kind.title} already`, 'conflict');
+        project.kinds.push(kind);
+        emit('record.created', { project: id, collection: 'kinds' });
+      }
+      return { kinds: project.kinds.map((data, at) => ({ id: `${id}-kinds-${at + 1}`, data })) };
+    }
+    if ((found = path.match(/^\/api\/board\/([^/]+)\/items$/)) && method === 'POST') {
+      const id = idOf(decodeURIComponent(found[1]));
+      const project = projectOf(id);
+      const card = { id: `${id}-${project.next++}`, title: String(body.title ?? ''), body: body.body ?? '', status: body.status ?? project.columns[0], labels: body.labels ?? [], more: {} };
+      for (const [key, value] of Object.entries(body.fields ?? {})) setField(id, project, card, key, value);
+      project.items.push(card);
+      emit('board.item.created', { id: card.id, project: id });
+      return card;
+    }
+    if ((found = path.match(/^\/api\/board\/items\/([^/]+)$/))) {
+      const { name, project, card } = cardOf(decodeURIComponent(found[1]));
+      if (method === 'DELETE') {
+        // As Mythwright does, what names it in Waits on goes on naming it: a restore from the Trash puts it back as it was.
+        project.items = project.items.filter((one) => one !== card);
+        emit('board.item.removed', { id: card.id, project: name });
+        return { ok: true };
+      }
+      if (method === 'PATCH') {
+        if (body.status !== undefined) {
+          if (!project.columns.includes(body.status)) throw new Refused(400, `the board has no column ${body.status}`);
+          card.status = body.status;
+          emit('board.item.moved', { id: card.id, project: name, to: body.status });
+        }
+        for (const key of ['title', 'body', 'labels']) if (body[key] !== undefined) card[key] = body[key];
+        for (const [key, value] of Object.entries(body.fields ?? {})) setField(name, project, card, key, value);
+        emit('board.item.updated', { id: card.id, project: name });
+        return card;
+      }
+    }
+    if ((found = path.match(/^\/api\/collections\/([^/]+)\/(releases|stages)\/records$/))) {
+      const id = idOf(decodeURIComponent(found[1]));
+      const project = projectOf(id);
+      if (method === 'POST') {
+        const record = { id: `${id}-${found[2]}-${project[found[2]].length + 1}`, data: { ...body.fields } };
+        project[found[2]].push(record);
+        emit('record.created', { id: record.id, project: id, collection: found[2] });
+        return record;
+      }
+      return { records: project[found[2]] };
+    }
+    if ((found = path.match(/^\/api\/records\/([^/]+)$/)) && method === 'PATCH') {
+      const record = recordOf(decodeURIComponent(found[1]));
+      Object.assign(record.data, body.fields ?? {});
+      return record;
+    }
+    if (method === 'GET' && path === '/api/packages')
+      return { packages: [{ name: 'claude', title: 'Claude Code', agent: true, available: true }], offered: [{ name: 'kimi', title: 'Kimi', agent: true, available: false }] };
+    if (method === 'GET' && path === '/api/agents') return { agents: state.agents, adapters: ['builtin', 'claude'] };
+    if (method === 'POST' && path === '/api/agent/invite') {
+      projectOf(body.project);
+      state.agents.push({ name: body.name, project: idOf(body.project), adapter: 'external', role: '', active: true });
+      return { agent: { name: body.name }, invitation: `enrol_standin_${body.name}` };
+    }
+    if (method === 'GET' && path === '/api/channels') return { channels: Object.keys(state.projects).map((id) => ({ id: `ch_${id}`, name: id })) };
+    if ((found = path.match(/^\/api\/channels\/([^/]+)\/members$/)) && method === 'POST') return { ok: true, actor: body.actor };
+    if (method === 'GET' && path === '/api/processes') {
+      const project = query.get('project');
+      return { instances: Object.entries(state.projects).filter(([id]) => !project || id === project).flatMap(([id, one]) => one.running.map((instance) => ({ id: instance, project: id, parent: null }))) };
+    }
+    if ((found = path.match(/^\/api\/processes\/([^/]+)\/stop$/)) && method === 'POST') {
+      for (const project of Object.values(state.projects)) project.running = project.running.filter((one) => one !== found[1]);
+      return { stopped: found[1] };
+    }
+    throw new Refused(404, `this stand-in has no \`${method} ${path}\``, 'no_such_route');
+  };
+
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url ?? '/', 'http://here');
+    if (request.headers.authorization !== `Bearer ${token}`) {
+      response.writeHead(401, { 'content-type': 'application/json' });
+      return response.end(JSON.stringify({ error: { kind: 'unauthenticated', message: 'sign in first' } }));
+    }
+    if (url.pathname === '/api/events') {
+      response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+      response.write(`id: at-${state.seq}\n\n`);
+      streams.add(response);
+      request.on('close', () => streams.delete(response));
+      return;
+    }
+    let body = {};
+    const parts = [];
+    for await (const part of request) parts.push(part);
+    if (parts.length) body = JSON.parse(Buffer.concat(parts).toString('utf8'));
+    try {
+      const answer = await route(request.method ?? 'GET', url.pathname, url.searchParams, body);
+      save();
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify(answer));
+    } catch (error) {
+      const status = error instanceof Refused ? error.status : 500;
+      response.writeHead(status, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ error: { kind: error.kind ?? 'internal', message: error.message } }));
+    }
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  save();
+  return {
+    url: `http://127.0.0.1:${server.address().port}`,
+    state,
+    close: () =>
+      new Promise((done) => {
+        for (const stream of streams) stream.end();
+        server.closeAllConnections();
+        server.close(() => done());
+      }),
+  };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const factory = await standinFactory({ file: process.argv[2], token: process.argv[3] });
+  console.log(factory.url);
+}

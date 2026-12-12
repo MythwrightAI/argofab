@@ -20,6 +20,8 @@ repository: nothing to install. It runs:
   before you add. Markdown, lock files and what tools write are not held;
 - **budget**: the last line of `docs/build-history.csv` within `build-budget.toml`, and Cargo.lock's packages within
   `packages`. Nothing is measured yet, and the gate says so;
+- **moonglass**: the moon glass beside this repository is the version `checked-with.toml` says everything here was
+  last checked with; after `./check` and the browser check pass against a new one, set it there;
 - **types**: `tsc --noEmit` over the wizard (`shared/`, `server/`, `cli/`, `ui/`, `test/`) and the parts of moon glass
   it uses;
 - **tests**: `node --test test/*.test.ts`: the session's fold and checks, the store's files, the invitation and
@@ -54,9 +56,11 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   has a key, and the browser check fails on a palette command with none).
 - `AGENT-INSTRUCTIONS.md`: what the person pastes to their agent. It is the heart of the interview: change how the
   agent is asked to behave there, not in code.
-- From the approved spec on, the build is made with Mythwright (decisions 0019, 0020): `server/factory.ts` runs `mw` as the
-  person (`ARGOFAB_MW`, `ARGOFAB_MW_URL` or `factory_url` in `<data>/settings.toml`), `server/building.ts` makes the
-  session's project, writes the plan's cards to its board and follows its events; `shared/plan.ts` checks a plan and
+- From the plan on, the build is made with Mythwright (decisions 0020, 0021): `server/mythwright.ts` is a small client
+  of its HTTP API and event stream, as the person (`ARGOFAB_MW_URL` or `factory_url` in `<data>/settings.toml`, else
+  as `mw` finds the factory and the person's sign-in); `server/factory.ts` is what the wizard asks of it (`mw`, or
+  `ARGOFAB_MW`, only for `mw help` and the setup's lines); `server/building.ts` makes the session's project, writes the
+  plan's cards to its board and follows its events; `shared/plan.ts` checks a plan and
   lays it out; `ui/plan.tsx` with `board.tsx` and `graph.tsx` draws the board as Mythwright says it is. The team is
   `shared/team.ts` (its checks, its routing and Mythwright's settings file) and `ui/team.tsx`; Start building
   (`Building.start`) makes it in Mythwright, checks it is there, and only then moves the cards that wait on nothing
@@ -64,8 +68,8 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   `ui/setup.tsx`: each item an `mw` command the person keeps or leaves, held to the commands that make or set
   something of the project (`MAY_RUN`) and never a word that takes something away; what Mythwright offers is read
   from `mw help` when asked (`argofab offers`), never written here.
-- `test/standin.mjs`: a stand-in agent. Never start a real agent's program in a check. `test/standin-mw.mjs`: a
-  stand-in `mw`; `node test/factory.ts` runs the same door against a real factory of its own on a free port, never
+- `test/standin.mjs`: a stand-in agent. Never start a real agent's program in a check. `test/standin-factory.mjs`: a
+  stand-in factory over HTTP, and `test/standin-mw.mjs` a stand-in `mw` for what is left; `node test/factory.ts` runs the same door against a real factory of its own on a free port, never
   the person's: run it after changing how the wizard talks to Mythwright.
 
 The page never polls: it reads the server's events. Errors are sentences that say what to do next, for the person

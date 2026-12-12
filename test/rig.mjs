@@ -33,8 +33,14 @@ export async function rig() {
   const scratch = mkdtempSync(join(root, 'target', 'browser-'));
   // The panel is built into the check's own folder and served from there: dist/ is the page a running server shows.
   // From approval on the build is made with Mythwright: here the stand-in mw, its board a file of the scratch folder.
-  const env = { ...process.env, [`${ENV}_CONFIG_DIR`]: join(scratch, 'config'), [`${ENV}_DIST`]: join(scratch, 'dist'), [`${ENV}_MW`]: join(root, 'test', 'standin-mw.mjs'), STANDIN_MW_STATE: join(scratch, 'mw.json') };
-  delete env[`${ENV}_MW_URL`];
+  // A stand-in factory of its own over HTTP, signed in to as the person would be (MW_TOKEN); a stand-in mw for what
+  // its API has no door for.
+  const factory = spawn(process.execPath, [join(root, 'test', 'standin-factory.mjs'), join(scratch, 'mw.json'), 'standin-token'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const factoryUrl = await new Promise((done, fail) => {
+    factory.stdout.once('data', (part) => done(String(part).trim()));
+    factory.once('exit', (code) => fail(new Error(`the stand-in factory stopped as it started (${code})`)));
+  });
+  const env = { ...process.env, [`${ENV}_CONFIG_DIR`]: join(scratch, 'config'), [`${ENV}_DIST`]: join(scratch, 'dist'), [`${ENV}_MW`]: join(root, 'test', 'standin-mw.mjs'), [`${ENV}_MW_URL`]: factoryUrl, MW_TOKEN: 'standin-token', STANDIN_MW_STATE: join(scratch, 'mw-ran.json') };
   if (spawnSync(join(root, 'build'), { stdio: 'inherit', env }).status !== 0) throw new Error('the panel did not build');
   const server = spawn(process.execPath, [join(root, id), 'serve', '--port', '0', '--data', join(scratch, 'data'), '--no-build'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   const url = await new Promise((done, fail) => {
@@ -83,6 +89,7 @@ export async function rig() {
     await browser.close();
     for (const agent of agents) if (agent.exitCode === null) agent.kill();
     server.kill();
+    factory.kill();
     rmSync(scratch, { recursive: true, force: true });
   };
   return { url, browser, standin, post, cli, end };

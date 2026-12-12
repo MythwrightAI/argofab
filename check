@@ -312,9 +312,29 @@ def name(kept: list[str]) -> tuple[str, list[str]]:
     return f"{said!r} only in brand.toml and prose", problems
 
 
+def moonglass(_: list[str]) -> tuple[str, list[str]]:
+    """The panel is built on moon glass beside this repository; checked-with.toml says which version of it everything
+    here was last checked with, so a moon glass that changed under it is seen before it is shipped."""
+    import json
+    try:
+        checked = tomllib.loads((ROOT / "checked-with.toml").read_text())["moonglass"]
+    except (OSError, KeyError, tomllib.TOMLDecodeError) as error:
+        return "", [f"checked-with.toml says no moonglass version ({error}): it says which moon glass this was checked with"]
+    beside = ROOT.parent / "moonglass" / "package.json"
+    try:
+        there = json.loads(beside.read_text())["version"]
+    except (OSError, KeyError, ValueError) as error:
+        return "", [f"{beside} says no version ({error}): check out moon glass beside this repository"]
+    if there != checked:
+        return "", [f"moon glass beside this is {there}, and this was checked with {checked}: run ./check and "
+                    f"node test/browser.mjs against it, then set moonglass = \"{there}\" in checked-with.toml "
+                    "(its CHANGELOG.md says what changed)"]
+    return f"{there}, as checked", []
+
+
 def main() -> int:
     fast = "--fast" in sys.argv[1:]
-    gates = [ledger, sizes, budget, name]
+    gates = [ledger, sizes, budget, name, moonglass]
     if not fast:
         tests = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "test").glob("*.test.ts"))
         gates += [

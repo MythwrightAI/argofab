@@ -9,17 +9,21 @@ import { test } from 'node:test';
 import { serve } from '../server/serve.ts';
 import { Store } from '../server/store.ts';
 import { ROOT } from '../shared/brand.ts';
+// @ts-expect-error: a plain module of the checks, with no types of its own
+import { standinFactory } from './standin-factory.mjs';
 
 test('the project is named after the application, renamed to the name the plan gives it, and a draft is forgotten', { timeout: 60_000 }, async () => {
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'project-'));
-  process.env.STANDIN_MW_STATE = join(scratch, 'mw.json');
+  process.env.STANDIN_MW_STATE = join(scratch, 'mw-ran.json');
+  process.env.MW_TOKEN = 'standin-token';
+  const factory = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
   const data = join(scratch, 'data');
   const store = new Store(data);
   const session = store.create('person');
   store.write(session, { kind: 'brief', from: 'person', text: 'i need a photo editor' });
   store.write(session, { kind: 'spec', from: 'agent', version: 1, text: '# Lumen: a photo editor\n\nIt edits photos.' });
-  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: '' });
+  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
   const url = `http://127.0.0.1:${served.port}`;
   const post = async (path: string, body: unknown = {}, credential?: string) => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: `Bearer ${credential}` } : {}) }, body: JSON.stringify(body) });
@@ -61,6 +65,8 @@ test('the project is named after the application, renamed to the name the plan g
     assert.ok(['lumen', 'lumen-2'].includes((await state()).project));
   } finally {
     await served.close();
+    await factory.close();
+    delete process.env.MW_TOKEN;
     rmSync(scratch, { recursive: true, force: true });
   }
 });

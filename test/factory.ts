@@ -78,7 +78,7 @@ try {
       if (test(told)) return told;
       await new Promise((done) => setTimeout(done, 100));
     }
-    throw new Error(`waited in vain for ${what}; the page was told ${JSON.stringify((await state()).making).slice(0, 400)}`);
+    throw new Error(`waited in vain for ${what}; the page was told ${JSON.stringify({ ...(await state()).making, programs: undefined }).slice(0, 600)}`);
   };
 
   assert.equal((await call('/api/factory', {})).status, 200);

@@ -68,3 +68,4 @@ that exists, and this index to every entry with its status and date.
 | [0018](0018-objectives-proposed-by-the-agent-after-the-first-answer.md) | Objectives, proposed by the agent after the first answer, in place of fixed steps | proposed | 2026-12-11 |
 | [0019](0019-from-approval-on-the-build-is-made-with-mythwright.md) | From the approved spec on, the build is made with Mythwright, and the plan is its board | superseded by [0020](0020-the-plan-is-drafted-with-the-spec-on-the-real-board.md) | 2026-12-12 |
 | [0020](0020-the-plan-is-drafted-with-the-spec-on-the-real-board.md) | The plan is drafted with the spec, on the real board, and approved with it | accepted | 2026-12-12 |
+| [0021](0021-mythwright-through-its-http-api.md) | ArgoFab talks to Mythwright through its HTTP API and its event stream | accepted | 2026-12-12 |

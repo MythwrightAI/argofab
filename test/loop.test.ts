@@ -10,6 +10,8 @@ import { test } from 'node:test';
 import type { Told } from '../server/serve.ts';
 import { serve } from '../server/serve.ts';
 import { envName, ROOT } from '../shared/brand.ts';
+// @ts-expect-error: a plain module of the checks, with no types of its own
+import { standinFactory } from './standin-factory.mjs';
 
 const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(600, 7)]);
 
@@ -17,8 +19,12 @@ test('a stand-in agent connects, interviews the person, answers their question a
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'loop-'));
   // The build is made with Mythwright from approval on: here a stand-in mw, its board a file of the scratch folder.
-  process.env.STANDIN_MW_STATE = join(scratch, 'mw.json');
-  const served = await serve({ port: 0, data: join(scratch, 'data'), mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: '' });
+  // A stand-in factory over HTTP (its state in mw.json), signed in to as the person would be (MW_TOKEN), and a
+  // stand-in mw for what the API has no door for (what it ran in mw-ran.json).
+  process.env.STANDIN_MW_STATE = join(scratch, 'mw-ran.json');
+  process.env.MW_TOKEN = 'standin-token';
+  const factory = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
+  const served = await serve({ port: 0, data: join(scratch, 'data'), mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
   const url = `http://127.0.0.1:${served.port}`;
   const post = async (path: string, body: unknown = {}) => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -254,7 +260,7 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.match(printed, /argofab team → The team is shown to the person as a table they may change: proposed lead \(lead\)/);
     assert.match(printed, /The person changed the team: added gemini \(discuss, brought\)/);
     // What Mythwright set up, as the person kept it, before any card moved.
-    const ran = JSON.parse(readFileSync(join(scratch, 'mw.json'), 'utf8')).ran as string[];
+    const ran = JSON.parse(readFileSync(join(scratch, 'mw-ran.json'), 'utf8')).ran as string[];
     assert.deepEqual(ran.map((one) => one.split(' ').slice(0, 2).join(' ')), ['project environment', 'pipeline set', 'page make']);
     assert.ok(ran[0]!.includes(`environment ${p} dev add`));
     assert.deepEqual(state.setUp, ['dev', 'Build times', 'How it is built']);
@@ -280,6 +286,8 @@ test('a stand-in agent connects, interviews the person, answers their question a
     events.abort();
     if (agent && agent.exitCode === null) agent.kill();
     await served.close();
+    await factory.close();
+    delete process.env.MW_TOKEN;
     rmSync(scratch, { recursive: true, force: true });
   }
 });
