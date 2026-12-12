@@ -199,3 +199,40 @@
     display: none;
   }
 }
+
+/* The views' control: one compact control on a quiet track the width of its segments, the chosen one filled, centred
+   over the content below it (beside the steps bar, the head leaves the bar's width), and close above it. */
+.session-head {
+  padding: 14px 12px 0;
+}
+
+.session-head.beside-rail {
+  padding-left: 212px;
+}
+
+.segments {
+  display: inline-flex;
+  width: auto;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--w-panel);
+}
+
+.segment {
+  flex: none;
+  padding: 0 16px;
+  min-height: 30px;
+}
+
+@media (max-width: 760px) {
+  .session-head,
+  .session-head.beside-rail {
+    padding: 10px 12px 0;
+  }
+
+  .segments {
+    display: grid;
+    width: 100%;
+  }
+}

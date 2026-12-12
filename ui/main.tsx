@@ -18,7 +18,7 @@ import { follow, isLost, isStale, listen, meta as readMeta, now, send, useFollow
 import { Sheet, wireKeys } from './keys.tsx';
 import { Say } from './say.tsx';
 import { StepsTable } from './stepstable.tsx';
-import { Pane, Segments } from './session.tsx';
+import { Pane, SessionHead } from './session.tsx';
 import { Prototype, Spec } from './sides.tsx';
 import type { ViewId } from './views.ts';
 import { choose, seenAll, track } from './views.ts';
@@ -71,9 +71,7 @@ function SessionViews({ told }: { told: Told }) {
   const views: ViewId[] = ['interview', 'spec', 'prototype'];
   return (
     <div class="session">
-      <div class="session-head">
-        <Segments told={told} views={views} />
-      </div>
+      <SessionHead told={told} views={views} />
       <div class="session-body">
         <Pane view="interview">
           <Interview told={told} name={meta.name} openSpec={openSpec} openPrototype={openPrototype} />

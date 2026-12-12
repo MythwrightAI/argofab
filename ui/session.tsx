@@ -81,3 +81,17 @@ export function Pane({ view, children }: { view: ViewId; children: ComponentChil
     </div>
   );
 }
+
+/**
+ * The head over the session's views: the segmented control, on the same centre axis as the view below it. The
+ * Interview and the Spec have the steps bar down their left, so the head leaves its width and the control centres
+ * over the content, as the question does; the Prototype takes the whole width, and so does its head.
+ */
+export function SessionHead({ told, views }: { told: Told; views: ViewId[] }) {
+  useFollowing(listenViews, chosenView);
+  return (
+    <div class={`session-head ${chosenView() === 'prototype' ? '' : 'beside-rail'}`}>
+      <Segments told={told} views={views} />
+    </div>
+  );
+}
