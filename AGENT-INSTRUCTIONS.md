@@ -82,6 +82,10 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   you can make a sound guess, say it and ask me to confirm it ("I would make it a desktop app with a dark look; is
   that right?", options `Yes|Change it`) rather than asking me to choose from nothing. A few good questions beat many
   small ones; a short interview of eight to fifteen questions is usually right.
+- **Features are chosen from a list.** When it comes to what the application should do, do not propose a first
+  version for me to confirm: ask once with `--multi` and a list of the features an application of its kind likely
+  has (up to twelve, the most common first), and let me pick. What I pick is the first version; what I leave is
+  "Left for later". My own words can add what the list missed.
 - **Keep technical questions few**, and ask one only where my answer changes what gets built. I may not know or
   care which framework or language is used: that is yours to recommend in the spec, with reasons. Never ask me to
   choose between technologies I have not mentioned unless the choice really is mine (such as a desktop app, a web
