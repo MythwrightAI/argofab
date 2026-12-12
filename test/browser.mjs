@@ -337,6 +337,9 @@ try {
   said(true, 'Alt+→ moves a card to the next column, in Mythwright, and it comes back drawn there');
   await page.locator(`${shown} .plan-group select`).selectOption('lane');
   said((await page.locator(`${shown} .plan-column:first-child .plan-group-head`).allTextContents()).includes('panels'), 'the cards group by workstream');
+  await page.locator(`${shown} .plan-group select`).selectOption('epic');
+  said((await page.locator(`${shown} .plan-column:first-child .plan-group-head`).allTextContents()).includes('Editing levels'), 'and by epic');
+  said((await page.locator(`${shown} .plan-card.is-epic .plan-parts-count`).textContent()) === '0 of 3 parts done', 'an epic shows how many of its parts are done');
   await page.locator(`${shown} .plan-group select`).selectOption('none');
   await page.screenshot({ path: join(shots, '6-plan-board.png') });
 
@@ -345,7 +348,8 @@ try {
   await page.keyboard.press('g');
   await page.waitForSelector(`${shown} .plan-node`);
   await page.waitForTimeout(100);
-  said((await page.locator(`${shown} .plan-node`).count()) === 9 && (await page.locator(`${shown} .plan-edge.is-strong`).count()) >= 2, 'G shows the graph: every card, with the longest chain drawn strong');
+  said((await page.locator(`${shown} .plan-node`).count()) === 9 && (await page.locator(`${shown} .plan-edge.is-strong`).count()) >= 2, 'G shows the graph: every card worked, with the longest chain drawn strong');
+  said((await page.locator(`${shown} .plan-epic:has-text("Editing levels")`).count()) === 1, 'and the epic as a band around its parts');
   await page.screenshot({ path: join(shots, '7-plan-graph.png') });
   const centre = async (title) => {
     const at = await page.locator(`${shown} .plan-node:has-text("${title}")`).boundingBox();

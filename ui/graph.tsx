@@ -32,8 +32,10 @@ export function GraphView({ app, board, cards, marks, edit, act, pinned, comment
   const surface = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View2D>({ x: 0, y: 0, scale: 1 });
   const [link, setLink] = useState<{ from: string; x: number; y: number; over: string | null } | null>(null);
-  const laid = useMemo(() => layout(cards), [cards]);
-  const chain = useMemo(() => criticalPath(cards), [cards]);
+  // An epic is not worked itself: it is drawn as a band around its parts, which are the cards laid out.
+  const drawn = useMemo(() => cards.filter((one) => !marks.parts.has(one.id)), [cards, marks]);
+  const laid = useMemo(() => layout(drawn), [drawn]);
+  const chain = useMemo(() => criticalPath(drawn), [drawn]);
   const at = new Map(laid.nodes.map((one) => [one.id, one]));
   // What the navigation's target reads when the pointer moves: the latest, not what was there when it was made.
   const latest = useRef({ view, laid, cards, edit, act, board });
@@ -112,7 +114,16 @@ export function GraphView({ app, board, cards, marks, edit, act, pinned, comment
     const here = chain.indexOf(to);
     return here > 0 && chain[here - 1] === from;
   };
-  const edges = cards.flatMap((card) => card.after.filter((one) => at.has(one)).map((from) => ({ from, to: card.id })));
+  const edges = drawn.flatMap((card) => card.after.filter((one) => at.has(one)).map((from) => ({ from, to: card.id })));
+  const epics = [...marks.parts]
+    .map(([epic, parts]) => {
+      const spots = parts.map((id) => at.get(id)).filter(Boolean) as { x: number; y: number }[];
+      if (!spots.length) return null;
+      // A halo around each part (so a card that is not one is never inside it), named over the first.
+      const first = [...spots].sort((a, b) => a.y - b.y || a.x - b.x)[0]!;
+      return { id: epic, title: title(epic), spots, first };
+    })
+    .filter(Boolean) as { id: string; title: string; spots: { x: number; y: number }[]; first: { x: number; y: number } }[];
   const path = (from: { x: number; y: number }, to: { x: number; y: number }) => {
     const bend = Math.max(40, (to.x - from.x) / 2);
     return `M${from.x},${from.y} C${from.x + bend},${from.y} ${to.x - bend},${to.y} ${to.x},${to.y}`;
@@ -130,6 +141,16 @@ export function GraphView({ app, board, cards, marks, edit, act, pinned, comment
         {laid.lanes.map((one) => (
           <div key={one.name} class="plan-lane" style={{ top: `${one.y}px`, height: `${one.height}px`, width: `${laid.width}px` }}>
             <span class="plan-lane-name">{one.name}</span>
+          </div>
+        ))}
+        {epics.map((one) => (
+          <div key={one.id} class="plan-epic" data-card={one.id}>
+            {one.spots.map((spot, index) => (
+              <div key={index} class="plan-epic-halo" style={{ left: `${spot.x - 8}px`, top: `${spot.y - 8}px`, width: `${CARD_W + 16}px`, height: `${CARD_H + 16}px` }} />
+            ))}
+            <span class="plan-epic-name" style={{ left: `${one.first.x}px`, top: `${one.first.y - 24}px`, color: marks.ink('epic') }}>
+              {one.title}
+            </span>
           </div>
         ))}
         <svg class="plan-edges" width={laid.width} height={laid.height} aria-hidden="true">
@@ -155,7 +176,7 @@ export function GraphView({ app, board, cards, marks, edit, act, pinned, comment
           })}
           {link && at.get(link.from) && <path class={`plan-edge is-linking ${circle ? 'is-refused' : ''}`} d={path({ x: at.get(link.from)!.x + CARD_W, y: at.get(link.from)!.y + CARD_H / 2 }, { x: link.x, y: link.y })} />}
         </svg>
-        {cards.map((card) => {
+        {drawn.map((card) => {
           const spot = at.get(card.id);
           if (!spot) return null;
           return (

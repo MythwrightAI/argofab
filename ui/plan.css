@@ -587,3 +587,63 @@
 .team-start .card-actions {
   margin-bottom: 18px;
 }
+
+/* Epics: a card with parts shows how far its parts are; in the graph it is a band around them. */
+.plan-card.is-epic {
+  background: #2a2c31;
+  box-shadow: inset 3px 0 0 #8ab4f8;
+}
+
+.plan-part {
+  color: var(--w-faint);
+  font-size: 12px;
+}
+
+.plan-parts {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.plan-parts-count {
+  color: var(--w-dim);
+}
+
+.plan-parts-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--w-page);
+  overflow: hidden;
+}
+
+.plan-parts-bar > span {
+  display: block;
+  height: 100%;
+  background: #7fd6a0;
+}
+
+.plan-parts-one {
+  color: var(--w-dim);
+}
+
+.plan-parts-one.is-done {
+  color: var(--w-faint);
+  text-decoration: line-through;
+}
+
+.plan-epic {
+  pointer-events: none;
+}
+
+.plan-epic-halo {
+  position: absolute;
+  border-radius: 12px;
+  background: rgba(138, 180, 248, 0.1);
+}
+
+.plan-epic-name {
+  position: absolute;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}

@@ -1,14 +1,18 @@
-// The build plan, as plain values. The plan lives in Mythwright, as the cards of the project's board (decision 0019):
+// The build plan, as plain values. The plan lives in Mythwright, as the cards of the project's board (decision 0020):
 // this is what the wizard makes of them, and the checks a plan the agent writes is held to before any of it is written
-// there. A card is a feature, a task or a bug, with its priority, its workstreams (labels: the first is its lane), the
-// cards it waits on (Mythwright's Waits on), its milestone (a release of the board) and what it must do to be done
-// (its body). How a plan is laid out from start to finish (each card's depth, lanes, the longest chain) is here too.
+// there. A card is of one of the board's kinds (feature, task, bug, or one the plan adds, as an epic), with its
+// priority, its workstreams (labels: the first is its lane), the cards it waits on (Mythwright's Waits on), the card
+// it is part of (an epic's parts), its milestone (a release of the board) and what it must do to be done (its body). How a plan is laid out from start to finish (each card's depth, lanes, the longest chain) is here too.
 // Data only: nothing here knows any application, or how Mythwright is reached. Pure.
 
 import type { Row } from './toml.ts';
 import { readToml, tomlValue } from './toml.ts';
 
 export const KINDS = ['feature', 'task', 'bug'] as const;
+/** The kinds a board made now ships with. */
+export const SHIPPED_KINDS = ['feature', 'task', 'bug', 'issue'];
+/** The colours Mythwright draws a kind in. */
+export const KIND_COLOURS = ['grey', 'accent', 'amber', 'green', 'blue', 'red', 'purple', 'rose', 'olive'] as const;
 /** Mythwright's priorities, as its board has them. */
 export const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -31,12 +35,22 @@ export interface PlanCard {
   done: string;
   /** The board's column it is in. */
   status: string;
+  /** The card it is part of (an epic), by id, or empty. */
+  partOf: string;
 }
 
-/** The board as Mythwright says it is: its columns in order, and its cards. */
+/** A kind of card the board has: its name (small letters), what it is for, and the colour it is drawn in. */
+export interface CardKind {
+  name: string;
+  description: string;
+  colour: string;
+}
+
+/** The board as Mythwright says it is: its columns in order, its kinds, and its cards. */
 export interface Board {
   project: string;
   columns: string[];
+  kinds: CardKind[];
   cards: PlanCard[];
 }
 
@@ -46,10 +60,11 @@ export interface Written {
   /** Whether the id is a card of the board already. */
   there: boolean;
   title: string;
-  kind: Kind;
+  kind: string;
   priority: Priority;
   labels: string[];
   after: string[];
+  partOf: string;
   milestone: string;
   done: string;
   /** Take the card off the board (into Mythwright's Trash). */
@@ -77,7 +92,7 @@ const oneOf = <T extends string>(value: unknown, of: readonly T[], fallback: T, 
  * A plan the agent wrote (a plan.toml's [[card]]s), checked against the board as it is: each card new (an id of its
  * own, or none) or one of the board's by its id; every card it waits on is in the plan or on the board; no circle.
  */
-export function checkPlan(rows: readonly Record<string, unknown>[], board: readonly PlanCard[]): Written[] {
+export function checkPlan(rows: readonly Record<string, unknown>[], board: readonly PlanCard[], kinds: readonly string[] = SHIPPED_KINDS): Written[] {
   if (!rows.length) throw new PlanRefused('A plan has at least one card.');
   if (rows.length > 300) throw new PlanRefused(`That is ${rows.length} cards; keep a plan to 300, and cards small.`);
   const cards: Written[] = [];
@@ -99,10 +114,11 @@ export function checkPlan(rows: readonly Record<string, unknown>[], board: reado
       id,
       there: board.some((one) => one.id === id),
       title,
-      kind: oneOf(row.kind, KINDS, 'task', 'kind', title),
+      kind: oneOf(row.kind, kinds, 'task', 'kind', title),
       priority: oneOf(row.priority === 'medium' ? 'normal' : row.priority, PRIORITIES, 'normal', 'priority', title),
       labels: list(row.labels).map((one) => one.toLowerCase().replace(/\s+/g, '-')).slice(0, 8),
       after: list(row.after),
+      partOf: String(row.part_of ?? row.partOf ?? '').trim(),
       milestone,
       done: String(row.done ?? '').trim().slice(0, 2000),
       remove: row.remove === true,
@@ -115,12 +131,47 @@ export function checkPlan(rows: readonly Record<string, unknown>[], board: reado
     const unknown = card.after.find((one) => !known(one));
     if (unknown) throw new PlanRefused(`Card "${card.title}" waits on "${unknown}", which is no card of the plan or the board; the ids are ${[...new Set([...cards, ...board].map((one) => one.id).filter(known))].join(', ')}.`);
     if (card.after.includes(card.id)) throw new PlanRefused(`Card "${card.title}" waits on itself.`);
+    if (card.partOf && !known(card.partOf)) throw new PlanRefused(`Card "${card.title}" is part of "${card.partOf}", which is no card of the plan or the board.`);
+    if (card.partOf === card.id) throw new PlanRefused(`Card "${card.title}" is part of itself.`);
+  }
+  // An epic's parts may not hold it in turn: each card's chain of what it is part of ends.
+  const partOf = new Map([...board.map((one) => [one.id, one.partOf] as const), ...cards.filter((one) => !one.remove).map((one) => [one.id, one.partOf] as const)]);
+  for (const card of cards.filter((one) => !one.remove)) {
+    const seen = [card.id];
+    for (let at = partOf.get(card.id); at; at = partOf.get(at)) {
+      if (seen.includes(at)) throw new PlanRefused(`Cards would be parts of each other in a circle: ${[...seen, at].map((id) => `"${cards.find((one) => one.id === id)?.title ?? board.find((one) => one.id === id)?.title ?? id}"`).join(' is part of ')}.`);
+      seen.push(at);
+    }
   }
   // The circle is looked for in what the board will be: its cards as the plan leaves them, with the plan's own.
   const merged = [...board.filter((one) => !cards.some((other) => other.id === one.id)).map((one) => ({ id: one.id, after: one.after, title: one.title })), ...cards.filter((one) => !one.remove)];
   const cycle = cycleIn(merged);
   if (cycle) throw new PlanRefused(`The cards would wait on each other in a circle, so none could start: ${cycle.map((id) => `"${merged.find((one) => one.id === id)!.title}"`).join(' waits on ')}. Leave one of them out of what it waits on.`);
   return cards;
+}
+
+/**
+ * The kinds a plan's [[kind]] tables add to the board: those it does not have yet, each a name, a line on what it is
+ * for and a colour of Mythwright's; the board's own and the new, by name, for the cards to be held to.
+ */
+export function checkKinds(rows: readonly Record<string, unknown>[], board: readonly CardKind[]): { added: CardKind[]; known: string[] } {
+  const added: CardKind[] = [];
+  for (const row of rows) {
+    const name = String(row.name ?? '').trim().toLowerCase();
+    if (!/^[a-z][a-z0-9 -]{0,29}$/.test(name)) throw new PlanRefused(`"${name || '(no name)'}" is not a kind's name: a word or two, 30 letters at most.`);
+    const colour = String(row.colour ?? row.color ?? 'grey').trim().toLowerCase();
+    if (!(KIND_COLOURS as readonly string[]).includes(colour)) throw new PlanRefused(`The kind ${name} has the colour "${colour}"; a kind is drawn in one of ${KIND_COLOURS.join(', ')}.`);
+    if (board.some((one) => one.name === name) || added.some((one) => one.name === name)) continue;
+    added.push({ name, description: String(row.description ?? '').trim().slice(0, 200), colour });
+  }
+  return { added, known: [...new Set([...board.map((one) => one.name), ...added.map((one) => one.name)])] };
+}
+
+/** The cards that are an epic's parts, by the epic's id. */
+export function partsOf(cards: readonly Pick<PlanCard, 'id' | 'partOf'>[]): Map<string, string[]> {
+  const parts = new Map<string, string[]>();
+  for (const card of cards) if (card.partOf && cards.some((one) => one.id === card.partOf)) parts.set(card.partOf, [...(parts.get(card.partOf) ?? []), card.id]);
+  return parts;
 }
 
 /** A circle of cards waiting on each other, as ids in order (the first again at the end), or none. */
@@ -190,12 +241,16 @@ export function criticalPath(cards: readonly Pick<PlanCard, 'id' | 'after'>[]): 
 /** The column a board's finished cards are in: its last. */
 export const doneColumn = (board: Pick<Board, 'columns'>) => board.columns[board.columns.length - 1] ?? 'done';
 
-/** The cards that can start now: not yet begun (in the board's first two columns), and all they wait on done. */
+/**
+ * The cards that can start now: not yet begun (in the board's first two columns), all they wait on done, and not an
+ * epic (a card with parts is done as its parts are; it is never worked itself).
+ */
 export function readyNow(board: Board): string[] {
   const finished = doneColumn(board);
   const done = new Set(board.cards.filter((one) => one.status === finished).map((one) => one.id));
   const first = board.columns.slice(0, 2);
-  return board.cards.filter((one) => first.includes(one.status) && one.after.every((id) => done.has(id) || !board.cards.some((card) => card.id === id))).map((one) => one.id);
+  const epics = partsOf(board.cards);
+  return board.cards.filter((one) => !epics.has(one.id) && first.includes(one.status) && one.after.every((id) => done.has(id) || !board.cards.some((card) => card.id === id))).map((one) => one.id);
 }
 
 /** A card's lane: its first workstream. */
@@ -308,6 +363,7 @@ export function differs(written: Written, card: PlanCard): boolean {
     written.milestone !== card.milestone ||
     written.done !== card.done ||
     written.labels.join(',') !== card.labels.join(',') ||
+    written.partOf !== card.partOf ||
     written.after.join(',') !== card.after.join(',')
   );
 }
@@ -317,17 +373,20 @@ export function writePlan(board: Board): string {
   const lines = [
     `# The build plan: the cards of Mythwright project ${board.project}'s board, each with its id there. Change one by`,
     '# its id, add one with an id of your own (or none), take one away with remove = true; cards left out stay as they are.',
+    `# The board's kinds: ${board.kinds.map((one) => one.name).join(', ')}; add one with a [[kind]] (name, description, colour).`,
     '',
   ];
   for (const card of board.cards) {
     lines.push('[[card]]', `id = ${tomlValue(card.id)}`, `title = ${tomlValue(card.title)}`, `kind = ${tomlValue(card.kind)}`, `priority = ${tomlValue(card.priority)}`);
-    lines.push(`labels = ${tomlValue(card.labels)}`, `after = ${tomlValue(card.after)}`, `milestone = ${tomlValue(card.milestone)}`, `done = ${tomlValue(card.done)}`, `# in ${card.status}`, '');
+    lines.push(`labels = ${tomlValue(card.labels)}`, `after = ${tomlValue(card.after)}`);
+    if (card.partOf) lines.push(`part_of = ${tomlValue(card.partOf)}`);
+    lines.push(`milestone = ${tomlValue(card.milestone)}`, `done = ${tomlValue(card.done)}`, `# in ${card.status}`, '');
   }
   return lines.join('\n');
 }
 
-/** A plan.toml read into rows for checkPlan, or a sentence saying which line is wrong. */
-export function readPlan(text: string, file = 'plan.toml'): Row[] {
+/** A plan.toml read into its [[card]] rows for checkPlan and its [[kind]] rows for checkKinds, or a sentence saying which line is wrong. */
+export function readPlan(text: string, file = 'plan.toml'): { cards: Row[]; kinds: Row[] } {
   let read;
   try {
     read = readToml(text, file);
@@ -336,5 +395,5 @@ export function readPlan(text: string, file = 'plan.toml'): Row[] {
   }
   const rows = read.arrays.card ?? [];
   if (!rows.length) throw new PlanRefused(`${file} has no [[card]]; write a [[card]] with a title for each piece of work.`);
-  return rows;
+  return { cards: rows, kinds: read.arrays.kind ?? [] };
 }

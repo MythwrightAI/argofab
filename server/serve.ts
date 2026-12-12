@@ -258,7 +258,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       }
       if (what === 'plan') {
         const body = await json(request);
-        const written = await built(() => building.write(openSession(), body.cards));
+        const written = await built(() => building.write(openSession(), body.cards, body.kinds));
         changed();
         return send(response, 200, { ...written, state: openSession().state });
       }

@@ -233,7 +233,8 @@ Break the approved spec into a plan.toml, a `[[card]]` each:
 [[card]]
 id = "canvas"                       # your own id; others wait on it by this
 title = "Tile canvas with pan and zoom"
-kind = "feature"                    # feature, task or bug
+kind = "feature"                    # one of the board's kinds: feature, task, bug, issue, or one you add
+part_of = "editing"                 # the epic (or larger card) it is a piece of, by id; leave it out if none
 priority = "high"                   # urgent, high, normal or low
 labels = ["canvas"]                 # its workstreams; the first is its lane in the graph
 after = []                          # the ids of the cards it waits on
@@ -241,8 +242,25 @@ milestone = "First playable"        # a release of the board; cards of one miles
 done = "The level draws; the wheel zooms about the pointer; space-drag pans."
 ```
 
+The board's kinds are Mythwright's own: a board starts with feature, task, bug and issue, and the plan may add the
+kinds this application needs, each once, with a `[[kind]]` (it is added to the board's kinds, as `mw board kinds add`
+does):
+
+```toml
+[[kind]]
+name = "epic"
+description = "A larger piece of the editor, made of cards"
+colour = "accent"                   # grey, accent, amber, green, blue, red, purple, rose or olive
+```
+
+An epic is a card whose parts are the cards that make it (`part_of`): the board shows how many of its parts are done,
+and the graph draws it around them. It is never worked itself, and never sent to Ready.
+
 How to write a good plan:
 
+- **Epics for the few large pieces I would name myself** (editing, the library, export), each made of its cards; not
+  an epic for every card. Add a kind only where it says something (a spike for a question to settle first, a risk
+  to watch); don't pile on kinds.
 - **Small cards, each worth reviewing on its own**: a day's work or less, with what it must do to be done (`done`)
   said so that someone else could check it. A card that needs "and" in its title is two cards.
 - **Features for what I asked for, tasks for what they need underneath, bugs only for what is known broken.** Every

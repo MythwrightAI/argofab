@@ -12,7 +12,7 @@ import { execFile, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Board, PlanCard, Written } from '../shared/plan.ts';
+import type { Board, CardKind, PlanCard, Written } from '../shared/plan.ts';
 import type { Program } from '../shared/team.ts';
 import { differs } from '../shared/plan.ts';
 
@@ -28,6 +28,7 @@ export interface FactoryOptions {
   settingsFile: string;
 }
 
+/** A kind as the board titles it: Feature, Epic. */
 const kindName = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1);
 
 export class Factory {
@@ -94,6 +95,7 @@ export class Factory {
     const [board, kinds, releases] = await Promise.all([this.mw(['board', project]), this.mw(['board', 'kinds', project]), this.mw(['record', 'list', project, 'releases'])]);
     const named = (rows: any[]) => new Map<string, string>((rows ?? []).map((one: any) => [String(one.id), String(one.data?.title ?? one.title ?? '')]));
     const kindOf = named(kinds.kinds);
+    const kindList: CardKind[] = (kinds.kinds ?? []).map((one: any) => ({ name: String(one.data?.title ?? '').toLowerCase(), description: String(one.data?.description ?? ''), colour: String(one.data?.colour ?? 'grey') }));
     const releaseOf = named(releases.records);
     const cards: PlanCard[] = (board.items ?? []).map((item: any) => {
       const more = item.more ?? {};
@@ -107,13 +109,17 @@ export class Factory {
         milestone: releaseOf.get(String(more.release ?? '')) ?? '',
         done: String(item.body ?? ''),
         status: String(item.status ?? ''),
+        partOf: String(more.part_of ?? ''),
       };
     });
     // What a card waits on is what is on the board: Mythwright goes on naming a card in the Trash (so a restore puts
     // it back as it was), which the plan takes as nothing.
     const there = new Set(cards.map((one) => one.id));
-    for (const card of cards) card.after = card.after.filter((one) => there.has(one));
-    return { project, columns: (board.columns ?? []).map(String), cards };
+    for (const card of cards) {
+      card.after = card.after.filter((one) => there.has(one));
+      if (!there.has(card.partOf)) card.partOf = '';
+    }
+    return { project, columns: (board.columns ?? []).map(String), kinds: kindList, cards };
   }
 
   /** Each milestone a release of the board, made where there is none of its name yet. */
@@ -128,8 +134,13 @@ export class Factory {
    * Waits on set once all are there (so a new card may wait on another new one), the cards it changes changed and
    * those it takes away put in Mythwright's Trash. The ids each card has on the board, and the cards touched.
    */
-  async write(board: Board, plan: readonly Written[]): Promise<{ ids: Record<string, string>; touched: string[] }> {
+  async write(board: Board, plan: readonly Written[], kinds: readonly CardKind[] = []): Promise<{ ids: Record<string, string>; touched: string[] }> {
     const project = board.project;
+    for (const kind of kinds) {
+      const args = ['board', 'kinds', 'add', project, kindName(kind.name), '--colour', kind.colour];
+      if (kind.description) args.push('--description', kind.description);
+      await this.mw(args);
+    }
     await this.releases(project, plan.filter((one) => !one.remove).map((one) => one.milestone));
     const ids: Record<string, string> = {};
     const touched: string[] = [];
@@ -147,12 +158,14 @@ export class Factory {
     for (const card of plan.filter((one) => !one.remove)) {
       const after = card.after.map(real);
       const was = board.cards.find((one) => one.id === card.id);
+      const partOf = card.partOf ? real(card.partOf) : '';
       if (!card.there) {
-        if (after.length) await this.mw(['board', 'set', real(card.id), `after=${after.join(',')}`]);
+        const later = [...(after.length ? [`after=${after.join(',')}`] : []), ...(partOf ? [`part_of=${partOf}`] : [])];
+        if (later.length) await this.mw(['board', 'set', real(card.id), ...later]);
         continue;
       }
-      if (!was || !differs({ ...card, after }, was)) continue;
-      await this.mw(['board', 'set', card.id, `title=${card.title}`, `body=${card.done}`, `kind=${kindName(card.kind)}`, `priority=${card.priority}`, `release=${card.milestone}`, `labels=${card.labels.join(',')}`, `after=${after.join(',')}`]);
+      if (!was || !differs({ ...card, after, partOf }, was)) continue;
+      await this.mw(['board', 'set', card.id, `title=${card.title}`, `body=${card.done}`, `kind=${kindName(card.kind)}`, `priority=${card.priority}`, `release=${card.milestone}`, `labels=${card.labels.join(',')}`, `after=${after.join(',')}`, `part_of=${partOf}`]);
       touched.push(card.id);
     }
     for (const card of plan.filter((one) => one.there && one.remove)) {
@@ -163,7 +176,7 @@ export class Factory {
   }
 
   /** One card changed as the person asked in the panel; only the fields given. */
-  async change(card: string, fields: Partial<Pick<PlanCard, 'title' | 'kind' | 'priority' | 'labels' | 'after' | 'milestone' | 'done'>>, project: string): Promise<void> {
+  async change(card: string, fields: Partial<Pick<PlanCard, 'title' | 'kind' | 'priority' | 'labels' | 'after' | 'milestone' | 'done' | 'partOf'>>, project: string): Promise<void> {
     const said: string[] = [];
     if (fields.title !== undefined) said.push(`title=${fields.title}`);
     if (fields.done !== undefined) said.push(`body=${fields.done}`);
@@ -171,6 +184,7 @@ export class Factory {
     if (fields.priority !== undefined) said.push(`priority=${fields.priority}`);
     if (fields.labels !== undefined) said.push(`labels=${fields.labels.join(',')}`);
     if (fields.after !== undefined) said.push(`after=${fields.after.join(',')}`);
+    if (fields.partOf !== undefined) said.push(`part_of=${fields.partOf}`);
     if (fields.milestone !== undefined) {
       if (fields.milestone) await this.releases(project, [fields.milestone]);
       said.push(`release=${fields.milestone}`);

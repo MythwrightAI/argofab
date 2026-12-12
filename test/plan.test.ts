@@ -4,13 +4,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Board, PlanCard } from '../shared/plan.ts';
-import { checkPlan, columns, criticalPath, cycleIn, depths, layout, planChange, PlanRefused, readPlan, readyNow, wouldCircle, writePlan } from '../shared/plan.ts';
+import { checkKinds, checkPlan, columns, criticalPath, cycleIn, depths, partsOf, layout, planChange, PlanRefused, readPlan, readyNow, wouldCircle, writePlan } from '../shared/plan.ts';
 
-const card = (id: string, after: string[] = [], more: Partial<PlanCard> = {}): PlanCard => ({ id, title: id.toUpperCase(), kind: 'task', priority: 'normal', labels: [], after, milestone: '', done: '', status: 'backlog', ...more });
-const board = (cards: PlanCard[]): Board => ({ project: 'p', columns: ['backlog', 'ready', 'doing', 'review', 'done'], cards });
+const card = (id: string, after: string[] = [], more: Partial<PlanCard> = {}): PlanCard => ({ id, title: id.toUpperCase(), kind: 'task', priority: 'normal', labels: [], after, milestone: '', done: '', status: 'backlog', partOf: '', ...more });
+const board = (cards: PlanCard[]): Board => ({ project: 'p', columns: ['backlog', 'ready', 'doing', 'review', 'done'], kinds: [], cards });
 
 test('a plan is read from plan.toml, each card given an id, a kind and a priority where it says none', () => {
-  const rows = readPlan('[[card]]\ntitle = "Canvas"\nkind = "feature"\npriority = "medium"\nlabels = ["Canvas Work"]\n\n[[card]]\ntitle = "Canvas"\nafter = ["canvas"]\nremove = false\n');
+  const { cards: rows } = readPlan('[[card]]\ntitle = "Canvas"\nkind = "feature"\npriority = "medium"\nlabels = ["Canvas Work"]\n\n[[card]]\ntitle = "Canvas"\nafter = ["canvas"]\nremove = false\n');
   const plan = checkPlan(rows, []);
   assert.deepEqual(
     plan.map(({ id, kind, priority, labels, after }) => ({ id, kind, priority, labels, after })),
@@ -66,7 +66,7 @@ test('a dependency that would close a circle is found before it is asked of the 
 
 test('the board written as plan.toml reads back as the same plan', () => {
   const cards = [card('p-1', [], { title: 'Say "hi"', labels: ['core'], milestone: 'First', done: 'Line one\nline two' }), card('p-2', ['p-1'])];
-  const plan = checkPlan(readPlan(writePlan(board(cards))), cards);
+  const plan = checkPlan(readPlan(writePlan(board(cards))).cards, cards);
   assert.deepEqual(plan.map((one) => [one.id, one.title, one.after, one.done, one.there]), [
     ['p-1', 'Say "hi"', [], 'Line one\nline two', true],
     ['p-2', 'P-2', ['p-1'], '', true],
@@ -80,4 +80,17 @@ test('each milestone\'s cards stand in columns of their own, after the milestone
   const laid = layout(cards);
   const [first, polish] = laid.milestones;
   assert.ok(first!.x + first!.width <= polish!.x + 12, 'the bands do not overlap');
+});
+
+test('a plan adds the kinds it needs (an epic), and an epic\'s parts are cards part of it, never in a circle', () => {
+  const kinds = checkKinds([{ name: 'Epic', description: 'A larger piece made of cards', colour: 'accent' }, { name: 'feature' }], [{ name: 'feature', description: '', colour: 'purple' }]);
+  assert.deepEqual(kinds.added, [{ name: 'epic', description: 'A larger piece made of cards', colour: 'accent' }]);
+  assert.deepEqual(kinds.known, ['feature', 'epic']);
+  assert.throws(() => checkKinds([{ name: 'spike', colour: 'teal' }], []), /colour "teal"; a kind is drawn in one of grey, accent/);
+  const plan = checkPlan([{ id: 'editing', title: 'Editing', kind: 'epic' }, { id: 'crop', title: 'Crop', kind: 'feature', part_of: 'editing' }], [], kinds.known);
+  assert.equal(plan[1]!.partOf, 'editing');
+  assert.throws(() => checkPlan([{ id: 'x', title: 'X', kind: 'spike' }], [], kinds.known), /kind "spike"; it is one of feature, epic/);
+  assert.throws(() => checkPlan([{ id: 'a', title: 'A', part_of: 'b' }, { id: 'b', title: 'B', part_of: 'a' }], []), /parts of each other in a circle: "A" is part of "B" is part of "A"/);
+  assert.throws(() => checkPlan([{ id: 'a', title: 'A', part_of: 'zzz' }], []), /is part of "zzz", which is no card/);
+  assert.deepEqual([...partsOf([card('e'), card('a', [], { partOf: 'e' }), card('b', [], { partOf: 'e' }), card('c', [], { partOf: 'gone' })])], [['e', ['a', 'b']]]);
 });

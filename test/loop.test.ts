@@ -225,13 +225,17 @@ test('a stand-in agent connects, interviews the person, answers their question a
     // The plan: made in the Mythwright project the approval made, its cards there and drawn from there.
     assert.equal(state.project, 'a-level-editor-for-a-2d-platformer');
     assert.match(printed, /plan \(refused\) → The cards would wait on each other in a circle, so none could start: "Tile canvas with pan and zoom" waits on "Save levels as JSON"/);
-    assert.match(printed, /argofab plan → The plan is on the board of Mythwright project a-level-editor-for-a-2d-platformer: added 9 cards\./);
+    assert.match(printed, /argofab plan → The plan is on the board of Mythwright project a-level-editor-for-a-2d-platformer: added the kind epic; added 10 cards\./);
     assert.match(printed, /argofab plan → The plan is on the board of Mythwright project [a-z0-9-]+: changed "Minimap"\./);
     assert.match(circleSaid, /"Tile canvas with pan and zoom" cannot wait on "Save levels as JSON"/);
     assert.match(printed, /The person changed the plan on the board: changed what it waits on of "Keys for every command and the \? sheet"/);
     const mw = JSON.parse(readFileSync(join(scratch, 'mw.json'), 'utf8')).projects['a-level-editor-for-a-2d-platformer'];
     const by = (title: string) => mw.items.find((one: { title: string }) => one.title.startsWith(title));
-    assert.equal(mw.items.length, 10);
+    assert.equal(mw.items.length, 11);
+    // The epic: a kind the plan added to the board, and a card whose parts are the cards that make it.
+    assert.deepEqual(mw.kinds.at(-1), { title: 'Epic', colour: 'accent', description: 'A larger piece of the editor, made of cards' });
+    assert.equal(by('Place and move').more.part_of, by('Editing levels').id);
+    assert.equal(by('Editing levels').more.kind, `a-level-editor-for-a-2d-platformer-kinds-5`);
     assert.deepEqual(by('Save levels').more.after, [by('Place and move').id, by('Layers panel').id]);
     assert.equal(by('Minimap').more.priority, 'normal');
     // Start building: the team made first, then only the card that waits on nothing moved to Ready.
@@ -252,7 +256,9 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.equal(by('Zoom jumps').more.kind, 'a-level-editor-for-a-2d-platformer-kinds-3', 'a bug is the board\'s Bug');
     assert.deepEqual(mw.releases.map((one: { data: { title: string } }) => one.data.title), ['First playable', 'Polish']);
     const drawn = told.making!.board!;
-    assert.equal(drawn.cards.length, 10, 'the page is told the board as Mythwright says it is');
+    assert.equal(drawn.cards.length, 11, 'the page is told the board as Mythwright says it is');
+    assert.equal(drawn.cards.find((one) => one.title === 'Undo and redo')?.partOf, by('Editing levels').id);
+    assert.ok(!state.building!.cards.includes(by('Editing levels').id), 'an epic is never sent to be worked');
     assert.equal(drawn.cards.find((one) => one.title === 'Tile palette')?.milestone, 'First playable');
     assert.equal(state.pins.at(-1)!.thread.at(-1)!.text, 'I will split it into two cards: undo first, then redo.');
     assert.ok(!existsSync(join(folder, 'plan.toml')), 'no copy of the plan is kept beside the session');

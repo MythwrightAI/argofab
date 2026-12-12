@@ -15,7 +15,7 @@ const rows = [
   { name: 'review-b', does: 'review', program: 'claude' },
   { name: 'gemini', does: 'work', workstreams: ['extensions'], brought: true },
 ];
-const card = (id: string, labels: string[]): PlanCard => ({ id, title: id, kind: 'task', priority: 'normal', labels, after: [], milestone: '', done: '', status: 'backlog' });
+const card = (id: string, labels: string[]): PlanCard => ({ id, title: id, kind: 'task', priority: 'normal', labels, after: [], milestone: '', done: '', status: 'backlog', partOf: '' });
 
 test('a team is held to one lead, a worker the factory runs, programs for those it runs, and seats it can fill', () => {
   const team = checkTeam(rows);
@@ -40,7 +40,7 @@ test('cards go to the member that takes their workstream, a card of none to the 
 });
 
 test('what is worth saying: a workstream nobody takes, a program not here, a card reviewed by its own program', () => {
-  const board: Board = { project: 'p', columns: ['backlog', 'ready', 'done'], cards: [card('a', ['canvas']), card('b', ['library'])] };
+  const board: Board = { project: 'p', columns: ['backlog', 'ready', 'done'], kinds: [], cards: [card('a', ['canvas']), card('b', ['library'])] };
   const said = warnings(checkTeam(rows.filter((one) => one.name !== 'review-a')), board, [
     { name: 'claude', title: 'Claude Code', available: true },
     { name: 'codex', title: 'Codex', available: false },

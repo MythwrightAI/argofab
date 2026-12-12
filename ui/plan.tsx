@@ -9,7 +9,7 @@ import { Segmented } from '../../moonglass/src/preact/index.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Board, PlanCard } from '../shared/plan.ts';
-import { criticalPath, doneColumn, KINDS, PRIORITIES, readyNow } from '../shared/plan.ts';
+import { criticalPath, doneColumn, partsOf, PRIORITIES, readyNow } from '../shared/plan.ts';
 import { BoardView } from './board.tsx';
 import { GraphView } from './graph.tsx';
 import { useAsked } from './keys.tsx';
@@ -18,18 +18,34 @@ import { send } from './live.ts';
 import { PinsOn } from './sides.tsx';
 
 export type PlanMode = 'board' | 'graph';
-export type Grouping = 'none' | 'kind' | 'lane';
+export type Grouping = 'none' | 'kind' | 'lane' | 'epic';
 
-/** What the board's cards come to for drawing: which can start, which are on the longest chain, which are done. */
+/**
+ * What the board's cards come to for drawing: which can start, which are on the longest chain, which are done, each
+ * epic's parts, and the colour each kind is drawn in.
+ */
 export interface Marks {
   ready: Set<string>;
   critical: Set<string>;
   done: Set<string>;
+  parts: Map<string, string[]>;
+  ink: (kind: string) => string;
 }
+
+/** Mythwright's kind colours, as text on the panel's dark ground (each 4.5:1 or better on a raised card). */
+const INK: Record<string, string> = { grey: '#a3a7b0', accent: '#8ab4f8', amber: '#f3c26b', green: '#7fd6a0', blue: '#8ab4f8', red: '#ff9e8f', purple: '#c5a6ff', rose: '#f4a3c0', olive: '#c8c97a' };
 
 export function marksOf(board: Board): Marks {
   const finished = doneColumn(board);
-  return { ready: new Set(readyNow(board)), critical: new Set(criticalPath(board.cards)), done: new Set(board.cards.filter((one) => one.status === finished).map((one) => one.id)) };
+  const parts = partsOf(board.cards);
+  const worked = board.cards.filter((one) => !parts.has(one.id));
+  return {
+    ready: new Set(readyNow(board)),
+    critical: new Set(criticalPath(worked)),
+    done: new Set(board.cards.filter((one) => one.status === finished).map((one) => one.id)),
+    parts,
+    ink: (kind) => INK[board.kinds.find((one) => one.name === kind)?.colour ?? 'grey'] ?? INK.grey!,
+  };
 }
 
 /** Writes a change of the plan to Mythwright through the server; the sentence it was refused with, or none. */
@@ -152,6 +168,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
                 <option value="none">None</option>
                 <option value="kind">Kind</option>
                 <option value="lane">Workstream</option>
+                <option value="epic">Epic</option>
               </select>
             </label>
           )}
@@ -191,7 +208,9 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
 export function Chips({ card, marks }: { card: PlanCard; marks: Marks }) {
   return (
     <span class="plan-chips">
-      <span class={`plan-kind kind-${card.kind || 'none'}`}>{card.kind || 'card'}</span>
+      <span class="plan-kind" style={{ color: marks.ink(card.kind) }}>
+        {card.kind || 'card'}
+      </span>
       {(card.priority === 'urgent' || card.priority === 'high') && <span class={`plan-priority is-${card.priority}`}>{card.priority}</span>}
       {marks.ready.has(card.id) && !marks.done.has(card.id) && <span class="plan-ready">can start</span>}
       {marks.critical.has(card.id) && <span class="plan-critical" title="On the longest chain: it decides how long the build takes">longest chain</span>}
@@ -208,6 +227,7 @@ function CardEditor({ board, card, close, act }: { board: Board; card: PlanCard 
   const [milestone, setMilestone] = useState(card?.milestone ?? '');
   const [done, setDone] = useState(card?.done ?? '');
   const [after, setAfter] = useState<string[]>(card?.after ?? []);
+  const [partOf, setPartOf] = useState(card?.partOf ?? '');
   const [busy, setBusy] = useState(false);
   const first = useRef<HTMLInputElement>(null);
   const before = useRef<Element | null>(document.activeElement);
@@ -220,7 +240,7 @@ function CardEditor({ board, card, close, act }: { board: Board; card: PlanCard 
   const save = async () => {
     if (!title.trim()) return;
     setBusy(true);
-    const body: Record<string, unknown> = { title, kind, priority, labels: labels.split(',').map((one) => one.trim()).filter(Boolean), milestone, done, after };
+    const body: Record<string, unknown> = { title, kind, priority, labels: labels.split(',').map((one) => one.trim()).filter(Boolean), milestone, done, after, partOf };
     if (card) body.id = card.id;
     const kept = await act(body);
     setBusy(false);
@@ -257,9 +277,9 @@ function CardEditor({ board, card, close, act }: { board: Board; card: PlanCard 
           <label class="plan-field">
             <span>Kind</span>
             <select class="field" value={kind} onChange={(event) => setKind((event.target as HTMLSelectElement).value)}>
-              {KINDS.map((one) => (
-                <option key={one} value={one}>
-                  {one}
+              {board.kinds.map((one) => (
+                <option key={one.name} value={one.name} title={one.description}>
+                  {one.name}
                 </option>
               ))}
             </select>
@@ -284,6 +304,20 @@ function CardEditor({ board, card, close, act }: { board: Board; card: PlanCard 
             </datalist>
           </label>
         </div>
+        <label class="plan-field">
+          <span>Part of (an epic, or another card it is a piece of)</span>
+          <select class="field" value={partOf} onChange={(event) => setPartOf((event.target as HTMLSelectElement).value)}>
+            <option value="">Nothing</option>
+            {board.cards
+              .filter((one) => one.id !== card?.id && one.partOf !== card?.id)
+              .sort((a, b) => Number(b.kind === 'epic') - Number(a.kind === 'epic'))
+              .map((one) => (
+                <option key={one.id} value={one.id}>
+                  {one.title} ({one.kind || 'card'})
+                </option>
+              ))}
+          </select>
+        </label>
         <label class="plan-field">
           <span>Workstreams (labels, the first is its lane)</span>
           <input class="field" value={labels} onInput={(event) => setLabels((event.target as HTMLInputElement).value)} placeholder="canvas, files" />

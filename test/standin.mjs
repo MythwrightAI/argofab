@@ -254,13 +254,16 @@ function refused(args, input) {
 
 /** With the spec: the build plan written to the Mythwright board (a plan with a circle refused first), one card changed by its id there. */
 function plan() {
-  const card = (id, title, kind, priority, labels, after, milestone, done) =>
-    `[[card]]\nid = "${id}"\ntitle = "${title}"\nkind = "${kind}"\npriority = "${priority}"\nlabels = [${labels.map((one) => `"${one}"`).join(', ')}]\nafter = [${after.map((one) => `"${one}"`).join(', ')}]\nmilestone = "${milestone}"\ndone = "${done}"\n`;
+  const card = (id, title, kind, priority, labels, after, milestone, done, partOf = '') =>
+    `[[card]]\nid = "${id}"\ntitle = "${title}"\nkind = "${kind}"\npriority = "${priority}"\nlabels = [${labels.map((one) => `"${one}"`).join(', ')}]\nafter = [${after.map((one) => `"${one}"`).join(', ')}]\nmilestone = "${milestone}"\ndone = "${done}"\n${partOf ? `part_of = "${partOf}"\n` : ''}`;
+  // A kind of its own: an epic, whose parts are the cards that make it.
+  const kinds = '[[kind]]\nname = "epic"\ndescription = "A larger piece of the editor, made of cards"\ncolour = "accent"\n';
   const cards = [
+    card('editing', 'Editing levels', 'epic', 'high', ['canvas'], [], 'First playable', 'A level is drawn, edited and kept.'),
     card('canvas', 'Tile canvas with pan and zoom', 'feature', 'high', ['canvas'], [], 'First playable', 'The level draws; wheel zooms about the pointer; space-drag pans.'),
-    card('tiles', 'Place and move tiles', 'feature', 'high', ['canvas'], ['canvas'], 'First playable', 'Click places the chosen tile; drag moves a selection.'),
-    card('layers', 'Layers panel', 'feature', 'normal', ['panels'], ['canvas'], 'First playable', 'Add, hide, reorder and lock layers.'),
-    card('undo', 'Undo and redo', 'task', 'normal', ['core'], ['tiles'], 'First playable', 'Every edit undoes; Ctrl+Z and Ctrl+Shift+Z.'),
+    card('tiles', 'Place and move tiles', 'feature', 'high', ['canvas'], ['canvas'], 'First playable', 'Click places the chosen tile; drag moves a selection.', 'editing'),
+    card('layers', 'Layers panel', 'feature', 'normal', ['panels'], ['canvas'], 'First playable', 'Add, hide, reorder and lock layers.', 'editing'),
+    card('undo', 'Undo and redo', 'task', 'normal', ['core'], ['tiles'], 'First playable', 'Every edit undoes; Ctrl+Z and Ctrl+Shift+Z.', 'editing'),
     card('save', 'Save levels as JSON', 'feature', 'high', ['files'], ['tiles', 'layers'], 'First playable', 'Save and open a level; the file round-trips.'),
     card('minimap', 'Minimap', 'feature', 'low', ['panels'], ['canvas'], 'Polish', 'Shows the whole level; a click moves the view.'),
     card('keys', 'Keys for every command and the ? sheet', 'task', 'normal', ['core'], [], 'Polish', 'Every command has a key; ? lists them.'),
@@ -268,8 +271,8 @@ function plan() {
     card('zoom-bug', 'Zoom jumps on trackpads', 'bug', 'normal', ['canvas'], ['canvas'], '', 'Pinch zoom is smooth on a trackpad.'),
   ];
   // A plan whose cards wait on each other in a circle is refused whole, saying which.
-  refused(['plan', 'write'], cards.join('\n').replace('after = []\nmilestone = "First playable"', 'after = ["save"]\nmilestone = "First playable"'));
-  run(['plan', 'write'], cards.join('\n'));
+  refused(['plan', 'write'], kinds + cards.join('\n').replace('title = "Tile canvas with pan and zoom"\nkind = "feature"\npriority = "high"\nlabels = ["canvas"]\nafter = []', 'title = "Tile canvas with pan and zoom"\nkind = "feature"\npriority = "high"\nlabels = ["canvas"]\nafter = ["save"]'));
+  run(['plan', 'write'], `${kinds}\n${cards.join('\n')}`);
   // The plan read back with the board's ids, one card changed by its id there, and written again.
   const toml = run(['plan', 'toml']);
   const first = toml.match(/id = "([^"]+)"\ntitle = "Minimap"\nkind = "feature"\npriority = "low"/)[1];

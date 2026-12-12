@@ -298,13 +298,13 @@ async function run(argv: string[]): Promise<void> {
         text = readFileSync(path, 'utf8');
       } else if (process.stdin.isTTY) throw new Said(`Name the file, or hand it on standard input: ${NAME} plan write plan.toml`);
       else text = await readAll();
-      let cards;
+      let read;
       try {
-        cards = readPlan(text, path || 'plan.toml');
+        read = readPlan(text, path || 'plan.toml');
       } catch (error) {
         throw new Said(error instanceof Error ? error.message : String(error));
       }
-      const answer = await call(url, 'POST', '/api/agent/plan', { cards });
+      const answer = await call(url, 'POST', '/api/agent/plan', { cards: read.cards, kinds: read.kinds });
       const board = answer.board as Board | null;
       console.log(`The plan is on the board of Mythwright project ${board?.project ?? '(unread)'}: ${answer.entry.change}.`);
       const renamed = Object.entries(answer.ids as Record<string, string>).filter(([mine, theirs]) => mine !== theirs);

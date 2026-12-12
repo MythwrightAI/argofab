@@ -4,7 +4,7 @@
 // on disk here but the transcript's record of each change.
 
 import type { Board, PlanCard } from '../shared/plan.ts';
-import { checkPlan, KINDS, planChange, PlanRefused, PRIORITIES, readyNow, wouldCircle } from '../shared/plan.ts';
+import { checkKinds, checkPlan, planChange, PlanRefused, PRIORITIES, readyNow, wouldCircle } from '../shared/plan.ts';
 import type { Program } from '../shared/team.ts';
 import { agentName, agentsOf, mythwrightTeam, routing } from '../shared/team.ts';
 import type { Entry } from '../shared/session.ts';
@@ -141,17 +141,19 @@ export class Building {
   }
 
   /** A plan the agent wrote, put on the project's board: what it did, and each card's id there. */
-  async write(session: Session, rows: unknown): Promise<{ entry: Entry; ids: Record<string, string>; board: Board | null }> {
+  async write(session: Session, rows: unknown, kindRows: unknown = []): Promise<{ entry: Entry; ids: Record<string, string>; board: Board | null }> {
     const board = await this.current(session);
     let plan;
+    let kinds;
     try {
-      plan = checkPlan(Array.isArray(rows) ? rows : [], board.cards);
+      kinds = checkKinds(Array.isArray(kindRows) ? kindRows : [], board.kinds);
+      plan = checkPlan(Array.isArray(rows) ? rows : [], board.cards, kinds.known);
     } catch (error) {
       if (error instanceof PlanRefused) throw new BuildRefused(409, error.message);
       throw error;
     }
-    const change = planChange(plan, board.cards);
-    const { ids, touched } = await this.mythwright(() => this.factory.write(board, plan));
+    const change = [kinds.added.length ? `added the kind${kinds.added.length === 1 ? '' : 's'} ${kinds.added.map((one) => one.name).join(', ')}` : '', planChange(plan, board.cards)].filter(Boolean).join('; ');
+    const { ids, touched } = await this.mythwright(() => this.factory.write(board, plan, kinds.added));
     const entry = this.store.add(session, { kind: 'plan', by: 'agent', change, cards: touched });
     return { entry, ids, board: await this.read(board.project) };
   }
@@ -174,18 +176,18 @@ export class Building {
       const title = fields.title ?? '';
       if (!title.trim()) throw new BuildRefused(409, 'A card has a title.');
       const { touched } = await this.mythwright(() =>
-        this.factory.write(board, [{ id: 'new', there: false, title, kind: (fields.kind ?? 'task') as never, priority: (fields.priority ?? 'normal') as never, labels: fields.labels ?? [], after: fields.after ?? [], milestone: fields.milestone ?? '', done: fields.done ?? '', remove: false }]),
+        this.factory.write(board, [{ id: 'new', there: false, title, kind: fields.kind ?? 'task', priority: (fields.priority ?? 'normal') as never, labels: fields.labels ?? [], after: fields.after ?? [], partOf: fields.partOf ?? '', milestone: fields.milestone ?? '', done: fields.done ?? '', remove: false }]),
       );
       return this.record(session, `added "${title}"`, touched);
     }
     await this.mythwright(() => this.factory.change(card.id, fields, board.project));
-    const names = Object.keys(fields).map((one) => (one === 'after' ? 'what it waits on' : one === 'done' ? 'what it must do to be done' : one));
+    const names = Object.keys(fields).map((one) => (one === 'after' ? 'what it waits on' : one === 'done' ? 'what it must do to be done' : one === 'partOf' ? 'what it is part of' : one));
     return this.record(session, `changed ${names.join(', ')} of "${fields.title ?? card.title}"`, [card.id]);
   }
 
   /** What the person asked a card to be, checked as the agent's plan is. */
   private fields(body: Record<string, unknown>, board: Board, card: PlanCard | undefined) {
-    const out: Partial<Pick<PlanCard, 'title' | 'kind' | 'priority' | 'labels' | 'after' | 'milestone' | 'done'>> = {};
+    const out: Partial<Pick<PlanCard, 'title' | 'kind' | 'priority' | 'labels' | 'after' | 'milestone' | 'done' | 'partOf'>> = {};
     const text = (value: unknown, most: number, what: string) => {
       const said = String(value ?? '').trim();
       if (said.length > most) throw new BuildRefused(409, `${what} is ${said.length} characters long; keep it under ${most}.`);
@@ -196,8 +198,18 @@ export class Building {
       if (!out.title) throw new BuildRefused(409, 'A card has a title.');
     }
     if (body.kind !== undefined) {
-      if (!(KINDS as readonly string[]).includes(String(body.kind))) throw new BuildRefused(409, `A card's kind is one of ${KINDS.join(', ')}.`);
-      out.kind = String(body.kind);
+      const kind = String(body.kind).toLowerCase();
+      if (!board.kinds.some((one) => one.name === kind)) throw new BuildRefused(409, `A card's kind is one of the board's: ${board.kinds.map((one) => one.name).join(', ')}.`);
+      out.kind = kind;
+    }
+    if (body.partOf !== undefined) {
+      const partOf = String(body.partOf);
+      if (partOf && !board.cards.some((one) => one.id === partOf)) throw new BuildRefused(409, `The board has no card ${partOf} to be part of.`);
+      if (partOf && card) {
+        for (let at: string | undefined = partOf; at; at = board.cards.find((one) => one.id === at)?.partOf || undefined)
+          if (at === card.id) throw new BuildRefused(409, `"${card.title}" cannot be part of "${title(board, partOf)}": that one is part of it already.`);
+      }
+      out.partOf = partOf;
     }
     if (body.priority !== undefined) {
       if (!(PRIORITIES as readonly string[]).includes(String(body.priority))) throw new BuildRefused(409, `A card's priority is one of ${PRIORITIES.join(', ')}.`);

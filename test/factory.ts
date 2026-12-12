@@ -100,12 +100,16 @@ try {
   assert.equal(mw('board', 'a-level-editor').items.length, 0, 'nothing of a refused plan is written');
   said('a plan with a circle is refused whole, and nothing of it is written');
 
-  const written = await call('/api/agent/plan', { cards }, credential);
+  // With them, a kind of the plan's own (an epic), and a card that is its part.
+  const kindsToAdd = [{ name: 'epic', description: 'A larger piece made of cards', colour: 'accent' }];
+  const written = await call('/api/agent/plan', { cards: [...cards.map((one) => (one.id === 'tiles' ? { ...one, part_of: 'editing' } : one)), { id: 'editing', title: 'Editing', kind: 'epic', labels: ['canvas'] }], kinds: kindsToAdd }, credential);
   assert.equal(written.status, 200, JSON.stringify(written.body));
   const ids = written.body.ids as Record<string, string>;
   const board = mw('board', 'a-level-editor');
   const card = (mine: string) => board.items.find((one: any) => one.id === ids[mine]);
-  assert.equal(board.items.length, 4);
+  assert.equal(board.items.length, 5);
+  assert.equal(card('tiles').more.part_of, ids.editing);
+  assert.equal(mw('board', 'parts', ids.editing!).parts[0].id, ids.tiles, 'Mythwright says the epic\'s parts');
   assert.deepEqual(card('tiles').more.after, [ids.canvas]);
   assert.equal(card('canvas').more.priority, 'high');
   assert.equal(card('canvas').body, 'The level draws.');
@@ -113,11 +117,14 @@ try {
   assert.equal(card('canvas').status, 'backlog');
   const kinds = new Map(mw('board', 'kinds', 'a-level-editor').kinds.map((one: any) => [one.id, one.data.title]));
   assert.equal(kinds.get(card('zoom').more.kind), 'Bug');
+  assert.equal(kinds.get(card('editing').more.kind), 'Epic');
   const releases = mw('record', 'list', 'a-level-editor', 'releases').records.map((one: any) => one.data.title);
   assert.deepEqual(releases, ['First playable']);
   said('the plan is written as real cards in Backlog: kinds, priorities, labels, Waits on, a release, bodies');
 
-  const told = await until('the board drawn', (one) => one.making.board.cards.length === 4);
+  const told = await until('the board drawn', (one) => one.making.board.cards.length === 5);
+  assert.equal(told.making.board.cards.find((one: any) => one.id === ids.tiles).partOf, ids.editing);
+  assert.ok(told.making.board.kinds.some((one: any) => one.name === 'epic' && one.colour === 'accent'));
   assert.equal(told.making.board.cards.find((one: any) => one.id === ids.zoom).kind, 'bug');
   said('the page is told the board as Mythwright says it is');
 
@@ -136,10 +143,10 @@ try {
 
   const again = await call('/api/agent/plan', { cards: [{ id: ids.zoom, title: 'Zoom jumps', remove: true }] }, credential);
   assert.equal(again.status, 200, JSON.stringify(again.body));
-  assert.equal(mw('board', 'a-level-editor').items.length, 3);
+  assert.equal(mw('board', 'a-level-editor').items.length, 4);
   // Mythwright keeps a card's Waits on naming one in the Trash (so a restore puts it back as it was); the plan draws
   // what names nothing on the board as nothing.
-  const drawn = await until('the card taken away', (one) => one.making.board.cards.length === 3);
+  const drawn = await until('the card taken away', (one) => one.making.board.cards.length === 4);
   assert.ok(mw('board', 'a-level-editor').items.find((one: any) => one.id === ids.save).more.after.includes(ids.zoom));
   assert.deepEqual(drawn.making.board.cards.find((one: any) => one.id === ids.save).after, [ids.tiles]);
   assert.ok(!drawn.making.board.cards.some((one: any) => one.id === ids.zoom));

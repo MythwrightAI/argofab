@@ -41,10 +41,17 @@ const cardOf = (id) => {
   }
   fail(`there is no card ${id}`);
 };
-const KINDS = ['Feature', 'Task', 'Bug', 'Issue'];
+const KINDS = [
+  { title: 'Feature', colour: 'purple', description: 'A new capability or request' },
+  { title: 'Task', colour: 'blue', description: 'A specific piece of work' },
+  { title: 'Bug', colour: 'red', description: "Something isn't working" },
+  { title: 'Issue', colour: 'amber', description: 'A problem or question to look into' },
+];
+const COLOURS = ['grey', 'accent', 'amber', 'green', 'blue', 'red', 'purple', 'rose', 'olive'];
+const kindsOf = (name) => (projectOf(name).kinds ??= KINDS.map((one) => ({ ...one })));
 const kindId = (name, value) => {
-  const at = KINDS.findIndex((one) => one.toLowerCase() === String(value).toLowerCase());
-  if (at < 0) fail(`\`${value}\` is not a kind of this board`);
+  const at = kindsOf(name).findIndex((one) => one.title.toLowerCase() === String(value).toLowerCase());
+  if (at < 0) fail(`\`${value}\` is not a record of \`kinds\`, which is what the \`kind\` of \`board\` names`);
   return `${name}-kinds-${at + 1}`;
 };
 const releaseId = (name, project, value) => {
@@ -78,6 +85,10 @@ function setField(name, project, card, key, value) {
   else if (key === 'release') {
     if (value) card.more.release = releaseId(name, project, value);
     else delete card.more.release;
+  } else if (key === 'part_of') {
+    if (value && !project.items.some((other) => other.id === value)) fail(`\`${value}\` is not a record of \`board\``);
+    if (value) card.more.part_of = value;
+    else delete card.more.part_of;
   } else if (key === 'after') {
     const after = value ? value.split(',').map((one) => one.trim()) : [];
     for (const one of after) if (!project.items.some((other) => other.id === one)) fail(`\`${one}\` is not a record of \`board\``);
@@ -115,10 +126,23 @@ else if (first === 'project' && second === 'create') {
   for (const role of ['architect', 'worker']) state.agents.push({ name: `${id}-${role}-1`, project: id, adapter: 'builtin', role, active: true });
   save();
   say({ id, name });
+} else if (first === 'board' && second === 'kinds' && rest[0] === 'add') {
+  const [, name, title, ...flags] = rest;
+  const kind = { title, colour: 'grey', description: '' };
+  for (let at = 0; at < flags.length; at += 2) {
+    if (flags[at] === '--colour') kind.colour = flags[at + 1];
+    else if (flags[at] === '--description') kind.description = flags[at + 1];
+    else fail(`board kinds add takes no ${flags[at]}`);
+  }
+  if (!COLOURS.includes(kind.colour)) fail(`\`${kind.colour}\` is not a \`colour\` of \`kinds\``);
+  if (kindsOf(name).some((one) => one.title.toLowerCase() === title.toLowerCase())) fail(`the board has a kind ${title} already`);
+  kindsOf(name).push(kind);
+  emit('record.created', { project: name, collection: 'kinds' });
+  save();
+  say({ added: [{ data: kind }] });
 } else if (first === 'board' && second === 'kinds') {
   const name = rest[0];
-  projectOf(name);
-  say({ kinds: KINDS.map((title, at) => ({ id: `${name}-kinds-${at + 1}`, data: { title } })) });
+  say({ kinds: kindsOf(name).map((data, at) => ({ id: `${name}-kinds-${at + 1}`, data })) });
 } else if (first === 'board' && second === 'add') {
   const [name, title, ...flags] = rest;
   const project = projectOf(name);
