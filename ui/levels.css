@@ -505,3 +505,8 @@
 :root[data-tier='flat'] .hamburger::before {
   display: none;
 }
+
+/* The menu button is round. */
+.hamburger {
+  border-radius: 50%;
+}
