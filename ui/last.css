@@ -274,3 +274,23 @@
 .with-rail {
   overflow: hidden;
 }
+
+/* Typing shows no ring: the caret says where the words go. moon glass's composer draws one round its row while its
+   field has the keyboard, and the theme rings whatever has focus; neither is drawn on a field. Buttons, choices and
+   the steps bar keep their ring when the keyboard reaches them (:focus-visible), never on a click. */
+.mg-composer-row:focus-within {
+  outline: none;
+  box-shadow: none;
+}
+
+:root .mg-composer-field:focus,
+:root .mg-composer-field:focus-visible,
+:root textarea:focus,
+:root textarea:focus-visible,
+:root input:focus,
+:root input:focus-visible,
+.field:focus,
+.front-field:focus {
+  outline: none;
+  box-shadow: none;
+}
