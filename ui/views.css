@@ -570,3 +570,56 @@
 .front-connect:hover {
   color: color-mix(in srgb, var(--w-accent) 75%, white);
 }
+
+/* Connect agent pressed: the lines to paste, small, Copy first, under the field's right end. */
+.front-lines {
+  width: min(440px, 100%);
+  margin: 6px 0 0 auto;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--w-panel);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  text-align: left;
+}
+
+.front-lines-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.front-lines-copy,
+.front-lines-all {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.front-lines-copy {
+  color: var(--w-accent);
+  font-weight: 600;
+}
+
+.front-lines-all {
+  color: var(--w-faint);
+}
+
+.front-lines-copy:hover,
+.front-lines-all:hover {
+  color: color-mix(in srgb, var(--w-accent) 75%, white);
+}
+
+.front-lines-text {
+  margin: 0;
+  max-height: 22vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: var(--w-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--w-faint);
+}

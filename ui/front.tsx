@@ -116,8 +116,8 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
               )
             }
           />
+          {asking && !connected && <ConnectLines close={() => setAsking(false)} />}
         </div>
-        {asking && !connected && <ConnectLines close={() => setAsking(false)} />}
         {error && (
           <p class="front-error" role="alert">
             {error}
@@ -162,17 +162,17 @@ function ConnectLines({ close }: { close: () => void }) {
       .then(setFull, () => setError('The instructions could not be read; try again.'));
   return (
     <div class="front-lines" ref={box} role="dialog" aria-label="Lines to paste to your agent">
+      <div class="front-lines-head">
+        <button class="front-lines-copy" onClick={() => void copy()} disabled={!text}>
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+        <button class="front-lines-all" onClick={() => void seeAll()}>
+          Everything it is told
+        </button>
+      </div>
       <pre class="front-lines-text" tabIndex={0}>
         {text || 'Making an invitation…'}
       </pre>
-      <div class="front-lines-foot">
-        <button class="mg-button quiet" onClick={() => void seeAll()}>
-          See everything your agent will be told
-        </button>
-        <button class="mg-button primary" onClick={() => void copy()} disabled={!text}>
-          {copied ? 'Copied' : 'Copy'}
-        </button>
-      </div>
       {error && <p class="error">{error}</p>}
       {full && <Everything full={full} close={() => setFull(null)} pasted={version} />}
     </div>
