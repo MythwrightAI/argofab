@@ -33,15 +33,56 @@ It runs on its own. Mythwright is one door to it, through the package in
 
 ## How far it has come
 
-Nothing is built yet. This repository holds:
+**The wizard's first half works**: the interview with your own agent, ending in a spec you approve. Nothing is built
+from the spec yet; that is the second half. Beside it:
 
 - `recipes/`: empty for now; its `README.md` says what a recipe will be.
-- `mythwright/`: a skeleton of the Mythwright package. It brings nothing
-  yet.
+- `mythwright/`: a skeleton of the Mythwright package. It brings nothing yet.
 
 The first recipe, what a recipe is made of, which Mythwright features the
 package uses and how far Mythwright's designer reaches into a generated
 editor are still to be decided.
+
+## The wizard: the interview
+
+ArgoFab runs no agent of its own. Your coding agent, whichever you use, connects to a panel in your browser through a
+small command line (decision 0013), the way an external agent joins Mythwright.
+
+1. Start the panel's server, and open it:
+
+   ```sh
+   ./argofab serve --background     # http://127.0.0.1:7794; ./argofab serve --stop stops it
+   ```
+
+   From Windows with this checkout in WSL, open the same address in a Windows browser: WSL forwards localhost.
+2. The panel says **Connect your agent**. Copy the instructions it shows (the Copy button) and paste them to your
+   agent. They carry an invitation that lets one agent in, once, within an hour; the panel shows it once, and makes
+   a new one each time it is opened. The instructions are `AGENT-INSTRUCTIONS.md`, with the invitation, the address
+   and the command line's path filled in.
+3. Your agent connects, and the interview begins: its questions come one at a time as cards with choices and room
+   for your own words; the line at the bottom asks it anything; the steps along the top (Purpose, Users, Must-haves,
+   Look and feel, Platform, Data and files, Confirm) show where it stands; **What we know so far** fills with what it
+   understood.
+4. At the end it writes a spec, drawn as a document, with **Approve** and **Ask for changes**. Approving marks it
+   approved and stops there: this version builds nothing, and says so.
+
+Each interview is a folder of plain files, `data/sessions/<id>/` (decision 0014): the transcript, the answers, the
+brief and the spec, which you may read, keep or delete. **New interview** starts another and keeps the one before.
+
+The command line is the agent's: `./argofab help` lists its commands (`connect`, `session`, `ask`, `wait`, `note`,
+`say`, `step`, `spec write`, `leave`). Its credential is kept in `~/.config/argofab/`, readable by you alone.
+
+**In a window.** The panel is a page served from 127.0.0.1, built on moon glass, so the desktop version is a native
+window around the same page, as Mythwright's own window is (a webview: WebKitGTK on Linux, WebView2 on Windows,
+WKWebView on macOS), opened by `serve` once it is written. Nothing in the panel changes for it.
+
+**Trying it with no agent.** `test/standin.mjs` is a stand-in agent with canned questions, which drives the real
+command line: copy the invitation from the panel and run `printf '%s' '<invitation>' | node test/standin.mjs`.
+
+**Building it.** Nothing is installed: esbuild, TypeScript, preact and playwright-core are borrowed, read only, from
+Mythwright's client checked out beside this repository (`../mythwright-app/ui/node_modules`), and moon glass from
+`../moonglass`, as moon glass borrows them. `./build` bundles the panel into `dist/` (`serve` does it as it starts);
+the server and the command line are TypeScript that Node 22.18 or newer runs as it is.
 
 ## The Mythwright package
 

@@ -11,7 +11,8 @@ How to work on this repository. It holds itself to the discipline Mythwright hol
 ./check --fast   # the gates that build nothing
 ```
 
-Python's standard library and git, nothing to install. It runs:
+Python's standard library, git and node, with the TypeScript compiler borrowed from Mythwright's client beside this
+repository: nothing to install. It runs:
 
 - **ledger**: every entry of `docs/decisions/` has the template's sections and a status of `accepted`, `proposed` or
   `superseded by` an entry that exists, and the README's index lists every entry with its status and date;
@@ -19,10 +20,36 @@ Python's standard library and git, nothing to install. It runs:
   before you add. Markdown, lock files and what tools write are not held;
 - **budget**: the last line of `docs/build-history.csv` within `build-budget.toml`, and Cargo.lock's packages within
   `packages`. Nothing is measured yet, and the gate says so;
+- **types**: `tsc --noEmit` over the wizard (`shared/`, `server/`, `cli/`, `ui/`, `test/`) and the parts of moon glass
+  it uses;
+- **tests**: `node --test test/*.test.ts`: the session's fold and checks, the store's files, the invitation and
+  credential, the command line's reading and printing, the spec's Markdown, and the whole loop (the server, the
+  stand-in agent driving the real command line, and the person played through the panel's API);
 - once there is a Cargo.toml, **fmt**, **clippy** (`-D warnings`, no `#[allow]`) and **test**, all `--offline`,
   with nothing to change in `./check`.
 
 On a machine shared with others, hold it back: `CARGO_BUILD_JOBS=8 nice ./check`.
+
+The panel in a browser is checked apart, since it needs one: `node test/browser.mjs` builds the panel, starts a
+server of its own on a free port with data under `target/`, runs the stand-in agent against it, and drives the page
+as the person (screenshots in `target/shots/`). Run it after changing the panel or the command line.
+
+## The wizard
+
+The first half, the interview, is README.md's *The wizard*. Where things are:
+
+- `shared/`: plain values and pure functions every part uses: the name (`brand.ts`), the steps and the spec's
+  sections (`steps.ts`), a session's entries, their fold and the checks each new one passes (`session.ts`).
+- `server/`: the local server (`serve.ts`: the page, the JSON API, server-sent events), the session files
+  (`store.ts`, decision 0014) and the agent's door (`auth.ts`, decision 0013).
+- `cli/` and `./argofab`: the agent's command line, and the person's `serve`.
+- `ui/`: the panel, on moon glass (read only, `../moonglass`), bundled by `./build` into `dist/`.
+- `AGENT-INSTRUCTIONS.md`: what the person pastes to their agent. It is the heart of the interview: change how the
+  agent is asked to behave there, not in code.
+- `test/standin.mjs`: a stand-in agent. Never start a real agent's program in a check.
+
+The page never polls: it reads the server's events. Errors are sentences that say what to do next, for the person
+and for the agent alike.
 
 ## The decisions ledger
 
@@ -84,7 +111,9 @@ factory project's id (`factory_project`, which `mw project rename` leaves as it 
 working. A rename is:
 
 1. `brand.toml`: `name` and `id`; `mythwright/extension.yaml`: `extension` and `title` (a manifest cannot read
-   another file).
+   another file). A new `id` also renames the command line, `./argofab` (`git mv`), and the environment variables
+   named after it (`ARGOFAB_DATA`, `ARGOFAB_URL`, `ARGOFAB_CONFIG_DIR`, `ARGOFAB_NODE_MODULES`), and moves the
+   agent's credential folder under `~/.config/`.
 2. The prose: `git grep -i '<old name>'` outside `docs/decisions/` (the ledger keeps the name each entry was written
    under; a rename is a new entry, as 0011).
 3. The factory: `mw project rename <factory_project> <Name>` (its id stays) and `mw project move <factory_project>
