@@ -131,7 +131,7 @@ async function run(argv: string[]): Promise<void> {
     case 'reword': {
       const [id, ...rest] = words.split(' ');
       const text = rest.join(' ').trim();
-      if (!id || !text) throw new Said(`Name the question and say it again: ${NAME} reword q1 "What do you want to build?"`);
+      if (!id || !text) throw new Said(`Name the question and say it again: ${NAME} reword q1 "What kind of editor do you need?"`);
       const body: Record<string, unknown> = { question: id, text };
       if (typeof flags.options === 'string') body.options = optionsOf(flags.options);
       if (typeof flags.why === 'string') body.why = flags.why;

@@ -30,7 +30,7 @@ function run(args, input) {
 }
 
 const QUESTIONS = [
-  { step: 'purpose', label: 'For', ask: ['What do you want to build?', '--options', 'A level editor for a 2D game|A dashboard for a running program|Something else', '--why', 'It decides what the canvas draws.'] },
+  { step: 'purpose', label: 'For', ask: ['What kind of editor do you need?', '--options', 'A level editor for a 2D game|A dashboard for a running program|Something else', '--why', 'It decides what the canvas draws.'] },
   { step: 'users', label: 'Used by', ask: ['Who will use it?', '--options', 'Just me|My team|Customers'] },
   { step: 'must-haves', label: 'First version', ask: ['Which of these must the first version do?', '--multi', '--options', 'Place and move tiles|Layers|Undo and redo|Export to JSON'] },
   { step: 'look-and-feel', label: 'Look', ask: ['I would give it a dark, calm look that drops its glass effects on slower machines. Is that right?', '--options', 'Yes|Change it'] },

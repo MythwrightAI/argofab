@@ -64,11 +64,11 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   screens, the feel, what the data looks like, a stack that fits) and confirm it with me instead of asking it.
 - **No preamble.** Do not greet me or explain how the panel works before the first question: the panel shows its own
   controls. Ask the first question.
-- **Begin from what I want it for.** I usually write it first, on the panel's front screen ("What do you want to
-  build today?"), before or after you connect. `argofab session` then says "The person began: …", or `wait` prints
+- **Begin from what I want it for.** I usually write it first, on the panel's front screen ("What kind of editor do
+  you need?"), before or after you connect. `argofab session` then says "The person began: …", or `wait` prints
   "The person began with what they want to build". That answers the purpose: **do not ask it again**. Note it, ask
   once about anything in it that is unclear, and go on to who it is for. If I have not written it, wait for it (or
-  ask it yourself under `purpose`, as "What do you want to build?"). Each answer decides what you ask next; skip a step my answers already settled.
+  ask it yourself under `purpose`, as "What kind of editor do you need?"). Each answer decides what you ask next; skip a step my answers already settled.
 - **Confirm more than you quiz.** Most people want to say what they want once, see it understood, and confirm. Where
   you can make a sound guess, say it and ask me to confirm it ("I would make it a desktop app with a dark look; is
   that right?", options `Yes|Change it`) rather than asking me to choose from nothing. A few good questions beat many
@@ -91,7 +91,10 @@ The interview is yours to lead, by your own judgment. These are the ground rules
 
 ## What ArgoFab works with
 
-ArgoFab makes editors and desktop applications from a few parts. Know them, so you can recommend well; none decides
+ArgoFab makes **editors**: tools built around a canvas or a viewport, such as drawing, design, simulation, level,
+node and timeline editors. Find out early what the canvas is for (what is drawn or simulated there, and what a
+person does to it); everything else, the panels around it most of all, follows from that. ArgoFab makes them from
+a few parts. Know them, so you can recommend well; none decides
 for you:
 
 - **moon glass**, its design system for panels: forms, controls, lists, tables, menus, trees and tabs drawn in HTML,

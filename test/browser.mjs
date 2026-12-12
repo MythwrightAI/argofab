@@ -33,7 +33,8 @@ try {
 
   // The front screen: the line, the field focused, and nothing else.
   await page.waitForSelector('.front-line');
-  said((await page.locator('.front-line').textContent()) === 'What do you want to build today?', 'the front screen asks what the person wants to build');
+  said((await page.locator('.front-line').textContent()) === 'What kind of editor do you need?', 'the front screen asks what kind of editor the person needs');
+  said((await page.getAttribute('.front .mg-composer-field', 'placeholder'))?.startsWith('e.g. '), 'its field suggests a kind of editor while empty');
   await page.waitForFunction(() => document.activeElement?.matches('.front .mg-composer-field'));
   said(true, 'its field (moon glass\'s composer) has the keyboard as the page opens');
   said((await page.locator('.front .mg-composer-button[aria-label="Attach"]').count()) === 1 && (await page.locator('.front .mg-composer-send').count()) === 1, 'with + to attach at its start and an inline send at its end');
