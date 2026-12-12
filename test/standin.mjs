@@ -276,15 +276,30 @@ function plan() {
   const first = toml.match(/id = "([^"]+)"\ntitle = "Minimap"\nkind = "feature"\npriority = "low"/)[1];
   run(['plan', 'write'], toml.replace(`id = "${first}"\ntitle = "Minimap"\nkind = "feature"\npriority = "low"`, `id = "${first}"\ntitle = "Minimap"\nkind = "feature"\npriority = "normal"`));
   run(['plan']);
+  // The team that builds it, from the programs the factory has.
+  run(['programs']);
+  run(
+    ['team', 'propose'],
+    [
+      '[review]\nseats = 1\nneeded = 1\n',
+      '[[agent]]\nname = "lead"\ndoes = "lead"\nprogram = "claude"\n',
+      '[[agent]]\nname = "canvas"\ndoes = "work"\nworkstreams = ["canvas"]\nprogram = "claude"\nmay = "edit"\n',
+      '[[agent]]\nname = "panels"\ndoes = "work"\nworkstreams = ["panels", "core"]\nprogram = "claude"\ncount = 2\n',
+      '[[agent]]\nname = "files"\ndoes = "work"\nworkstreams = ["files", "extensions"]\nprogram = "builtin"\n',
+      '[[agent]]\nname = "review"\ndoes = "review"\nprogram = "builtin"\nmay = "read"\n',
+    ].join('\n'),
+  );
+  run(['say', 'A lead to keep the plan, a worker for each workstream that can go at once, and a reviewer on another program.']);
   for (let tries = 0; tries < 200; tries++) {
     const said = run(['wait', '--timeout', '30']);
     const pin = said.match(/commented at pin (p\d+) on card/);
-    if (pin) {
-      run(['reply', pin[1], 'I will split it into two cards: undo first, then redo.']);
-      run(['say', 'Thank you. The plan is on the board; start building when it looks right.']);
-      console.log('[stand-in] done: the plan is on the board');
+    if (pin) run(['reply', pin[1], 'I will split it into two cards: undo first, then redo.']);
+    if (said.includes('changed the team')) run(['team']);
+    if (said.includes('started the build')) {
+      run(['say', 'Thank you. The build has started in Mythwright; the team takes it from here.']);
+      console.log('[stand-in] done: the build has started');
       return;
     }
   }
-  throw new Error('the person said nothing of the plan in 200 waits');
+  throw new Error('the person did not start the build in 200 waits');
 }

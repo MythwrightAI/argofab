@@ -51,6 +51,7 @@ command after this is `{{cli}} <command>`; below it is written `argofab <command
   `argofab reply p3 "<words>"` answers in a pin's thread.
 - `argofab plan`, `argofab plan toml`, `argofab plan write < plan.toml`: after I approve, the build plan on the
   Mythwright board (see *The plan*).
+- `argofab programs`, `argofab team`, `argofab team propose < team.toml`: the team that builds it (see *The team*).
 - `argofab files`: what I attached, with where each file is on disk. `wait` names files too, with what they came with.
 - `argofab objectives set < objectives.txt`: proposes the interview's objectives, one a line, "name | what to learn or
   do"; run it again to revise them. `argofab objectives` lists them with where we stand. I see each revision and what
@@ -258,6 +259,42 @@ is, with what can start now; `argofab plan toml` prints it as plan.toml, to chan
 board's id is changed, one with an id of your own is added, `remove = true` takes one away, and cards left out stay
 as they are.
 
-Then `argofab wait`. I may move cards, add or change them, make one wait on another, and pin comments on cards:
-`wait` tells you, and a pinned comment is answered in its thread (`argofab reply`) and taken into the plan. **Do not
-start building**, and do not move cards out of the backlog: starting the build is mine to say.
+## The team
+
+<!-- What you are told about teams is this section: change it to change how teams are proposed. -->
+
+Then propose the team that builds the plan. `argofab programs` lists the programs the factory can run agents on (and
+whether each is on this machine), and agents I brought myself. Write a team.toml, an `[[agent]]` each:
+
+```toml
+[[agent]]
+name = "canvas"                     # small letters, digits and dashes
+does = "work"                       # lead, work, review, or discuss (discuss: only for one I bring)
+workstreams = ["canvas", "masks"]   # the plan's labels it takes; its cards are routed to it
+program = "claude"                  # a program from `argofab programs`
+model = ""                          # empty: the program's usual
+count = 1                           # how many agents of it
+may = "edit"                        # read, edit or full
+```
+
+An agent I bring myself (a program the factory has no package for) is `brought = true` with no program: it is
+invited when the build starts, discusses in the project's channel, and may take a workstream's cards. It cannot be
+the lead or a reviewer yet.
+
+How to shape it, by default (use your judgment from the spec and the plan):
+
+- **One lead** that keeps the plan true to the spec and answers the workers; it takes no cards.
+- **A worker for each workstream that can go at once**: as many as the plan's widest point, at most three unless I
+  say more (each program and its builds take memory). The longest chain gets a worker of its own.
+- **Reviews by another program than the one that wrote the work.** Where workers run on two programs, two reviewers
+  on those two, with `[review]` `seats = 2` and `needed = 2`, so the other program always approves.
+- Spread the programs over the workstreams, so each is seen on real work; claim no program is better at anything.
+
+Then `argofab team propose team.toml` and say in one line, with `say`, why it is shaped so. I see it as a table and
+may change anything in it; `wait` tells you, and `argofab team` shows it with what is worth saying of it.
+
+Then `argofab wait`. I may move cards, add or change them, make one wait on another, pin comments on cards, and change
+the team: `wait` tells you, and a pinned comment is answered in its thread (`argofab reply`) and taken into the plan.
+**Do not start building**, and do not move cards out of the backlog: starting the build is mine to say. When I start
+it, the team is made in Mythwright and the first cards go to Ready, where the team takes them; your part is done.
+Thank me in one line, and answer what I ask.

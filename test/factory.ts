@@ -144,6 +144,36 @@ try {
   assert.deepEqual(drawn.making.board.cards.find((one: any) => one.id === ids.save).after, [ids.tiles]);
   assert.ok(!drawn.making.board.cards.some((one: any) => one.id === ids.zoom));
   said('a card the plan takes away goes to Mythwright\'s Trash; what still names it there is drawn as waiting on nothing');
+  // The team, and Start building: made in Mythwright and checked, then only the card that waits on nothing to Ready.
+  // Every member the factory runs is on the built-in program, so no agent's real program is started.
+  const keys = await call('/api/agent/plan', { cards: [{ id: 'keys', title: 'Keys and the ? sheet', kind: 'task', labels: ['ui'] }] }, credential);
+  assert.equal(keys.status, 200, JSON.stringify(keys.body));
+  const members = [
+    { name: 'lead', does: 'lead', program: 'builtin' },
+    { name: 'canvas', does: 'work', workstreams: ['canvas'], program: 'builtin' },
+    { name: 'shell', does: 'work', workstreams: ['ui', 'files'], program: 'builtin', count: 2 },
+    { name: 'review', does: 'review', program: 'builtin', may: 'read' },
+    { name: 'guest', does: 'discuss', brought: true },
+  ];
+  assert.equal((await call('/api/agent/team', { members }, credential)).status, 200);
+  const before = mw('board', 'a-level-editor').items.filter((one: any) => one.status === 'backlog').map((one: any) => one.id);
+  const start = await call('/api/start', {});
+  assert.equal(start.status, 200, JSON.stringify(start.body));
+  const fleet = mw('agent', 'list').agents.filter((one: any) => one.project === 'a-level-editor' && one.active !== false).map((one: any) => one.name).sort();
+  assert.deepEqual(fleet, ['a-level-editor-canvas-1', 'a-level-editor-guest', 'a-level-editor-lead-1', 'a-level-editor-review-1', 'a-level-editor-shell-1', 'a-level-editor-shell-2']);
+  const stages = mw('record', 'list', 'a-level-editor', 'stages').records;
+  const work = stages.find((one: any) => one.data.does === 'work').data;
+  assert.equal(work.gives, 'labels');
+  assert.deepEqual(work.gives_to, ['label:canvas=role:canvas', 'label:ui=role:shell', 'label:files=role:shell']);
+  assert.match(start.body.invitations[0].invitation, /^enrol_/);
+  assert.deepEqual(start.body.said, [], 'the brought agent is added to the project\'s channel');
+  assert.equal(start.body.invitations[0].name, 'a-level-editor-guest');
+  const keysCard = written.body.ids.keys ?? keys.body.ids.keys;
+  assert.deepEqual((await state()).session.state.building.cards, [keysCard]);
+  const after = mw('board', 'a-level-editor').items;
+  assert.notEqual(after.find((one: any) => one.id === keysCard).status, 'backlog', 'the card that waits on nothing went to Ready (and the fleet may have taken it)');
+  assert.deepEqual(after.filter((one: any) => one.status === 'backlog').map((one: any) => one.id).sort(), before.filter((id: string) => id !== keysCard).sort(), 'every other card stays in Backlog');
+  said('Start building makes the team in Mythwright (rows, routing by workstream, a brought agent invited), checks it, then moves only the card that waits on nothing');
   console.log('factory check passed');
 } catch (error) {
   console.error(`failed ${(error as Error).stack ?? error}`);

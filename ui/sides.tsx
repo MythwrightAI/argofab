@@ -55,7 +55,7 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
             resolve={(src) => {
               // A figure the spec names, kept with its version; the page asks again as figures arrive after it.
               const name = src.split('/').pop() ?? '';
-              return (spec.figures ?? []).includes(name) ? `/api/figures/${session.id}/${spec.version}/${encodeURIComponent(name)}?at=${session.state.last}` : null;
+              return (spec.figures ?? []).includes(name) ? `/api/figures/${session.id}/${spec.version}/${encodeURIComponent(name)}?at=${session.state.last}-${told.figured ?? 0}` : null;
             }}
             wrap={(src, picture) => {
               const name = src.split('/').pop() ?? '';

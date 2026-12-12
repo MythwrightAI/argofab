@@ -9,7 +9,11 @@
 
 import type { ChildProcess } from 'node:child_process';
 import { execFile, spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Board, PlanCard, Written } from '../shared/plan.ts';
+import type { Program } from '../shared/team.ts';
 import { differs } from '../shared/plan.ts';
 
 /** A sentence saying what went wrong in the factory, and what to do. */
@@ -177,6 +181,64 @@ export class Factory {
   /** A card moved to another column of its board. */
   async move(card: string, column: string): Promise<void> {
     await this.mw(['board', 'move', card, column]);
+  }
+
+  /** The programs agents may run on: the factory's adapters, and its packages with whether each program is here. */
+  async programs(): Promise<Program[]> {
+    const [packages, adapters] = await Promise.all([this.mw(['package', 'list']), this.mw(['agent', 'adapters'])]);
+    const found: Program[] = (Array.isArray(adapters) ? adapters : []).map((name: string) => ({ name: String(name), title: String(name), available: true }));
+    // `packages` are installed (available: their program is on this machine); `offered` are not installed yet.
+    for (const [one, installed] of [...(packages.packages ?? []).map((one: any) => [one, true]), ...(packages.offered ?? []).map((one: any) => [one, false])] as [any, boolean][]) {
+      if (one.agent === false) continue;
+      const known = found.find((other) => other.name === one.name);
+      const program = { name: String(one.name), title: String(one.title ?? one.name), available: installed && Boolean(one.available) };
+      if (known) Object.assign(known, program);
+      else found.push(program);
+    }
+    return found;
+  }
+
+  /** The agents of a project that are there and active, by name, with their adapter. */
+  async agents(project: string): Promise<{ name: string; adapter: string }[]> {
+    const listed = await this.mw(['agent', 'list']);
+    return (listed.agents ?? []).filter((one: any) => one.project === project && one.active !== false).map((one: any) => ({ name: String(one.name), adapter: String(one.adapter ?? '') }));
+  }
+
+  /** A team written as Mythwright's settings file, applied as one write; the version its rows are at, read first. */
+  async applyTeam(project: string, team: (version: number) => string): Promise<void> {
+    const listed = await this.mw(['settings', 'list', project]);
+    const file = (listed.files ?? []).find((one: any) => one.kind === 'team');
+    const version = Number(String(file?.text ?? '').match(/^version\s*=\s*(\d+)/m)?.[1] ?? 1);
+    const folder = mkdtempSync(join(tmpdir(), 'team-'));
+    try {
+      const path = join(folder, 'team.toml');
+      writeFileSync(path, team(version), { mode: 0o600 });
+      await this.mw(['settings', 'apply', project, 'team', '--from', path]);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }
+
+  /** The project's board stages, each with its record's id. */
+  async stages(project: string): Promise<{ id: string; does: string; title: string; column: string }[]> {
+    const listed = await this.mw(['record', 'list', project, 'stages']);
+    return (listed.records ?? []).map((one: any) => ({ id: String(one.id), does: String(one.data?.does ?? ''), title: String(one.data?.title ?? ''), column: String(one.data?.column ?? one.data?.title ?? '') }));
+  }
+
+  /** A record's fields set, each `name=value` as `mw record set` takes them. */
+  async set(record: string, fields: string[]): Promise<void> {
+    await this.mw(['record', 'set', record, ...fields]);
+  }
+
+  /** An agent the person brings, invited into the project: the invitation, a password shown to them once. */
+  async invite(name: string, project: string): Promise<string> {
+    const made = await this.mw(['agent', 'invite', name, '--project', project, '--template', 'helper']);
+    return String(made.invitation ?? '');
+  }
+
+  /** Someone added to a channel. */
+  async join(channel: string, who: string): Promise<void> {
+    await this.mw(['channel', 'add', channel, who]);
   }
 
   /**

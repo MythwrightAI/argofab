@@ -11,7 +11,7 @@
 
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { rig, root } from './rig.mjs';
+import { rig, root, settled } from './rig.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -350,7 +350,9 @@ try {
   await page.keyboard.type('Tile palette');
   await page.locator('.plan-after-one:has-text("Tile canvas") input').check();
   await page.keyboard.press('Control+Enter');
-  await page.waitForSelector(`${shown} .plan-node:has-text("Tile palette")`);
+  await page.waitForSelector(`${shown} .plan-node:has-text("Tile palette")`, { timeout: 10_000 }).catch(async (error) => {
+    throw new Error(`${error.message}; the plan said: ${await page.locator(`${shown} .plan-error`).textContent().catch(() => 'nothing')}`);
+  });
   said(true, 'N adds a card, with what it waits on, and it is drawn where it belongs');
 
   // A comment pinned on a card of the graph, answered by the agent in its thread.
@@ -367,7 +369,33 @@ try {
   await page.waitForSelector(`${shown} .mg-pin-thread li.is-other:has-text("split it into two cards")`);
   said(true, 'a comment pinned on a card of the plan is answered by the agent in its thread');
   await page.keyboard.press('Escape');
-  said((await agentEnded) === 0, 'the stand-in ended once the plan was on the board and the comment answered');
+  await page.keyboard.press('m');
+
+  // The team the agent proposed, as a table: an agent brought by the person added, saved, and the build started.
+  await page.locator(`${shown} .spec-title`).click();
+  await page.keyboard.press('Control+5');
+  await page.waitForSelector('#seg-team[aria-selected="true"]');
+  await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .team-table tbody tr').length === 5);
+  said(true, 'Ctrl+5 shows the team the agent proposed, as a table');
+  said((await page.locator(`${shown} .team-worth`).textContent()).includes("files's cards are reviewed by the program that wrote them"), 'it says what is worth saying: a card reviewed by the program that wrote it');
+  await page.click(`${shown} button:has-text("Bring one")`);
+  await page.waitForFunction(() => document.activeElement?.matches('.team-table tbody tr:last-child input'));
+  await page.keyboard.type('gemini');
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.state.team.members.length === 6);
+  said(true, 'Bring one adds an agent of the person\'s own, and Ctrl+S saves the team');
+  await page.screenshot({ path: join(shots, '8-team.png') });
+  await page.locator(`${shown} .spec-title`).click();
+  await page.keyboard.press('Alt+b');
+  await page.waitForSelector('.team-start');
+  const starting = await page.locator('.team-start').textContent();
+  said(starting.includes('1 card') && starting.includes('Keys for every command') && starting.includes('stay in Backlog'), 'Start building says how many cards start at once, who takes them, and that the rest stay in Backlog');
+  await settled(page);
+  await page.screenshot({ path: join(shots, '9-start.png') });
+  await page.keyboard.press('Control+Enter');
+  await page.waitForSelector(`${shown} .team-invites pre:has-text("enrol_standin")`);
+  said(true, 'the team is made, the first card goes to Ready, and the brought agent\'s invitation is shown once');
+  said((await agentEnded) === 0, 'the stand-in ended once the build started');
   const kept = (await (await fetch(`${url}/api/state`)).json()).session.state.notes;
   said(kept.length === 6 && kept[0].text.startsWith('For: A level editor'), 'the agent\'s notes are still kept with the session, though the panel shows none');
   said(agent.printed.includes('changed their answer to q1 (Who will use it?): they chose My team, wrote "and later my team", where before they chose Just me'), 'the agent was told of the changed answer, with what it said before');

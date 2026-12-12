@@ -42,6 +42,9 @@ export interface Told {
   /** How far the agent has read what the person said: the number of the last entry `wait` handed it. */
   read: number;
   session: (Session & { brief: string }) | null;
+  /** How many figures have arrived since the server started: a figure's address changes with it, so one asked for
+   *  before it arrived (and missed) is asked again. */
+  figured: number;
   /** From the approved spec on: the Mythwright project and its board as Mythwright says it is. */
   making: BuildTold | null;
 }
@@ -80,6 +83,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   const streams = new Set<ServerResponse>();
   const waiters = new Set<() => void>();
   let port = options.port;
+  let figured = 0;
   const factory = new Factory({
     program: options.mw ?? env('MW') ?? 'mw',
     url: () => options.mwUrl ?? env('MW_URL') ?? settings(store.dir).factoryUrl,
@@ -89,7 +93,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
 
   const told = (): Told => {
     const session = store.open();
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, read: session ? store.cursor(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session) };
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, read: session ? store.cursor(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured };
   };
 
   const changed = () => {
@@ -244,6 +248,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         const folder = join(store.dir, 'sessions', session.id, 'spec', String(version));
         mkdirSync(folder, { recursive: true, mode: 0o700 });
         writeFileSync(join(folder, name), bytes, { mode: 0o600 });
+        figured += 1;
         changed();
         return send(response, 200, { figure: { version, name, size: bytes.length } });
       }
@@ -257,16 +262,26 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         changed();
         return send(response, 200, { ...written, state: openSession().state });
       }
+      if (what === 'programs') {
+        const programs = await built(async () => {
+          try {
+            return await factory.programs();
+          } catch (error) {
+            throw new BuildRefused(503, (error as Error).message);
+          }
+        });
+        return send(response, 200, { programs, external: (await factory.agents(openSession().state.project ?? '').catch(() => [])).filter((one) => one.adapter === 'external') });
+      }
       if (what === 'leave') {
         doors.leave();
         changed();
         return send(response, 200, { left: true });
       }
       const body = await json(request);
-      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan' };
+      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan', team: 'team' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
-      const entry = add({ ...body, kind, ...(kind === 'steps' || kind === 'pin-reply' || kind === 'plan' ? { by: 'agent' } : {}) } as Asked);
+      const entry = add({ ...body, kind, ...(kind === 'steps' || kind === 'pin-reply' || kind === 'plan' || kind === 'team' ? { by: 'agent' } : {}) } as Asked);
       changed();
       return send(response, 200, { entry, state: openSession().state });
     }
@@ -313,6 +328,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       changed();
       return send(response, 200, {});
     }
+    if (path === '/api/start') {
+      const started = await built(() => building.start(openSession()));
+      changed();
+      return send(response, 200, started);
+    }
     if (path === '/api/plan') {
       const entry = await built(() => building.edit(openSession(), body));
       changed();
@@ -323,7 +343,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       changed();
       return send(response, 200, { session: session.id });
     }
-    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve', plan: 'plan' };
+    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve', plan: 'plan', team: 'team' };
     const kind = kinds[path.slice('/api/'.length)];
     if (!kind) throw new Answer(404, `There is nothing at ${path}.`);
     const files = body.files === undefined ? undefined : filesFor(openSession(), body.files);

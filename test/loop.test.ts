@@ -28,6 +28,7 @@ test('a stand-in agent connects, interviews the person, answers their question a
   };
   const events = new AbortController();
   let circleSaid = '';
+  let startedWith: { invitations: { name: string; invitation: string }[] } = { invitations: [] };
   let agent: ReturnType<typeof spawn> | null = null;
   try {
     // Requests that do not name this server as their host are refused, and the person's routes take JSON alone.
@@ -53,6 +54,7 @@ test('a stand-in agent connects, interviews the person, answers their question a
       const answeredSpecs = new Set<number>();
       let asked = false;
       let planned = false;
+      let started = false;
       const react = async (told: Told) => {
         const state = told.session?.state;
         if (!state) return;
@@ -98,10 +100,18 @@ test('a stand-in agent connects, interviews the person, answers their question a
           circleSaid = (await circle.json()).error;
           await post('/api/plan', { id: id('Keys for'), after: [id('Tile canvas')] });
           await post('/api/plan', { id: id('Tile canvas'), status: 'ready' });
+          await post('/api/plan', { id: id('Tile canvas'), status: 'backlog' });
           await post('/api/plan', { title: 'Tile palette', kind: 'feature', priority: 'high', labels: ['panels'], after: [id('Tile canvas')], milestone: 'First playable', done: 'Pick a tile to place.' });
           await post('/api/pin', { target: 'plan', figure: id('Undo and redo'), version: told.session!.state.plan!.version, x: 0.5, y: 0.5, view: 'graph', spot: { role: 'card', text: 'Undo and redo' }, text: 'Split undo from redo' });
         }
-        if (state.phase === 'approved' && told.session!.entries.some((one) => one.kind === 'say' && one.text.startsWith('Thank you. The plan'))) resolve(told);
+        // The team proposed and the pin answered: the person brings an agent of their own, and starts the build.
+        if (state.team && state.pins.at(-1)?.thread.length === 2 && !started) {
+          started = true;
+          const members = [...state.team.members, { name: 'gemini', does: 'discuss', workstreams: [], brought: true }];
+          await post('/api/team', { members, review: { seats: state.team.seats, needed: state.team.needed } });
+          startedWith = await post('/api/start');
+        }
+        if (state.building && told.session!.entries.some((one) => one.kind === 'say' && one.text.startsWith('Thank you. The build'))) resolve(told);
       };
       fetch(`${url}/api/events`, { signal: events.signal })
         .then(async (response) => {
@@ -224,7 +234,20 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.equal(mw.items.length, 10);
     assert.deepEqual(by('Save levels').more.after, [by('Place and move').id, by('Layers panel').id]);
     assert.equal(by('Minimap').more.priority, 'normal');
+    // Start building: the team made first, then only the card that waits on nothing moved to Ready.
     assert.equal(by('Tile canvas').status, 'ready');
+    assert.deepEqual(state.building!.cards, [by('Tile canvas').id]);
+    assert.equal(mw.items.filter((one: { status: string }) => one.status === 'ready').length, 1, 'every other card stays in Backlog');
+    const fleet = JSON.parse(readFileSync(join(scratch, 'mw.json'), 'utf8')).agents.filter((one: { project: string; active: boolean }) => one.project === 'a-level-editor-for-a-2d-platformer' && one.active).map((one: { name: string }) => one.name);
+    const p = 'a-level-editor-for-a-2d-platformer';
+    assert.deepEqual(fleet.sort(), [`${p}-canvas-1`, `${p}-files-1`, `${p}-gemini`, `${p}-lead-1`, `${p}-panels-1`, `${p}-panels-2`, `${p}-review-1`].sort());
+    assert.deepEqual(mw.stages[0].data.gives_to, ['label:canvas=role:canvas', 'label:panels=role:panels', 'label:core=role:panels', 'label:files=role:files', 'label:extensions=role:files']);
+    assert.equal(mw.applied.find((one: { title: string }) => one.title === 'lead').role, 'architect');
+    assert.deepEqual(startedWith.invitations, [{ name: `${p}-gemini`, invitation: `enrol_standin_${p}-gemini` }]);
+    assert.ok(!readFileSync(join(folder, 'transcript.jsonl'), 'utf8').includes('enrol_standin'), 'an invitation is kept nowhere');
+    assert.match(printed, /argofab team → The team is shown to the person as a table they may change: proposed lead \(lead\)/);
+    assert.match(printed, /The person changed the team: added gemini \(discuss, brought\)/);
+    assert.match(printed, /The person started the build: the team is in Mythwright, and 1 card that waits on nothing went to Ready/);
     assert.deepEqual(by('Keys for').more.after, [by('Tile canvas').id]);
     assert.equal(by('Zoom jumps').more.kind, 'a-level-editor-for-a-2d-platformer-kinds-3', 'a bug is the board\'s Bug');
     assert.deepEqual(mw.releases.map((one: { data: { title: string } }) => one.data.title), ['First playable', 'Polish']);

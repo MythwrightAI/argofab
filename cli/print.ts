@@ -5,6 +5,8 @@ import { filesOf } from '../shared/session.ts';
 import { stepIndex, stepName } from '../shared/steps.ts';
 import type { Board } from '../shared/plan.ts';
 import { criticalPath, doneColumn, readyNow } from '../shared/plan.ts';
+import type { Program } from '../shared/team.ts';
+import { warnings } from '../shared/team.ts';
 
 const quoted = (text: string) => text.split('\n').map((line) => `  > ${line}`).join('\n');
 
@@ -71,6 +73,10 @@ export function describe(entry: Entry, state: Folded, name: string): string {
       return `The person approved version ${entry.version} of the spec${entry.prototype ? ` and version ${entry.prototype} of the prototype` : ''}. The interview is over; the build is made with Mythwright. Next: break the spec into a build plan and write it to the project's board (${name} plan write < plan.toml; ${name} help plan says how), then ${name} wait.`;
     case 'plan':
       return `The person changed the plan on the board: ${entry.change}.\nRun ${name} plan to see it as it is now; take it into account in what you plan next.`;
+    case 'team':
+      return `The person changed the team: ${entry.change}.\nRun ${name} team to see it; propose again only if they ask you to.`;
+    case 'building':
+      return `The person started the build: the team is in Mythwright, and ${entry.cards.length === 1 ? '1 card that waits' : `${entry.cards.length} cards that wait`} on nothing went to Ready, where the team takes them. Your part is done: thank them in one line (${name} say "..."), answer what they ask, and end when they are done with you.`;
     case 'changes': {
       const about = entry.about ?? 'spec';
       const what = { spec: `version ${entry.version} of the spec`, prototype: `the prototype (version ${state.prototype?.version ?? '?'})`, both: `the spec (version ${entry.version}) and the prototype` }[about];
@@ -130,7 +136,9 @@ export function standing(seen: Seen, name: string): string {
 
 function nextFor(state: Folded, unread: number, name: string): string {
   if (state.phase === 'approved' && !state.plan) return `Next: the spec is approved; write the build plan to the Mythwright board (${name} plan write < plan.toml; ${name} help plan), then ${name} wait.`;
-  if (state.phase === 'approved') return `Next: the plan is on the board (${name} plan); ${name} wait for what the person changes or comments on it.`;
+  if (state.phase === 'approved' && state.building) return `Next: nothing. The build has started in Mythwright project ${state.project}; answer what the person asks.`;
+  if (state.phase === 'approved' && !state.team) return `Next: the plan is on the board (${name} plan). Propose the team that builds it (${name} programs, then ${name} team propose < team.toml), then ${name} wait.`;
+  if (state.phase === 'approved') return `Next: ${name} wait for the person to change the plan or the team, comment on a card, or start the build.`;
   if (unread) return `Next: ${name} wait.`;
   if (state.open) return `Next: ${name} wait for the answer to ${state.open.id}.`;
   if (state.phase === 'spec' && !state.prototype) return `Next: ${name} prototype write <file.html>, a clickable prototype of the main screen, then ${name} wait.`;
@@ -188,5 +196,26 @@ export function planTable(board: Board, name: string): string {
     }
   }
   lines.push('', `The longest chain (${chain.length}): ${chain.map(title).join(' → ')}.`);
+  return lines.join('\n');
+}
+
+/** The programs an agent may run on, as `programs` prints them. */
+export function programsTable(programs: readonly Program[], external: readonly { name: string }[]): string {
+  const lines = ['The programs the factory can run agents on (a team member\'s program is one of these names):'];
+  for (const one of programs) lines.push(`  ${one.name.padEnd(14)} ${one.title}${one.available ? '' : '  (not installed in the factory, or its program is not on this machine: an agent on it cannot start)'}`);
+  lines.push(external.length ? `Agents the person brought, enrolled in the project: ${external.map((one) => one.name).join(', ')}.` : 'No agent the person brought is enrolled yet: one they bring is a member with brought = true, invited when the build starts.');
+  return lines.join('\n');
+}
+
+/** The team as it stands, as `team` prints it. */
+export function teamTable(state: Folded, board: Board | null, name: string): string {
+  const team = state.team;
+  if (!team) return `No team yet. Propose one: ${name} programs, then ${name} team propose < team.toml (${name} help team).`;
+  const lines = [state.building ? `The team (the build started; it is in Mythwright project ${state.project} now):` : 'The team (the person may change it; the build starts when they say):'];
+  for (const one of team.members)
+    lines.push(`  ${one.name.padEnd(12)} ${one.does.padEnd(8)} ${one.brought ? 'brought by the person' : `${one.program}${one.model ? ` ${one.model}` : ''} x${one.count}, may ${one.may}`}${one.workstreams.length ? `, takes ${one.workstreams.join(', ')}` : ''}`);
+  lines.push(`  reviews: ${team.needed} of ${team.seats} seat${team.seats === 1 ? '' : 's'} must approve`);
+  const worth = warnings(team, board, null);
+  if (worth.length) lines.push('Worth saying:', ...worth.map((one) => `  ${one}`));
   return lines.join('\n');
 }

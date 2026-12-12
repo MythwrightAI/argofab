@@ -3,14 +3,14 @@
 
 import type { Told } from './live.ts';
 
-export type ViewId = 'interview' | 'spec' | 'prototype' | 'plan';
+export type ViewId = 'interview' | 'spec' | 'prototype' | 'plan' | 'team';
 
 type Heard = () => void;
 const heard = new Set<Heard>();
 let chosen: ViewId = 'interview';
 /** What each view showed when last in front: an entry count, or a spec or prototype version. */
-const seen: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0, plan: 0 };
-const latest: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0, plan: 0 };
+const seen: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0, plan: 0, team: 0 };
+const latest: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0, plan: 0, team: 0 };
 
 export function listenViews(one: Heard): () => void {
   heard.add(one);
@@ -44,6 +44,7 @@ export function track(told: Told | null): void {
   latest.spec = session.state.spec?.version ?? 0;
   latest.prototype = session.state.prototype?.version ?? 0;
   latest.plan = session.state.plan?.version ?? 0;
+  latest.team = session.entries.filter((one) => one.kind === 'team' && one.from === 'agent').length;
   seen[chosen] = latest[chosen];
   tell();
 }

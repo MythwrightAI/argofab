@@ -4,7 +4,8 @@
 // alike). Its board is a JSON file, STANDIN_MW_STATE; what happens is appended to that file with .events beside it,
 // and `events --follow` prints each line as it comes. Never the person's factory: nothing here reaches one.
 
-import { appendFileSync, existsSync, readFileSync, watch, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, renameSync, watch, writeFileSync } from 'node:fs';
+import { readToml } from '../shared/toml.ts';
 
 const file = process.env.STANDIN_MW_STATE;
 if (!file) {
@@ -20,7 +21,11 @@ function fail(message) {
   console.error(`error: ${message}`);
   process.exit(1);
 }
-const save = () => writeFileSync(file, JSON.stringify(state, null, 2));
+// Written whole and put in place, so a command reading at the same moment never reads half of it.
+const save = () => {
+  writeFileSync(`${file}.${process.pid}`, JSON.stringify(state, null, 2));
+  renameSync(`${file}.${process.pid}`, file);
+};
 const say = (value) => process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
 const emit = (topic, data) => appendFileSync(events, `${JSON.stringify({ topic, data, seq: ++state.seq })}\n`);
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -94,7 +99,20 @@ else if (first === 'project' && second === 'create') {
   const name = rest[0];
   const id = slug(name);
   if (state.projects[id]) fail(`there is a project ${id} already: give another name`);
-  state.projects[id] = { name, columns: ['backlog', 'ready', 'doing', 'review', 'done'], items: [], releases: [], next: 1 };
+  state.projects[id] = {
+    name,
+    columns: ['backlog', 'ready', 'doing', 'review', 'done'],
+    items: [],
+    releases: [],
+    next: 1,
+    team: 1,
+    stages: [
+      { id: `${id}-stages-1`, data: { title: 'work', column: 'ready', does: 'work', role: 'worker', pass: 'review' } },
+      { id: `${id}-stages-2`, data: { title: 'review', column: 'review', does: 'review', role: 'reviewer', pass: 'done' } },
+    ],
+  };
+  state.agents ??= [];
+  for (const role of ['architect', 'worker']) state.agents.push({ name: `${id}-${role}-1`, project: id, adapter: 'builtin', role, active: true });
   save();
   say({ id, name });
 } else if (first === 'board' && second === 'kinds') {
@@ -140,6 +158,43 @@ else if (first === 'project' && second === 'create') {
   const project = projectOf(second);
   say({ columns: project.columns, items: project.items, project: second });
 } else if (first === 'record' && second === 'list' && rest[1] === 'releases') say({ records: projectOf(rest[0]).releases });
+else if (first === 'record' && second === 'list' && rest[1] === 'stages') say({ records: projectOf(rest[0]).stages });
+else if (first === 'record' && second === 'set') {
+  const stage = Object.values(state.projects).flatMap((one) => one.stages ?? []).find((one) => one.id === rest[0]);
+  if (!stage) fail(`there is no record ${rest[0]}`);
+  for (const one of rest.slice(1)) {
+    const [key, value] = pair(one);
+    stage.data[key] = key === 'gives_to' ? value.split(',').filter(Boolean) : /^\d+$/.test(value) ? Number(value) : value;
+  }
+  save();
+  say(stage);
+} else if (first === 'settings' && second === 'list') {
+  const project = projectOf(rest[0]);
+  say({ files: [{ kind: 'team', path: `mythwright/teams/${rest[0]}.toml`, text: `kind = "team"\nname = "${rest[0]}"\nversion = ${project.team}\n` }] });
+} else if (first === 'settings' && second === 'apply' && rest[1] === 'team') {
+  const project = projectOf(rest[0]);
+  const read = readToml(readFileSync(rest[3], 'utf8'), 'team.toml');
+  if (Number(read.tables['']?.version) !== project.team) fail(`the file was written from version ${read.tables['']?.version}, and the rows are at version ${project.team}`);
+  for (const one of state.agents) if (one.project === rest[0] && one.adapter !== 'external') one.active = false;
+  for (const row of read.arrays.agents ?? []) {
+    if (!row.adapter) fail(`row ${row.title} says no adapter`);
+    for (let at = 1; at <= Number(row.count ?? 1); at++) state.agents.push({ name: `${rest[0]}-${row.title}-${at}`, project: rest[0], adapter: row.adapter, role: row.role, active: true });
+  }
+  project.team += 1;
+  project.applied = read.arrays.agents;
+  save();
+  say({ applied: true });
+} else if (first === 'agent' && second === 'list') say({ agents: state.agents ?? [] });
+else if (first === 'agent' && second === 'adapters') say(['builtin', 'claude']);
+else if (first === 'package' && second === 'list')
+  say({ packages: [{ name: 'claude', title: 'Claude Code', agent: true, available: true }], offered: [{ name: 'kimi', title: 'Kimi', agent: true, available: false }] });
+else if (first === 'agent' && second === 'invite') {
+  const project = rest[rest.indexOf('--project') + 1];
+  projectOf(project);
+  state.agents.push({ name: rest[0], project, adapter: 'external', role: '', active: true });
+  save();
+  say({ agent: { name: rest[0] }, invitation: `enrol_standin_${rest[0]}` });
+} else if (first === 'channel' && second === 'add') say({ ok: true });
 else if (first === 'record' && second === 'add' && rest[1] === 'releases') {
   const project = projectOf(rest[0]);
   const [, title] = pair(rest[2]);

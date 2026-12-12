@@ -4,6 +4,8 @@
 
 import type { Step } from './steps.ts';
 import { DEFAULT_STEPS, newStepId, stepName, stepOf, stepsChange } from './steps.ts';
+import type { Team } from './team.ts';
+import { checkTeam, teamChange, TeamRefused } from './team.ts';
 
 /** A file the person attached: kept in the session's files/ folder, where the agent reads it (it runs as them). */
 export interface Attached {
@@ -94,6 +96,10 @@ export type Said =
    * what it did, and the cards it touched. The cards themselves are Mythwright's; this is the session's record of it.
    */
   | { kind: 'plan'; from: 'person' | 'agent'; version: number; change: string; cards: string[] }
+  /** The build team, whole: proposed by the agent, changed by either; the wizard's until the build starts. */
+  | { kind: 'team'; from: 'person' | 'agent'; team: Team; change: string }
+  /** The build started: the team made in Mythwright and checked there, then the cards that wait on nothing moved to Ready. */
+  | { kind: 'building'; from: 'person'; agents: string[]; cards: string[] }
   /** The spec approved, and the prototype shown beside it with it (none in a session from before prototypes). */
   | { kind: 'approved'; from: 'person'; version: number; prototype?: number | null }
   /** Changes asked for; `about` says to which (the spec where a session from before prototypes says nothing). */
@@ -153,6 +159,10 @@ export interface Folded {
   project: string | null;
   /** The last change of the build plan, or none yet: its cards are on the project's board. */
   plan: { version: number; seq: number; from: 'person' | 'agent'; change: string } | null;
+  /** The build team as it stands, or none yet. */
+  team: Team | null;
+  /** When the build was started, and what it started with; none until then. */
+  building: { seq: number; at: string; agents: string[]; cards: string[] } | null;
   /** The agent's messages, numbered m1, m2, … by their entries' numbers. */
   says: { id: string; seq: number; text: string }[];
   /** The ids of the agent's messages taken back. */
@@ -163,7 +173,7 @@ export interface Folded {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, plan: null, says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, plan: null, team: null, building: null, says: [], unsaid: [], last: 0 };
   // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
   const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
   const left: string[] = [];
@@ -265,6 +275,12 @@ export function fold(entries: readonly Entry[]): Folded {
       case 'plan':
         state.plan = { version: entry.version, seq: entry.seq, from: entry.from, change: entry.change };
         break;
+      case 'team':
+        state.team = entry.team;
+        break;
+      case 'building':
+        state.building = { seq: entry.seq, at: entry.at, agents: entry.agents, cards: entry.cards };
+        break;
       case 'approved':
         state.approved = entry.version;
         state.approvedPrototype = entry.prototype ?? null;
@@ -304,6 +320,8 @@ export type Asked =
   | { kind: 'prototype'; html: string }
   | { kind: 'project'; project: string; name: string }
   | { kind: 'plan'; change: string; cards: string[]; by?: 'person' | 'agent' }
+  | { kind: 'team'; members: unknown[]; review?: Record<string, unknown>; by?: 'person' | 'agent' }
+  | { kind: 'building'; agents: string[]; cards: string[] }
   | { kind: 'approved'; version: number; prototype?: number | null }
   | { kind: 'changes'; version: number; text: string; about?: string };
 
@@ -498,6 +516,22 @@ export function admit(state: Folded, asked: Asked): Said {
       planning(state);
       if (!state.project) throw new Refused('There is no Mythwright project yet for the plan to be written to.');
       return { kind: 'plan', from: asked.by ?? 'person', version: (state.plan?.version ?? 0) + 1, change: words(asked.change, 'What changed', 2_000), cards: (asked.cards ?? []).map(String).slice(0, 300) };
+    case 'team': {
+      planning(state);
+      if (state.building) throw new Refused('The build has started: the team is in Mythwright now, and is changed there (its project\'s Team settings).');
+      try {
+        const team = checkTeam((Array.isArray(asked.members) ? asked.members : []) as Record<string, unknown>[], asked.review ?? {});
+        return { kind: 'team', from: asked.by ?? 'person', team, change: teamChange(state.team, team) };
+      } catch (error) {
+        if (error instanceof TeamRefused) throw new Refused(error.message);
+        throw error;
+      }
+    }
+    case 'building':
+      planning(state);
+      if (state.building) throw new Refused('The build has started already.');
+      if (!state.team) throw new Refused('There is no team yet to build with.');
+      return { kind: 'building', from: 'person', agents: asked.agents.map(String), cards: asked.cards.map(String) };
     case 'approved':
     case 'changes': {
       if (!state.spec) throw new Refused('There is no spec yet to answer.');

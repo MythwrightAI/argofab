@@ -4,7 +4,9 @@
 // on disk here but the transcript's record of each change.
 
 import type { Board, PlanCard } from '../shared/plan.ts';
-import { checkPlan, KINDS, planChange, PlanRefused, PRIORITIES, wouldCircle } from '../shared/plan.ts';
+import { checkPlan, KINDS, planChange, PlanRefused, PRIORITIES, readyNow, wouldCircle } from '../shared/plan.ts';
+import type { Program } from '../shared/team.ts';
+import { agentName, agentsOf, mythwrightTeam, routing } from '../shared/team.ts';
 import type { Entry } from '../shared/session.ts';
 import { planning, Refused, titleOf } from '../shared/session.ts';
 import type { Factory } from './factory.ts';
@@ -17,6 +19,8 @@ export interface BuildTold {
   /** The factory's address as the wizard asks it. */
   factory: string;
   board: Board | null;
+  /** The programs agents may run on, as the factory says; none until read. */
+  programs: Program[] | null;
   /** Why the board cannot be read or the project made, as a sentence with what to do; none when all is well. */
   error: string | null;
 }
@@ -42,6 +46,7 @@ export class Building {
   private reading: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
   private making: Promise<string> | null = null;
+  private programs: Program[] | null = null;
 
   constructor(store: Store, factory: Factory, changed: () => void) {
     this.store = store;
@@ -52,7 +57,7 @@ export class Building {
   told(session: Session | null): BuildTold | null {
     const project = session?.state.project ?? null;
     if (!session || (session.state.phase !== 'approved' && !project)) return null;
-    return { project, factory: this.factory.where(), board: project && this.board?.project === project ? this.board : null, error: this.error };
+    return { project, factory: this.factory.where(), board: project && this.board?.project === project ? this.board : null, programs: this.programs, error: this.error };
   }
 
   /** Follows the open session's project, if it has one; reads its board at once. */
@@ -65,6 +70,13 @@ export class Building {
     if (!project) return;
     this.following = { project, stop: this.factory.follow(project, () => this.soon()) };
     void this.read(project);
+    void this.factory.programs().then(
+      (found) => {
+        this.programs = found;
+        this.changed();
+      },
+      () => undefined,
+    );
   }
 
   stop(): void {
@@ -207,6 +219,54 @@ export class Building {
       out.after = after;
     }
     return out;
+  }
+
+  /**
+   * Start building: the team made in Mythwright (its rows applied as one write, the work stage routing cards by
+   * workstream, the review stage's seats), agents the person brings invited, the team checked to be there, and only
+   * then the cards that wait on nothing moved to where the fleet takes them. Every other card stays in Backlog. The
+   * invitations are handed back once, for the person, and kept nowhere.
+   */
+  async start(session: Session): Promise<{ entry: Entry; invitations: { name: string; invitation: string }[]; said: string[] }> {
+    const state = session.state;
+    try {
+      planning(state);
+    } catch (error) {
+      throw new BuildRefused(409, (error as Error).message);
+    }
+    if (state.building) throw new BuildRefused(409, 'The build has started already.');
+    const team = state.team;
+    if (!team) throw new BuildRefused(409, 'There is no team yet: your agent proposes one (team propose), or add one in the Team.');
+    const board = await this.current(session);
+    if (!board.cards.length) throw new BuildRefused(409, 'The board has no cards yet: the plan comes first.');
+    const project = board.project;
+    const said: string[] = [];
+    await this.mythwright(() => this.factory.applyTeam(project, (version) => mythwrightTeam(team, project, version)));
+    const stages = await this.mythwright(() => this.factory.stages(project));
+    const work = stages.find((one) => one.does === 'work');
+    if (!work) throw new BuildRefused(409, `The board of ${project} has no stage that gives out work (does = work): add one in its Board settings, then start again.`);
+    const route = routing(team, project);
+    await this.mythwright(() => this.factory.set(work.id, route.givesTo.length ? ['gives=labels', `gives_to=${route.givesTo.join(',')}`, `role=${route.role}`] : ['gives=role', 'gives_to=', `role=${route.role}`]));
+    const review = stages.find((one) => one.does === 'review');
+    if (review) await this.mythwright(() => this.factory.set(review.id, [`seats=${team.seats}`, `needed=${team.needed}`]));
+    const invitations: { name: string; invitation: string }[] = [];
+    const there = await this.mythwright(() => this.factory.agents(project));
+    for (const one of team.members.filter((member) => member.brought)) {
+      const name = agentName(project, one);
+      if (there.some((agent) => agent.name === name)) continue;
+      invitations.push({ name, invitation: await this.mythwright(() => this.factory.invite(name, project)) });
+      await this.factory.join(project, name).catch((error: Error) => said.push(`${name} could not be added to the channel ${project}: ${error.message}`));
+    }
+    // The team is checked to be there before any card moves: a card in Ready is taken at once.
+    const now = await this.mythwright(() => this.factory.agents(project));
+    const missing = agentsOf(team, project).filter((name) => !now.some((agent) => agent.name === name));
+    if (missing.length) throw new BuildRefused(409, `The team is not in place in Mythwright: ${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} not there. No card was moved; look at the project's Team settings, then start again.`);
+    const first = board.columns[0];
+    const cards = readyNow(board).filter((id) => board.cards.find((card) => card.id === id)?.status === first);
+    for (const id of cards) await this.mythwright(() => this.factory.move(id, work.column));
+    const entry = this.store.add(session, { kind: 'building', agents: agentsOf(team, project), cards });
+    if (this.following) void this.read(this.following.project);
+    return { entry, invitations, said };
   }
 
   private record(session: Session, change: string, cards: string[]): Entry {

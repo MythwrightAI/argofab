@@ -5,7 +5,7 @@
 // that one wait on it, written to Mythwright, which refuses a circle with a sentence; a click opens a card to edit.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { NavTarget, View2D } from '../../moonglass/src/core/navigate.ts';
 import { actualSize, fitBox, panBy, toContent, zoomAbout } from '../../moonglass/src/core/navigate.ts';
@@ -61,7 +61,8 @@ export function GraphView({ app, board, cards, marks, edit, act, pinned, comment
     return () => seen.disconnect();
   }, []);
 
-  useEffect(() => {
+  // Laid on before the page is painted, so a click on what comment mode shows is heard as comment mode hears it.
+  useLayoutEffect(() => {
     const element = surface.current;
     if (!element) return;
     const hit = (x: number, y: number) => latest.current.laid.nodes.find((one) => x >= one.x && x <= one.x + CARD_W && y >= one.y && y <= one.y + CARD_H)?.id ?? null;

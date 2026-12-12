@@ -459,3 +459,131 @@
     width: 130px;
   }
 }
+
+/* The Team: its table, what is worth saying, who takes each workstream, and Start building. */
+.team {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.team-body {
+  flex: 1;
+  overflow: auto;
+  padding: 12px clamp(14px, 2vw, 24px) 24px;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.team-body .approved {
+  margin: 0;
+  max-width: none;
+}
+
+.team-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 4px;
+}
+
+.team-table th {
+  padding: 4px 6px;
+  color: var(--w-dim);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.team-table td {
+  padding: 2px 4px;
+  background: var(--w-panel);
+}
+
+.team-table td:first-child {
+  border-radius: var(--w-radius) 0 0 var(--w-radius);
+}
+
+.team-table td:last-child {
+  border-radius: 0 var(--w-radius) var(--w-radius) 0;
+}
+
+.team-table .field {
+  padding: 5px 8px;
+  background: transparent;
+}
+
+.team-table tr.is-brought td {
+  background: rgba(138, 180, 248, 0.07);
+}
+
+.team-count {
+  width: 72px;
+}
+
+.team-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.team-review label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.team-worth {
+  margin: 0;
+  padding: 10px 14px 10px 30px;
+  border-radius: var(--w-radius);
+  background: var(--w-raised);
+  color: #f3c26b;
+  line-height: 1.55;
+}
+
+.team-streams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.team-stream {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--w-panel);
+}
+
+.team-invites pre {
+  white-space: pre-wrap;
+  word-break: break-all;
+  padding: 8px 10px;
+  border-radius: var(--w-radius);
+  background: var(--w-page);
+}
+
+.team-start {
+  width: min(620px, calc(100vw - 32px));
+  line-height: 1.5;
+}
+
+.team-starting {
+  margin: 0;
+  padding-left: 20px;
+}
+
+/* The card editor's and Start building's contents, inset as the shortcuts sheet's are. */
+.plan-editor form {
+  padding: 4px 18px 18px;
+}
+
+.team-start > :not(.sheet-head) {
+  margin-left: 18px;
+  margin-right: 18px;
+}
+
+.team-start .card-actions {
+  margin-bottom: 18px;
+}

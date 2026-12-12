@@ -13,7 +13,9 @@ import { missingSections, stepIndex, stepName } from '../shared/steps.ts';
 import type { Asked } from './parse.ts';
 import { help, Misread, optionsOf, parse, secondsOf } from './parse.ts';
 import type { Seen } from './print.ts';
-import { describe, extensionsSection, filesTable, next, pinsTable, planTable, standing, stepsTable } from './print.ts';
+import { describe, extensionsSection, filesTable, next, pinsTable, planTable, programsTable, standing, stepsTable, teamTable } from './print.ts';
+import type { Program } from '../shared/team.ts';
+import { readTeam } from '../shared/team.ts';
 import type { Board } from '../shared/plan.ts';
 import { readPlan } from '../shared/plan.ts';
 
@@ -308,6 +310,37 @@ async function run(argv: string[]): Promise<void> {
       const renamed = Object.entries(answer.ids as Record<string, string>).filter(([mine, theirs]) => mine !== theirs);
       if (renamed.length) console.log(`Each new card's id on the board: ${renamed.map(([mine, theirs]) => `${mine} is ${theirs}`).join(', ')}. Use those from now on (${NAME} plan toml prints them).`);
       if (board) console.log(`\n${planTable(board, NAME)}`);
+      return;
+    }
+    case 'programs': {
+      const answer = await call(url, 'GET', '/api/agent/programs');
+      console.log(programsTable(answer.programs as Program[], answer.external as { name: string }[]));
+      return;
+    }
+    case 'team': {
+      const [verb, ...rest] = words.split(' ');
+      if (!verb) {
+        const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
+        const board = seen.session.state.project ? ((await call(url, 'GET', '/api/agent/plan').catch(() => ({ board: null }))).board as Board | null) : null;
+        console.log(teamTable(seen.session.state, board, NAME));
+        return;
+      }
+      if (verb !== 'propose') throw new Said(`team takes propose, or nothing: ${NAME} team propose < team.toml`);
+      const path = rest.join(' ').trim();
+      let text: string;
+      if (path) {
+        if (!existsSync(path)) throw new Said(`There is no file ${path}.`);
+        text = readFileSync(path, 'utf8');
+      } else if (process.stdin.isTTY) throw new Said(`Name the file, or hand it on standard input: ${NAME} team propose team.toml`);
+      else text = await readAll();
+      let read;
+      try {
+        read = readTeam(text, path || 'team.toml');
+      } catch (error) {
+        throw new Said(error instanceof Error ? error.message : String(error));
+      }
+      const answer = await call(url, 'POST', '/api/agent/team', { members: read.rows, review: read.review });
+      console.log(`The team is shown to the person as a table they may change: ${answer.entry.change}. Say in one line why it is shaped so (${NAME} say "..."), then ${NAME} wait.`);
       return;
     }
     case 'leave': {

@@ -16,9 +16,10 @@ const ICONS: Record<ViewId, string> = {
   spec: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5',
   prototype: 'M4 5h16v14H4zM4 9h16M9 9v10',
   plan: 'M3 5h5v5H3zM16 5h5v5h-5zM9.5 14h5v5h-5zM8 7.5h8M18.5 10v3l-4 3.5M5.5 10v3l4 3.5',
+  team: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 11a2.5 2.5 0 1 0 0-5M18 14c2 .5 3 2 3 5',
 };
 
-export const VIEW_NAMES: Record<ViewId, string> = { interview: 'Interview', spec: 'Spec', prototype: 'Prototype', plan: 'Plan' };
+export const VIEW_NAMES: Record<ViewId, string> = { interview: 'Interview', spec: 'Spec', prototype: 'Prototype', plan: 'Plan', team: 'Team' };
 
 function Icon({ view }: { view: ViewId }) {
   return (
@@ -33,7 +34,7 @@ export function Segments({ told, views }: { told: Told; views: ViewId[] }) {
   const holder = useRef<HTMLDivElement>(null);
   const state = told.session?.state;
   const now = chosenView();
-  const available = (view: ViewId) => (view === 'spec' ? Boolean(state?.spec) : view === 'prototype' ? Boolean(state?.prototype) : view === 'plan' ? Boolean(told.making) : true);
+  const available = (view: ViewId) => (view === 'spec' ? Boolean(state?.spec) : view === 'prototype' ? Boolean(state?.prototype) : view === 'plan' ? Boolean(told.making) : view === 'team' ? Boolean(state?.plan || state?.team) : true);
   const cards = told.making?.board?.cards.length ?? 0;
   const badge = (view: ViewId) => (view === 'spec' && state?.spec ? `v${state.spec.version}` : view === 'prototype' && state?.prototype ? `v${state.prototype.version}` : view === 'plan' && cards ? String(cards) : '');
   const onKeyDown = (event: KeyboardEvent) => {
@@ -95,10 +96,10 @@ export function SessionHead({ told, views }: { told: Told; views: ViewId[] }) {
   // During the interview, with nothing to switch to, there is no control at all; it comes (gently) with the first
   // spec or prototype, and holds only the views there are.
   const state = told.session?.state;
-  const there = views.filter((view) => view === 'interview' || (view === 'spec' && state?.spec) || (view === 'prototype' && state?.prototype) || (view === 'plan' && told.making));
+  const there = views.filter((view) => view === 'interview' || (view === 'spec' && state?.spec) || (view === 'prototype' && state?.prototype) || (view === 'plan' && told.making) || (view === 'team' && (state?.plan || state?.team)));
   if (there.length < 2) return null;
   return (
-    <div class={`session-head arrive ${chosenView() === 'prototype' || chosenView() === 'plan' ? '' : 'beside-rail'}`}>
+    <div class={`session-head arrive ${chosenView() === 'prototype' || chosenView() === 'plan' || chosenView() === 'team' ? '' : 'beside-rail'}`}>
       <Segments told={told} views={there} />
     </div>
   );
