@@ -396,3 +396,12 @@
   width: 100%;
   margin-top: 28px;
 }
+
+/* The interview's question reads as a question, not a headline: smaller and lighter than the front screen's line. */
+.stage-title,
+.card-question {
+  font-size: clamp(17px, 0.8rem + 0.45vw, 20px);
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
