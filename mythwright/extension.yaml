@@ -1,11 +1,11 @@
-# carmack-factory: make an editor from an interview with your own agent.
+# ArgoFab: make an editor from an interview with your own agent.
 #
 # A skeleton. It names the package and brings nothing yet: no program, no
 # actions, no blueprints. What it will bring is in README.md beside it.
 #
 # It is installed locally from this folder (`mw package add <folder>`) and
 # never ships with Mythwright.
-extension: carmack-factory
-title: carmack-factory
+extension: argofab
+title: ArgoFab
 description: Interview a person with their own agent about the editor they want, and turn the brief into a project with its board seeded in build order.
 install: "Nothing to install yet: the package is a skeleton and brings nothing."

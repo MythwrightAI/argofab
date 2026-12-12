@@ -1,8 +1,8 @@
-# carmack-factory
+# ArgoFab
 
 *A working name, not the public one.*
 
-carmack-factory makes editors. You say what you want an editor for, and get
+ArgoFab makes editors. You say what you want an editor for, and get
 an editor project to build on.
 
 It works in two halves:
@@ -54,7 +54,7 @@ a project with its board seeded in build order. See
 It is installed locally, from this folder:
 
 ```sh
-mw package add path/to/carmack-factory/mythwright
+mw package add path/to/argofab/mythwright
 ```
 
 It does not ship with Mythwright, and Mythwright does not depend on it or on

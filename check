@@ -2,7 +2,7 @@
 """The gate: what every change passes before it is called done.
 
   ./check          every gate
-  ./check --fast   only the gates that build nothing: the ledger, sizes and the budget
+  ./check --fast   only the gates that build nothing: the ledger, sizes, the budget and the name
 
 Python's standard library, git and, where there is a Cargo.toml, cargo (always `--offline`):
 nothing to install. Each gate prints one line, with what is wrong under it when it fails, and
@@ -259,9 +259,32 @@ def cargo(name: str, *args: str):
     return run
 
 
+def name(kept: list[str]) -> tuple[str, list[str]]:
+    """The name is written once: in brand.toml, the package's manifest (which cannot read another file) and
+    Markdown, never in a script or a file a program reads, so a rename is one file and the prose."""
+    brand = ROOT / "brand.toml"
+    if not brand.is_file():
+        return "", ["brand.toml is missing: it holds the name, written once"]
+    said = tomllib.loads(brand.read_text()).get("name", "")
+    if not said:
+        return "", ["brand.toml says no name"]
+    allowed = {"brand.toml", "mythwright/extension.yaml", "check"}
+    problems = []
+    for path in kept:
+        if path in allowed or path.endswith(".md"):
+            continue
+        try:
+            text = (ROOT / path).read_text()
+        except (UnicodeDecodeError, OSError):
+            continue
+        if said in text:
+            problems.append(f"{path} spells the name {said!r}: read it from brand.toml instead (AGENTS.md, *Renaming*)")
+    return f"{said!r} only in brand.toml and prose", problems
+
+
 def main() -> int:
     fast = "--fast" in sys.argv[1:]
-    gates = [ledger, sizes, budget]
+    gates = [ledger, sizes, budget, name]
     if (ROOT / "Cargo.toml").is_file() and not fast:
         gates += [
             cargo("fmt", "fmt", "--all", "--check"),

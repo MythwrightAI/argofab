@@ -1,6 +1,6 @@
 # Architectural decisions
 
-The ledger of the decisions that shape carmack-factory: each with the reasons it was made, the alternatives that
+The ledger of the decisions that shape ArgoFab (called carmack-factory until 2026-12-11; entries before 0011 say that name): each with the reasons it was made, the alternatives that
 lost and what it costs. It is kept the way Mythwright keeps its own (`docs/decisions/` of the application), so that
 when a part of the design is questioned again, the conversation already had is read first, and a change of mind is
 made in the open.
@@ -58,3 +58,4 @@ that exists, and this index to every entry with its status and date.
 | [0008](0008-moon-glass-degrades-the-look-carmack-canvas-the-technology.md) | moon glass degrades the look on purpose; carmack-canvas falls back between technologies | accepted | 2026-12-11 |
 | [0009](0009-panels-are-html-viewports-are-canvas.md) | Panels are HTML; viewports are canvas | accepted | 2026-12-11 |
 | [0010](0010-moon-glass-lives-in-its-own-repository.md) | moon glass lives in a repository of its own | accepted | 2026-12-11 |
+| [0011](0011-renamed-argofab-the-name-written-once.md) | Renamed ArgoFab, and the name written once | accepted | 2026-12-11 |

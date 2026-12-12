@@ -68,7 +68,8 @@ def say(topic: str, source: str, data: dict, printing: bool, project: str) -> No
 def main() -> int:
     clean, printing = "--clean" in sys.argv[1:], "--print" in sys.argv[1:]
     measure = tomllib.loads((ROOT / "build-budget.toml").read_text()).get("measure", {})
-    project = measure.get("project") or ROOT.name
+    brand = tomllib.loads((ROOT / "brand.toml").read_text()) if (ROOT / "brand.toml").exists() else {}
+    project = measure.get("project") or brand.get("factory_project") or ROOT.name
     if not (ROOT / "Cargo.toml").is_file():
         print(f"{project} has nothing to build yet: no Cargo.toml, so nothing is measured or said")
         return 0

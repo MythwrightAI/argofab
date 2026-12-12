@@ -10,6 +10,6 @@
 # finding out what made the build slower, and say why beside it.
 
 [measure]
-project = "carmack-factory"
+# The factory project's id is brand.toml's factory_project; say one here only to measure under another.
 # The file touched for a change at the bottom (the crate everything is built on) and at the top (built on everything),
 # once there are crates.

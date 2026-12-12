@@ -1,0 +1,11 @@
+# The name, written once. Everything that says it reads it from here; Markdown may spell it, as prose.
+# A rename is this file, the prose, and the steps in AGENTS.md, *Renaming*. Ids that other things keep
+# (the factory's project id, event topics, key files) are not names: they stay as they are across a rename.
+
+# What people read.
+name = "ArgoFab"
+# The repository's and the Mythwright package's id: lower case, no spaces.
+id = "argofab"
+# The project's id in a Mythwright factory. It never changes with a rename (`mw project rename` changes only what
+# it is called), so the build-times topic and key file that use it go on working.
+factory_project = "carmack-factory"

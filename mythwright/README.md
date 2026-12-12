@@ -1,11 +1,11 @@
-# The carmack-factory package for Mythwright
+# The ArgoFab package for Mythwright
 
-A Mythwright package that runs carmack-factory's interview and build inside
+A Mythwright package that runs ArgoFab's interview and build inside
 a factory. It is installed locally from this folder:
 
 ```sh
-mw package check path/to/carmack-factory/mythwright
-mw package add path/to/carmack-factory/mythwright
+mw package check path/to/argofab/mythwright
+mw package add path/to/argofab/mythwright
 ```
 
 It never ships with Mythwright, and Mythwright's core does not depend on

@@ -1,8 +1,8 @@
-# carmack-factory: a guide for agents
+# ArgoFab: a guide for agents
 
 How to work on this repository. It holds itself to the discipline Mythwright holds itself to; Mythwright's own
 `AGENTS.md` (Part 2, in the application's repository) is the long form of every rule here. Read
-[README.md](README.md) for what carmack-factory is, and the spec, the factory page @-topics-1272.
+[README.md](README.md) for what ArgoFab is, and the spec, the factory page @-topics-1272.
 
 ## The gate
 
@@ -74,3 +74,23 @@ says its own topic and fields, not the build-times contract's, and keeps no hist
 - Never download or install anything without the owner's word; cargo is run `--offline`.
 - Written as if public: nothing personal in a commit or a file. Keys go in `~/.config`, never here (`*.key` is
   ignored all the same).
+
+## Renaming
+
+The name is written once, in `brand.toml` (`name`, and `id` for the repository and the package); scripts read it
+there, and Markdown spells it as prose. Ids that other things keep are not names and stay across a rename: the
+factory project's id (`factory_project`, which `mw project rename` leaves as it was), so the build-times topic
+(`<factory_project>.build.ran`), its key file under `~/.config/<factory_project>/` and the factory's pipeline go on
+working. A rename is:
+
+1. `brand.toml`: `name` and `id`; `mythwright/extension.yaml`: `extension` and `title` (a manifest cannot read
+   another file).
+2. The prose: `git grep -i '<old name>'` outside `docs/decisions/` (the ledger keeps the name each entry was written
+   under; a rename is a new entry, as 0011).
+3. The factory: `mw project rename <factory_project> <Name>` (its id stays) and `mw project move <factory_project>
+   <new folder>`.
+4. GitHub: `gh repo rename <id> -R <org>/<old id>`, then `git remote set-url origin` (GitHub sends the old address
+   on to the new one meanwhile).
+5. A decision entry saying so, with the owner's word, and `./check`.
+
+The `name` gate holds step 1: no file but `brand.toml`, the package's manifest and Markdown spells the name.
