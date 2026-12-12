@@ -43,7 +43,8 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
 - `shared/`: plain values and pure functions every part uses: the name (`brand.ts`), the steps and the spec's
   sections (`steps.ts`), a session's entries, their fold and the checks each new one passes (`session.ts`).
 - `server/`: the local server (`serve.ts`: the page, the JSON API, server-sent events), the session files
-  (`store.ts`, decision 0014) and the agent's door (`auth.ts`, decision 0013).
+  (`store.ts`, decision 0014), the agent's door (`auth.ts`, decision 0013) and what the person attaches
+  (`uploads.ts`: each session's `files/`, the size limit in `<data>/settings.toml`).
 - `cli/` and `./argofab`: the agent's command line, and the person's `serve`.
 - `ui/`: the panel, on moon glass (read only, `../moonglass`), bundled by `./build` into `dist/`. `theme.css` is
   its dark theme (colours, type, the one motion; every text pair WCAG AA, written at its top), `panel.css` its

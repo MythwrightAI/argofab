@@ -52,6 +52,10 @@
   color: var(--w-ink);
 }
 
+.front-composer {
+  width: min(720px, 100%);
+}
+
 .front-field {
   width: min(720px, 100%);
   min-height: 56px;

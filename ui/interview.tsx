@@ -7,7 +7,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Entry, Folded, Question } from '../shared/session.ts';
 import { stepName } from '../shared/steps.ts';
 import type { Told } from './live.ts';
-import { send } from './live.ts';
+import { send, upload } from './live.ts';
+import { Composer } from '../../moonglass/src/preact/index.ts';
+import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { StepRail } from './steprail.tsx';
 
 const number = (id: string) => id.replace(/^q/, '').padStart(2, '0');
@@ -87,14 +89,18 @@ function Row({ entry, told, openSpec }: { entry: Entry; told: Told; openSpec: ()
   }
 }
 
-/** The question open now. Digits choose, Enter answers. */
+/**
+ * The question open now: its choices, then moon glass's composer for the person's own words and files (+ to attach,
+ * an inline send). A single choice answers when it is taken (digits take one); several are toggled and sent with Enter
+ * on a choice, the composer's send, or "Send the choices". Alt+Shift+S skips: the field holds the keyboard.
+ */
 function Card({ question }: { question: Question }) {
   const [chosen, setChosen] = useState<string[]>([]);
-  const [text, setText] = useState('');
+  const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
-  // A new question takes the keyboard only where the person was not typing elsewhere (the ask-anything line).
+  // A new question takes the keyboard only where the person was not typing elsewhere (the / field).
   useEffect(() => {
     const at = document.activeElement;
     if (!at || at === document.body || holder.current?.closest('.stage')?.contains(at)) holder.current?.querySelector<HTMLElement>('.option, textarea')?.focus({ preventScroll: true });
@@ -102,24 +108,47 @@ function Card({ question }: { question: Question }) {
 
   // Reworded with other choices, a choice no longer offered is let go; what was typed stays.
   useEffect(() => setChosen((was) => was.filter((one) => question.options.includes(one))), [question.options.join('|')]);
-  const choose = (option: string) => setChosen((was) => (question.multi ? (was.includes(option) ? was.filter((one) => one !== option) : [...was, option]) : was[0] === option ? [] : [option]));
-  const answer = (skipped = false) => {
-    if (sending || (!skipped && !chosen.length && !text.trim())) return;
+
+  /** Sends the answer: the choices given, the words and files of the composer; false where it failed, to keep them. */
+  const answer = async (picked: string[], text: string, files: File[] = [], skipped = false): Promise<boolean> => {
+    if (sending) return false;
     setSending(true);
-    send('/api/answer', { question: question.id, chosen, text, skipped }).catch((failed: Error) => {
-      setError(failed.message);
+    try {
+      const ids = await Promise.all(files.map(upload));
+      await send('/api/answer', { question: question.id, chosen: picked, text, skipped, files: ids });
+      return true;
+    } catch (failed) {
+      setError((failed as Error).message);
       setSending(false);
-    });
+      return false;
+    }
+  };
+  // The choices as they are now, for the composer's send, which may run before the choice is drawn.
+  const picked = useRef<string[]>([]);
+  picked.current = chosen;
+  /** Sends the choices with whatever is in the composer: through its send where it holds words or files, else alone. */
+  const sendWith = (choices: string[]) => {
+    picked.current = choices;
+    const button = holder.current?.querySelector<HTMLButtonElement>('.mg-composer-send');
+    if (button && !button.disabled) button.click();
+    else void answer(choices, '');
+  };
+  const choose = (option: string) => {
+    if (!question.multi) {
+      setChosen([option]);
+      return sendWith([option]);
+    }
+    setChosen((was) => (was.includes(option) ? was.filter((one) => one !== option) : [...was, option]));
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const typing = (event.target as Element).tagName === 'TEXTAREA';
-    if (event.key === 'Enter' && !event.shiftKey && (typing || (event.target as Element).classList.contains('option'))) {
-      if (!typing && !chosen.length) return;
+    if (event.altKey && event.shiftKey && event.code === 'KeyS') {
       event.preventDefault();
-      answer();
-    } else if (!typing && event.key.toLowerCase() === 's' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      void answer([], '', [], true);
+    } else if (event.key === 'Enter' && !event.shiftKey && !typing && (event.target as Element).classList.contains('option')) {
+      if (!chosen.length) return;
       event.preventDefault();
-      answer(true);
+      sendWith(chosen);
     } else if (!typing && /^[1-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
       const option = question.options[Number(event.key) - 1];
       if (option) {
@@ -128,7 +157,6 @@ function Card({ question }: { question: Question }) {
       }
     }
   };
-  const ready = chosen.length > 0 || text.trim().length > 0;
 
   return (
     <div class="card" ref={holder} onKeyDown={onKeyDown} role="group" aria-labelledby={`q-${question.id}`}>
@@ -139,7 +167,7 @@ function Card({ question }: { question: Question }) {
       {question.options.length > 0 && (
         <div class="options" role={question.multi ? 'group' : 'radiogroup'} aria-labelledby={`q-${question.id}`}>
           {question.options.map((option, at) => (
-            <button key={option} class="option" role={question.multi ? 'checkbox' : 'radio'} aria-checked={chosen.includes(option)} onClick={() => choose(option)}>
+            <button key={option} class="option" role={question.multi ? 'checkbox' : 'radio'} aria-checked={chosen.includes(option)} disabled={sending} onClick={() => choose(option)}>
               <span class="option-key" aria-hidden="true">
                 {at < 9 ? at + 1 : ''}
               </span>
@@ -148,23 +176,25 @@ function Card({ question }: { question: Question }) {
           ))}
         </div>
       )}
-      {question.multi && <div class="card-hint">Choose any that apply.</div>}
-      <textarea
-        class="field"
-        rows={2}
-        aria-label="Your own answer"
+      {question.multi && (
+        <div class="card-hint">
+          {chosen.length && !draft.trim() ? (
+            <button class="link" onClick={() => sendWith(chosen)} disabled={sending}>
+              Send the {chosen.length === 1 ? 'choice' : `${chosen.length} choices`}
+            </button>
+          ) : (
+            'Choose any that apply.'
+          )}
+        </div>
+      )}
+      <Composer
+        key={question.id}
+        label="Your answer, in your own words"
         placeholder={question.options.length ? 'Or say it in your own words' : 'Your answer'}
-        value={text}
-        onInput={(event) => setText((event.target as HTMLTextAreaElement).value)}
+        disabled={sending}
+        onText={setDraft}
+        onSend={({ text, files }: Sent) => answer(picked.current, text, files)}
       />
-      <div class="card-actions">
-        <button class="mg-button quiet" onClick={() => answer(true)} disabled={sending} title="Skip (S)">
-          Skip
-        </button>
-        <button class="mg-button primary" onClick={() => answer()} disabled={!ready || sending}>
-          Answer
-        </button>
-      </div>
       {error && <p class="error">{error}</p>}
     </div>
   );

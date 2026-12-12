@@ -64,7 +64,9 @@ small command line (decision 0013), the way an external agent joins Mythwright.
 4. The interview: your agent's questions come one at a time, set large, with choices and room for your own words. A
    segmented control at the top chooses the **Interview**, the **Spec** and the **Prototype**; a steps bar down the
    left of the interview and the spec shows where things stand, and in the spec jumps to the section each step fed.
-   `/` opens a small field to say something to your agent. The steps are yours: **Edit steps** (or `T`) opens them
+   You answer in moon glass's composer: `+` attaches mockups, references or documents (or drop or paste them in),
+   and they are kept in the session's `files/` folder for your agent to read. `/` opens a small composer to say
+   something to your agent. The steps are yours: **Edit steps** (or `T`) opens them
    as a table to add, rename, reorder or remove steps (decision 0017); new interviews start from `data/steps.toml`.
 5. At the end it writes a spec, drawn as a document, and a clickable **prototype** of the main screen beside it, run
    in a sandbox that reaches nothing outside itself (decision 0015). **Approve** approves both together; **Ask for

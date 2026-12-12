@@ -13,6 +13,7 @@ import { brand, CLI, ROOT } from '../shared/brand.ts';
 import type { Asked, Entry } from '../shared/session.ts';
 import { begun, briefOf, Refused } from '../shared/session.ts';
 import { Doors } from './auth.ts';
+import { isPicture, keep, kept, PICTURES, settings } from './uploads.ts';
 import { defaultSteps, saveDefaultSteps } from './stepsfile.ts';
 import { DEFAULT_STEPS } from '../shared/steps.ts';
 import type { Session } from './store.ts';
@@ -148,6 +149,26 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       if (!html) throw new Answer(404, 'There is no such prototype.');
       return prototype(response, html);
     }
+    const attached = method === 'GET' && path.match(/^\/api\/files\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/(f[0-9]+)$/);
+    if (attached) {
+      // A file the person attached: a picture is shown, anything else is a download, and neither runs in the page.
+      const [file] = (() => {
+        try {
+          return kept(join(store.dir, 'sessions', attached[1]!), [attached[2]]);
+        } catch {
+          throw new Answer(404, 'There is no such file.');
+        }
+      })();
+      const picture = PICTURES[extname(file!.name).toLowerCase()];
+      response.writeHead(200, {
+        'content-type': picture ?? 'application/octet-stream',
+        'content-disposition': `${picture ? 'inline' : 'attachment'}; filename="${file!.name.replace(/[^\w.\- ]/g, '_')}"`,
+        'content-security-policy': "default-src 'none'; sandbox",
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'no-store',
+      });
+      return response.end(readFileSync(file!.path));
+    }
     if (method === 'GET' && !path.startsWith('/api/')) return file(response, dist, path);
     if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
@@ -197,6 +218,16 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       return send(response, 200, { entry, state: openSession().state });
     }
 
+    // A file the person attaches, sent as it is (a type a page of another origin cannot send without asking first).
+    if (path === '/api/files') {
+      if (!(request.headers['content-type'] ?? '').startsWith('application/octet-stream')) throw new Answer(415, 'Send the file as application/octet-stream.');
+      const most = settings(store.dir).maxFileMb * 1024 * 1024;
+      const bytes = await raw(request, most);
+      const session = openSession();
+      const file = keep(join(store.dir, 'sessions', session.id), url.searchParams.get('name') ?? 'file', url.searchParams.get('type') ?? '', bytes);
+      return send(response, 200, { file: { ...file, url: `/api/files/${session.id}/${file.id}`, picture: isPicture(file.name) } });
+    }
+
     // The person's door: JSON alone.
     if (!(request.headers['content-type'] ?? '').startsWith('application/json')) throw new Answer(415, 'Send JSON.');
     const body = await json(request);
@@ -214,7 +245,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const open = store.open();
       const session = open && !begun(open.state) ? open : store.create('person', defaults());
       try {
-        const entry = store.add(session, { kind: 'brief', text: String(body.text ?? '') });
+        const entry = store.add(session, { kind: 'brief', text: String(body.text ?? ''), files: filesFor(session, body.files) });
         changed();
         return send(response, 200, { entry, session: session.id });
       } catch (error) {
@@ -236,9 +267,19 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     const kinds: Record<string, Asked['kind']> = { answer: 'answer', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps' };
     const kind = kinds[path.slice('/api/'.length)];
     if (!kind) throw new Answer(404, `There is nothing at ${path}.`);
-    const entry = add({ ...body, kind } as Asked);
+    const files = body.files === undefined ? undefined : filesFor(openSession(), body.files);
+    const entry = add({ ...body, files, kind } as Asked);
     changed();
     return send(response, 200, { entry });
+  };
+
+  /** The files a person's send names, by their ids, as kept in the session's folder. */
+  const filesFor = (session: Session, ids: unknown) => {
+    try {
+      return kept(join(store.dir, 'sessions', session.id), ids);
+    } catch (error) {
+      throw new Answer(409, error instanceof Error ? error.message : String(error));
+    }
   };
 
   const server = createServer((request, response) => {
@@ -320,6 +361,18 @@ function send(response: ServerResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body);
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   response.end(text);
+}
+
+/** A body as it was sent, up to `most` bytes; a sentence saying the limit beyond it. */
+async function raw(request: IncomingMessage, most: number): Promise<Buffer> {
+  let size = 0;
+  const parts: Buffer[] = [];
+  for await (const part of request) {
+    size += (part as Buffer).length;
+    if (size > most) throw new Answer(413, `That file is more than ${Math.round(most / 1024 / 1024)} MB, the most one may be (max_file_mb in the data folder's settings.toml).`);
+    parts.push(part as Buffer);
+  }
+  return Buffer.concat(parts);
 }
 
 async function json(request: IncomingMessage): Promise<Record<string, unknown>> {

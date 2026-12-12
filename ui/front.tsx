@@ -1,54 +1,37 @@
-// The front screen: the dark ground, one line asking what the person wants to build, and one field below it. Nothing
+// The front screen: the dark ground, one line asking what the person wants to build, and moon glass's composer below
+// it (+ to attach mockups and references, an inline send). Nothing
 // else is drawn; a layer behind the line is kept for a visual later. What is sent becomes the answer to the purpose
 // question of a new interview; the panel then shows the next screen (Connect your agent, or the interview).
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { send } from './live.ts';
+import { Composer } from '../../moonglass/src/preact/index.ts';
+import type { Sent } from '../../moonglass/src/preact/index.ts';
+import { send, upload } from './live.ts';
 
 export function Front() {
-  const [text, setText] = useState('');
   const [error, setError] = useState('');
-  const [sending, setSending] = useState(false);
-  const field = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => field.current?.focus(), []);
-  // The field grows with what is typed, up to a third of the screen, and scrolls after that.
-  useEffect(() => {
-    const at = field.current;
-    if (!at) return;
-    at.style.height = 'auto';
-    at.style.height = `${Math.min(at.scrollHeight, window.innerHeight / 3)}px`;
-  }, [text]);
-  const begin = () => {
-    if (sending || !text.trim()) return;
-    setSending(true);
-    send('/api/begin', { text }).catch((failed: Error) => {
-      setError(failed.message);
-      setSending(false);
-    });
+  const holder = useRef<HTMLDivElement>(null);
+  useEffect(() => holder.current?.querySelector<HTMLElement>('textarea')?.focus(), []);
+  const begin = async ({ text, files }: Sent): Promise<boolean> => {
+    try {
+      const ids = await Promise.all(files.map(upload));
+      await send('/api/begin', { text, files: ids });
+      return true;
+    } catch (failed) {
+      setError((failed as Error).message);
+      return false;
+    }
   };
   return (
     <main class="front">
       <div class="front-art" aria-hidden="true" />
-      <div class="front-inner">
-        <label class="front-line" for="front-field">
+      <div class="front-inner" ref={holder}>
+        <h1 class="front-line" id="front-line">
           What do you want to build today?
-        </label>
-        <textarea
-          id="front-field"
-          ref={field}
-          class="front-field"
-          rows={1}
-          value={text}
-          disabled={sending}
-          aria-label="What do you want to build today? Enter to start, Shift and Enter for a new line"
-          onInput={(event) => setText((event.target as HTMLTextAreaElement).value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
-              event.preventDefault();
-              begin();
-            }
-          }}
-        />
+        </h1>
+        <div class="front-composer">
+          <Composer label="What do you want to build today? Enter to start, Shift and Enter for a new line" placeholder="" rows={10} onSend={begin} />
+        </div>
         {error && (
           <p class="front-error" role="alert">
             {error}

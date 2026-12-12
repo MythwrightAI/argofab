@@ -1,9 +1,18 @@
 // What the command line prints: plain sentences an agent reads easily, each ending with what it may do next. Pure.
 
-import type { Entry, Folded, Question } from '../shared/session.ts';
+import type { Attached, Entry, Folded, Question } from '../shared/session.ts';
+import { filesOf } from '../shared/session.ts';
 import { DEFAULT_STEPS, STEP_SECTIONS, stepIndex, stepName } from '../shared/steps.ts';
 
 const quoted = (text: string) => text.split('\n').map((line) => `  > ${line}`).join('\n');
+
+const size = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+
+/** The files that came with something, one a line, with where to read each. */
+function attachedOf(files: Attached[] | undefined): string {
+  if (!files?.length) return '';
+  return `\n  attached (read them from disk: look at pictures, read documents):\n${files.map((one) => `    ${one.id} ${one.name} (${size(one.size)}, ${one.type}): ${one.path}`).join('\n')}`;
+}
 
 function answerOf(question: Question | undefined, entry: Extract<Entry, { kind: 'answer' }>): string {
   const title = question ? `${entry.question} (${question.question})` : entry.question;
@@ -11,7 +20,7 @@ function answerOf(question: Question | undefined, entry: Extract<Entry, { kind: 
   const lines = [`The person answered ${title}:`];
   if (entry.chosen.length) lines.push(`  chose: ${entry.chosen.join('; ')}`);
   if (entry.text) lines.push(`  in their own words:`, quoted(entry.text));
-  return lines.join('\n');
+  return lines.join('\n') + attachedOf(entry.files);
 }
 
 /** One thing the person said, as `wait` prints it. */
@@ -23,11 +32,11 @@ export function describe(entry: Entry, state: Folded, name: string): string {
         entry,
       );
     case 'brief':
-      return `The person began with what they want to build:\n${quoted(entry.text)}\nThat answers the purpose question: do not ask it again. Note it (${name} note "..."), ask once about anything in it that is unclear, and go on to who it is for (${name} step users).`;
+      return `The person began with what they want to build:\n${quoted(entry.text)}${attachedOf(entry.files)}\nThat answers the purpose question: do not ask it again. Note it (${name} note "..."), ask once about anything in it that is unclear, and go on to who it is for (${name} step users).`;
     case 'steps':
       return `The person changed the interview's steps: ${entry.change}.\nRun ${name} steps to see them. Go on over them in their order; a step they added is to be asked about, and given a section of its own in the spec.`;
     case 'message':
-      return `The person wrote to you:\n${quoted(entry.text)}\nAnswer them with ${name} say "...", then go on.`;
+      return `The person wrote to you:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer them with ${name} say "...", then go on.`;
     case 'approved':
       return `The person approved version ${entry.version} of the spec${entry.prototype ? ` and version ${entry.prototype} of the prototype` : ''}. Stop here: this version of the wizard builds nothing. Thank them in one line with ${name} say "...", and end.`;
     case 'changes': {
@@ -105,4 +114,11 @@ export function stepsTable(state: Folded): string {
     return `${String(index + 1).padStart(2)}. ${one.name.padEnd(width)}  ${where}  ${one.learn || '(nothing said; ask what matters here)'}${added}  [${one.id}]`;
   });
   return `The interview's steps, in the person's order (they may change them; wait tells you when):\n${lines.join('\n')}`;
+}
+
+/** Every file the person attached in a session, as `files` prints them. */
+export function filesTable(entries: readonly Entry[]): string {
+  const files = filesOf(entries);
+  if (!files.length) return 'The person has attached nothing yet.';
+  return `What the person attached (read each from disk; you run as them):\n${files.map((one) => `  ${one.id}  ${one.name}  ${size(one.size)}  ${one.type}  with ${one.with}\n      ${one.path}`).join('\n')}`;
 }

@@ -12,7 +12,7 @@ import { missingSections, stepIndex, stepName } from '../shared/steps.ts';
 import type { Asked } from './parse.ts';
 import { help, Misread, optionsOf, parse, secondsOf } from './parse.ts';
 import type { Seen } from './print.ts';
-import { describe, next, standing, stepsTable } from './print.ts';
+import { describe, filesTable, next, standing, stepsTable } from './print.ts';
 
 const NAME = brand.id;
 const WAIT_S = 110;
@@ -103,6 +103,11 @@ async function run(argv: string[]): Promise<void> {
       writeFileSync(join(configDir(), 'connected.json'), `${JSON.stringify({ url })}\n`, { mode: 0o600 });
       console.log(`Connected to ${url}; session ${answer.session} is open. Your credential is kept in ${file}, readable by the person alone.`);
       console.log(`Next: ${NAME} session to see where it stands, then begin the interview.`);
+      return;
+    }
+    case 'files': {
+      const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
+      console.log(filesTable(seen.session.entries));
       return;
     }
     case 'steps': {

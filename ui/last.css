@@ -236,3 +236,41 @@
     width: 100%;
   }
 }
+
+/* Scrollbars: none where nothing scrolls (every scrolling area is `overflow: auto`); where something does, a thin
+   muted thumb with no track, shown while the pointer is over it and gone otherwise. Keys and the wheel scroll as
+   ever. Chromium and Edge read the standard properties; the WebKit ones are for older engines. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+*:hover,
+*:focus-within {
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: transparent;
+}
+
+*:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.session,
+.session-body,
+.with-rail {
+  overflow: hidden;
+}

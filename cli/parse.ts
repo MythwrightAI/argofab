@@ -74,6 +74,12 @@ in place of note n3, where the person changed their mind.`,
     line: 'unsay <id>: take one of your messages back out of the panel',
     usage: 'unsay <id>\n\nTakes the message with that id (say printed it) out of what the panel shows. The transcript keeps it, marked as taken back.',
   },
+  files: {
+    flags: {},
+    words: 'none',
+    line: 'the files the person attached (mockups, references, documents), with where each is on disk',
+    usage: 'files\n\nLists every file the person attached in the session, with what it came with and its path. Read them from disk.',
+  },
   steps: {
     flags: {},
     words: 'none',

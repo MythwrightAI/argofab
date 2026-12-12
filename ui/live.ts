@@ -101,3 +101,12 @@ export function useTold(): Told | null {
   useFollowing(listen, now);
   return told;
 }
+
+/** Attaches a file to the open interview: sent as it is, kept in its folder; its id, to name with what it came with. */
+export async function upload(file: File): Promise<string> {
+  const query = new URLSearchParams({ name: file.name || 'file', type: file.type || '' });
+  const response = await fetch(`/api/files?${query}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file });
+  const answer = (await response.json().catch(() => ({}))) as { file?: { id: string }; error?: string };
+  if (!response.ok || !answer.file) throw new Error(answer.error ?? `${file.name} could not be attached (${response.status}).`);
+  return answer.file.id;
+}

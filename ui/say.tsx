@@ -4,47 +4,55 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useAsked } from './keys.tsx';
-import { send } from './live.ts';
+import { Composer } from '../../moonglass/src/preact/index.ts';
+import type { Sent } from '../../moonglass/src/preact/index.ts';
+import { send, upload } from './live.ts';
 
 export function Say() {
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
   const [error, setError] = useState('');
-  const field = useRef<HTMLInputElement>(null);
+  const holder = useRef<HTMLDivElement>(null);
   const before = useRef<Element | null>(null);
   useAsked('say', () => {
     before.current = document.activeElement;
     setOpen(true);
   });
   useEffect(() => {
-    if (open) field.current?.focus();
+    if (open) holder.current?.querySelector<HTMLElement>('textarea')?.focus();
   }, [open]);
   if (!open) return null;
   const shut = () => {
     setOpen(false);
-    setText('');
     setError('');
     (before.current as HTMLElement | null)?.focus?.();
   };
-  const submit = (event: Event) => {
-    event.preventDefault();
-    if (!text.trim()) return;
-    send('/api/message', { text }).then(shut, (failed: Error) => setError(failed.message));
+  const say = async ({ text, files }: Sent): Promise<boolean> => {
+    try {
+      const ids = await Promise.all(files.map(upload));
+      await send('/api/message', { text, files: ids });
+      shut();
+      return true;
+    } catch (failed) {
+      setError((failed as Error).message);
+      return false;
+    }
   };
   return (
-    <div class="say" role="dialog" aria-label="Say something to your agent">
-    <form onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && (event.preventDefault(), shut())}>
-      <label class="say-label" for="say-field">
-        Say something to your agent
-      </label>
-      <div class="say-row">
-        <input id="say-field" ref={field} class="field" value={text} placeholder="A question, a thought, a change of mind" onInput={(event) => setText((event.target as HTMLInputElement).value)} />
-        <button class="mg-button primary" type="submit" disabled={!text.trim()}>
-          Send
-        </button>
-      </div>
+    <div
+      class="say"
+      role="dialog"
+      aria-label="Say something to your agent"
+      ref={holder}
+      onKeyDownCapture={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          shut();
+        }
+      }}
+    >
+      <p class="say-label">Say something to your agent</p>
+      <Composer label="Say something to your agent" placeholder="A question, a thought, a change of mind" rows={6} onSend={say} />
       <p class="say-hint">{error || 'Enter sends · Esc closes'}</p>
-    </form>
     </div>
   );
 }

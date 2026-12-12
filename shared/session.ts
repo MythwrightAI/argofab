@@ -5,19 +5,29 @@
 import type { Step } from './steps.ts';
 import { DEFAULT_STEPS, newStepId, stepName, stepOf, stepsChange } from './steps.ts';
 
+/** A file the person attached: kept in the session's files/ folder, where the agent reads it (it runs as them). */
+export interface Attached {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+  /** Where it is on disk, whole. */
+  path: string;
+}
+
 export type Said =
   /** A session begun: by the person (a new interview) or as an agent first connects. */
   | { kind: 'started'; from: 'person' | 'system' }
   | { kind: 'connected'; from: 'system'; agent: string }
   /** What the person wants to build, written on the front screen: the purpose question, answered before it is asked. */
-  | { kind: 'brief'; from: 'person'; text: string }
+  | { kind: 'brief'; from: 'person'; text: string; files?: Attached[] }
   /** The session's steps, whole: its copy of the defaults as it begins, then each change the person makes. */
   | { kind: 'steps'; from: 'person' | 'system'; steps: Step[]; change: string }
   | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean }
   /** An open question reworded in place: it keeps its number, and the person's half-written answer. */
   | { kind: 'reword'; from: 'agent'; question: string; text: string; options: string[] | null; why: string | null }
-  | { kind: 'answer'; from: 'person'; question: string; chosen: string[]; text: string; skipped: boolean }
-  | { kind: 'message'; from: 'person'; text: string }
+  | { kind: 'answer'; from: 'person'; question: string; chosen: string[]; text: string; skipped: boolean; files?: Attached[] }
+  | { kind: 'message'; from: 'person'; text: string; files?: Attached[] }
   /** A message from the agent; `id` (m1, m2, …) is given by its place among the agent's messages. */
   | { kind: 'say'; from: 'agent'; text: string; id?: string }
   /** A message of the agent's taken back: the panel no longer shows it; the transcript keeps both. */
@@ -161,10 +171,10 @@ export function fold(entries: readonly Entry[]): Folded {
 export type Asked =
   | { kind: 'ask'; question: string; options?: string[]; why?: string; multi?: boolean }
   | { kind: 'reword'; question: string; text: string; options?: string[]; why?: string }
-  | { kind: 'answer'; question: string; chosen?: string[]; text?: string; skipped?: boolean }
-  | { kind: 'brief'; text: string }
+  | { kind: 'answer'; question: string; chosen?: string[]; text?: string; skipped?: boolean; files?: Attached[] }
+  | { kind: 'brief'; text: string; files?: Attached[] }
   | { kind: 'steps'; steps: { id?: string; name: string; learn?: string }[] }
-  | { kind: 'message'; text: string }
+  | { kind: 'message'; text: string; files?: Attached[] }
   | { kind: 'say'; text: string }
   | { kind: 'unsay'; id: string }
   | { kind: 'note'; text: string; step?: string; replaces?: string }
@@ -229,11 +239,15 @@ export function admit(state: Folded, asked: Asked): Said {
       const text = (asked.text ?? '').trim();
       if (text.length > MAX_TEXT) throw new Refused(`The answer is ${text.length} characters long; keep it under ${MAX_TEXT}.`);
       const skipped = Boolean(asked.skipped);
-      if (!skipped && !chosen.length && !text) throw new Refused('Choose an answer or write one, or skip the question.');
-      return { kind: 'answer', from: 'person', question: open.id, chosen: skipped ? [] : chosen, text: skipped ? '' : text, skipped };
+      const files = attachments(asked.files);
+      if (!skipped && !chosen.length && !text && !files) throw new Refused('Choose an answer or write one, attach something, or skip the question.');
+      return { kind: 'answer', from: 'person', question: open.id, chosen: skipped ? [] : chosen, text: skipped ? '' : text, skipped, ...(files && !skipped ? { files } : {}) };
     }
     case 'brief':
-      if (!begun(state)) return { kind: 'brief', from: 'person', text: words(asked.text, 'What you want to build') };
+      if (!begun(state)) {
+        const files = attachments(asked.files);
+        return { kind: 'brief', from: 'person', text: files && !String(asked.text ?? '').trim() ? '(see what is attached)' : words(asked.text, 'What you want to build'), ...(files ? { files } : {}) };
+      }
       throw new Refused('This interview has begun already; start a new one to begin again.');
     case 'steps': {
       stopped();
@@ -250,8 +264,10 @@ export function admit(state: Folded, asked: Asked): Said {
       }
       return { kind: 'steps', from: 'person', steps, change: stepsChange(state.steps, steps) };
     }
-    case 'message':
-      return { kind: 'message', from: 'person', text: words(asked.text, 'The message') };
+    case 'message': {
+      const files = attachments(asked.files);
+      return { kind: 'message', from: 'person', text: files && !String(asked.text ?? '').trim() ? '(see what is attached)' : words(asked.text, 'The message'), ...(files ? { files } : {}) };
+    }
     case 'say':
       return { kind: 'say', from: 'agent', text: words(asked.text, 'What you say'), id: `m${state.says.length + 1}` };
     case 'unsay': {
@@ -304,6 +320,20 @@ export function admit(state: Folded, asked: Asked): Said {
       return { kind: 'changes', from: 'person', version: asked.version, text: words(asked.text, 'What to change'), about };
     }
   }
+}
+
+const MAX_ATTACHED = 20;
+
+/** Files that came with something the person sent, checked; undefined where none came. */
+function attachments(files: Attached[] | undefined): Attached[] | undefined {
+  if (!files?.length) return undefined;
+  if (files.length > MAX_ATTACHED) throw new Refused(`That is ${files.length} files; attach at most ${MAX_ATTACHED} at once.`);
+  return files;
+}
+
+/** Every file the person attached in a session, with the entry it came with. */
+export function filesOf(entries: readonly Entry[]): (Attached & { seq: number; with: string })[] {
+  return entries.flatMap((one) => ('files' in one && one.files ? one.files.map((file) => ({ ...file, seq: one.seq, with: one.kind === 'answer' ? one.question : one.kind })) : []));
 }
 
 /** Whether an interview has begun: the person wrote what they want to build, or the agent has asked something. */

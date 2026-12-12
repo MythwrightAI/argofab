@@ -34,12 +34,14 @@ try {
   // The front screen: the line, the field focused, and nothing else.
   await page.waitForSelector('.front-line');
   said((await page.locator('.front-line').textContent()) === 'What do you want to build today?', 'the front screen asks what the person wants to build');
-  said(await page.evaluate(() => document.activeElement?.id === 'front-field'), 'its field has the keyboard as the page opens');
+  await page.waitForFunction(() => document.activeElement?.matches('.front .mg-composer-field'));
+  said(true, 'its field (moon glass\'s composer) has the keyboard as the page opens');
+  said((await page.locator('.front .mg-composer-button[aria-label="Attach"]').count()) === 1 && (await page.locator('.front .mg-composer-send').count()) === 1, 'with + to attach at its start and an inline send at its end');
   said((await page.locator('.bar, .mg-group, .segments, .steprail').count()) === 0, 'and nothing else is drawn: no bar, panels, views or steps');
   await page.keyboard.type('A level editor');
   await page.keyboard.press('Shift+Enter');
   await page.keyboard.type('for a 2D platformer');
-  said((await page.inputValue('#front-field')) === 'A level editor\nfor a 2D platformer', 'Shift+Enter makes a new line');
+  said((await page.inputValue('.front .mg-composer-field')) === 'A level editor\nfor a 2D platformer', 'Shift+Enter makes a new line');
   await page.screenshot({ path: join(shots, '0-front.png') });
   await page.keyboard.press('Enter');
 
@@ -60,7 +62,7 @@ try {
   said((await page.locator(`${shown} .card .option`).count()) === 3, 'with its three choices');
   said((await look(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === 'Users', 'the steps bar beside the interview marks Users');
   said((await page.locator('.mg-group, .known').count()) === 1, 'the session takes the whole width: no side panel');
-  said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Interview'), 'the Interview segment is chosen');
+  said((await page.locator('.segments').count()) === 0, 'during the interview, with nothing to switch to, there is no views control');
   await page.screenshot({ path: join(shots, '2-question.png') });
 
   // The keys: ? shows them all; / goes to the ask-anything line.
@@ -68,7 +70,7 @@ try {
   await page.keyboard.press('?');
   await page.waitForSelector('.sheet');
   const sheet = await page.locator('.sheet').textContent();
-  said(['Approve the spec', 'Ask for changes', 'Show the spec', 'Show the prototype', 'Show the interview', 'Start a new interview', 'Say something to your agent', 'Skip the question', 'Choose a choice'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
+  said(['Approve the spec', 'Ask for changes', 'Start a new interview', 'Say something to your agent', 'Skip the question', 'Choose a choice'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
   await page.keyboard.press('Escape');
   said((await page.locator('.sheet').count()) === 0, 'Esc closes it');
   // The steps are a table the person edits: T opens it; End reaches the New row, Enter edits, Tab moves across, Enter
@@ -96,19 +98,23 @@ try {
   said((await page.locator('.card-keys, .card kbd').count()) === 0, 'no key hints are drawn inline: the keys are in the ? sheet');
   said((await page.locator('.composer').count()) === 0, 'there is no second box at the bottom: the answer box is the one place to answer');
   await page.keyboard.press('/');
-  await page.waitForFunction(() => document.activeElement?.id === 'say-field');
-  said(true, '/ opens a small field to say something to the agent');
+  await page.waitForFunction(() => document.activeElement?.matches('.say .mg-composer-field'));
+  said(true, '/ opens a small composer to say something to the agent');
   await page.keyboard.type('Can it run offline?');
   await page.keyboard.press('Enter');
   await page.waitForSelector('.say', { state: 'detached' });
   said(true, 'Enter sends it, and the field closes');
   await page.waitForSelector('.remark.agent:has-text("no network")');
   said(true, 'the agent answered it');
+  said((await page.locator(`${shown} .card button:has-text("Answer"), ${shown} .card button:has-text("Skip")`).count()) === 0, 'no Skip or Answer buttons: the composer sends');
+  // Words and a mockup in the composer, then a single choice taken: it answers at once, with them.
+  await page.fill(`${shown} .card .mg-composer-field`, 'and later my team');
+  await page.setInputFiles(`${shown} .card .mg-composer input[type=file]`, { name: 'mockup.png', mimeType: 'image/png', buffer: Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(300, 1)]) });
+  await page.waitForSelector(`${shown} .card .mg-composer-chip img`);
+  said(true, 'a picture attached shows as a thumbnail chip');
   await page.click(`${shown} .card .option >> nth=0`);
-  await page.fill(`${shown} .card textarea`, 'and later my team');
-  await page.click(`${shown} .card button.primary`);
   await page.waitForSelector('.row-answer:has-text("and later my team")');
-  said(true, 'the answer went back');
+  said(true, 'the answer went back, with its words');
 
   // The rest of the questions: the first two where several may be chosen; otherwise digits choose and Enter answers.
   for (let asked = 2; asked <= 5; asked++) {
@@ -116,12 +122,11 @@ try {
     if ((await page.locator('.card .option[role=checkbox]').count()) > 0) {
       await page.click('.card .option >> nth=0');
       await page.click('.card .option >> nth=1');
-      await page.click('.card button.primary');
+      await page.click('.card button:has-text("Send the 2 choices")');
       continue;
     }
     await page.focus('.card .option >> nth=0');
     await page.keyboard.press('1');
-    await page.keyboard.press('Enter');
   }
 
   // The spec, drawn as a document beside its steps bar.
@@ -184,6 +189,7 @@ try {
   said((await agentEnded) === 0, 'the stand-in ended once the spec was approved');
   const kept = (await (await fetch(`${url}/api/state`)).json()).session.state.notes;
   said(kept.length === 6 && kept[0].text.startsWith('For: A level editor'), 'the agent\'s notes are still kept with the session, though the panel shows none');
+  said(agent.printed.includes('mockup.png') && agent.printed.includes('argofab files → What the person attached'), 'the agent was told of the mockup, with its path, and listed the files');
   await page.screenshot({ path: join(shots, '4-approved.png') });
   await page.keyboard.press('Control+1');
   await page.waitForSelector('.said.agent:has-text("Thank you")');

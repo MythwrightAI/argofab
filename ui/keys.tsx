@@ -48,19 +48,13 @@ const IN_PLACE: [string, [string, string][]][] = [
   [
     'Answering a question',
     [
-      ['1 … 9', 'Choose a choice'],
-      ['Enter', 'Answer'],
+      ['1 … 9', 'Choose a choice (a single choice answers at once)'],
+      ['Enter', 'Send what you wrote, or the choices (on a choice)'],
       ['Shift+Enter', 'A new line in your own words'],
-      ['S', 'Skip the question'],
+      ['Alt+Shift+S', 'Skip the question'],
     ],
   ],
-  [
-    'The views (Interview, Spec, Prototype)',
-    [
-      ['← →', 'Move along them'],
-      ['Home End', 'The first or the last'],
-    ],
-  ],
+
   [
     'The steps bar',
     [
@@ -95,7 +89,10 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     later(() => document.querySelector<HTMLElement>(`#seg-${id}`)?.focus());
   };
   app.contexts.add({ id: 'connect', name: 'Connecting your agent', depth: 2, applies: () => actions.connecting() });
-  const add = (id: string, name: string, run: () => boolean | void) => app.commands.add({ id, name, run });
+  const add = (id: string, name: string, run: () => boolean | void, shown?: () => boolean) => app.commands.add({ id, name, run, shown });
+  // Switching views means something only once there is a spec or a prototype; until then the keys do nothing and the
+  // ? sheet and the palette leave them out.
+  const switching = () => !actions.connecting() && Boolean(state()?.spec || state()?.prototype);
 
   add('keys.show', 'Show the keyboard shortcuts', () => ask('keys'));
   add('say.open', 'Say something to your agent', () => {
@@ -110,9 +107,9 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     if (actions.connecting()) return false;
     later(() => document.querySelector<HTMLElement>('.pane:not([hidden]) .steprail-list button[tabindex="0"]')?.focus());
   });
-  add('view.interview', 'Show the interview', view('interview', () => true));
-  add('view.spec', 'Show the spec', view('spec', () => Boolean(state()?.spec)));
-  add('view.prototype', 'Show the prototype', view('prototype', () => Boolean(state()?.prototype)));
+  add('view.interview', 'Show the interview', view('interview', switching), switching);
+  add('view.spec', 'Show the spec', view('spec', () => Boolean(state()?.spec)), () => switching() && Boolean(state()?.spec));
+  add('view.prototype', 'Show the prototype', view('prototype', () => Boolean(state()?.prototype)), () => switching() && Boolean(state()?.prototype));
   add('spec.approve', 'Approve the spec and its prototype', () => {
     if (typing() || state()?.phase !== 'spec') return false;
     ask('approve');
@@ -187,7 +184,19 @@ export function Sheet({ app }: { app: MoonGlass }) {
     .filter((one) => one.shown?.() !== false)
     .map((one) => [keysOf(bindings, one.id, mac).join('  or  '), one.name] as [string, string])
     .filter(([keys]) => keys);
-  const groups: [string, [string, string][]][] = [['Anywhere', anywhere], ...IN_PLACE];
+  const switching = Boolean(now()?.session?.state.spec || now()?.session?.state.prototype);
+  const views: [string, [string, string][]][] = switching
+    ? [
+        [
+          'The views (Interview, Spec, Prototype)',
+          [
+            ['← →', 'Move along them'],
+            ['Home End', 'The first or the last'],
+          ],
+        ],
+      ]
+    : [];
+  const groups: [string, [string, string][]][] = [['Anywhere', anywhere], ...IN_PLACE.slice(0, 1), ...views, ...IN_PLACE.slice(1)];
   return (
     <div class="mg-scrim" onPointerDown={(event) => event.target === event.currentTarget && shut()}>
       <div

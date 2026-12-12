@@ -152,6 +152,7 @@ function waitForAnswer() {
     const said = run(['wait', '--timeout', '30']);
     if (said.startsWith('Nothing yet')) continue;
     if (said.includes("changed the interview's steps")) run(['steps']);
+    if (said.includes('attached (read them from disk')) run(['files']);
     if (said.includes('The person wrote to you')) run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
     if (said.includes('The person answered') || said.includes('The person skipped') || said.includes('approved') || said.includes('asks for changes')) return said;
   }

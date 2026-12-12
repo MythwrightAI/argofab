@@ -1,5 +1,5 @@
 // A session's views behind one segmented control: the Interview, the Spec and the Prototype. Three views of one
-// session, not documents: chosen, never closed or moved. Each segment has its icon, its name, the version where there is one and a dot where something arrived that
+// session, not documents: chosen, never closed or moved. It shows only once there is a spec or a prototype to switch to. Each segment has its icon, its name, the version where there is one and a dot where something arrived that
 // the person has not looked at. It is a tablist: Ctrl/Cmd+1 to 3 (Alt in a browser that keeps Ctrl+number for its
 // own tabs) choose a view, and the arrow keys move along it when it has the keyboard.
 
@@ -89,9 +89,14 @@ export function Pane({ view, children }: { view: ViewId; children: ComponentChil
  */
 export function SessionHead({ told, views }: { told: Told; views: ViewId[] }) {
   useFollowing(listenViews, chosenView);
+  // During the interview, with nothing to switch to, there is no control at all; it comes (gently) with the first
+  // spec or prototype, and holds only the views there are.
+  const state = told.session?.state;
+  const there = views.filter((view) => view === 'interview' || (view === 'spec' && state?.spec) || (view === 'prototype' && state?.prototype));
+  if (there.length < 2) return null;
   return (
-    <div class={`session-head ${chosenView() === 'prototype' ? '' : 'beside-rail'}`}>
-      <Segments told={told} views={views} />
+    <div class={`session-head arrive ${chosenView() === 'prototype' ? '' : 'beside-rail'}`}>
+      <Segments told={told} views={there} />
     </div>
   );
 }

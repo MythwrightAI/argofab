@@ -4,12 +4,14 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { request } from 'node:http';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Told } from '../server/serve.ts';
 import { serve } from '../server/serve.ts';
 import { envName, ROOT } from '../shared/brand.ts';
+
+const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(600, 7)]);
 
 test('a stand-in agent connects, interviews the person, answers their question and has its spec and prototype approved', { timeout: 120_000 }, async () => {
   mkdirSync(join(ROOT, 'target'), { recursive: true });
@@ -62,7 +64,14 @@ test('a stand-in agent connects, interviews the person, answers their question a
             await post('/api/steps', { steps });
           }
           const chosen = open.multi ? open.options.slice(0, 2) : open.options.slice(0, 1);
-          await post('/api/answer', { question: open.id, chosen, text: open.id === 'q1' ? 'and later my team' : '' });
+          // With the first answer, a mockup attached: uploaded as it is, then named by the answer.
+          const files: string[] = [];
+          if (open.id === 'q1') {
+            const uploaded = await fetch(`${url}/api/files?name=${encodeURIComponent('mockup one.png')}&type=image/png`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: PNG });
+            assert.ok(uploaded.ok, await uploaded.clone().text());
+            files.push((await uploaded.json()).file.id);
+          }
+          await post('/api/answer', { question: open.id, chosen, text: open.id === 'q1' ? 'and later my team' : '', files });
         }
         // The person answers once the spec and a prototype written after it are both there.
         if (state.phase === 'spec' && state.spec && state.prototype && state.prototype.seq > state.spec.seq && !answeredSpecs.has(state.spec.version)) {
@@ -113,6 +122,24 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.deepEqual(state.questions[1]!.answer?.chosen, ['Place and move tiles', 'Layers']);
     assert.equal(state.notes.length, 6);
     assert.equal(state.notes[0]!.text, 'For: A level editor for a 2D platformer');
+
+    // The mockup: kept in the session's files/, recorded with the answer, told to the agent with its path, listed.
+    const mockup = state.questions[0]!.answer && session.entries.find((one) => one.kind === 'answer' && one.question === 'q1');
+    assert.ok(mockup && mockup.kind === 'answer' && mockup.files?.[0]?.name === 'mockup one.png');
+    const kept = (mockup as { files: { path: string }[] }).files[0]!.path;
+    assert.deepEqual(readFileSync(kept), PNG);
+    assert.ok(kept.startsWith(join(scratch, 'data', 'sessions', session.id, 'files')));
+    assert.match(printed, new RegExp(`attached \\(read them from disk[^\\n]*\\n\\s+f1 mockup one\\.png \\(1 KB, image/png\\): ${kept.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    assert.match(printed, /argofab files → What the person attached/);
+    const picture = await fetch(`${url}/api/files/${session.id}/f1`);
+    assert.equal(picture.headers.get('content-type'), 'image/png');
+    assert.match(picture.headers.get('content-security-policy') ?? '', /sandbox/);
+    assert.equal((await fetch(`${url}/api/files/${session.id}/f9`)).status, 404);
+    // A file larger than the setting allows is refused, with where to change it.
+    writeFileSync(join(scratch, 'data', 'settings.toml'), 'max_file_mb = 1\n');
+    const big = await fetch(`${url}/api/files?name=big.bin`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: Buffer.alloc(1024 * 1024 + 10) });
+    assert.equal(big.status, 413);
+    assert.match((await big.json()).error, /more than 1 MB.*max_file_mb/);
     assert.equal(state.notes[1]!.text, 'Used by: Just me; and later my team');
     assert.ok(session.entries.some((one) => one.kind === 'say' && one.text.includes('no network')), 'the person was answered');
     assert.match(state.spec!.text, /Changed as asked: Add a minimap/);
