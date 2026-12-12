@@ -115,16 +115,6 @@ try {
   await page.waitForSelector('.said.agent:has-text("Thank you")');
   await page.screenshot({ path: join(shots, '5-interview.png') });
 
-  // The looks: chosen by the address, changed by L (not while typing), kept across a reload.
-  await page.goto(`${url}/?look=shop`);
-  await page.waitForSelector('.spec-page h2');
-  said((await page.evaluate(() => document.documentElement.dataset.look)) === 'shop', '?look=shop opens the Workshop look');
-  await page.locator('body').click({ position: { x: 5, y: 5 } });
-  await page.keyboard.press('l');
-  said((await page.evaluate(() => document.documentElement.dataset.look)) === 'riso', 'L changes to the next look');
-  await page.reload();
-  await page.waitForSelector('.spec-page h2');
-  said((await page.evaluate(() => document.documentElement.dataset.look)) === 'riso', 'and a reload keeps it, with the session as it was');
   said(true, `screenshots in ${shots}`);
 } catch (error) {
   said(false, `${error.message}\n--- the stand-in printed ---\n${agent?.printed ?? ''}`);

@@ -15,7 +15,6 @@ import { Connect } from './connect.tsx';
 import { Interview } from './interview.tsx';
 import type { Meta, Told } from './live.ts';
 import { follow, isLost, listen, meta as readMeta, now, send, useFollowing, useTold } from './live.ts';
-import { applyLook, chosenLook, keptLook, LOOKS, nextLook } from './looks.ts';
 import { Known, Prototype, Spec } from './sides.tsx';
 
 type Stage = 'loading' | 'connect' | 'interview' | 'spec';
@@ -49,15 +48,6 @@ const retier = () => applyTier(document.documentElement, chooseTier({ path: 'web
 calm.addEventListener('change', retier);
 retier();
 
-let look = chosenLook(location.search, keptLook());
-applyLook(look);
-const lookHeard = new Set<() => void>();
-const changeLook = () => {
-  look = nextLook(look.id);
-  applyLook(look);
-  lookHeard.forEach((one) => one());
-};
-
 const app = new MoonGlass(layoutFor('loading', null));
 const openSpec = () => app.setDock((was) => open(was, 'spec', 'main'));
 const openPrototype = () => app.setDock((was) => open(was, 'prototype', 'main'));
@@ -78,20 +68,9 @@ app.commands.add({ id: 'view.interview', name: 'Show the interview', run: () => 
 app.commands.add({ id: 'view.known', name: 'Show what we know so far', run: () => app.setDock((was) => open(was, 'known')) });
 app.commands.add({ id: 'view.spec', name: 'Show the spec', run: openSpec });
 app.commands.add({ id: 'view.prototype', name: 'Show the prototype', run: openPrototype });
-app.commands.add({ id: 'look.next', name: `Next look (${LOOKS.map((one) => one.name).join(', ')})`, run: changeLook });
-for (const one of LOOKS)
-  app.commands.add({
-    id: `look.${one.id}`,
-    name: `Look: ${one.name}, ${one.about}`,
-    run: () => {
-      look = one;
-      applyLook(look);
-      lookHeard.forEach((heard) => heard());
-    },
-  });
 const bind = (pairs: Record<string, string>): Binding[] => Object.entries(pairs).map(([keys, command]) => ({ keys, command, context: 'anywhere', layer: 'builtin' }));
 app.keymaps.add({ id: 'moonglass', bindings: bind({ 'mod+k': 'palette.open', 'mod+shift+p': 'palette.open' }) });
-app.keymaps.add({ id: 'wizard', bindings: bind({ 'alt+1': 'view.interview', 'alt+2': 'view.known', 'alt+3': 'view.spec', 'alt+4': 'view.prototype', l: 'look.next' }) });
+app.keymaps.add({ id: 'wizard', bindings: bind({ 'alt+1': 'view.interview', 'alt+2': 'view.known', 'alt+3': 'view.spec', 'alt+4': 'view.prototype' }) });
 
 // The layout follows the stage, and a new version of the spec comes forward; within a stage, the person's own
 // arrangement of the tabs is left as it is.
@@ -138,13 +117,6 @@ function Steps({ told }: { told: Told }) {
 
 function Bar() {
   const told = useTold();
-  useFollowing(
-    (heard) => {
-      lookHeard.add(heard);
-      return () => lookHeard.delete(heard);
-    },
-    () => look,
-  );
   const [error, setError] = useState('');
   const agent = told?.agent;
   const fresh = () => {
@@ -166,10 +138,6 @@ function Bar() {
             {agent.name}
           </span>
         )}
-        <button class="mg-button quiet look-button" onClick={changeLook} title="Change the look (L)" aria-label={`Look: ${look.name}. Change the look`}>
-          <span class="look-word">Look: </span>
-          {look.name} <kbd>L</kbd>
-        </button>
         {agent && (
           <button class="mg-button quiet" onClick={fresh}>
             New interview

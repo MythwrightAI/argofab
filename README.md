@@ -74,14 +74,10 @@ brief, the spec and the prototype, which you may read, keep or delete. **New int
 The command line is the agent's: `./argofab help` lists its commands (`connect`, `session`, `ask`, `wait`, `note`,
 `say`, `step`, `spec write`, `prototype write`, `leave`). Its credential is kept in `~/.config/argofab/`, readable by you alone.
 
-**Looks.** The panel has three looks, each a whole direction, switched live with `L` (or the Look button, or
-`?look=paper|shop|riso` in the address) and kept in the browser: **Paper** (editorial: warm paper and ink, the
-question as a big serif headline, signal red, What we know so far as margin notes), **Workshop** (fabrication: black
-and safety yellow, a heavy grotesque, monospace labels, a numbered process strip, answers stamped into the brief) and
-**Riso** (two-ink print: cobalt and fluorescent pink on cream, the question on a full field of colour). Each is in
-`ui/looks/`, with its fonts (all local, and what each falls back to) and its contrast figures (every text pair WCAG AA)
-at its top. The tier only switches each look's costly effects (texture, the misprint, motion); reduced motion turns
-motion off. `node test/looks.mjs` shoots each at 1920×1080 and a phone's width into `docs/shots/looks/`.
+**How it looks.** A standard dark desktop app (`ui/theme.css`): neutral greys, quiet 1 px borders, one calm blue for
+the primary button and focus, and the system's own UI font. The question is the main thing on the screen, set large
+at the top of the interview, with what came before below it. Every text pair is WCAG AA; reduced motion turns off
+the one animation. `node test/shots.mjs` takes a desktop and a phone shot into `docs/shots/`.
 
 **In a window.** The panel is a page served from 127.0.0.1, built on moon glass, so the desktop version is a native
 window around the same page, as Mythwright's own window is (a webview: WebKitGTK on Linux, WebView2 on Windows,

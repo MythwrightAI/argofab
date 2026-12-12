@@ -1,0 +1,118 @@
+/*
+ * The panel's theme: a standard dark desktop app. Neutral greys (a near-black ground, panels a step lighter, quiet
+ * 1 px borders), one calm blue for the primary button, focus and small marks, and the system's own UI font. moon
+ * glass's tokens are read from these, and its own look (glass, glow, the drifting backdrop, coloured tab underlines)
+ * is set aside on every tier. No gradients, textures or glows.
+ *
+ * Contrast, every text pair WCAG AA: text 13.4:1, dim 7.1, faint 5.3 on a panel (faint 4.7 on a raised control);
+ * the blue as text or focus 8.1:1 on a panel; white on the blue button 5.0.
+ */
+
+:root {
+  color-scheme: dark;
+  --w-page: #131416;
+  --w-panel: #1b1c1f;
+  --w-raised: #25272b;
+  --w-ink: #e3e4e8;
+  --w-dim: #a3a7b0;
+  --w-faint: #8b9099;
+  --w-rule: #2b2d32;
+  --w-rule-strong: #3a3d43;
+  --w-accent: #8ab4f8;
+  --w-fill: #2f6bd8;
+  --w-on-fill: #ffffff;
+  --w-focus: #8ab4f8;
+  --w-select: rgba(47, 107, 216, 0.22);
+  --w-font: system-ui, 'Segoe UI', Inter, -apple-system, Roboto, Ubuntu, 'Helvetica Neue', Arial, sans-serif;
+  --w-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, 'Ubuntu Mono', 'DejaVu Sans Mono', monospace;
+  --w-radius: 6px;
+  --w-q-size: clamp(22px, 1rem + 0.9vw, 28px);
+
+  --mg-bg: var(--w-page);
+  --mg-panel: var(--w-panel);
+  --mg-panel-solid: var(--w-panel);
+  --mg-raised: var(--w-raised);
+  --mg-raised-solid: var(--w-raised);
+  --mg-text: var(--w-ink);
+  --mg-dim: var(--w-dim);
+  --mg-faint: var(--w-faint);
+  --mg-line: var(--w-rule);
+  --mg-line-strong: var(--w-rule-strong);
+  --mg-accent: var(--w-accent);
+  --mg-font: var(--w-font);
+  --mg-mono: var(--w-mono);
+  --mg-glow: none;
+  background: var(--w-page);
+  color: var(--w-ink);
+  font-family: var(--w-font);
+  font-size: 14px;
+}
+
+/* moon glass's own look gives way on every tier. */
+:root[data-tier] .mg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--w-page);
+  animation: none;
+  transform: none;
+}
+
+:root[data-tier] .mg-group,
+:root[data-tier] .mg-group:focus-within {
+  background: var(--w-panel);
+  backdrop-filter: none;
+  box-shadow: none;
+  border: 1px solid var(--w-rule);
+  border-radius: 8px;
+}
+
+:root[data-tier] .mg-tabs {
+  background: none;
+  border-bottom: 1px solid var(--w-rule);
+}
+
+:root[data-tier] .mg-tab {
+  border-radius: var(--w-radius) var(--w-radius) 0 0;
+}
+
+:root[data-tier] .mg-tab[aria-selected='true'] {
+  background: var(--w-raised);
+  color: var(--w-ink);
+}
+
+:root[data-tier] .mg-tab[aria-selected='true']::after {
+  display: none;
+}
+
+:root[data-tier] .mg-palette {
+  background: var(--w-panel);
+  backdrop-filter: none;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+:root :focus-visible {
+  outline: 2px solid var(--w-focus);
+  outline-offset: 2px;
+}
+
+/* The one motion: a new question fades in, briefly. None at flat or where the system asks for reduced motion. */
+.arrive {
+  animation: arrive 180ms ease-out both;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+:root[data-tier='flat'] .arrive,
+:root[data-motion='calm'] .arrive {
+  animation: none;
+}
+
+:root[data-tier] .mg-scrim {
+  backdrop-filter: none;
+}
