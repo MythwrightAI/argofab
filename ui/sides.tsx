@@ -137,7 +137,7 @@ export function Verdict({ told, meta, what, commenting, setCommenting }: { told:
                 Ask for changes
               </button>
               <button class="mg-button primary" onClick={approve} title={`Approve (${mac ? '⌘' : 'Ctrl'}+Enter)`}>
-                {prototype ? 'Approve spec and prototype' : 'Approve'}
+                {state.plan ? (prototype ? 'Approve spec, prototype and plan' : 'Approve spec and plan') : prototype ? 'Approve spec and prototype' : 'Approve'}
               </button>
             </>
           )}
@@ -145,7 +145,7 @@ export function Verdict({ told, meta, what, commenting, setCommenting }: { told:
       </div>
       {state.phase === 'approved' && (
         <div class="approved" role="status">
-          <strong>Approved.</strong> From here the build is made with Mythwright{state.project ? <>, in project <code class="code">{state.project}</code></> : ''}: your agent breaks the spec into a plan on its board, shown in the Plan. The spec
+          <strong>Approved.</strong> From here the build is made with Mythwright{state.project ? <>, in project <code class="code">{state.project}</code></> : ''}: the plan is on its board, shown in the Plan, and your agent proposes the team that builds it, in the Team. The spec
           {state.approvedPrototype ? ' and its prototype are' : ' is'} kept in <code class="code">{folder}</code>.{' '}
           {told.making && (
             <button class="mg-button quiet" onClick={() => choose('plan')}>

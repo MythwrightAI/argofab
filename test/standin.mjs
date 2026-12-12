@@ -166,8 +166,8 @@ function waitForAnswer() {
     if (said.startsWith('Nothing yet')) continue;
     if (said.includes('changed the objectives')) run(['objectives']);
     if (said.includes('attached (read them from disk')) run(['files']);
-    const pinned = said.match(/commented at pin (p\d+)/);
-    if (pinned) run(['reply', pinned[1], 'I will make that larger in the next version.']);
+    const pinned = said.match(/commented at pin (p\d+) on (card)?/);
+    if (pinned) run(['reply', pinned[1], pinned[2] ? 'I will split it into two cards: undo first, then redo.' : 'I will make that larger in the next version.']);
     if (said.includes('The person wrote to you')) run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
     if (said.includes('The person answered') || said.includes('The person skipped') || said.includes('approved') || said.includes('asks for changes')) return said;
   }
@@ -220,10 +220,12 @@ run(['spec', 'write', '--figures', figures], SPEC(version, ''));
 // The first prototype on standard input; later ones from a file, as an agent writes them.
 run(['prototype', 'write'], PROTOTYPE(prototypeVersion, ''));
 const scratch = mkdtempSync(join(tmpdir(), 'standin-'));
+// The plan drafted with the spec, on the Mythwright board, for the person to review beside it before approving.
+plan();
 for (;;) {
   const said = waitForAnswer();
   if (said.includes('approved')) {
-    plan();
+    team();
     break;
   }
   if (said.includes('asks for changes')) {
@@ -250,10 +252,7 @@ function refused(args, input) {
   return done.stderr;
 }
 
-/**
- * After approval: the build plan written to the Mythwright board (a plan with a circle refused first), one card
- * changed by its id there, then the person's changes and comments on the plan waited for, a pin answered.
- */
+/** With the spec: the build plan written to the Mythwright board (a plan with a circle refused first), one card changed by its id there. */
 function plan() {
   const card = (id, title, kind, priority, labels, after, milestone, done) =>
     `[[card]]\nid = "${id}"\ntitle = "${title}"\nkind = "${kind}"\npriority = "${priority}"\nlabels = [${labels.map((one) => `"${one}"`).join(', ')}]\nafter = [${after.map((one) => `"${one}"`).join(', ')}]\nmilestone = "${milestone}"\ndone = "${done}"\n`;
@@ -276,6 +275,10 @@ function plan() {
   const first = toml.match(/id = "([^"]+)"\ntitle = "Minimap"\nkind = "feature"\npriority = "low"/)[1];
   run(['plan', 'write'], toml.replace(`id = "${first}"\ntitle = "Minimap"\nkind = "feature"\npriority = "low"`, `id = "${first}"\ntitle = "Minimap"\nkind = "feature"\npriority = "normal"`));
   run(['plan']);
+}
+
+/** After approval: the team proposed, then the person's changes, comments and the start waited for. */
+function team() {
   // The team that builds it, from the programs the factory has.
   run(['programs']);
   run(

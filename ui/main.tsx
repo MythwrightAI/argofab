@@ -114,7 +114,7 @@ wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect });
 // The first prototype joins as a segment marked new, leaving the spec in front to be read first.
 let specVersion = 0;
 let prototypeVersion = 0;
-let planVersion = 0;
+let phase = '';
 let sessionId = '';
 listen(() => {
   const told = now();
@@ -127,10 +127,11 @@ listen(() => {
     // A page opened, or a new interview: it has seen what is there; the spec is in front if there is one.
     track(told);
     seenAll();
-    choose(session.state.plan ? 'plan' : version ? 'spec' : 'interview');
+    choose(session.state.phase === 'approved' && session.state.plan ? 'plan' : version ? 'spec' : 'interview');
   } else {
     track(told);
-    if ((session?.state.plan?.version ?? 0) > 0 && planVersion === 0) choose('plan');
+    // Approving brings the board forward (the team comes next); a plan drafted during the interview is marked new.
+    if (session?.state.phase === 'approved' && phase !== 'approved' && phase !== '' && session.state.plan) choose('plan');
     else if (version > specVersion) choose('spec');
     else if (tried > prototypeVersion && prototypeVersion > 0) choose('prototype');
   }
@@ -138,7 +139,7 @@ listen(() => {
   sessionId = session?.id ?? '';
   specVersion = version;
   prototypeVersion = tried;
-  planVersion = session?.state.plan?.version ?? 0;
+  phase = session?.state.phase ?? '';
 });
 
 

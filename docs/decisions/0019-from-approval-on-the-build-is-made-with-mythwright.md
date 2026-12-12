@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+superseded by [0020](0020-the-plan-is-drafted-with-the-spec-on-the-real-board.md)
 
 ## Date
 

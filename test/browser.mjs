@@ -311,12 +311,15 @@ try {
   said((await page.locator(`${shown} .spec-page`).textContent()).includes('Changed as asked: Add a minimap'), 'Ctrl+2 shows the spec, changed too');
   await page.locator(`${shown} .spec-title`).click();
   await page.keyboard.press('Control+Enter');
-  await page.waitForSelector(`${shown} .approved`);
-  said((await look(`${shown} .approved`).textContent()).includes('the build is made with Mythwright'), 'Ctrl+Enter approves both, and says on screen that the build is made with Mythwright');
-  said((await page.locator(`${shown} .steprail-list .is-done`).count()) === (await page.locator(`${shown} .steprail-list li`).count()), 'every step is marked done');
+  // Approving brings the board forward: the plan was drafted with the spec, and the team comes next.
+  await page.waitForSelector('#seg-plan[aria-selected="true"]');
+  await page.waitForSelector('#pane-spec .approved', { state: 'attached' });
+  said((await page.locator('#pane-spec .approved').textContent()).includes('the build is made with Mythwright'), 'Ctrl+Enter approves the three together, brings the Plan forward, and the spec says the build is made with Mythwright');
+  said((await page.locator('#pane-spec .steprail-list .is-done').count()) === (await page.locator('#pane-spec .steprail-list li').count()), 'every step is marked done');
+  await page.keyboard.press('Control+2');
+  await page.waitForSelector('#seg-spec[aria-selected="true"]');
   await page.screenshot({ path: join(shots, '4-approved.png') });
-
-  // The plan: the agent writes it to the Mythwright board (the stand-in mw here), and the Plan comes forward.
+  await page.keyboard.press('Control+4');
   await page.waitForSelector('#seg-plan[aria-selected="true"]');
   // The agent writes the plan twice (all of it, then one card changed): its second write done, the board is whole.
   await page.waitForFunction(async () => ((await (await fetch('/api/state')).json()).session.state.plan?.version ?? 0) >= 2, null, { timeout: 60_000 });

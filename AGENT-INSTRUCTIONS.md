@@ -8,8 +8,8 @@ panel instead, which carry a working invitation.
 
 I would like you to interview me about a desktop application I want made, through ArgoFab, and end with a spec of it.
 ArgoFab shows a panel in my browser; you work it from your terminal with a small command line. **Do not build the
-application, and do not write any of its code.** The interview ends with a spec and a clickable prototype I approve;
-then you break the spec into a build plan on a Mythwright board, and stop there.
+application, and do not write any of its code.** The interview ends with a spec, a clickable prototype and a build plan
+on a Mythwright board, which I review together and approve; then you propose the team that builds it, and stop there.
 
 ## Connect
 
@@ -212,16 +212,18 @@ selecting a thing, opening a panel); everything else may be a labelled placehold
 spec lists for what the prototype shows, the navigation set on any surface that zooms, and a `?` sheet that lists
 them. Keep it honest: put a small,
 visible label on it saying it is a prototype, not the application, and show nothing it pretends to do that the spec
-does not say. Then `argofab prototype write prototype.html` and `argofab wait`.
+does not say. Then `argofab prototype write prototype.html`, then the plan (below), and `argofab wait`.
 
-I approve the spec and the prototype together. If I ask for changes, `wait` says whether they are to the spec, the
-prototype or both: make them and write again what they were about. The prototype is a sketch for us to agree on, not
+I approve the spec, the prototype and the plan together. If I ask for changes, `wait` says whether they are to the
+spec, the prototype or both: make them and write again what they were about; a comment pinned on a card of the plan
+is a change to the plan. The prototype is a sketch for us to agree on, not
 the application's beginning.
 
 ## The plan
 
-When I approve, the build is made with Mythwright: ArgoFab makes a Mythwright project for it, and the plan is the
-cards of that project's board. Nothing is kept anywhere else: `argofab plan write` writes the cards to the board (as
+Draft the plan with the spec, right after the prototype, so I review the board beside them before I approve. The
+build is made with Mythwright: the first time you write the plan, ArgoFab makes a Mythwright project for it, and the
+plan is the cards of that project's board. Nothing is kept anywhere else: `argofab plan write` writes the cards to the board (as
 me), and the panel draws them from there, as a board and as a graph from start to finish. If no Mythwright factory
 answers, the command says so and how to point ArgoFab at one; tell me in one line with `say`, and `wait`.
 
@@ -263,7 +265,7 @@ as they are.
 
 <!-- What you are told about teams is this section: change it to change how teams are proposed. -->
 
-Then propose the team that builds the plan. `argofab programs` lists the programs the factory can run agents on (and
+Once I approve, propose the team that builds the plan. `argofab programs` lists the programs the factory can run agents on (and
 whether each is on this machine), and agents I brought myself. Write a team.toml, an `[[agent]]` each:
 
 ```toml

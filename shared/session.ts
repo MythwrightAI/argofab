@@ -509,11 +509,11 @@ export function admit(state: Folded, asked: Asked): Said {
       return { kind: 'prototype', from: 'agent', version: (state.prototype?.version ?? 0) + 1, html };
     }
     case 'project':
-      planning(state);
+      drafting(state);
       if (state.project) throw new Refused(`The spec is built in Mythwright project ${state.project} already.`);
       return { kind: 'project', from: 'system', project: words(asked.project, 'The project', 80), name: words(asked.name, "The project's name", 120) };
     case 'plan':
-      planning(state);
+      drafting(state);
       if (!state.project) throw new Refused('There is no Mythwright project yet for the plan to be written to.');
       return { kind: 'plan', from: asked.by ?? 'person', version: (state.plan?.version ?? 0) + 1, change: words(asked.change, 'What changed', 2_000), cards: (asked.cards ?? []).map(String).slice(0, 300) };
     case 'team': {
@@ -550,9 +550,14 @@ export function admit(state: Folded, asked: Asked): Said {
   }
 }
 
-/** The plan is how the approved spec is built: it comes once the person approved it, where everything else stops. */
+/** The plan is drafted with the spec (decision 0020): once there is a spec, the person reviews the board beside it. */
+export function drafting(state: Folded): void {
+  if (!state.spec) throw new Refused('There is no spec yet: the plan is drafted with the spec, once it is written.');
+}
+
+/** The team and the build come once the person approved the spec, the prototype and the plan with them. */
 export function planning(state: Folded): void {
-  if (state.phase !== 'approved') throw new Refused(state.spec ? 'The plan is made from the approved spec: the person has not approved it yet. Run wait for their verdict.' : 'There is no spec yet: the plan is made from the spec, once it is written and approved.');
+  if (state.phase !== 'approved') throw new Refused(state.spec ? 'The team comes once the person approves the spec, the prototype and the plan: they have not yet. Run wait for their verdict.' : 'There is no spec yet: the team comes once the spec and its plan are approved.');
 }
 
 const MAX_ATTACHED = 20;

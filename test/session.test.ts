@@ -268,9 +268,13 @@ test('a comment pinned to the prototype keeps its spot, view and what is there, 
   refused(entries, { kind: 'pin-reply', pin: 'p9', text: 'x' }, /no pin p9/);
 });
 
-test('the plan comes once the spec is approved, in the project made for it, and comments are pinned on its cards then', () => {
+test('the plan is drafted with the spec, in the project made for it, and comments are pinned on its cards; the team waits for approval', () => {
+  refused(play(), { kind: 'project', project: 'tile-forge', name: 'Tile Forge' }, /no spec yet: the plan is drafted with the spec/);
   const spec = play({ kind: 'spec', text: '# Tile Forge' });
-  refused(spec, { kind: 'project', project: 'tile-forge', name: 'Tile Forge' }, /not approved it yet/);
+  refused(spec, { kind: 'plan', change: 'added 3 cards', cards: [] }, /no Mythwright project yet/);
+  const drafted = play({ kind: 'spec', text: '# Tile Forge' }, { kind: 'project', project: 'tile-forge', name: 'Tile Forge' }, { kind: 'plan', by: 'agent', change: 'added 1 card', cards: ['tile-forge-1'] });
+  assert.equal(fold(drafted).plan!.version, 1);
+  refused(drafted, { kind: 'team', members: [{ name: 'w', program: 'claude' }] }, /once the person approves the spec, the prototype and the plan/);
   const approved = play({ kind: 'spec', text: '# Tile Forge' }, { kind: 'approved', version: 1, prototype: null });
   refused(approved, { kind: 'plan', change: 'added 3 cards', cards: [] }, /no Mythwright project yet/);
   const made = play({ kind: 'spec', text: '# Tile Forge' }, { kind: 'approved', version: 1, prototype: null }, { kind: 'project', project: 'tile-forge', name: 'Tile Forge' });

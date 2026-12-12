@@ -70,7 +70,7 @@ export function describe(entry: Entry, state: Folded, name: string): string {
     case 'message':
       return `The person wrote to you:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer them with ${name} say "...", then go on.`;
     case 'approved':
-      return `The person approved version ${entry.version} of the spec${entry.prototype ? ` and version ${entry.prototype} of the prototype` : ''}. The interview is over; the build is made with Mythwright. Next: break the spec into a build plan and write it to the project's board (${name} plan write < plan.toml; ${name} help plan says how), then ${name} wait.`;
+      return `The person approved version ${entry.version} of the spec${entry.prototype ? ` and version ${entry.prototype} of the prototype` : ''}. The interview is over; the build is made with Mythwright.${state.plan ? '' : ` First write the plan to the project's board (${name} plan write < plan.toml; ${name} help plan).`} Next: propose the team that builds it (${name} programs, then ${name} team propose < team.toml), then ${name} wait.`;
     case 'plan':
       return `The person changed the plan on the board: ${entry.change}.\nRun ${name} plan to see it as it is now; take it into account in what you plan next.`;
     case 'team':
@@ -142,7 +142,8 @@ function nextFor(state: Folded, unread: number, name: string): string {
   if (unread) return `Next: ${name} wait.`;
   if (state.open) return `Next: ${name} wait for the answer to ${state.open.id}.`;
   if (state.phase === 'spec' && !state.prototype) return `Next: ${name} prototype write <file.html>, a clickable prototype of the main screen, then ${name} wait.`;
-  if (state.phase === 'spec') return `Next: ${name} wait for the person to approve the spec and prototype, or ask for changes.`;
+  if (state.phase === 'spec' && !state.plan) return `Next: draft the build plan on the Mythwright board (${name} plan write < plan.toml; ${name} help plan), for the person to review beside the spec, then ${name} wait.`;
+  if (state.phase === 'spec') return `Next: ${name} wait for the person to approve the spec, the prototype and the plan, or ask for changes.`;
   if (state.phase === 'changes') return `Next: make the changes the person asked for, write again what they were about, and ${name} wait.`;
   if (!state.steps.length && state.brief) return `Next: ${name} note what they want to build, then propose a few objectives fitted to it (${name} objectives set < lines), and begin.`;
   if (!state.questions.length && state.brief) return `Next: ask about the first objective that is not yet settled.`;

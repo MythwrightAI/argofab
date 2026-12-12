@@ -8,7 +8,7 @@ import { checkPlan, KINDS, planChange, PlanRefused, PRIORITIES, readyNow, wouldC
 import type { Program } from '../shared/team.ts';
 import { agentName, agentsOf, mythwrightTeam, routing } from '../shared/team.ts';
 import type { Entry } from '../shared/session.ts';
-import { planning, Refused, titleOf } from '../shared/session.ts';
+import { drafting, planning, Refused, titleOf } from '../shared/session.ts';
 import type { Factory } from './factory.ts';
 import { FactoryRefused } from './factory.ts';
 import type { Session, Store } from './store.ts';
@@ -56,7 +56,7 @@ export class Building {
 
   told(session: Session | null): BuildTold | null {
     const project = session?.state.project ?? null;
-    if (!session || (session.state.phase !== 'approved' && !project)) return null;
+    if (!session || (!session.state.spec && !project)) return null;
     return { project, factory: this.factory.where(), board: project && this.board?.project === project ? this.board : null, programs: this.programs, error: this.error };
   }
 
@@ -116,7 +116,7 @@ export class Building {
 
   private async make(session: Session): Promise<string> {
     try {
-      planning(session.state);
+      drafting(session.state);
       await this.factory.answers();
       const name = titleOf(session.state).replace(/…$/, '').trim() || 'A new application';
       const project = await this.factory.project(name);

@@ -84,11 +84,13 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
             </div>
           ) : making.project ? (
             <p class="dim">Reading the board of Mythwright project {making.project}…</p>
+          ) : session.state.phase !== 'approved' ? (
+            <p class="dim">Your agent drafts the plan with the spec, as cards on a Mythwright board made for it. It shows here when it is written, for you to review beside the spec and the prototype.</p>
           ) : (
             <div class="plan-notice">
               <strong>The build is made with Mythwright.</strong>
               <p>
-                Its project is made in the factory at {making.factory} as the spec is approved. If it was not (the spec was approved before the panel could make it), make it now.
+                Its project is made in the factory at {making.factory} with the plan, or as the spec is approved. This one has none yet: make it now.
               </p>
               <button class="mg-button primary" onClick={retry} disabled={trying}>
                 {trying ? 'Making it…' : 'Make the Mythwright project'}
