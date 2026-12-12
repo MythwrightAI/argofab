@@ -13,7 +13,7 @@ import type { ViewId } from './views.ts';
 import { choose } from './views.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps';
+export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -124,6 +124,15 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     if (state()?.phase !== 'spec') return false;
     ask('changes');
   });
+  add(
+    'comment.toggle',
+    'Comment on a spot of the prototype or a figure',
+    () => {
+      if (typing() || !(state()?.prototype || state()?.spec) || state()?.phase === 'approved') return false;
+      ask('comment');
+    },
+    () => Boolean(state()?.prototype || state()?.spec),
+  );
   add('prototype.alone', 'Open the prototype alone, in a new tab', () => {
     const session = now()?.session;
     if (!session?.state.prototype) return false;
@@ -159,6 +168,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         'mod+enter': 'spec.approve',
         c: 'spec.changes',
         o: 'prototype.alone',
+        m: 'comment.toggle',
         'alt+n': 'session.new',
         'alt+shift+d': 'agent.disconnect',
       }),

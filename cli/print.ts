@@ -1,6 +1,6 @@
 // What the command line prints: plain sentences an agent reads easily, each ending with what it may do next. Pure.
 
-import type { Attached, Entry, Folded, Question } from '../shared/session.ts';
+import type { Attached, Entry, Folded, Question, Spot } from '../shared/session.ts';
 import { filesOf } from '../shared/session.ts';
 import { stepIndex, stepName } from '../shared/steps.ts';
 
@@ -23,6 +23,22 @@ function answerOf(question: Question | undefined, entry: Extract<Entry, { kind: 
   return lines.join('\n') + attachedOf(entry.files);
 }
 
+/** Where a pin is, in words: the prototype's version, its view and what is there, or a figure of the spec. */
+function where(pin: { target: string; figure: string; version: number; view: string; spot: Spot | null }, state: Folded): string {
+  if (pin.target === 'figure') return `the spec's figure ${pin.figure} (version ${pin.version}${state.spec && state.spec.version !== pin.version ? `; the spec is at version ${state.spec.version} now` : ''})`;
+  const spot = pin.spot ? `; at: ${pin.spot.role}${pin.spot.label || pin.spot.text ? ` "${pin.spot.label || pin.spot.text}"` : ''}${pin.spot.path ? `, path ${pin.spot.path}` : ''}` : '';
+  return `the prototype (version ${pin.version}${state.prototype && state.prototype.version !== pin.version ? `, made before version ${state.prototype.version}` : ''}${pin.view ? `; ${pin.view} view` : ''}${spot})`;
+}
+
+/** The open pins with their threads, as `pins` prints them. */
+export function pinsTable(state: Folded, name: string): string {
+  const open = state.pins.filter((one) => !one.resolved);
+  if (!open.length) return state.pins.length ? `Every pin is resolved (${state.pins.length}).` : 'The person has pinned no comments yet.';
+  return open
+    .map((pin) => [`${pin.id} on ${where(pin, state)}:`, ...pin.thread.map((said) => `  ${said.who === 'person' ? 'person' : 'you'}: ${said.text}`), `  (${name} reply ${pin.id} "...")`].join('\n'))
+    .join('\n');
+}
+
 /** One thing the person said, as `wait` prints it. */
 export function describe(entry: Entry, state: Folded, name: string): string {
   switch (entry.kind) {
@@ -31,6 +47,12 @@ export function describe(entry: Entry, state: Folded, name: string): string {
         state.questions.find((one) => one.id === entry.question),
         entry,
       );
+    case 'pin':
+      return `The person commented at pin ${entry.id} on ${where(entry, state)}:\n${quoted(entry.text)}\nTake it as a change request: answer in its thread (${name} reply ${entry.id} "..."), revise the ${entry.target === 'figure' ? 'spec' : 'prototype'}, and say in the thread what changed.`;
+    case 'pin-reply':
+      return `The person wrote in the thread of pin ${entry.pin}:\n${quoted(entry.text)}\nAnswer there: ${name} reply ${entry.pin} "...".`;
+    case 'pin-resolve':
+      return `The person ${entry.resolved ? 'resolved' : 'reopened'} pin ${entry.pin}.`;
     case 'revise': {
       const asked = state.questions.find((one) => one.id === entry.question);
       const said = (chosen: string[], text: string) => [chosen.length ? `chose ${chosen.join('; ')}` : '', text ? `wrote "${text}"` : ''].filter(Boolean).join(', ') || 'skipped it';

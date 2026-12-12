@@ -25,6 +25,29 @@ export interface Extension {
   supply: string;
 }
 
+/** What was at a pinned spot, as the prototype's helper said: its role, label and text, and a short path. */
+export interface Spot {
+  role: string;
+  label: string;
+  text: string;
+  path: string;
+}
+
+/** A comment pinned to a spot of the prototype or of a spec figure, with its thread. */
+export interface PinFolded {
+  id: string;
+  number: number;
+  target: 'prototype' | 'figure';
+  figure: string;
+  version: number;
+  x: number;
+  y: number;
+  view: string;
+  spot: Spot | null;
+  resolved: boolean;
+  thread: { who: 'person' | 'agent'; text: string; at: string }[];
+}
+
 export type Said =
   /** A session begun: by the person (a new interview) or as an agent first connects. */
   | { kind: 'started'; from: 'person' | 'system' }
@@ -43,6 +66,11 @@ export type Said =
   /** An answer the person changed later, from the objective it was asked under; `was` is what it said before. */
   | { kind: 'revise'; from: 'person'; question: string; chosen: string[]; text: string; files?: Attached[]; was: { chosen: string[]; text: string; skipped: boolean } }
   | { kind: 'message'; from: 'person'; text: string; files?: Attached[] }
+  /** A comment the person pinned to a spot: of the prototype (with the view it showed and what was there), or of a figure. */
+  | { kind: 'pin'; from: 'person'; id: string; target: 'prototype' | 'figure'; figure: string; version: number; x: number; y: number; view: string; spot: Spot | null; text: string }
+  /** What was said in a pin's thread after it: the person, or the agent answering. */
+  | { kind: 'pin-reply'; from: 'person' | 'agent'; pin: string; text: string }
+  | { kind: 'pin-resolve'; from: 'person'; pin: string; resolved: boolean }
   /** The extensions the person chose, as the agent records them (whole, each time). */
   | { kind: 'extensions'; from: 'agent'; extensions: Extension[] }
   /** A message from the agent; `id` (m1, m2, …) is given by its place among the agent's messages. */
@@ -108,6 +136,8 @@ export interface Folded {
   approvedPrototype: number | null;
   /** The extensions chosen. */
   extensions: Extension[];
+  /** The comments pinned to the prototype and the spec's figures, with their threads. */
+  pins: PinFolded[];
   /** The agent's messages, numbered m1, m2, … by their entries' numbers. */
   says: { id: string; seq: number; text: string }[];
   /** The ids of the agent's messages taken back. */
@@ -118,7 +148,7 @@ export interface Folded {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], pins: [], says: [], unsaid: [], last: 0 };
   // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
   const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
   const left: string[] = [];
@@ -163,6 +193,22 @@ export function fold(entries: readonly Entry[]): Folded {
       case 'extensions':
         state.extensions = entry.extensions;
         break;
+      case 'pin':
+        state.pins.push({ id: entry.id, number: state.pins.length + 1, target: entry.target, figure: entry.figure, version: entry.version, x: entry.x, y: entry.y, view: entry.view, spot: entry.spot, resolved: false, thread: [{ who: 'person', text: entry.text, at: entry.at }] });
+        break;
+      case 'pin-reply': {
+        const pin = state.pins.find((one) => one.id === entry.pin);
+        if (pin) {
+          pin.thread.push({ who: entry.from, text: entry.text, at: entry.at });
+          pin.resolved = false;
+        }
+        break;
+      }
+      case 'pin-resolve': {
+        const pin = state.pins.find((one) => one.id === entry.pin);
+        if (pin) pin.resolved = entry.resolved;
+        break;
+      }
       case 'steps':
         state.steps = entry.steps;
         // An objective taken away while the interview was at it leaves it at the first of those left (none: none).
@@ -228,6 +274,9 @@ export type Asked =
   | { kind: 'say'; text: string }
   | { kind: 'unsay'; id: string }
   | { kind: 'extensions'; extensions: { name: string; does?: string; supply?: string }[] }
+  | { kind: 'pin'; target: string; figure?: string; version: number; x: number; y: number; view?: string; spot?: Partial<Spot> | null; text: string }
+  | { kind: 'pin-reply'; pin: string; text: string; by?: 'person' | 'agent' }
+  | { kind: 'pin-resolve'; pin: string; resolved?: boolean }
   | { kind: 'note'; text: string; step?: string; replaces?: string }
   | { kind: 'step'; step: string }
   | { kind: 'spec'; text: string; figures?: string[] }
@@ -344,6 +393,27 @@ export function admit(state: Folded, asked: Asked): Said {
     }
     case 'say':
       return { kind: 'say', from: 'agent', text: words(asked.text, 'What you say'), id: `m${state.says.length + 1}` };
+    case 'pin': {
+      stopped();
+      const target = asked.target === 'figure' ? 'figure' : asked.target === 'prototype' ? 'prototype' : null;
+      if (!target) throw new Refused('A comment is pinned to the prototype or to a figure of the spec.');
+      const current = target === 'prototype' ? state.prototype?.version : state.spec?.version;
+      if (!current) throw new Refused(`There is no ${target === 'prototype' ? 'prototype' : 'spec'} yet to comment on.`);
+      const figure = target === 'figure' ? String(asked.figure ?? '') : '';
+      if (target === 'figure' && !(state.spec?.figures ?? []).includes(figure)) throw new Refused(`The spec has no figure "${figure}".`);
+      const spotAt = (value: unknown) => Math.max(0, Math.min(1, Number(value) || 0));
+      const clean = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      const spot = asked.spot ? { role: clean(asked.spot.role), label: clean(asked.spot.label), text: clean(asked.spot.text), path: clean(asked.spot.path) } : null;
+      return { kind: 'pin', from: 'person', id: `p${state.pins.length + 1}`, target, figure, version: current, x: spotAt(asked.x), y: spotAt(asked.y), view: clean(asked.view), spot, text: words(asked.text, 'The comment') };
+    }
+    case 'pin-reply':
+    case 'pin-resolve': {
+      const pin = state.pins.find((one) => one.id === String(asked.pin ?? '').trim());
+      if (!pin) throw new Refused(`There is no pin ${asked.pin}; the pins are ${state.pins.map((one) => one.id).join(', ') || 'none yet'}.`);
+      if (asked.kind === 'pin-resolve') return { kind: 'pin-resolve', from: 'person', pin: pin.id, resolved: asked.resolved !== false };
+      stopped();
+      return { kind: 'pin-reply', from: asked.by ?? 'person', pin: pin.id, text: words(asked.text, 'What you say in the thread') };
+    }
     case 'extensions': {
       stopped();
       const given = Array.isArray(asked.extensions) ? asked.extensions : [];

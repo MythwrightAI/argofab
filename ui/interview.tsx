@@ -118,8 +118,8 @@ function sinceLast(entries: readonly Entry[]): Entry[] {
 }
 
 /** What the agent does that the person reads: until one of these comes after what they sent, the agent owes them. */
-const ANSWERING = new Set(['ask', 'say', 'spec', 'prototype', 'reword']);
-const SENDING = new Set(['answer', 'message', 'brief', 'changes']);
+const ANSWERING = new Set(['ask', 'say', 'spec', 'prototype', 'reword', 'pin-reply']);
+const SENDING = new Set(['answer', 'message', 'brief', 'changes', 'revise', 'pin', 'pin-reply']);
 const QUIET_MS = 3 * 60 * 1000;
 
 /** Whether the agent owes the person a reply: what they sent last, whether the agent has read it, when it last acted. */

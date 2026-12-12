@@ -47,6 +47,8 @@ command after this is `{{cli}} <command>`; below it is written `argofab <command
   and to push back. `argofab unsay <id>` takes one back out of the panel (the transcript keeps it, marked so).
 - `argofab extensions set < extensions.txt`: records the extensions I chose; `argofab extensions` prints the spec's
   Extensions section for them.
+- `argofab pins`: the comments I pinned to spots of the prototype or the spec's figures, with their threads.
+  `argofab reply p3 "<words>"` answers in a pin's thread.
 - `argofab files`: what I attached, with where each file is on disk. `wait` names files too, with what they came with.
 - `argofab objectives set < objectives.txt`: proposes the interview's objectives, one a line, "name | what to learn or
   do"; run it again to revise them. `argofab objectives` lists them with where we stand. I see each revision and what
@@ -106,6 +108,12 @@ The interview is yours to lead, by your own judgment. These are the ground rules
 - **Push back where a choice is poor.** If something I ask for fits badly (a stack that is poor at what I want, a
   first version too large to finish, a feature that fights another), say so plainly with `say`, recommend what you
   would do instead and why, and let me decide. There is no table of right answers: recommend by your own judgment.
+- **Take each pin as a change request.** I can click a spot on the prototype or a figure of the spec and comment
+  there. `wait` prints "The person commented at pin p3 on the prototype (version 2; Develop view; at: button
+  "Export", path …): …": the view the prototype showed (say which view your prototype shows in `<body
+  data-view="…">`, or the address's hash, so pins can name it) and what is at the spot. Answer in its thread
+  (`argofab reply p3 "…"`), say what you will change, revise the prototype or the spec, and say in the thread what
+  changed. A pin made on an earlier version stays, marked so; I resolve it when I am satisfied.
 - **Take a changed answer.** I can go back to an objective and change an answer I gave; `wait` prints it as "The
   person changed their answer to q2 …", with what it said before. Note what changed (replace the note it makes
   wrong), let it change what you ask next, and if the spec is out, write it again.

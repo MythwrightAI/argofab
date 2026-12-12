@@ -255,6 +255,28 @@ try {
   said(await page.evaluate(() => { try { return !document.querySelector('iframe.prototype-frame').contentDocument; } catch { return true; } }), 'the panel cannot reach into it, nor it into the panel');
   await page.screenshot({ path: join(shots, '3-prototype.png') });
 
+  // A comment pinned to a spot of the prototype: comment mode, a click on the frame, Post; the agent answers in the
+  // thread; resolve folds it away.
+  await page.locator(`${shown} .spec-title`).click();
+  await page.keyboard.press('m');
+  await page.waitForSelector(`${shown} .mg-pins.is-active`);
+  const box = await page.locator(`${shown} .prototype .mg-pins-layer`).boundingBox();
+  await page.mouse.click(box.x + 60, box.y + 60);
+  await page.waitForSelector(`${shown} .mg-pin-dialog .mg-composer-field`);
+  await page.fill(`${shown} .mg-pin-dialog .mg-composer-field`, 'Make the tiles bigger');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(`${shown} .mg-pin[data-pin="p1"]`);
+  said((await page.locator(`${shown} .mg-pins.is-active`).count()) === 0, 'comment mode, a click on the prototype, and Post pin a numbered marker there');
+  const pinned = (await (await fetch(`${url}/api/state`)).json()).session.state.pins[0];
+  said(pinned.spot?.path.includes('aside') && pinned.view !== undefined, `the pin keeps what was at the spot (${pinned.spot?.role} ${pinned.spot?.path})`);
+  await page.click(`${shown} .mg-pin[data-pin="p1"]`);
+  await page.waitForSelector(`${shown} .mg-pin-thread li.is-other:has-text("I will make that larger")`);
+  said(true, 'the agent answers in the pin\'s thread');
+  await page.screenshot({ path: join(shots, '3-pin.png') });
+  await page.click(`${shown} .mg-pin-resolve`);
+  await page.waitForSelector(`${shown} .mg-pin[data-pin="p1"]`, { state: 'detached' });
+  said((await page.locator(`${shown} .mg-pins-resolved`).textContent()).includes('Show resolved (1)'), 'resolve folds it away, kept');
+
   // Changes to both by keys, then approval of both together by keys.
   await page.locator(`${shown} .spec-title`).click();
   await page.keyboard.press('c');
@@ -278,6 +300,7 @@ try {
   const kept = (await (await fetch(`${url}/api/state`)).json()).session.state.notes;
   said(kept.length === 6 && kept[0].text.startsWith('For: A level editor'), 'the agent\'s notes are still kept with the session, though the panel shows none');
   said(agent.printed.includes('changed their answer to q1 (Who will use it?): they chose My team, wrote "and later my team", where before they chose Just me'), 'the agent was told of the changed answer, with what it said before');
+  said(/commented at pin p1 on the prototype \(version 1; [^)]*at: [^)]*path [^)]*aside/.test(agent.printed), 'the agent was told the spot, the view and what is there');
   said(agent.printed.includes('mockup.png') && agent.printed.includes('argofab files → What the person attached'), 'the agent was told of the mockup, with its path, and listed the files');
   await page.screenshot({ path: join(shots, '4-approved.png') });
   await page.keyboard.press('Control+1');

@@ -591,3 +591,28 @@
 .whole .card {
   margin: 12px 0;
 }
+
+/* Pins over the prototype's frame: the frame fills the view under its bar, the pins over it. */
+.prototype > .mg-pins {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.prototype > .mg-pins > .prototype-frame {
+  flex: 1;
+  height: 100%;
+}
+
+.figure .mg-pins {
+  display: block;
+}
+
+/* Pin markers in the fill blue, white numbers on it at AA (moon glass draws them in the accent, light here). */
+.mg-pin {
+  background: var(--w-fill);
+}
+
+.mg-pin.is-draft {
+  background: color-mix(in srgb, var(--w-fill) 60%, transparent);
+}

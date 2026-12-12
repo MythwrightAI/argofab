@@ -236,10 +236,10 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         return send(response, 200, { left: true });
       }
       const body = await json(request);
-      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions' };
+      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
-      const entry = add({ ...body, kind, ...(kind === 'steps' ? { by: 'agent' } : {}) } as Asked);
+      const entry = add({ ...body, kind, ...(kind === 'steps' || kind === 'pin-reply' ? { by: 'agent' } : {}) } as Asked);
       changed();
       return send(response, 200, { entry, state: openSession().state });
     }
@@ -284,7 +284,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       changed();
       return send(response, 200, { session: session.id });
     }
-    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps' };
+    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve' };
     const kind = kinds[path.slice('/api/'.length)];
     if (!kind) throw new Answer(404, `There is nothing at ${path}.`);
     const files = body.files === undefined ? undefined : filesFor(openSession(), body.files);
@@ -356,6 +356,19 @@ const PROTOTYPE_POLICY = [
   'sandbox allow-scripts',
 ].join('; ');
 
+/**
+ * What the panel adds to a prototype it serves: a few lines that answer the panel's "what is at x, y" (a postMessage)
+ * with the element there (its role, label and text, and a short path) and the view the prototype says it shows
+ * (body data-view, the address's hash, or its title). Nothing else: no network, nothing kept.
+ */
+const HELPER = `<script>(()=>{const roles={BUTTON:'button',A:'link',INPUT:'input',SELECT:'select',TEXTAREA:'textbox',IMG:'image',H1:'heading',H2:'heading',H3:'heading',LI:'item',CANVAS:'canvas'};const say=(e)=>{if(!e)return null;const label=e.getAttribute('aria-label')||e.getAttribute('alt')||e.getAttribute('title')||'';const text=(e.innerText||e.textContent||'').trim().replace(/\\s+/g,' ').slice(0,80);const path=[];for(let n=e;n&&n!==document.body&&path.length<4;n=n.parentElement)path.unshift(n.tagName.toLowerCase()+(n.id?'#'+n.id:'')+(n.classList.length?'.'+[...n.classList].slice(0,2).join('.'):''));return{role:e.getAttribute('role')||roles[e.tagName]||e.tagName.toLowerCase(),label:label.slice(0,80),text,path:path.join(' > ')}};addEventListener('message',(m)=>{const q=m.data;if(!q||q.type!=='argofab:at')return;parent.postMessage({type:'argofab:at',id:q.id,spot:say(document.elementFromPoint(q.x*innerWidth,q.y*innerHeight)),view:(document.body&&document.body.dataset.view)||location.hash.slice(1)||document.title||''},'*')})})();</script>`;
+
+/** A prototype with the helper added at its end. */
+export function withHelper(html: string): string {
+  const at = html.toLowerCase().lastIndexOf('</body>');
+  return at < 0 ? html + HELPER : html.slice(0, at) + HELPER + html.slice(at);
+}
+
 function prototype(response: ServerResponse, html: string): void {
   response.writeHead(200, {
     'content-type': 'text/html; charset=utf-8',
@@ -364,7 +377,7 @@ function prototype(response: ServerResponse, html: string): void {
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
   });
-  response.end(html);
+  response.end(withHelper(html));
 }
 
 /** The build of the page in `dist`: when its script was written and how long it is. */

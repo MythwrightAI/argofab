@@ -36,8 +36,10 @@ export function inline(text: string): ComponentChildren[] {
 
 /** Where a figure's picture is served from: a name of the spec's own figures, or nothing (no network: never fetched). */
 type Resolve = (src: string) => string | null;
+/** Wraps a figure's picture (to pin comments over it, say). */
+type Wrap = (src: string, picture: VNode) => VNode;
 
-function Figure({ src, caption, resolve }: { src: string; caption: string; resolve: Resolve }) {
+function Figure({ src, caption, resolve, wrap }: { src: string; caption: string; resolve: Resolve; wrap?: Wrap }) {
   const url = resolve(src);
   const [missing, setMissing] = useState(!url);
   const [open, setOpen] = useState(false);
@@ -61,9 +63,12 @@ function Figure({ src, caption, resolve }: { src: string; caption: string; resol
           Figure missing: {name}
         </div>
       ) : (
-        <button class="figure-open" type="button" onClick={() => setOpen(true)} aria-label={`See ${caption || name} full size`}>
-          <img src={url} alt={caption || name} loading="lazy" onError={() => setMissing(true)} />
-        </button>
+        (wrap ?? ((_: string, picture: VNode) => picture))(
+          src,
+          <button class="figure-open" type="button" onClick={() => setOpen(true)} aria-label={`See ${caption || name} full size`}>
+            <img src={url} alt={caption || name} loading="lazy" onError={() => setMissing(true)} />
+          </button>,
+        )
       )}
       {caption && <figcaption>{inline(caption)}</figcaption>}
       {open && url && (
@@ -76,10 +81,10 @@ function Figure({ src, caption, resolve }: { src: string; caption: string; resol
   );
 }
 
-function draw(block: Block, key: number, resolve: Resolve): VNode {
+function draw(block: Block, key: number, resolve: Resolve, wrap?: Wrap): VNode {
   switch (block.kind) {
     case 'figure':
-      return <Figure key={key} src={block.src} caption={block.caption} resolve={resolve} />;
+      return <Figure key={key} src={block.src} caption={block.caption} resolve={resolve} wrap={wrap} />;
     case 'heading': {
       const Tag = `h${Math.min(6, block.level + 1)}` as 'h2';
       return (
@@ -94,13 +99,13 @@ function draw(block: Block, key: number, resolve: Resolve): VNode {
       const items = block.items.map((item, at) => (
         <li key={at}>
           {inline(item.text)}
-          {item.children.map((child, at) => draw(child, at, resolve))}
+          {item.children.map((child, at) => draw(child, at, resolve, wrap))}
         </li>
       ));
       return block.ordered ? <ol key={key}>{items}</ol> : <ul key={key}>{items}</ul>;
     }
     case 'quote':
-      return <blockquote key={key}>{block.children.map((child, at) => draw(child, at, resolve))}</blockquote>;
+      return <blockquote key={key}>{block.children.map((child, at) => draw(child, at, resolve, wrap))}</blockquote>;
     case 'code':
       return (
         <pre key={key}>
@@ -129,6 +134,6 @@ function draw(block: Block, key: number, resolve: Resolve): VNode {
  * A Markdown text drawn as a document. Headings are drawn a level down, so a spec's `#` sits under the page's own.
  * A figure's picture comes from `resolve`; one it cannot serve shows as missing, and nothing is fetched from the web.
  */
-export function Markdown({ source, resolve = () => null }: { source: string; resolve?: Resolve }) {
-  return <div class="doc">{blocks(source).map((block, at) => draw(block, at, resolve))}</div>;
+export function Markdown({ source, resolve = () => null, wrap }: { source: string; resolve?: Resolve; wrap?: Wrap }) {
+  return <div class="doc">{blocks(source).map((block, at) => draw(block, at, resolve, wrap))}</div>;
 }

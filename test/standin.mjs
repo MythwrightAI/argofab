@@ -166,6 +166,8 @@ function waitForAnswer() {
     if (said.startsWith('Nothing yet')) continue;
     if (said.includes('changed the objectives')) run(['objectives']);
     if (said.includes('attached (read them from disk')) run(['files']);
+    const pinned = said.match(/commented at pin (p\d+)/);
+    if (pinned) run(['reply', pinned[1], 'I will make that larger in the next version.']);
     if (said.includes('The person wrote to you')) run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
     if (said.includes('The person answered') || said.includes('The person skipped') || said.includes('approved') || said.includes('asks for changes')) return said;
   }

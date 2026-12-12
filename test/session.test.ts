@@ -252,3 +252,18 @@ test('what was done under an id a revision later changed stays done, by the obje
   assert.ok(state.done.includes('kind-of-editing'), 'answered under its earlier id, it is done');
   assert.ok(state.done.includes('who-and-where'), 'moved on from under its earlier id, it is done');
 });
+
+test('a comment pinned to the prototype keeps its spot, view and what is there, and gathers a thread until resolved', () => {
+  const entries = play({ kind: 'spec', text: '# One', figures: ['level.png'] }, { kind: 'prototype', html: '<p>one</p>' }, { kind: 'pin', target: 'prototype', version: 1, x: 0.4, y: 1.7, view: 'Develop', spot: { role: 'button', label: '', text: 'Export', path: 'main > button.export' }, text: 'Bigger, please' }, { kind: 'pin-reply', pin: 'p1', text: 'Will do.', by: 'agent' }, { kind: 'pin', target: 'figure', figure: 'level.png', version: 1, x: 0.1, y: 0.2, text: 'Darker here' });
+  const state = fold(entries);
+  assert.equal(state.pins.length, 2);
+  const [first, second] = state.pins;
+  assert.deepEqual([first!.id, first!.number, first!.x, first!.y, first!.view, first!.spot?.text], ['p1', 1, 0.4, 1, 'Develop', 'Export'], 'the spot is held inside the surface');
+  assert.deepEqual(first!.thread.map((one) => [one.who, one.text]), [['person', 'Bigger, please'], ['agent', 'Will do.']]);
+  assert.equal(second!.figure, 'level.png');
+  const resolved = fold([...entries, { ...admit(state, { kind: 'pin-resolve', pin: 'p1' }), seq: 99, at: 't' } as Entry]);
+  assert.ok(resolved.pins[0]!.resolved);
+  refused(entries, { kind: 'pin', target: 'figure', figure: 'nope.png', version: 1, x: 0, y: 0, text: 'x' }, /no figure "nope.png"/);
+  refused(play(), { kind: 'pin', target: 'prototype', version: 1, x: 0, y: 0, text: 'x' }, /no prototype yet/);
+  refused(entries, { kind: 'pin-reply', pin: 'p9', text: 'x' }, /no pin p9/);
+});

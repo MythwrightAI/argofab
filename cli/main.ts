@@ -13,7 +13,7 @@ import { missingSections, stepIndex, stepName } from '../shared/steps.ts';
 import type { Asked } from './parse.ts';
 import { help, Misread, optionsOf, parse, secondsOf } from './parse.ts';
 import type { Seen } from './print.ts';
-import { describe, extensionsSection, filesTable, next, standing, stepsTable } from './print.ts';
+import { describe, extensionsSection, filesTable, next, pinsTable, standing, stepsTable } from './print.ts';
 
 const NAME = brand.id;
 const WAIT_S = 110;
@@ -104,6 +104,19 @@ async function run(argv: string[]): Promise<void> {
       writeFileSync(join(configDir(), 'connected.json'), `${JSON.stringify({ url })}\n`, { mode: 0o600 });
       console.log(`Connected to ${url}; session ${answer.session} is open. Your credential is kept in ${file}, readable by the person alone.`);
       console.log(`Next: ${NAME} session to see where it stands, then begin the interview.`);
+      return;
+    }
+    case 'pins': {
+      const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
+      console.log(pinsTable(seen.session.state, NAME));
+      return;
+    }
+    case 'reply': {
+      const [pin, ...rest] = words.split(' ');
+      const text = rest.join(' ').trim();
+      if (!pin || !text) throw new Said(`Name the pin and say it: ${NAME} reply p3 "I made the export button larger."`);
+      await call(url, 'POST', '/api/agent/reply', { pin, text });
+      console.log(`Answered in pin ${pin}'s thread; the person sees it there.`);
       return;
     }
     case 'files': {

@@ -132,6 +132,18 @@ Shows a prototype of the main screen beside the spec: one self-contained HTML fi
 nothing fetched. The panel runs it in a sandbox that blocks the network and everything outside the file. Each write
 is a new version; the person approves the spec and the prototype together, or asks for changes to either.`,
   },
+  pins: {
+    flags: {},
+    words: 'none',
+    line: 'the comments the person pinned to the prototype and the spec, with their threads',
+    usage: 'pins\n\nLists the open pins: where each is (the prototype\'s view and what is there, or a figure), its thread, and the version it was made on.',
+  },
+  reply: {
+    flags: {},
+    words: 'needed',
+    line: 'reply p3 "<words>": answer in a pin\'s thread',
+    usage: 'reply <pin> "<words>"\n\nAnswers in the thread of a pin the person made: say what you will change, or what you changed.',
+  },
   leave: { flags: {}, words: 'none', line: 'disconnect: the credential stops working and its file is removed', usage: 'leave\n\nDisconnects you from the panel and removes your credential.' },
   serve: {
     flags: { port: 'string', data: 'string', 'no-build': 'boolean', background: 'boolean', stop: 'boolean' },

@@ -4,6 +4,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { About } from '../shared/session.ts';
 import { ABOUTS } from '../shared/session.ts';
+import type { PinFolded, Spot } from '../shared/session.ts';
+import type { ComponentChildren } from 'preact';
+import type { Pin } from '../../moonglass/src/core/pins.ts';
+import { Pins } from '../../moonglass/src/preact/index.ts';
 import { sectionOfStep, sectionSlug, stepOfSection } from '../shared/steps.ts';
 import type { Meta, Told } from './live.ts';
 import { send } from './live.ts';
@@ -17,6 +21,7 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   const spec = session?.state.spec;
   const scroller = useRef<HTMLDivElement>(null);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [commenting, setCommenting] = useState(false);
   // The section in view: the last heading at or above the top of the page, under the sticky bar.
   const spy = () => {
     const at = scroller.current;
@@ -42,7 +47,7 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
     <div class="with-rail">
       <StepRail state={session.state} viewing={viewing} jump={jump} label="Steps, and the sections of the spec they fed" />
       <div class="spec" ref={scroller} onScroll={spy}>
-        <Verdict told={told} meta={meta} what="spec" />
+        <Verdict told={told} meta={meta} what="spec" commenting={commenting} setCommenting={(spec.figures ?? []).length ? setCommenting : undefined} />
         <div class="spec-page">
           <Markdown
             source={spec.text}
@@ -50,6 +55,21 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
               // A figure the spec names, kept with its version; the page asks again as figures arrive after it.
               const name = src.split('/').pop() ?? '';
               return (spec.figures ?? []).includes(name) ? `/api/figures/${session.id}/${spec.version}/${encodeURIComponent(name)}?at=${session.state.last}` : null;
+            }}
+            wrap={(src, picture) => {
+              const name = src.split('/').pop() ?? '';
+              return (
+                <PinsOn
+                  told={told}
+                  pins={session.state.pins.filter((one) => one.target === 'figure' && one.figure === name)}
+                  current={spec.version}
+                  commenting={commenting}
+                  done={() => setCommenting(false)}
+                  target={{ target: 'figure', figure: name }}
+                >
+                  {picture}
+                </PinsOn>
+              );
             }}
           />
         </div>
@@ -64,7 +84,7 @@ const ABOUT_NAMES: Record<About, string> = { spec: 'The spec', prototype: 'The p
  * The bar over the spec and over the prototype: which version is shown, and the person's answer to both together:
  * Approve (the spec and the prototype beside it), or Ask for changes, to either or both.
  */
-export function Verdict({ told, meta, what }: { told: Told; meta: Meta; what: 'spec' | 'prototype' }) {
+export function Verdict({ told, meta, what, commenting, setCommenting }: { told: Told; meta: Meta; what: 'spec' | 'prototype'; commenting?: boolean; setCommenting?: (on: boolean) => void }) {
   const session = told.session!;
   const state = session.state;
   const spec = state.spec;
@@ -89,6 +109,7 @@ export function Verdict({ told, meta, what }: { told: Told; meta: Meta; what: 's
   const approve = () => spec && act('/api/approve', { version: spec.version, prototype: prototype?.version ?? null });
   useAsked('approve', () => inFront() && state.phase === 'spec' && approve());
   useAsked('changes', () => inFront() && state.phase === 'spec' && setAsking(true));
+  useAsked('comment', () => inFront() && setCommenting?.(!commenting));
   const folder = `${meta.data}/sessions/${session.id}`;
   return (
     <>
@@ -99,6 +120,11 @@ export function Verdict({ told, meta, what }: { told: Told; meta: Meta; what: 's
           {state.phase === 'changes' && <span class="tag">changes asked; your agent is on them</span>}
         </div>
         <div class="spec-actions">
+          {setCommenting && state.phase !== 'approved' && (
+            <button class={`mg-button ${commenting ? 'primary' : 'quiet'}`} aria-pressed={commenting} onClick={() => setCommenting(!commenting)} title="Comment on a spot (M)">
+              {commenting ? 'Commenting: click a spot' : 'Comment'}
+            </button>
+          )}
           {what === 'prototype' && prototype && (
             <a class="mg-button quiet" href={`/prototype/${session.id}/${prototype.version}`} target="_blank" rel="noopener noreferrer" title="Open alone (O)">
               Open alone ↗
@@ -168,18 +194,113 @@ export function Verdict({ told, meta, what }: { told: Told; meta: Meta; what: 's
 export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   const session = told.session;
   const prototype = session?.state.prototype;
+  const [commenting, setCommenting] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
   if (!session || !prototype) return <div class="spec empty">No prototype yet. Your agent makes one beside the spec, for you to try before approving.</div>;
+  const pins = session.state.pins.filter((one) => one.target === 'prototype');
   return (
     <div class="prototype">
-      <Verdict told={told} meta={meta} what="prototype" />
-      <iframe
-        key={prototype.version}
-        class="prototype-frame"
-        title={`Prototype, version ${prototype.version}`}
-        src={`/prototype/${session.id}/${prototype.version}`}
-        sandbox="allow-scripts"
-        referrerpolicy="no-referrer"
-      />
+      <Verdict told={told} meta={meta} what="prototype" commenting={commenting} setCommenting={setCommenting} />
+      <PinsOn
+        told={told}
+        pins={pins}
+        current={prototype.version}
+        commenting={commenting}
+        done={() => setCommenting(false)}
+        target={{ target: 'prototype' }}
+        look={(x, y) => whatIsAt(frame.current, x, y)}
+      >
+        <iframe
+          key={prototype.version}
+          ref={frame}
+          class="prototype-frame"
+          title={`Prototype, version ${prototype.version}`}
+          src={`/prototype/${session.id}/${prototype.version}`}
+          sandbox="allow-scripts"
+          referrerpolicy="no-referrer"
+        />
+      </PinsOn>
     </div>
+  );
+}
+
+/** Asks the prototype's helper what is at a spot (fractions of its frame): its element and the view it shows. */
+function whatIsAt(frame: HTMLIFrameElement | null, x: number, y: number): Promise<{ spot: Spot | null; view: string }> {
+  const target = frame?.contentWindow;
+  if (!target) return Promise.resolve({ spot: null, view: '' });
+  const id = Math.random().toString(36).slice(2);
+  return new Promise((done) => {
+    const heard = (event: MessageEvent) => {
+      if (event.source !== target || event.data?.type !== 'argofab:at' || event.data.id !== id) return;
+      window.removeEventListener('message', heard);
+      done({ spot: event.data.spot ?? null, view: String(event.data.view ?? '') });
+    };
+    window.addEventListener('message', heard);
+    target.postMessage({ type: 'argofab:at', id, x, y }, '*');
+    window.setTimeout(() => {
+      window.removeEventListener('message', heard);
+      done({ spot: null, view: '' });
+    }, 800);
+  });
+}
+
+/**
+ * moon glass's Pins over a surface of the session's (the prototype's frame, a figure of the spec): comments posted
+ * there are pinned with what is at the spot, answered in their threads by the agent, resolved by the person.
+ */
+export function PinsOn({
+  told,
+  pins,
+  current,
+  commenting,
+  done,
+  target,
+  look,
+  children,
+}: {
+  told: Told;
+  pins: PinFolded[];
+  current: number;
+  commenting: boolean;
+  done: () => void;
+  target: { target: 'prototype' | 'figure'; figure?: string };
+  look?: (x: number, y: number) => Promise<{ spot: Spot | null; view: string }>;
+  children: ComponentChildren;
+}) {
+  const shown: Pin[] = pins.map((one) => ({
+    id: one.id,
+    number: one.number,
+    x: one.x,
+    y: one.y,
+    resolved: one.resolved,
+    thread: one.thread.map((said) => ({ who: said.who, text: said.text, at: said.at })),
+    ...(one.version < current ? { note: `Made on version ${one.version}.` } : {}),
+  }));
+  const post = async (path: string, body: unknown) => {
+    try {
+      await send(path, body);
+      return true;
+    } catch (failed) {
+      alert((failed as Error).message);
+      return false;
+    }
+  };
+  return (
+    <Pins
+      pins={shown}
+      active={commenting}
+      names={{ person: 'You', agent: told.agent?.name ?? 'Your agent' }}
+      label="Comments pinned here"
+      onCreate={async ({ x, y }, sent) => {
+        const seen = look ? await look(x, y) : { spot: null, view: '' };
+        const kept = await post('/api/pin', { ...target, version: current, x, y, view: seen.view, spot: seen.spot, text: sent.text });
+        if (kept) done();
+        return kept;
+      }}
+      onReply={(id, sent) => post('/api/pin-reply', { pin: id, text: sent.text })}
+      onResolve={(id, resolved) => void post('/api/pin-resolve', { pin: id, resolved })}
+    >
+      {children}
+    </Pins>
   );
 }
