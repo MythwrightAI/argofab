@@ -493,3 +493,19 @@
 .hamburger {
   border-radius: 50%;
 }
+
+/* With the menu open, its button is the icon alone: no edge, no glass, no ring. */
+.hamburger.is-open,
+.hamburger.is-open:hover,
+.hamburger.is-open:focus-visible {
+  border-color: transparent;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  outline: none;
+}
+
+.hamburger.is-open::before {
+  display: none;
+}

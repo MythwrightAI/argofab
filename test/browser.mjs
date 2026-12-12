@@ -117,7 +117,7 @@ try {
   await page.click('.bar .hamburger');
   await page.waitForSelector(menu);
   const items = await page.locator(`${menu} .sidenav-item`).allTextContents();
-  said(['New interview', 'Interviews', 'Connect your agent', 'Keyboard shortcuts'].every((one) => items.some((item) => item.startsWith(one))) && (await page.locator(`${menu} .sidenav-settings select`).count()) === 1, 'the hamburger opens the menu: New interview, Interviews, Connect your agent, the shortcuts, and the settings');
+  said(['New interview', 'Interviews', 'Connect your agent', 'Keyboard shortcuts'].every((one) => items.some((item) => item.startsWith(one))) && (await page.locator(`${menu} .sidenav-settings`).count()) === 0, 'the hamburger opens the menu: New interview, Interviews, Connect your agent and the shortcuts, with no settings for now');
   said(await page.evaluate(() => document.activeElement?.closest('.sidenav') !== null), 'the keyboard goes into it');
   const glass = await page.evaluate(() => getComputedStyle(document.querySelector('.sidenav')).backdropFilter);
   said(glass.includes('blur'), `it is frosted glass where the browser blurs what is behind (${glass})`);
