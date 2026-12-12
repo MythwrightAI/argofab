@@ -16,7 +16,7 @@ export const FIELDS = [
   { id: 'learn', kind: 'text', name: 'What to learn there' },
 ] as const;
 
-const quote = (text: string) => `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\t/g, '\\t')}"`;
+export const quote = (text: string) => `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\t/g, '\\t')}"`;
 
 export function writeSteps(steps: readonly Step[]): string {
   const lines = [

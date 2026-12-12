@@ -81,6 +81,12 @@ A desktop app, falling back to the browser; the viewport falls back from WebGPU 
 
 Each level is a JSON file next to the game, opened and saved from the editor.
 
+## Extensions
+
+- **Google Drive**: open and save levels in the person's own Drive. The person supplies their own OAuth client id,
+  never kept in the repository; it is off until they connect it.
+- **itch.io**: publish a build of the level. The person supplies their own API key; off until they connect it.
+
 ## Left for later
 
 - Scripting of tiles.
@@ -192,6 +198,7 @@ for (const question of QUESTIONS.slice(1)) {
   const said = waitForAnswer();
   run(['note', `${question.label}: ${answerOf(said)}`]);
 }
+run(['extensions', 'set'], ['Google Drive | open and save levels in their own Drive | their own OAuth client id', 'itch.io | publish a build of the level | their own API key'].join('\n'));
 run(['step', 'confirm']);
 run(['say', 'I have what I need. Here is the spec: approve it, or ask for changes.']);
 let version = 1;

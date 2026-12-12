@@ -12,7 +12,7 @@ import { missingSections, stepIndex, stepName } from '../shared/steps.ts';
 import type { Asked } from './parse.ts';
 import { help, Misread, optionsOf, parse, secondsOf } from './parse.ts';
 import type { Seen } from './print.ts';
-import { describe, filesTable, next, standing, stepsTable } from './print.ts';
+import { describe, extensionsSection, filesTable, next, standing, stepsTable } from './print.ts';
 
 const NAME = brand.id;
 const WAIT_S = 110;
@@ -108,6 +108,28 @@ async function run(argv: string[]): Promise<void> {
     case 'files': {
       const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
       console.log(filesTable(seen.session.entries));
+      return;
+    }
+    case 'extensions': {
+      if (words === 'set') {
+        if (process.stdin.isTTY) throw new Said(`Hand the extensions on standard input, one a line, "name | what it does | what they supply": ${NAME} extensions set < extensions.txt`);
+        const extensions = (await readAll())
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => {
+            const [name, does, ...supply] = line.split('|');
+            return { name: name!.trim(), does: (does ?? '').trim(), supply: supply.join('|').trim() };
+          });
+        const answer = await call(url, 'POST', '/api/agent/extensions', { extensions });
+        const state = answer.state as Folded;
+        console.log(`Recorded ${state.extensions.length ? state.extensions.map((one) => one.name).join(', ') : 'no extensions'}; each is in the brief, with a card for the building agent. Put this in the spec:\n`);
+        console.log(extensionsSection(state));
+        return;
+      }
+      if (words) throw new Said(`extensions takes set, or nothing: ${NAME} extensions, ${NAME} extensions set < extensions.txt`);
+      const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
+      console.log(extensionsSection(seen.session.state));
       return;
     }
     case 'objectives': {

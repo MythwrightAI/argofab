@@ -11,6 +11,11 @@ import { ask } from './keys.tsx';
 
 export function StepRail({ state, viewing, jump, label }: { state: Folded; viewing?: string | null; jump: (step: string) => void; label: string }) {
   const list = useRef<HTMLOListElement>(null);
+  // Objectives there as the bar first drew stand still; one added after (the agent's revision, or the person's) comes
+  // in quietly where it belongs. One taken away simply leaves.
+  const first = useRef<Set<string> | null>(null);
+  // The first list the bar shows is its start, even where it came after the bar mounted with none.
+  if (!first.current || (first.current.size === 0 && state.steps?.length)) first.current = new Set((state.steps ?? []).map((one) => one.id));
   // A server from before steps were the person's sends none: the defaults stand in.
   const steps = state.steps ?? DEFAULT_STEPS;
   const at = stepIndex(state.step, steps);
@@ -33,9 +38,9 @@ export function StepRail({ state, viewing, jump, label }: { state: Folded; viewi
     <nav class="steprail" aria-label={label}>
       <ol class="steprail-list" ref={list} onKeyDown={onKeyDown}>
         {steps.map((step, index) => {
-          const done = finished || index < at;
+          const done = finished || (index !== at && (state.done ?? []).includes(step.id));
           return (
-            <li key={step.id} class={`${done ? 'is-done' : ''} ${index === at && !finished ? 'is-now' : ''} ${viewing === step.id ? 'is-viewing' : ''}`}>
+            <li key={step.id} class={`${done ? 'is-done' : ''} ${index === at && !finished ? 'is-now' : ''} ${viewing === step.id ? 'is-viewing' : ''} ${first.current!.has(step.id) ? '' : 'is-new'}`}>
               <button type="button" tabIndex={index === stop ? 0 : -1} aria-current={index === at ? 'step' : undefined} data-step={step.id} onClick={() => jump(step.id)}>
                 <span class="steprail-mark" aria-hidden="true">
                   {done ? '✓' : index + 1}
@@ -59,7 +64,7 @@ export function StepRail({ state, viewing, jump, label }: { state: Folded; viewi
           {steps.map((step, index) => (
             <option key={step.id} value={step.id}>
               {index + 1}. {step.name}
-              {finished || index < at ? ' ✓' : ''}
+              {finished || (index !== at && (state.done ?? []).includes(step.id)) ? ' ✓' : ''}
             </option>
           ))}
         </select>

@@ -109,13 +109,22 @@ function nextFor(state: Folded, unread: number, name: string): string {
   return `Next: ${name} ask the next question, ${name} step to move on, or ${name} spec write < spec.md when the idea is sharp.`;
 }
 
+/** The spec's Extensions section for the extensions chosen, as `extensions` prints it. */
+export function extensionsSection(state: Folded): string {
+  const lines = ['## Extensions', ''];
+  if (!state.extensions.length) lines.push('None for now.');
+  for (const one of state.extensions)
+    lines.push(`- **${one.name}**: ${one.does || 'what it does in the app is to be said'}. The person supplies ${one.supply || 'what connecting it needs'}, never kept in the repository; it is off until they connect it.`);
+  return lines.join('\n');
+}
+
 /** The session's objectives, as `objectives` prints them. */
 export function stepsTable(state: Folded): string {
   if (!state.steps.length) return 'No objectives yet. Propose a few, fitted to what the person asked for: objectives set < lines ("name | what to learn or do").';
   const at = stepIndex(state.step, state.steps);
   const width = Math.max(...state.steps.map((one) => one.name.length));
   const lines = state.steps.map((one, index) => {
-    const where = state.phase === 'approved' || index < at ? 'done   ' : index === at ? 'current' : 'to do  ';
+    const where = index === at && state.phase !== 'approved' ? 'current' : state.phase === 'approved' || (state.done ?? []).includes(one.id) ? 'done   ' : 'to do  ';
     return `${String(index + 1).padStart(2)}. ${one.name.padEnd(width)}  ${where}  ${one.learn || '(nothing said; find out what matters here)'}  [${one.id}]`;
   });
   return `The interview's objectives, in order (the person may change them; wait tells you when):\n${lines.join('\n')}`;

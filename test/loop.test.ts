@@ -171,6 +171,18 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.match(readFileSync(join(folder, 'brief.md'), 'utf8'), /## Platform\n\n- Platform: Desktop/);
     assert.match(readFileSync(join(folder, 'spec.md'), 'utf8'), /^# Tile Forge/);
     assert.match(readFileSync(join(folder, 'prototype.html'), 'utf8'), /Prototype, version 2: not the application/);
+
+    // Two extensions chosen: in the spec's Extensions section, and in the brief with a card each for the building agent.
+    assert.deepEqual(state.extensions.map((one) => one.name), ['Google Drive', 'itch.io']);
+    assert.match(state.spec!.text, /## Extensions\n\n- \*\*Google Drive\*\*[\s\S]*- \*\*itch\.io\*\*/);
+    const brief = readFileSync(join(folder, 'brief.toml'), 'utf8');
+    assert.equal(brief.match(/\[\[extension\]\]/g)?.length, 2);
+    assert.equal(brief.match(/\[\[card\]\]/g)?.length, 2);
+    assert.match(brief, /title = "Add the Google Drive extension"/);
+    assert.match(brief, /title = "Add the itch\.io extension"/);
+    assert.match(brief, /guide = "moonglass\/docs\/extensions\.md"/);
+    assert.match(brief, /supply = "their own OAuth client id"\n# Off until[^\n]*\nconnected = false/);
+    assert.match(printed, /argofab extensions → Recorded Google Drive, itch\.io; each is in the brief/);
     assert.equal(JSON.parse(readFileSync(join(folder, 'session.json'), 'utf8')).phase, 'approved');
     assert.equal(readFileSync(join(folder, 'transcript.jsonl'), 'utf8').trim().split('\n').length, session.entries.length);
     // The credential is in the person's config folder, readable by them alone, and nowhere in what the server keeps.

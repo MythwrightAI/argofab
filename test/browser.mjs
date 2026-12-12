@@ -21,7 +21,7 @@ const said = (ok, line) => {
 
 const shots = join(root, 'target', 'shots');
 mkdirSync(shots, { recursive: true });
-const { url, browser, standin, end } = await rig();
+const { url, browser, standin, cli, end } = await rig();
 let agent = null;
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
@@ -98,6 +98,21 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForSelector('.steps-table', { state: 'detached' });
   said((await page.locator(`${shown} .steprail-list li`).allTextContents()).some((one) => one.includes('Budget')), 'the objectives bar shows the one added');
+  // The agent revises the objectives mid-interview: one added appears in place, one taken away leaves, without a
+  // reload, and what was current stays current. (Put back after, so the stand-in can go on.)
+  const railNames = () => page.locator(`${shown} .steprail-list .steprail-name`).allTextContents();
+  const before = await railNames();
+  const current = await page.locator(`${shown} .steprail-list .is-now .steprail-name`).textContent();
+  const revised = before.filter((one) => one !== 'Platform' && one !== 'Budget');
+  revised.splice(2, 0, 'Budget review');
+  cli(['objectives', 'set'], revised.map((one) => `${one} | ${one === 'Budget review' ? 'What it may cost' : ''}`).join('\n'));
+  await page.waitForFunction(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail-list .steprail-name')].some((one) => one.textContent === 'Budget review'));
+  said(!(await railNames()).includes('Platform'), 'the agent revises the objectives: one added appears in place, one taken away leaves, with no reload');
+  said((await page.locator(`${shown} .steprail-list li.is-new .steprail-name`).textContent()) === 'Budget review', 'the one added comes in quietly');
+  said((await page.locator(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === current, 'and what was current stays current');
+  said((await page.locator('.remark:has-text("Objectives"), .notice').count()) === 0, 'with no notice above the question');
+  cli(['objectives', 'set'], before.map((one) => `${one} |`).join('\n'));
+  await page.waitForFunction(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail-list .steprail-name')].some((one) => one.textContent === 'Platform'));
   said((await page.locator('.card-keys, .card kbd').count()) === 0, 'no key hints are drawn inline: the keys are in the ? sheet');
   said((await page.locator('.composer').count()) === 0, 'there is no second box at the bottom: the answer box is the one place to answer');
   await page.keyboard.press('/');
@@ -147,7 +162,7 @@ try {
   // The spec, drawn as a document beside its steps bar.
   await page.waitForSelector(`${shown} .spec-page h2`);
   said((await look(`${shown} .spec-page h2`).textContent()) === 'Tile Forge', 'the spec comes forward, drawn as a document');
-  said((await page.locator(`${shown} .spec-page h3`).count()) === 11, 'with its eleven sections, Keys and gestures among them');
+  said((await page.locator(`${shown} .spec-page h3`).count()) === 12, 'with its twelve sections, Keys and gestures and Extensions among them');
   said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Spec') && (await page.locator('#seg-spec').textContent()).includes('v1'), 'the Spec segment is chosen and says v1');
   said((await look(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === 'Confirm', 'its steps bar marks Confirm');
   await page.waitForSelector('#seg-prototype .segment-dot');

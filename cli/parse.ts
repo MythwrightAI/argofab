@@ -94,6 +94,17 @@ line on standard input, "name | what to learn or do". Each revision is shown to 
 may add, rename, reorder and remove objectives too, and wait tells you when they do. With clear, takes them all away
 (the panel then shows no bar), as when they were proposed too soon.`,
   },
+  extensions: {
+    flags: {},
+    words: 'optional',
+    line: 'extensions: the spec section for those chosen; extensions set < lines: record them ("name | what it does | what they supply")',
+    usage: `extensions
+extensions set < extensions.txt
+
+With set, records the extensions the person chose at the Extensions objective, one a line on standard input:
+"name | what it does in the app | what the person must supply to connect it". Each becomes an entry of the brief
+and a card for the building agent. Without a word, prints the spec's Extensions section for them, to put in the spec.`,
+  },
   step: {
     flags: {},
     words: 'needed',

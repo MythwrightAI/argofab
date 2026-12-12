@@ -207,7 +207,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         return send(response, 200, { left: true });
       }
       const body = await json(request);
-      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps' };
+      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
       const entry = add({ ...body, kind, ...(kind === 'steps' ? { by: 'agent' } : {}) } as Asked);

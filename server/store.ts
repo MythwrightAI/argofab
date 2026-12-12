@@ -4,7 +4,8 @@
 //   session.json       where it stands (step, phase, title, counts), written again after each entry, for people to read
 //   answers.json       each question with its choices and the person's answer
 //   brief.md           the notes under their steps: what we know so far
-//   steps.toml         the session's own steps, in the defaults' shape (stepsfile.ts)
+//   steps.toml         the session's objectives, shaped as a table's rows (stepsfile.ts)
+//   brief.toml         what the interview came to, for the building agent: objectives, extensions, cards (brieffile.ts)
 //   spec.md            the spec as last written; every version is in the transcript
 //   prototype.html     the prototype as last written, likewise
 //   cursor.json        how far the agent has read what the person said
@@ -20,6 +21,7 @@ import { admit, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
 import type { Step } from '../shared/steps.ts';
 import { writeWhole } from './files.ts';
 import { writeSteps } from './stepsfile.ts';
+import { writeBrief } from './brieffile.ts';
 
 export interface Session {
   id: string;
@@ -127,6 +129,7 @@ export class Store {
     writeWhole(join(folder, 'answers.json'), `${JSON.stringify(state.questions, null, 2)}\n`);
     writeWhole(join(folder, 'brief.md'), briefOf(state));
     writeWhole(join(folder, 'steps.toml'), writeSteps(state.steps));
+    writeWhole(join(folder, 'brief.toml'), writeBrief(session.id, state));
     if (state.spec) writeWhole(join(folder, 'spec.md'), state.spec.text.endsWith('\n') ? state.spec.text : `${state.spec.text}\n`);
     if (state.prototype) writeWhole(join(folder, 'prototype.html'), state.prototype.html);
   }

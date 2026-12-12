@@ -15,6 +15,16 @@ export interface Attached {
   path: string;
 }
 
+/**
+ * A service the editor is to connect to (a cloud drive, sign-in, the kind's own services): what it does in the app
+ * and what the person must supply to connect it. It ships off until they do. Data only: nothing per service here.
+ */
+export interface Extension {
+  name: string;
+  does: string;
+  supply: string;
+}
+
 export type Said =
   /** A session begun: by the person (a new interview) or as an agent first connects. */
   | { kind: 'started'; from: 'person' | 'system' }
@@ -31,6 +41,8 @@ export type Said =
   | { kind: 'reword'; from: 'agent'; question: string; text: string; options: string[] | null; why: string | null }
   | { kind: 'answer'; from: 'person'; question: string; chosen: string[]; text: string; skipped: boolean; files?: Attached[] }
   | { kind: 'message'; from: 'person'; text: string; files?: Attached[] }
+  /** The extensions the person chose, as the agent records them (whole, each time). */
+  | { kind: 'extensions'; from: 'agent'; extensions: Extension[] }
   /** A message from the agent; `id` (m1, m2, …) is given by its place among the agent's messages. */
   | { kind: 'say'; from: 'agent'; text: string; id?: string }
   /** A message of the agent's taken back: the panel no longer shows it; the transcript keeps both. */
@@ -76,6 +88,8 @@ export interface Folded {
   /** The interview's steps, in order: the session's own copy. */
   steps: Step[];
   step: string;
+  /** The objectives the interview has moved on from: done, wherever they now stand in the list. */
+  done: string[];
   phase: Phase;
   questions: Question[];
   open: Question | null;
@@ -87,6 +101,8 @@ export interface Folded {
   approved: number | null;
   /** The prototype's version approved with the spec. */
   approvedPrototype: number | null;
+  /** The extensions chosen. */
+  extensions: Extension[];
   /** The agent's messages, numbered m1, m2, … by their entries' numbers. */
   says: { id: string; seq: number; text: string }[];
   /** The ids of the agent's messages taken back. */
@@ -97,7 +113,10 @@ export interface Folded {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], says: [], unsaid: [], last: 0 };
+  // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
+  const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
+  const left: string[] = [];
   for (const entry of entries) {
     state.last = entry.seq;
     switch (entry.kind) {
@@ -131,10 +150,18 @@ export function fold(entries: readonly Entry[]): Folded {
       case 'unsay':
         state.unsaid.push(entry.id);
         break;
+      case 'extensions':
+        state.extensions = entry.extensions;
+        break;
       case 'steps':
         state.steps = entry.steps;
         // An objective taken away while the interview was at it leaves it at the first of those left (none: none).
-        if (!state.steps.some((one) => one.id === state.step)) state.step = state.steps[0]?.id ?? '';
+        // Where the current one's id is gone but its name is still there (an id a revision changed), it stays current.
+        if (!state.steps.some((one) => one.id === state.step)) {
+          const was = names.get(state.step);
+          state.step = state.steps.find((one) => one.name.toLowerCase() === was)?.id ?? state.steps.find((one) => !left.includes(one.id))?.id ?? state.steps[0]?.id ?? '';
+        }
+        for (const one of entry.steps) names.set(one.id, one.name.toLowerCase());
         break;
       case 'note': {
         const kept = { id: entry.id, step: entry.step, text: entry.text, seq: entry.seq };
@@ -144,6 +171,9 @@ export function fold(entries: readonly Entry[]): Folded {
         break;
       }
       case 'step':
+        // Moving on marks the objective left as done; coming back to one makes it current again.
+        if (state.step && state.step !== entry.step && !left.includes(state.step)) left.push(state.step);
+        if (left.includes(entry.step)) left.splice(left.indexOf(entry.step), 1);
         state.step = entry.step;
         break;
       case 'spec':
@@ -167,6 +197,11 @@ export function fold(entries: readonly Entry[]): Folded {
         break;
     }
   }
+  // Done: an objective moved on from, or one a question was answered or a note written under, by its id or by any
+  // name its id ever had (so a revision that changed ids keeps what was done); never the current one.
+  const worked = new Set([...left, ...state.questions.filter((one) => one.answer).map((one) => one.step), ...state.notes.map((one) => one.step)].filter(Boolean));
+  const workedNames = new Set([...worked].map((id) => names.get(id)).filter(Boolean));
+  state.done = state.steps.filter((one) => one.id !== state.step && (worked.has(one.id) || workedNames.has(one.name.toLowerCase()))).map((one) => one.id);
   return state;
 }
 
@@ -180,6 +215,7 @@ export type Asked =
   | { kind: 'message'; text: string; files?: Attached[] }
   | { kind: 'say'; text: string }
   | { kind: 'unsay'; id: string }
+  | { kind: 'extensions'; extensions: { name: string; does?: string; supply?: string }[] }
   | { kind: 'note'; text: string; step?: string; replaces?: string }
   | { kind: 'step'; step: string }
   | { kind: 'spec'; text: string }
@@ -263,8 +299,12 @@ export function admit(state: Folded, asked: Asked): Said {
         const learn = (one.learn ?? '').trim();
         if (learn.length > 500) throw new Refused(`What to learn in "${name}" is ${learn.length} characters long; keep it under 500.`);
         if (steps.some((other) => other.name.toLowerCase() === name.toLowerCase())) throw new Refused(`Two objectives are called "${name}"; give each its own name.`);
-        const known = one.id && state.steps.some((old) => old.id === one.id) && !steps.some((other) => other.id === one.id);
-        steps.push({ id: known ? one.id! : newStepId(name, [...state.steps, ...steps]), name, learn });
+        // A revision keeps an objective it names: by its id where one is given, else by its name; only what is new
+        // is given a new id, so what was done or current stays so.
+        const free = (id: string) => !steps.some((other) => other.id === id);
+        const byId = one.id ? state.steps.find((old) => old.id === one.id && free(old.id)) : undefined;
+        const byName = byId ?? state.steps.find((old) => old.name.toLowerCase() === name.toLowerCase() && free(old.id));
+        steps.push({ id: byName ? byName.id : newStepId(name, [...state.steps, ...steps]), name, learn: learn || (byName?.learn ?? '') });
       }
       return { kind: 'steps', from: asked.by ?? 'person', steps, change: state.steps.length ? stepsChange(state.steps, steps) : `proposed ${steps.map((one) => `"${one.name}"`).join(', ')}` };
     }
@@ -274,6 +314,18 @@ export function admit(state: Folded, asked: Asked): Said {
     }
     case 'say':
       return { kind: 'say', from: 'agent', text: words(asked.text, 'What you say'), id: `m${state.says.length + 1}` };
+    case 'extensions': {
+      stopped();
+      const given = Array.isArray(asked.extensions) ? asked.extensions : [];
+      if (given.length > MAX_OPTIONS) throw new Refused(`That is ${given.length} extensions; keep them to ${MAX_OPTIONS}.`);
+      const extensions: Extension[] = [];
+      for (const one of given) {
+        const name = words(one.name, 'An extension\'s name', 60);
+        if (extensions.some((other) => other.name.toLowerCase() === name.toLowerCase())) throw new Refused(`"${name}" is given twice.`);
+        extensions.push({ name, does: (one.does ?? '').trim().slice(0, 300), supply: (one.supply ?? '').trim().slice(0, 300) });
+      }
+      return { kind: 'extensions', from: 'agent', extensions };
+    }
     case 'unsay': {
       const id = String(asked.id ?? '').trim();
       if (!state.says.some((one) => one.id === id)) throw new Refused(`There is no message ${id || '(none named)'} of yours; yours are ${state.says.map((one) => one.id).join(', ') || 'none yet'}.`);

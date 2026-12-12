@@ -62,6 +62,13 @@ export async function rig() {
     return said;
   };
 
+  /** Runs the command line as the agent the stand-in connected (its credential is in the check's config folder). */
+  const cli = (args, input) => {
+    const done = spawnSync(process.execPath, [join(root, id), ...args, '--url', url], { env, input, encoding: 'utf8' });
+    if (done.status !== 0) throw new Error(`${id} ${args.join(' ')}: ${done.stderr.trim()}`);
+    return done.stdout;
+  };
+
   /** Sends something as the person, through the panel's own API. */
   const post = async (path, body = {}) => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -76,7 +83,7 @@ export async function rig() {
     server.kill();
     rmSync(scratch, { recursive: true, force: true });
   };
-  return { url, browser, standin, post, end };
+  return { url, browser, standin, post, cli, end };
 }
 
 /** Waits until every animation that ends has ended (a pulse that repeats forever is left to run). */

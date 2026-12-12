@@ -47,7 +47,7 @@ export function StepsTable({ told }: { told: Told }) {
 
   // The table's rows: the steps, then the New row.
   const listeners = useRef(new Set<() => void>());
-  useEffect(() => listeners.current.forEach((one) => one()), [steps, state?.step, state?.phase]);
+  useEffect(() => listeners.current.forEach((one) => one()), [steps, state?.step, state?.phase, (state?.done ?? []).join(',')]);
   const source = useMemo<TableSource>(
     () => ({
       fields: [
@@ -62,7 +62,7 @@ export function StepsTable({ told }: { told: Told }) {
         const rows = [];
         for (let index = from; index < to; index++) {
           const one = list[index];
-          rows.push(one ? { name: one.name, learn: one.learn, state: where.current.approved || index < at ? 'Done' : index === at ? 'Current' : 'To do' } : { name: NEW, learn: '', state: '' });
+          rows.push(one ? { name: one.name, learn: one.learn, state: index === at && !where.current.approved ? 'Current' : where.current.approved || where.current.done.includes(one.id) ? 'Done' : 'To do' } : { name: NEW, learn: '', state: '' });
         }
         return rows;
       },
@@ -75,8 +75,8 @@ export function StepsTable({ told }: { told: Told }) {
   );
   const now = useRef<Step[]>(steps);
   now.current = steps;
-  const where = useRef({ step: state?.step ?? '', approved });
-  where.current = { step: state?.step ?? '', approved };
+  const where = useRef({ step: state?.step ?? '', approved, done: state?.done ?? [] });
+  where.current = { step: state?.step ?? '', approved, done: state?.done ?? [] };
 
   if (!open || !state) return null;
 

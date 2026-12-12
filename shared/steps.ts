@@ -84,6 +84,7 @@ export const SPEC_SECTIONS: readonly string[] = [
   'Keys and gestures',
   'Platform',
   'Data and files',
+  'Extensions',
   'Left for later',
   'Recommended stack',
   'Open questions',

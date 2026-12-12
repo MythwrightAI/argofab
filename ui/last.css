@@ -338,3 +338,20 @@
   background: var(--w-fill);
   color: var(--w-on-fill);
 }
+
+/* An objective added to the bar comes in quietly where it belongs; none at flat or with reduced motion. */
+.steprail-list li.is-new {
+  animation: rail-in 260ms ease-out both;
+}
+
+@keyframes rail-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+
+:root[data-tier='flat'] .steprail-list li.is-new,
+:root[data-motion='calm'] .steprail-list li.is-new {
+  animation: none;
+}

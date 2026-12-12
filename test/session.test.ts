@@ -215,3 +215,40 @@ test('the agent may clear its objectives; the person may not leave none', () => 
   assert.equal(state.step, '');
   refused(entries, { kind: 'steps', steps: [] }, /at least one objective/);
 });
+
+test('a revision of the objectives keeps those it names, by name or id, with their ids and what was done or current', () => {
+  const four = ['Kind of editing', 'Who and where', 'First version', 'Files'].map((name) => ({ name }));
+  const entries = play({ kind: 'steps', steps: four, by: 'agent' }, { kind: 'step', step: 'who and where' }, { kind: 'step', step: 'first version' }, { kind: 'step', step: 'files' });
+  const before = fold(entries);
+  assert.deepEqual(before.done, ['kind-of-editing', 'who-and-where', 'first-version']);
+  const eight = [...four, ...['Look', 'Budget', 'Deadline', 'Confirm'].map((name) => ({ name }))];
+  const revised = fold([...entries, { ...admit(before, { kind: 'steps', steps: eight, by: 'agent' }), seq: 99, at: 't' } as Entry]);
+  assert.deepEqual(revised.steps.map((one) => one.id), ['kind-of-editing', 'who-and-where', 'first-version', 'files', 'look', 'budget', 'deadline', 'confirm'], 'no -2 ids');
+  assert.equal(revised.step, 'files', 'the current one stays current');
+  assert.deepEqual(revised.done, ['kind-of-editing', 'who-and-where', 'first-version'], 'what was done stays done');
+  const moved = [eight[4]!, ...eight.slice(0, 4), ...eight.slice(5)].map((one) => ({ ...one }));
+  const reordered = fold([...entries, { ...admit(before, { kind: 'steps', steps: moved, by: 'agent' }), seq: 99, at: 't' } as Entry]);
+  assert.equal(reordered.step, 'files');
+  assert.ok(!reordered.done.includes('look'), 'a new one put before the current is still to do');
+  const renamed = fold([...entries, { ...admit(before, { kind: 'steps', steps: [{ id: 'files', name: 'Data and files' }, ...four.slice(0, 3)], by: 'agent' }), seq: 99, at: 't' } as Entry]);
+  assert.equal(renamed.steps[0]!.id, 'files', 'renamed by its id, it keeps it');
+  assert.equal(renamed.step, 'files');
+});
+
+test('what was done under an id a revision later changed stays done, by the objective name it had', () => {
+  const named = (ids: string[], names: string[]) => ids.map((id, at) => ({ id, name: names[at]!, learn: '' }));
+  const names = ['Kind of editing', 'Who and where', 'First version', 'Files'];
+  const entries: Entry[] = [
+    { kind: 'started', from: 'system', seq: 1, at: 't' },
+    { kind: 'steps', from: 'agent', steps: named(['kind-of-editing-2', 'who-and-where-2', 'first-version-2', 'files-2'], names), change: '', seq: 2, at: 't' },
+    { kind: 'ask', from: 'agent', id: 'q1', question: 'Which?', options: [], why: '', multi: false, seq: 3, at: 't' },
+    { kind: 'answer', from: 'person', question: 'q1', chosen: [], text: 'Drawing', skipped: false, seq: 4, at: 't' },
+    { kind: 'step', from: 'agent', step: 'who-and-where-2', seq: 5, at: 't' },
+    { kind: 'steps', from: 'agent', steps: named(['kind-of-editing', 'who-and-where', 'first-version', 'files'], names), change: '', seq: 6, at: 't' },
+    { kind: 'step', from: 'agent', step: 'files', seq: 7, at: 't' },
+  ];
+  const state = fold(entries);
+  assert.equal(state.step, 'files');
+  assert.ok(state.done.includes('kind-of-editing'), 'answered under its earlier id, it is done');
+  assert.ok(state.done.includes('who-and-where'), 'moved on from under its earlier id, it is done');
+});

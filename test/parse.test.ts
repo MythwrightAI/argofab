@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { describe, standing, stepsTable } from '../cli/print.ts';
+import { describe, extensionsSection, standing, stepsTable } from '../cli/print.ts';
 import { COMMANDS, help, Misread, optionsOf, parse, secondsOf } from '../cli/parse.ts';
 import type { Entry } from '../shared/session.ts';
 import { fold } from '../shared/session.ts';
@@ -106,4 +106,15 @@ test("the agent reads the session's steps as a table, and is told plainly when t
   assert.match(table, / 3\. Confirm  to do    \(nothing said; find out what matters here\)/);
   assert.match(describe(entries[1]!, state, 'cli'), /^The person changed the objectives: added "Budget" \(to learn: How much it may cost\)\.\nRun cli objectives/);
   assert.match(standing({ agent: null, session: { id: 's', entries, state }, unread: 0 }, 'cli'), /objective Budget \(2 of 3\)/);
+});
+
+test('the spec\'s Extensions section is printed from the extensions recorded, each off until connected', () => {
+  const entries: Entry[] = [
+    { kind: 'started', from: 'system', seq: 1, at: 't' },
+    { kind: 'extensions', from: 'agent', extensions: [{ name: 'Google Drive', does: 'open and save', supply: 'their own OAuth client id' }, { name: 'Sign in with GitHub', does: 'sign in', supply: '' }], seq: 2, at: 't' },
+  ];
+  const section = extensionsSection(fold(entries));
+  assert.match(section, /^## Extensions\n\n- \*\*Google Drive\*\*: open and save\. The person supplies their own OAuth client id, never kept in the repository; it is off until they connect it\./);
+  assert.match(section, /- \*\*Sign in with GitHub\*\*: sign in\. The person supplies what connecting it needs/);
+  assert.match(extensionsSection(fold(entries.slice(0, 1))), /None for now\./);
 });
