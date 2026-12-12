@@ -63,6 +63,14 @@ The person who asked, working alone, a few hours a week.
 
 Dark and calm, moon glass's full tier on a capable machine and flat where motion is reduced.
 
+## Keys and gestures
+
+- **Every command has a key**; \`?\` shows them all.
+- **Tools**: \`1\` place, \`2\` move, \`3\` erase; \`Ctrl+Z\` and \`Ctrl+Shift+Z\` undo and redo.
+- **Navigation**: \`Ctrl\`+\`+\`/\`-\`, \`Ctrl\`+wheel or a pinch to zoom; \`0\` fit, \`1\` 100%, \`F\` frame the selection;
+  Space-drag, middle-drag, the arrows or two fingers to pan.
+- **Dragging**: drag to move tiles, the arrows nudge, \`Esc\` cancels.
+
 ## Platform
 
 A desktop app, falling back to the browser; the viewport falls back from WebGPU to WebGL2 and Canvas 2D.
@@ -96,11 +104,15 @@ const PROTOTYPE = (version, changes) => `<!doctype html>
   main { display: grid; grid-template-columns: repeat(12, 40px); grid-auto-rows: 40px; gap: 1px; padding: 16px; background: #ddd; }
   main div { background: #fff; }
   .label { position: fixed; right: 10px; bottom: 10px; background: #000; color: #fff; padding: 4px 8px; font-size: 12px; }
+  #keys { position: fixed; inset: 20% 30%; background: #fff; border: 2px solid #000; padding: 12px; display: none; }
+  #keys.on { display: block; }
+  main { transform-origin: 0 0; }
 </style></head>
 <body>
   <aside><h2>Tiles</h2><div id="tiles"></div><p id="picked">Picked: grass</p>${changes ? `<p id="changed">${changes}</p>` : ''}</aside>
   <main id="grid" aria-label="The level"></main>
-  <div class="label">Prototype, version ${version}: not the application</div>
+  <div class="label">Prototype, version ${version}: not the application · ? for keys</div>
+  <div id="keys" role="dialog" aria-label="Keys"><h2>Keys</h2><p>Ctrl + / - or Ctrl+wheel: zoom · 0: fit · 1: 100% · arrows: pan · ?: this sheet · Esc: close</p></div>
 <script>
   const colours = { grass: '#5a9', stone: '#888', water: '#49c' };
   let picked = 'grass';
@@ -111,6 +123,23 @@ const PROTOTYPE = (version, changes) => `<!doctype html>
     tile.onclick = () => { picked = name; document.querySelectorAll('.tile').forEach((one) => one.classList.toggle('on', one === tile)); document.getElementById('picked').textContent = 'Picked: ' + name; };
     document.getElementById('tiles').append(tile);
   }
+  let zoom = 1, x = 16, y = 16;
+  const grid = document.getElementById('grid');
+  const place = () => (grid.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')');
+  addEventListener('keydown', (event) => {
+    const mod = event.ctrlKey || event.metaKey;
+    if (event.key === '?') document.getElementById('keys').classList.toggle('on');
+    else if (event.key === 'Escape') document.getElementById('keys').classList.remove('on');
+    else if (mod && (event.key === '+' || event.key === '=')) { zoom *= 1.25; event.preventDefault(); }
+    else if (mod && event.key === '-') { zoom /= 1.25; event.preventDefault(); }
+    else if (event.key === '0') { zoom = 1; x = 16; y = 16; }
+    else if (event.key === '1') zoom = 1;
+    else if (event.key.startsWith('Arrow')) { x += { ArrowLeft: 40, ArrowRight: -40 }[event.key] ?? 0; y += { ArrowUp: 40, ArrowDown: -40 }[event.key] ?? 0; }
+    else return;
+    place();
+  });
+  addEventListener('wheel', (event) => { if (event.ctrlKey) { event.preventDefault(); zoom *= event.deltaY < 0 ? 1.1 : 0.9; place(); } }, { passive: false });
+  document.getElementById('picked').dataset.zoom = '1';
   for (let at = 0; at < 96; at++) { const cell = document.createElement('div'); cell.onclick = () => (cell.style.background = colours[picked]); document.getElementById('grid').append(cell); }
 </script></body></html>
 `;
@@ -138,8 +167,14 @@ function answerOf(printed) {
 }
 
 run(['connect', '--name', 'Stand-in agent'], readFileSync(0, 'utf8'));
-run(['session']);
-for (const question of QUESTIONS) {
+// The person may have begun on the front screen already, or may begin now: what they wrote answers the purpose.
+let began = run(['session']).match(/The person began: "(.*)" \(the purpose/)?.[1];
+for (let round = 0; !began && round < 200; round++) {
+  const said = run(['wait', '--timeout', '30']);
+  began = said.match(/began with what they want to build:\n  > (.*)/)?.[1];
+}
+run(['note', `For: ${began}`]);
+for (const question of QUESTIONS.slice(1)) {
   run(['step', question.step]);
   run(['ask', ...question.ask]);
   const said = waitForAnswer();

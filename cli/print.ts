@@ -22,6 +22,8 @@ export function describe(entry: Entry, state: Folded, name: string): string {
         state.questions.find((one) => one.id === entry.question),
         entry,
       );
+    case 'brief':
+      return `The person began with what they want to build:\n${quoted(entry.text)}\nThat answers the purpose question: do not ask it again. Note it (${name} note "..."), ask once about anything in it that is unclear, and go on to who it is for (${name} step users).`;
     case 'message':
       return `The person wrote to you:\n${quoted(entry.text)}\nAnswer them with ${name} say "...", then go on.`;
     case 'approved':
@@ -62,6 +64,7 @@ export function standing(seen: Seen, name: string): string {
   lines.push(`Session ${id}: step ${stepName(state.step)} (${stepIndex(state.step) + 1} of ${STEPS.length}), ${phase}.`);
   if (seen.agent) lines.push(`Connected as ${seen.agent.name}.`);
   lines.push(`Steps: ${STEPS.map((one) => (one.id === state.step ? `[${one.id}]` : one.id)).join(' → ')}`);
+  if (state.brief) lines.push(`The person began: "${state.brief.length > 200 ? `${state.brief.slice(0, 197)}…` : state.brief}" (the purpose question is answered; do not ask it again).`);
   const answered = state.questions.filter((one) => one.answer).length;
   lines.push(`Questions: ${state.questions.length} asked, ${answered} answered.`);
   if (state.spec) lines.push(`Spec: version ${state.spec.version}. Prototype: ${state.prototype ? `version ${state.prototype.version}` : `none yet (${name} prototype write <file.html>)`}.`);
@@ -70,7 +73,7 @@ export function standing(seen: Seen, name: string): string {
     lines.push(`What we know so far (${state.notes.length}):`);
     for (const step of STEPS) for (const note of state.notes.filter((one) => one.step === step.id)) lines.push(`  ${note.id} [${step.id}] ${note.text}`);
   } else lines.push('What we know so far: nothing yet.');
-  const last = [...entries].reverse().find((one) => one.from === 'person' && one.kind !== 'started');
+  const last = [...entries].reverse().find((one) => one.from === 'person' && one.kind !== 'started' && one.kind !== 'brief');
   if (last) lines.push(`Last from the person: ${describe(last, state, name).split('\n')[0]}`);
   if (seen.unread) lines.push(`${seen.unread} thing${seen.unread === 1 ? '' : 's'} the person said you have not read: ${name} wait prints ${seen.unread === 1 ? 'it' : 'them'}.`);
   lines.push(nextFor(state, seen.unread, name));
@@ -84,6 +87,7 @@ function nextFor(state: Folded, unread: number, name: string): string {
   if (state.phase === 'spec' && !state.prototype) return `Next: ${name} prototype write <file.html>, a clickable prototype of the main screen, then ${name} wait.`;
   if (state.phase === 'spec') return `Next: ${name} wait for the person to approve the spec and prototype, or ask for changes.`;
   if (state.phase === 'changes') return `Next: make the changes the person asked for, write again what they were about, and ${name} wait.`;
-  if (!state.questions.length) return `Next: ${name} step purpose, then ${name} ask "..." about what the application is for.`;
+  if (!state.questions.length && state.brief) return `Next: ${name} note what they want to build, then ${name} step users and ask who it is for.`;
+  if (!state.questions.length) return `Next: ${name} wait until the person writes what they want to build on the panel's front screen (or ${name} step purpose and ask it yourself).`;
   return `Next: ${name} ask the next question, ${name} step to move on, or ${name} spec write < spec.md when the idea is sharp.`;
 }

@@ -1,13 +1,14 @@
 // The interview. The question open now is the page's headline: set large on the stage at the top, with its choices
 // as full rows and room for the person's own words; what the agent said since the person last spoke sits above it.
-// The line to ask the agent anything stays at the bottom of the view; what was asked and answered before lies below
-// the stage, newest first, like the filled-in part of a questionnaire.
+// What was asked and answered before lies below the stage, newest first. To say something to the agent beside an
+// answer, `/` opens a small field (say.tsx) that closes once it is sent.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Entry, Folded, Question } from '../shared/session.ts';
 import { stepName } from '../shared/steps.ts';
 import type { Told } from './live.ts';
 import { send } from './live.ts';
+import { StepRail } from './steprail.tsx';
 
 const number = (id: string) => id.replace(/^q/, '').padStart(2, '0');
 const answerText = (answer: NonNullable<Question['answer']>) => (answer.skipped ? 'Skipped' : [answer.chosen.join(', '), answer.text].filter(Boolean).join(' — '));
@@ -37,6 +38,13 @@ function Row({ entry, told, openSpec }: { entry: Entry; told: Told; openSpec: ()
           <span class="row-body">{entry.text}</span>
         </li>
       );
+    case 'brief':
+      return (
+        <li class="row said person">
+          <span class="row-num">You began</span>
+          <span class="row-body">{entry.text}</span>
+        </li>
+      );
     case 'message':
       return (
         <li class="row said person">
@@ -54,7 +62,11 @@ function Row({ entry, told, openSpec }: { entry: Entry; told: Told; openSpec: ()
         </li>
       );
     case 'step':
-      return <li class="row marker">{stepName(entry.step)}</li>;
+      return (
+        <li class="row marker" data-step={entry.step}>
+          {stepName(entry.step)}
+        </li>
+      );
     case 'connected':
       return <li class="row marker">{entry.agent} connected</li>;
     case 'spec':
@@ -102,6 +114,9 @@ function Card({ question }: { question: Question }) {
       if (!typing && !chosen.length) return;
       event.preventDefault();
       answer();
+    } else if (!typing && event.key.toLowerCase() === 's' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      answer(true);
     } else if (!typing && /^[1-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
       const option = question.options[Number(event.key) - 1];
       if (option) {
@@ -140,13 +155,7 @@ function Card({ question }: { question: Question }) {
         onInput={(event) => setText((event.target as HTMLTextAreaElement).value)}
       />
       <div class="card-actions">
-        <span class="card-keys" aria-hidden="true">
-          {question.options.length > 0 && <kbd>1</kbd>}
-          {question.options.length > 1 && <kbd>{Math.min(9, question.options.length)}</kbd>}
-          {question.options.length > 0 && ' to choose · '}
-          <kbd>Enter</kbd> to answer
-        </span>
-        <button class="mg-button quiet" onClick={() => answer(true)} disabled={sending}>
+        <button class="mg-button quiet" onClick={() => answer(true)} disabled={sending} title="Skip (S)">
           Skip
         </button>
         <button class="mg-button primary" onClick={() => answer()} disabled={!ready || sending}>
@@ -158,34 +167,9 @@ function Card({ question }: { question: Question }) {
   );
 }
 
-function Composer({ approved }: { approved: boolean }) {
-  const [text, setText] = useState('');
-  const [error, setError] = useState('');
-  const submit = (event: Event) => {
-    event.preventDefault();
-    if (!text.trim()) return;
-    send('/api/message', { text }).then(
-      () => {
-        setText('');
-        setError('');
-      },
-      (failed: Error) => setError(failed.message),
-    );
-  };
-  return (
-    <form class="composer" onSubmit={submit}>
-      <input class="field" value={text} placeholder={approved ? 'Write to your agent' : 'Ask your agent anything'} aria-label="Ask your agent anything" onInput={(event) => setText((event.target as HTMLInputElement).value)} />
-      <button class="mg-button" type="submit" disabled={!text.trim()}>
-        Send
-      </button>
-      {error && <p class="error">{error}</p>}
-    </form>
-  );
-}
-
 /** What the agent said, and what the person asked it, since the person last answered or approved. */
 function sinceLast(entries: readonly Entry[]): Entry[] {
-  const last = entries.findLastIndex((one) => one.kind === 'answer' || one.kind === 'approved' || one.kind === 'changes' || one.kind === 'started');
+  const last = entries.findLastIndex((one) => one.kind === 'answer' || one.kind === 'approved' || one.kind === 'changes' || one.kind === 'started' || one.kind === 'brief');
   return entries.slice(last + 1).filter((one) => one.kind === 'say' || one.kind === 'message');
 }
 
@@ -196,21 +180,35 @@ function headline(told: Told, state: Folded, name: string): { title: string; sub
   if (state.phase === 'spec' && state.prototype) return { title: 'The spec and a prototype are ready.', sub: 'Read the spec, try the prototype, then approve them or ask for changes.', busy: false };
   if (state.phase === 'spec') return { title: 'The spec is ready.', sub: 'Read it, then approve it or ask for changes. Your agent may add a prototype to try.', busy: false };
   if (state.phase === 'changes') return { title: 'Your agent is making your changes.', sub: 'It shows the next version here when it is done.', busy: true };
+  if (!state.questions.length && state.brief) return { title: 'Your agent is reading what you want to build…', sub: 'It asks about the rest a question at a time. Answer in a word, or in your own.', busy: true };
   if (!state.questions.length && !told.waiting) return { title: 'Let’s describe your application.', sub: 'Your agent asks about it a question at a time. Answer in a word, or in your own.', busy: true };
-  if (told.waiting) return { title: 'Your turn.', sub: 'Your agent is waiting: ask it anything below.', busy: false };
+  if (told.waiting) return { title: 'Your turn.', sub: 'Your agent is waiting. Press / to say something to it.', busy: false };
   return { title: 'Your agent is thinking…', sub: '', busy: true };
 }
 
 export function Interview({ told, name, openSpec, openPrototype }: { told: Told; name: string; openSpec: () => void; openPrototype: () => void }) {
   const session = told.session;
+  const scroller = useRef<HTMLDivElement>(null);
   if (!session) return <div class="interview" />;
+  // A step jumps to where it began in what was said (the log is newest first, so its last marker), or to the top for
+  // the step the interview is at.
+  const jump = (step: string) => {
+    const at = scroller.current;
+    const markers = [...(at?.querySelectorAll<HTMLElement>(`.log [data-step="${step}"]`) ?? [])];
+    const marker = markers[markers.length - 1];
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    if (step === session.state.step || !marker) at?.scrollTo({ top: 0, behavior });
+    else marker.scrollIntoView({ block: 'center', behavior });
+  };
   const state = session.state;
   const open = state.open;
   const lately = sinceLast(session.entries);
   const now = headline(told, state, name);
   const stageKey = open ? open.id : `${state.phase}-${told.waiting}`;
   return (
-    <div class="interview">
+    <div class="with-rail">
+      <StepRail state={state} jump={jump} label="Steps of the interview" />
+    <div class="interview" ref={scroller}>
       <section class="stage" aria-live="polite">
         <div class="stage-inner arrive" key={stageKey}>
           <div class="kicker">
@@ -255,7 +253,6 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
           )}
         </div>
       </section>
-      <Composer approved={state.phase === 'approved'} />
       {session.entries.length > 2 && (
         <section class="log" aria-label="So far">
           <h2 class="log-head">So far</h2>
@@ -266,6 +263,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
           </ol>
         </section>
       )}
+    </div>
     </div>
   );
 }

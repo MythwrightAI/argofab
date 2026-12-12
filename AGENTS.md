@@ -33,7 +33,7 @@ On a machine shared with others, hold it back: `CARGO_BUILD_JOBS=8 nice ./check`
 The panel in a browser is checked apart, since it needs one: `node test/browser.mjs` builds the panel, starts a
 server of its own on a free port with data under `target/`, runs the stand-in agent against it, and drives the page
 as the person (screenshots in `target/shots/`). Run it after changing the panel or the command line. `node
-test/shots.mjs` takes a shot mid-interview at 1920×1080 and at a phone's width into `docs/shots/`: run it after
+test/shots.mjs` shoots the front screen and an interview at 1920×1080 and at a phone's width into `docs/shots/`: run it after
 changing how the panel looks, look at the shots, and commit them. Both share `test/rig.mjs`.
 
 ## The wizard
@@ -46,8 +46,10 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   (`store.ts`, decision 0014) and the agent's door (`auth.ts`, decision 0013).
 - `cli/` and `./argofab`: the agent's command line, and the person's `serve`.
 - `ui/`: the panel, on moon glass (read only, `../moonglass`), bundled by `./build` into `dist/`. `theme.css` is
-  its dark theme (colours, type, the one motion; every text pair WCAG AA, written at its top), `wizard.css` its
-  layout.
+  its dark theme (colours, type, the one motion; every text pair WCAG AA, written at its top), `wizard.css` and
+  `views.css` its layout. The front screen is `front.tsx`; the session's views and their segmented control
+  `session.tsx`; the steps bar `steprail.tsx`; every key and the `?` sheet `keys.tsx` (decision 0016: every action
+  has a key, and the browser check fails on a palette command with none).
 - `AGENT-INSTRUCTIONS.md`: what the person pastes to their agent. It is the heart of the interview: change how the
   agent is asked to behave there, not in code.
 - `test/standin.mjs`: a stand-in agent. Never start a real agent's program in a check.

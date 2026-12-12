@@ -5,6 +5,7 @@
 import type { ComponentChildren, VNode } from 'preact';
 import type { Block } from './blocks.ts';
 import { blocks } from './blocks.ts';
+import { sectionSlug } from '../shared/steps.ts';
 
 const INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*|__[^_]+__)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)|(\[[^\]]+\]\([^)\s]+\))/;
 
@@ -36,7 +37,11 @@ function draw(block: Block, key: number): VNode {
   switch (block.kind) {
     case 'heading': {
       const Tag = `h${Math.min(6, block.level + 1)}` as 'h2';
-      return <Tag key={key}>{inline(block.text)}</Tag>;
+      return (
+        <Tag key={key} data-section={sectionSlug(block.text)}>
+          {inline(block.text)}
+        </Tag>
+      );
     }
     case 'paragraph':
       return <p key={key}>{inline(block.text)}</p>;

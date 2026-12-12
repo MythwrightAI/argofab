@@ -8,6 +8,8 @@ export type Said =
   /** A session begun: by the person (a new interview) or as an agent first connects. */
   | { kind: 'started'; from: 'person' | 'system' }
   | { kind: 'connected'; from: 'system'; agent: string }
+  /** What the person wants to build, written on the front screen: the purpose question, answered before it is asked. */
+  | { kind: 'brief'; from: 'person'; text: string }
   | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean }
   | { kind: 'answer'; from: 'person'; question: string; chosen: string[]; text: string; skipped: boolean }
   | { kind: 'message'; from: 'person'; text: string }
@@ -56,6 +58,8 @@ export interface Folded {
   open: Question | null;
   notes: Note[];
   spec: { version: number; text: string; seq: number } | null;
+  /** What the person wrote first, on the front screen, or none. */
+  brief: string | null;
   prototype: { version: number; html: string; seq: number } | null;
   approved: number | null;
   /** The prototype's version approved with the spec. */
@@ -66,7 +70,7 @@ export interface Folded {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { step: STEPS[0]!.id, phase: 'interview', questions: [], open: null, notes: [], spec: null, prototype: null, approved: null, approvedPrototype: null, last: 0 };
+  const state: Folded = { step: STEPS[0]!.id, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, last: 0 };
   for (const entry of entries) {
     state.last = entry.seq;
     switch (entry.kind) {
@@ -82,6 +86,9 @@ export function fold(entries: readonly Entry[]): Folded {
         if (state.open?.id === entry.question) state.open = null;
         break;
       }
+      case 'brief':
+        state.brief = entry.text;
+        break;
       case 'note': {
         const kept = { id: entry.id, step: entry.step, text: entry.text, seq: entry.seq };
         const at = entry.replaces ? state.notes.findIndex((one) => one.id === entry.replaces) : -1;
@@ -120,6 +127,7 @@ export function fold(entries: readonly Entry[]): Folded {
 export type Asked =
   | { kind: 'ask'; question: string; options?: string[]; why?: string; multi?: boolean }
   | { kind: 'answer'; question: string; chosen?: string[]; text?: string; skipped?: boolean }
+  | { kind: 'brief'; text: string }
   | { kind: 'message'; text: string }
   | { kind: 'say'; text: string }
   | { kind: 'note'; text: string; step?: string; replaces?: string }
@@ -176,6 +184,9 @@ export function admit(state: Folded, asked: Asked): Said {
       if (!skipped && !chosen.length && !text) throw new Refused('Choose an answer or write one, or skip the question.');
       return { kind: 'answer', from: 'person', question: open.id, chosen: skipped ? [] : chosen, text: skipped ? '' : text, skipped };
     }
+    case 'brief':
+      if (!begun(state)) return { kind: 'brief', from: 'person', text: words(asked.text, 'What you want to build') };
+      throw new Refused('This interview has begun already; start a new one to begin again.');
     case 'message':
       return { kind: 'message', from: 'person', text: words(asked.text, 'The message') };
     case 'say':
@@ -224,6 +235,11 @@ export function admit(state: Folded, asked: Asked): Said {
       return { kind: 'changes', from: 'person', version: asked.version, text: words(asked.text, 'What to change'), about };
     }
   }
+}
+
+/** Whether an interview has begun: the person wrote what they want to build, or the agent has asked something. */
+export function begun(state: Folded): boolean {
+  return state.brief !== null || state.questions.length > 0 || state.spec !== null;
 }
 
 /** Notes are numbered by every note written, replacements too, so an id is never given twice. */

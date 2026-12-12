@@ -11,7 +11,7 @@ import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { brand, CLI, ROOT } from '../shared/brand.ts';
 import type { Asked, Entry } from '../shared/session.ts';
-import { briefOf, Refused } from '../shared/session.ts';
+import { begun, briefOf, Refused } from '../shared/session.ts';
 import { Doors } from './auth.ts';
 import type { Session } from './store.ts';
 import { Store } from './store.ts';
@@ -191,6 +191,19 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       doors.leave();
       changed();
       return send(response, 200, {});
+    }
+    if (path === '/api/begin') {
+      // What the person wants to build, from the front screen: the first thing in a fresh interview, or in a new one.
+      const open = store.open();
+      const session = open && !begun(open.state) ? open : store.create('person');
+      try {
+        const entry = store.add(session, { kind: 'brief', text: String(body.text ?? '') });
+        changed();
+        return send(response, 200, { entry, session: session.id });
+      } catch (error) {
+        if (error instanceof Refused) throw new Answer(409, error.message);
+        throw error;
+      }
     }
     if (path === '/api/sessions') {
       const session = store.create('person');

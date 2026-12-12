@@ -1,0 +1,54 @@
+// Which of a session's views is in front (the interview, the spec, the prototype), and what arrived in each that the
+// person has not looked at yet: plain state the segmented control and the keys share. These are three views of one session, not documents, so they are chosen, never closed or moved.
+
+import type { Told } from './live.ts';
+
+export type ViewId = 'interview' | 'spec' | 'prototype';
+
+type Heard = () => void;
+const heard = new Set<Heard>();
+let chosen: ViewId = 'interview';
+/** What each view showed when last in front: an entry count, or a spec or prototype version. */
+const seen: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0 };
+const latest: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0 };
+
+export function listenViews(one: Heard): () => void {
+  heard.add(one);
+  return () => heard.delete(one);
+}
+
+const tell = () => heard.forEach((one) => one());
+
+export function chosenView(): ViewId {
+  return chosen;
+}
+
+export function choose(view: ViewId): void {
+  seen[view] = latest[view];
+  if (chosen === view) return tell();
+  seen[chosen] = latest[chosen];
+  chosen = view;
+  tell();
+}
+
+/** Whether something arrived in a view since the person last had it in front. */
+export function isNew(view: ViewId): boolean {
+  return view !== chosen && latest[view] > seen[view];
+}
+
+/** What counts as new in each view: something the agent said or asked; a new version. */
+export function track(told: Told | null): void {
+  const session = told?.session;
+  if (!session) return;
+  latest.interview = session.entries.filter((one) => one.from === 'agent' && (one.kind === 'ask' || one.kind === 'say')).length;
+  latest.spec = session.state.spec?.version ?? 0;
+  latest.prototype = session.state.prototype?.version ?? 0;
+  seen[chosen] = latest[chosen];
+  tell();
+}
+
+/** Starts a view's count afresh from what is there now (a page just opened has seen everything). */
+export function seenAll(): void {
+  for (const view of Object.keys(seen) as ViewId[]) seen[view] = latest[view];
+  tell();
+}

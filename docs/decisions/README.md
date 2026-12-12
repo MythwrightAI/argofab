@@ -63,3 +63,4 @@ that exists, and this index to every entry with its status and date.
 | [0013](0013-the-persons-agent-connects-through-a-command-line.md) | The person's own agent connects through a small command line, as an external agent joins Mythwright | proposed | 2026-12-11 |
 | [0014](0014-interview-sessions-are-plain-files.md) | Interview sessions are plain files, the transcript the one read back | proposed | 2026-12-11 |
 | [0015](0015-prototypes-beside-the-spec-in-a-sandbox.md) | A clickable prototype beside the spec, run with no origin and no network | proposed | 2026-12-11 |
+| [0016](0016-every-app-has-keys-for-every-command.md) | Every application ArgoFab ships has a key for every command, and the standard navigation set | accepted | 2026-12-11 |

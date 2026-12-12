@@ -34,6 +34,11 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.equal((await fetch(`${url}/api/answer`, { method: 'POST', body: 'question=q1' })).status, 415);
     assert.equal((await fetch(`${url}/api/agent/session`)).status, 401);
 
+    // The person begins on the front screen, before any agent is connected: that answers the purpose. Beginning
+    // again, once an interview has begun, starts a new one and keeps the first.
+    const first = await post('/api/begin', { text: 'A photo browser' });
+    const second = await post('/api/begin', { text: 'A level editor for a 2D platformer' });
+    assert.notEqual(second.session, first.session);
     const { code, instructions } = await post('/api/invitation');
     assert.ok(instructions.includes(code) && instructions.includes(url) && !instructions.includes('{{'), 'the instructions carry the invitation and the address');
 
@@ -53,7 +58,7 @@ test('a stand-in agent connects, interviews the person, answers their question a
             await post('/api/message', { text: 'Can it run offline?' });
           }
           const chosen = open.multi ? open.options.slice(0, 2) : open.options.slice(0, 1);
-          await post('/api/answer', { question: open.id, chosen, text: open.id === 'q1' ? 'for a platformer' : '' });
+          await post('/api/answer', { question: open.id, chosen, text: open.id === 'q1' ? 'and later my team' : '' });
         }
         // The person answers once the spec and a prototype written after it are both there.
         if (state.phase === 'spec' && state.spec && state.prototype && state.prototype.seq > state.spec.seq && !answeredSpecs.has(state.spec.version)) {
@@ -98,11 +103,13 @@ test('a stand-in agent connects, interviews the person, answers their question a
     const state = session.state;
     assert.equal(state.phase, 'approved');
     assert.equal(state.approved, 2);
-    assert.equal(state.questions.length, 6);
+    assert.equal(state.brief, 'A level editor for a 2D platformer');
+    assert.equal(state.questions.length, 5, 'the purpose was not asked: the person had answered it');
     assert.ok(state.questions.every((one) => one.answer), 'every question answered');
-    assert.deepEqual(state.questions[2]!.answer?.chosen, ['Place and move tiles', 'Layers']);
+    assert.deepEqual(state.questions[1]!.answer?.chosen, ['Place and move tiles', 'Layers']);
     assert.equal(state.notes.length, 6);
-    assert.equal(state.notes[0]!.text, 'For: A level editor for a 2D game; for a platformer');
+    assert.equal(state.notes[0]!.text, 'For: A level editor for a 2D platformer');
+    assert.equal(state.notes[1]!.text, 'Used by: Just me; and later my team');
     assert.ok(session.entries.some((one) => one.kind === 'say' && one.text.includes('no network')), 'the person was answered');
     assert.match(state.spec!.text, /Changed as asked: Add a minimap/);
     assert.equal(state.approvedPrototype, 2, 'the prototype was approved with the spec');

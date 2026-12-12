@@ -55,29 +55,34 @@ small command line (decision 0013), the way an external agent joins Mythwright.
    ```
 
    From Windows with this checkout in WSL, open the same address in a Windows browser: WSL forwards localhost.
-2. The panel says **Connect your agent**. Copy the instructions it shows (the Copy button) and paste them to your
-   agent. They carry an invitation that lets one agent in, once, within an hour; the panel shows it once, and makes
-   a new one each time it is opened. The instructions are `AGENT-INSTRUCTIONS.md`, with the invitation, the address
-   and the command line's path filled in.
-3. Your agent connects, and the interview begins: its questions come one at a time as cards with choices and room
-   for your own words; the line at the bottom asks it anything; the steps along the top (Purpose, Users, Must-haves,
-   Look and feel, Platform, Data and files, Confirm) show where it stands; **What we know so far** fills with what it
-   understood.
-4. At the end it writes a spec, drawn as a document, and a clickable **prototype** of the main screen beside it, run
+2. The front screen asks **What do you want to build today?** Write it (Enter sends, Shift+Enter makes a new line).
+   That answers the interview's first question, so your agent goes on from there.
+3. If no agent is connected, the panel shows **Connect your agent** next. Copy the instructions it shows and paste
+   them to your agent. They carry an invitation that lets one agent in, once, within an hour; the panel shows it once,
+   and makes a new one each time it is opened. The instructions are `AGENT-INSTRUCTIONS.md`, with the invitation, the
+   address and the command line's path filled in.
+4. The interview: your agent's questions come one at a time, set large, with choices and room for your own words. A
+   segmented control at the top chooses the **Interview**, the **Spec** and the **Prototype**; a steps bar down the
+   left of the interview and the spec shows where things stand, and in the spec jumps to the section each step fed.
+   `/` opens a small field to say something to your agent.
+5. At the end it writes a spec, drawn as a document, and a clickable **prototype** of the main screen beside it, run
    in a sandbox that reaches nothing outside itself (decision 0015). **Approve** approves both together; **Ask for
    changes** may point at either. Approving marks them approved and stops there: this version builds nothing, and
    says so.
 
+Every action has a key, and `?` shows them all (decision 0016).
+
 Each interview is a folder of plain files, `data/sessions/<id>/` (decision 0014): the transcript, the answers, the
-brief, the spec and the prototype, which you may read, keep or delete. **New interview** starts another and keeps the one before.
+brief (the agent's notes, kept though the panel does not show them for now), the spec and the prototype, which you may read, keep or delete. **New interview** starts another and keeps the one before.
 
 The command line is the agent's: `./argofab help` lists its commands (`connect`, `session`, `ask`, `wait`, `note`,
 `say`, `step`, `spec write`, `prototype write`, `leave`). Its credential is kept in `~/.config/argofab/`, readable by you alone.
 
 **How it looks.** A standard dark desktop app (`ui/theme.css`): neutral greys, quiet 1 px borders, one calm blue for
 the primary button and focus, and the system's own UI font. The question is the main thing on the screen, set large
-at the top of the interview, with what came before below it. Every text pair is WCAG AA; reduced motion turns off
-the one animation. `node test/shots.mjs` takes a desktop and a phone shot into `docs/shots/`.
+at the top of the interview, with what came before below it; the front screen is the line and the field, nothing
+else (`.front-art` is kept, empty, for a visual behind the line later). Every text pair is WCAG AA; reduced motion turns off
+the one animation. `node test/shots.mjs` takes desktop and phone shots of the front screen and an interview into `docs/shots/`.
 
 **In a window.** The panel is a page served from 127.0.0.1, built on moon glass, so the desktop version is a native
 window around the same page, as Mythwright's own window is (a webview: WebKitGTK on Linux, WebView2 on Windows,

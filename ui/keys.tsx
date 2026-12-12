@@ -1,0 +1,221 @@
+// Every action in the panel has a key (decision 0016), registered here as moon glass commands so the palette lists
+// them with their keys, and the shortcuts sheet on `?` shows them all, with the keys that act within one place (a
+// question, the steps, the views, the changes form). A command that does nothing where it is pressed says so, and
+// the next binding of its keys is tried.
+
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { MoonGlass } from '../../moonglass/src/core/app.ts';
+import type { Binding } from '../../moonglass/src/core/commands.ts';
+import { keysOf } from '../../moonglass/src/core/commands.ts';
+import { mac } from '../../moonglass/src/preact/index.ts';
+import { now } from './live.ts';
+import type { ViewId } from './views.ts';
+import { choose } from './views.ts';
+
+/** Something a key asks of a component that holds the state for it (a form, the instructions). */
+export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say';
+
+export function ask(what: Asked): void {
+  window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
+}
+
+/** Hears what a key asks, for as long as the component lives. */
+export function useAsked(what: Asked, act: () => void): void {
+  const latest = useRef(act);
+  latest.current = act;
+  useEffect(() => {
+    const heard = (event: Event) => (event as CustomEvent<Asked>).detail === what && latest.current();
+    window.addEventListener('wizard', heard);
+    return () => window.removeEventListener('wizard', heard);
+  }, [what]);
+}
+
+export interface Actions {
+  /** Where the page stands: connect, or a session to interview. */
+  connecting: () => boolean;
+  fresh: () => void;
+  disconnect: () => void;
+}
+
+const typing = () => {
+  const at = document.activeElement;
+  return at instanceof HTMLElement && (at.tagName === 'TEXTAREA' || at.tagName === 'INPUT' || at.tagName === 'SELECT' || at.isContentEditable);
+};
+const later = (work: () => void) => requestAnimationFrame(() => requestAnimationFrame(work));
+
+/** The keys that act in one place only, for the sheet: they are heard by that place, not the keymap. */
+const IN_PLACE: [string, [string, string][]][] = [
+  [
+    'Answering a question',
+    [
+      ['1 … 9', 'Choose a choice'],
+      ['Enter', 'Answer'],
+      ['Shift+Enter', 'A new line in your own words'],
+      ['S', 'Skip the question'],
+    ],
+  ],
+  [
+    'The views (Interview, Spec, Prototype)',
+    [
+      ['← →', 'Move along them'],
+      ['Home End', 'The first or the last'],
+    ],
+  ],
+  [
+    'The steps bar',
+    [
+      ['↑ ↓', 'Move through the steps'],
+      ['Enter', 'Jump to what the step fed'],
+    ],
+  ],
+  [
+    'Asking for changes',
+    [
+      [mac ? '⌘+Enter' : 'Ctrl+Enter', 'Send them to your agent'],
+      ['Esc', 'Cancel'],
+    ],
+  ],
+];
+
+export function wireKeys(app: MoonGlass, actions: Actions): void {
+  const state = () => now()?.session?.state;
+  const view = (id: ViewId, available: () => boolean) => () => {
+    if (actions.connecting() || !available()) return false;
+    choose(id);
+    later(() => document.querySelector<HTMLElement>(`#seg-${id}`)?.focus());
+  };
+  app.contexts.add({ id: 'connect', name: 'Connecting your agent', depth: 2, applies: () => actions.connecting() });
+  const add = (id: string, name: string, run: () => boolean | void) => app.commands.add({ id, name, run });
+
+  add('keys.show', 'Show the keyboard shortcuts', () => ask('keys'));
+  add('say.open', 'Say something to your agent', () => {
+    if (actions.connecting()) return false;
+    ask('say');
+  });
+  add('steps.focus', 'Go to the steps bar', () => {
+    if (actions.connecting()) return false;
+    later(() => document.querySelector<HTMLElement>('.pane:not([hidden]) .steprail-list button[tabindex="0"]')?.focus());
+  });
+  add('view.interview', 'Show the interview', view('interview', () => true));
+  add('view.spec', 'Show the spec', view('spec', () => Boolean(state()?.spec)));
+  add('view.prototype', 'Show the prototype', view('prototype', () => Boolean(state()?.prototype)));
+  add('spec.approve', 'Approve the spec and its prototype', () => {
+    if (typing() || state()?.phase !== 'spec') return false;
+    ask('approve');
+  });
+  add('spec.changes', 'Ask for changes to the spec or prototype', () => {
+    if (state()?.phase !== 'spec') return false;
+    ask('changes');
+  });
+  add('prototype.alone', 'Open the prototype alone, in a new tab', () => {
+    const session = now()?.session;
+    if (!session?.state.prototype) return false;
+    window.open(`/prototype/${session.id}/${session.state.prototype.version}`, '_blank', 'noopener,noreferrer');
+  });
+  add('session.new', 'Start a new interview', () => {
+    if (actions.connecting()) return false;
+    actions.fresh();
+  });
+  add('agent.disconnect', 'Disconnect your agent', () => {
+    if (!now()?.agent) return false;
+    actions.disconnect();
+  });
+  app.commands.add({ id: 'connect.copy', name: 'Copy the instructions for your agent', context: 'connect', run: () => (actions.connecting() ? ask('copy') : false) });
+  app.commands.add({ id: 'connect.invite', name: 'Make a new invitation', context: 'connect', run: () => (actions.connecting() ? ask('invite') : false) });
+
+  const bind = (context: string, pairs: Record<string, string>): Binding[] => Object.entries(pairs).map(([keys, command]) => ({ keys, command, context, layer: 'builtin' }));
+  app.keymaps.add({ id: 'moonglass', bindings: bind('anywhere', { 'mod+k': 'palette.open', 'mod+shift+p': 'palette.open' }) });
+  app.keymaps.add({
+    id: 'wizard',
+    bindings: [
+      ...bind('anywhere', {
+        '?': 'keys.show',
+        '/': 'say.open',
+        'alt+s': 'steps.focus',
+        'mod+1': 'view.interview',
+        'mod+2': 'view.spec',
+        'mod+3': 'view.prototype',
+        'alt+1': 'view.interview',
+        'alt+2': 'view.spec',
+        'alt+3': 'view.prototype',
+        'mod+enter': 'spec.approve',
+        c: 'spec.changes',
+        o: 'prototype.alone',
+        'alt+n': 'session.new',
+        'alt+shift+d': 'agent.disconnect',
+      }),
+      ...bind('connect', { c: 'connect.copy', n: 'connect.invite' }),
+    ],
+  });
+}
+
+/** The shortcuts sheet: every command with its keys, and the keys of each place. Esc or a click outside closes it. */
+export function Sheet({ app }: { app: MoonGlass }) {
+  const [open, setOpen] = useState(false);
+  const before = useRef<Element | null>(null);
+  const holder = useRef<HTMLDivElement>(null);
+  useAsked('keys', () => {
+    before.current = document.activeElement;
+    setOpen(true);
+  });
+  useEffect(() => {
+    if (open) holder.current?.focus();
+  }, [open]);
+  if (!open) return null;
+  const shut = () => {
+    setOpen(false);
+    (before.current as HTMLElement | null)?.focus?.();
+  };
+  const bindings = app.bindings();
+  const anywhere = app.commands
+    .list()
+    .filter((one) => one.shown?.() !== false)
+    .map((one) => [keysOf(bindings, one.id, mac).join('  or  '), one.name] as [string, string])
+    .filter(([keys]) => keys);
+  const groups: [string, [string, string][]][] = [['Anywhere', anywhere], ...IN_PLACE];
+  return (
+    <div class="mg-scrim" onPointerDown={(event) => event.target === event.currentTarget && shut()}>
+      <div
+        class="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Keyboard shortcuts"
+        tabIndex={-1}
+        ref={holder}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' || event.key === '?') {
+            event.preventDefault();
+            event.stopPropagation();
+            shut();
+          }
+        }}
+      >
+        <div class="sheet-head">
+          <h2>Keyboard shortcuts</h2>
+          <button class="mg-button quiet" onClick={shut} aria-label="Close the shortcuts">
+            Esc
+          </button>
+        </div>
+        <div class="sheet-groups">
+          {groups.map(([title, rows]) => (
+            <section key={title} class="sheet-group">
+              <h3>{title}</h3>
+              <dl>
+                {rows.map(([keys, what]) => (
+                  <div key={what} class="sheet-row">
+                    <dt>
+                      {keys.split('  or  ').map((one) => (
+                        <kbd key={one}>{one}</kbd>
+                      ))}
+                    </dt>
+                    <dd>{what}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -5,6 +5,7 @@
 @import '../../moonglass/src/styles/moonglass.css';
 @import '../../moonglass/src/styles/tiers.css';
 @import './theme.css';
+@import './views.css';
 
 :root {
   --w-head: var(--w-font);
@@ -391,7 +392,7 @@ code.code,
 
 .stage {
   flex: 1 0 auto;
-  min-height: calc(100% - 62px);
+  min-height: 100%;
   display: flex;
   background: var(--w-stage);
   color: var(--w-stage-ink);
@@ -567,27 +568,8 @@ code.code,
   color: inherit;
 }
 
-.composer {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 10px max(18px, calc((100% - 880px) / 2 + 40px));
-  background: var(--w-panel);
-  border-top: 1px solid var(--w-rule);
-}
 
-.composer .field {
-  flex: 1;
-  width: auto;
-  min-width: 0;
-}
 
-.composer .error {
-  flex-basis: 100%;
-}
 
 .log {
   width: 100%;
@@ -665,9 +647,7 @@ code.code,
   line-height: 1.55;
 }
 
-.known-head {
-  display: none;
-}
+
 
 .known-step h3 {
   margin: 16px 0 6px;
@@ -941,9 +921,6 @@ a.mg-button {
     gap: 12px;
   }
 
-  .composer {
-    padding: 10px 12px;
-  }
 
   .option {
     min-height: 46px;

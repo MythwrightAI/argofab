@@ -1,7 +1,10 @@
 // What a session's entries come to, and what each new entry is held to.
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { ROOT } from '../shared/brand.ts';
 import type { Asked, Entry } from '../shared/session.ts';
 import { admit, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
 import { missingSections, SPEC_SECTIONS, stepOf } from '../shared/steps.ts';
@@ -139,4 +142,19 @@ test('a session from before prototypes still folds: an approval names none, chan
   assert.equal(state.approved, 2);
   assert.equal(state.approvedPrototype, null);
   assert.equal(state.prototype, null);
+});
+
+test('the spec has a Keys and gestures section, and the instructions require it, the navigation set and the ? sheet', () => {
+  assert.ok(SPEC_SECTIONS.includes('Keys and gestures'));
+  const instructions = readFileSync(join(ROOT, 'AGENT-INSTRUCTIONS.md'), 'utf8');
+  for (const section of SPEC_SECTIONS) assert.match(instructions, new RegExp(`\\*\\*${section}\\*\\*`), `the instructions name the section ${section}`);
+  for (const said of ['palette-only', 'Space-drag', 'middle-drag', 'frame the selection', '`?` sheet', 'do not ask it again']) assert.ok(instructions.includes(said), `the instructions say ${said}`);
+});
+
+test('a session may begin with what the person wants to build, which answers the purpose, once', () => {
+  const entries = play({ kind: 'brief', text: 'A level editor' });
+  const state = fold(entries);
+  assert.equal(state.brief, 'A level editor');
+  refused(entries, { kind: 'brief', text: 'Again' }, /begun already/);
+  refused(play({ kind: 'ask', question: 'What is it for?' }), { kind: 'brief', text: 'Late' }, /begun already/);
 });

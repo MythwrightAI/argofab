@@ -1,0 +1,83 @@
+// A session's views behind one segmented control: the Interview, the Spec and the Prototype. Three views of one
+// session, not documents: chosen, never closed or moved. Each segment has its icon, its name, the version where there is one and a dot where something arrived that
+// the person has not looked at. It is a tablist: Ctrl/Cmd+1 to 3 (Alt in a browser that keeps Ctrl+number for its
+// own tabs) choose a view, and the arrow keys move along it when it has the keyboard.
+
+import type { ComponentChildren } from 'preact';
+import { useRef } from 'preact/hooks';
+import type { Told } from './live.ts';
+import { useFollowing } from './live.ts';
+import type { ViewId } from './views.ts';
+import { choose, chosenView, isNew, listenViews } from './views.ts';
+
+const ICONS: Record<ViewId, string> = {
+  interview: 'M4 5h16v10H9l-5 4z',
+  spec: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5',
+  prototype: 'M4 5h16v14H4zM4 9h16M9 9v10',
+};
+
+export const VIEW_NAMES: Record<ViewId, string> = { interview: 'Interview', spec: 'Spec', prototype: 'Prototype' };
+
+function Icon({ view }: { view: ViewId }) {
+  return (
+    <svg class="segment-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={ICONS[view]} />
+    </svg>
+  );
+}
+
+export function Segments({ told, views }: { told: Told; views: ViewId[] }) {
+  useFollowing(listenViews, chosenView);
+  const holder = useRef<HTMLDivElement>(null);
+  const state = told.session?.state;
+  const now = chosenView();
+  const available = (view: ViewId) => (view === 'spec' ? Boolean(state?.spec) : view === 'prototype' ? Boolean(state?.prototype) : true);
+  const badge = (view: ViewId) => (view === 'spec' && state?.spec ? `v${state.spec.version}` : view === 'prototype' && state?.prototype ? `v${state.prototype.version}` : '');
+  const onKeyDown = (event: KeyboardEvent) => {
+    const open = views.filter(available);
+    const here = open.indexOf(now);
+    const to = { ArrowRight: here + 1, ArrowLeft: here - 1, Home: 0, End: open.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    const next = open[(to + open.length) % open.length]!;
+    choose(next);
+    requestAnimationFrame(() => holder.current?.querySelector<HTMLElement>(`#seg-${next}`)?.focus());
+  };
+  return (
+    <div class="segments" role="tablist" aria-label="Views of this session" ref={holder} onKeyDown={onKeyDown}>
+      {views.map((view) => {
+        const selected = view === now;
+        const fresh = isNew(view);
+        return (
+          <button
+            key={view}
+            id={`seg-${view}`}
+            class="segment"
+            role="tab"
+            aria-selected={selected}
+            aria-controls={`pane-${view}`}
+            tabIndex={selected ? 0 : -1}
+            disabled={!available(view)}
+            title={available(view) ? undefined : `No ${VIEW_NAMES[view].toLowerCase()} yet`}
+            onClick={() => choose(view)}
+          >
+            <Icon view={view} />
+            <span class="segment-name">{VIEW_NAMES[view]}</span>
+            {badge(view) && <span class="segment-badge">{badge(view)}</span>}
+            {fresh && <span class="segment-dot" role="img" aria-label="something new" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One view's panel: drawn always, so it keeps its place and scroll, and shown while its segment is chosen. */
+export function Pane({ view, children }: { view: ViewId; children: ComponentChildren }) {
+  useFollowing(listenViews, chosenView);
+  return (
+    <div class="pane" id={`pane-${view}`} role="tabpanel" aria-labelledby={`seg-${view}`} hidden={chosenView() !== view}>
+      {children}
+    </div>
+  );
+}

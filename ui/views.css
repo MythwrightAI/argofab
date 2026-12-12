@@ -1,0 +1,482 @@
+/*
+ * The front screen, the session's segmented views, the steps bar and the shortcuts sheet:
+ * the dark theme's tokens (theme.css), laid out.
+ */
+
+/* Every panel holds one view, so moon glass's tab strips are not drawn: the views are chosen in the session's head. */
+.mg-tabs {
+  display: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The front screen: the ground, one line, one field. .front-art is kept, empty, for a visual behind the line later. */
+.front {
+  position: relative;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+}
+
+.front-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.front-inner {
+  position: relative;
+  width: min(900px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+  margin-bottom: 8vh;
+}
+
+.front-line {
+  text-align: center;
+  font-size: clamp(28px, 1.2rem + 2vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: var(--w-ink);
+}
+
+.front-field {
+  width: min(720px, 100%);
+  min-height: 56px;
+  padding: 15px 18px;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: 10px;
+  background: var(--w-panel);
+  color: var(--w-ink);
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.5;
+  resize: none;
+  overflow-y: auto;
+}
+
+.front-field:focus {
+  outline: none;
+  border-color: var(--w-accent);
+  box-shadow: 0 0 0 1px var(--w-accent);
+}
+
+.front-error {
+  margin: 0;
+  text-align: center;
+  color: #f2a6a0;
+}
+
+.connect-brief {
+  margin: 0 0 22px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--w-accent);
+  border-radius: var(--w-radius);
+  background: var(--w-raised);
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+
+.connect-brief-label {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  color: var(--w-faint);
+}
+
+/* The session: its head with the segmented control, and the chosen view below. */
+.session {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.session-head {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--w-rule);
+}
+
+.session-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.pane {
+  position: absolute;
+  inset: 0;
+}
+
+.pane[hidden] {
+  display: none;
+}
+
+.segments {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 2px;
+  width: min(560px, 100%);
+  padding: 3px;
+  border: 1px solid var(--w-rule);
+  border-radius: 8px;
+  background: var(--w-page);
+}
+
+.segment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--w-dim);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.segment:hover:not(:disabled) {
+  color: var(--w-ink);
+  background: var(--w-raised);
+}
+
+.segment[aria-selected='true'] {
+  background: var(--w-fill);
+  color: var(--w-on-fill);
+}
+
+.segment:disabled {
+  color: var(--w-faint);
+  cursor: default;
+  opacity: 0.7;
+}
+
+.segment-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.segment-badge {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.segment-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--w-accent);
+}
+
+/* The steps bar: down the left of the Spec and the Interview. */
+.with-rail {
+  height: 100%;
+  display: flex;
+}
+
+.with-rail > .spec,
+.with-rail > .interview {
+  flex: 1;
+  min-width: 0;
+}
+
+.steprail {
+  flex: 0 0 200px;
+  padding: 16px 8px;
+  border-right: 1px solid var(--w-rule);
+  overflow-y: auto;
+}
+
+.steprail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.steprail-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: transparent;
+  color: var(--w-faint);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.steprail-list button:hover {
+  background: var(--w-raised);
+  color: var(--w-ink);
+}
+
+.steprail-mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: 50%;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.steprail-list .is-done button {
+  color: var(--w-dim);
+}
+
+.steprail-list .is-done .steprail-mark {
+  border-color: transparent;
+  background: var(--w-raised);
+  color: var(--w-accent);
+}
+
+.steprail-list .is-now button {
+  color: var(--w-ink);
+  font-weight: 600;
+}
+
+.steprail-list .is-now .steprail-mark {
+  border-color: var(--w-accent);
+  color: var(--w-accent);
+}
+
+.steprail-list .is-viewing button {
+  background: var(--w-raised);
+  color: var(--w-ink);
+  box-shadow: inset 2px 0 0 var(--w-accent);
+}
+
+.steprail-compact {
+  display: none;
+}
+
+.doc [data-section] {
+  scroll-margin-top: 64px;
+}
+
+/* Saying something to the agent: a small field over the bottom of the screen, there only while it is used. */
+.say {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 90;
+  width: min(620px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px 10px;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: 10px;
+  background: var(--w-panel);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+.say form {
+  display: grid;
+  gap: 8px;
+}
+
+.say-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.say-row {
+  display: flex;
+  gap: 8px;
+}
+
+.say-row .field {
+  flex: 1;
+}
+
+.say-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--w-faint);
+}
+
+/* The shortcuts sheet. */
+.sheet {
+  width: min(760px, 94vw);
+  max-height: 80vh;
+  overflow: auto;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: 10px;
+  background: var(--w-panel);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+.sheet:focus {
+  outline: none;
+}
+
+.sheet-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--w-rule);
+  background: var(--w-panel);
+}
+
+.sheet-head h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.sheet-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 8px 28px;
+  padding: 14px 18px 20px;
+}
+
+.sheet-group h3 {
+  margin: 8px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--w-dim);
+}
+
+.sheet-group dl {
+  margin: 0;
+}
+
+.sheet-row {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--w-rule);
+}
+
+.sheet-row dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sheet-row dd {
+  margin: 0;
+  color: var(--w-dim);
+}
+
+.sheet kbd,
+.mg-button kbd,
+.card-keys kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: 4px;
+  background: var(--w-raised);
+  color: var(--w-dim);
+  font-size: 11px;
+  opacity: 1;
+}
+
+.mg-button.primary kbd {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: var(--w-on-fill);
+}
+
+@media (max-width: 760px) {
+  .session-head {
+    padding: 8px;
+  }
+
+  .segments {
+    width: 100%;
+  }
+
+  .segment {
+    padding: 0 4px;
+    gap: 4px;
+    font-size: 13px;
+  }
+
+  .segment-icon {
+    display: none;
+  }
+
+  .with-rail {
+    flex-direction: column;
+  }
+
+  .with-rail > .spec,
+  .with-rail > .interview {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .steprail {
+    flex: none;
+    padding: 6px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--w-rule);
+  }
+
+  .steprail-list {
+    display: none;
+  }
+
+  .steprail-compact {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--w-dim);
+  }
+
+  .steprail-compact select {
+    flex: 1;
+    min-height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--w-rule-strong);
+    border-radius: var(--w-radius);
+    background: var(--w-raised);
+    color: var(--w-ink);
+    font: inherit;
+  }
+
+  .mg-button kbd {
+    display: none;
+  }
+}

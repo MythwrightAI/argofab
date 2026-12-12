@@ -5,8 +5,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Meta } from './live.ts';
 import { send } from './live.ts';
+import { useAsked } from './keys.tsx';
 
-export function Connect({ meta }: { meta: Meta }) {
+export function Connect({ meta, brief }: { meta: Meta; brief: string | null }) {
   const [text, setText] = useState('');
   const [code, setCode] = useState('');
   const [copied, setCopied] = useState(false);
@@ -23,6 +24,8 @@ export function Connect({ meta }: { meta: Meta }) {
       .catch((failed: Error) => setError(failed.message));
   };
   useEffect(invite, []);
+  useAsked('copy', () => copy());
+  useAsked('invite', invite);
 
   const copy = () =>
     navigator.clipboard.writeText(text).then(
@@ -33,7 +36,13 @@ export function Connect({ meta }: { meta: Meta }) {
   return (
     <div class="connect">
       <div class="connect-inner">
-        <h1>Connect your agent</h1>
+        {brief && (
+          <blockquote class="connect-brief">
+            <span class="connect-brief-label">You want to build</span>
+            {brief}
+          </blockquote>
+        )}
+        <h1>{brief ? 'Now connect your agent' : 'Connect your agent'}</h1>
         <p class="lede">
           {meta.name} runs no agent of its own. The coding agent you already use runs the interview, through a small command line on this machine. It asks about the application you
           want, and ends with a spec for you to approve.
@@ -42,7 +51,7 @@ export function Connect({ meta }: { meta: Meta }) {
           <li>
             <div class="connect-step-head">
               <span>Copy these instructions and paste them to your agent.</span>
-              <button class="mg-button primary" onClick={copy} disabled={!text}>
+              <button class="mg-button primary" onClick={copy} disabled={!text} title="Copy (C)">
                 {copied ? 'Copied' : 'Copy'}
               </button>
             </div>
@@ -55,7 +64,7 @@ export function Connect({ meta }: { meta: Meta }) {
               <span>
                 Its invitation, <code class="code">{code || '…'}</code>, lets one agent in, once, within an hour. It is shown here once.
               </span>
-              <button class="mg-button" onClick={invite}>
+              <button class="mg-button" onClick={invite} title="New invitation (N)">
                 New invitation
               </button>
             </div>

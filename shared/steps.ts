@@ -48,12 +48,43 @@ export const SPEC_SECTIONS: readonly string[] = [
   'Screens and panels',
   'Must-haves for a first version',
   'Look and feel',
+  'Keys and gestures',
   'Platform',
   'Data and files',
   'Left for later',
   'Recommended stack',
   'Open questions',
 ];
+
+/** The spec's section each step feeds: where the step bar beside the spec jumps to. */
+export const STEP_SECTIONS: Readonly<Record<string, string>> = {
+  purpose: 'What it is',
+  users: 'Who it is for',
+  'must-haves': 'Must-haves for a first version',
+  'look-and-feel': 'Look and feel',
+  platform: 'Platform',
+  'data-and-files': 'Data and files',
+  confirm: 'Recommended stack',
+};
+
+/** A heading's words as the spec's sections are compared: small letters and dashes. */
+export function sectionSlug(text: string): string {
+  return slug(text);
+}
+
+/**
+ * The step a section of the spec belongs to: the step that feeds it, or for a section no step feeds alone (screens,
+ * keys, what is left for later), the step before it in the spec's order. Null for a heading before the first.
+ */
+export function stepOfSection(heading: string): string | null {
+  const at = SPEC_SECTIONS.findIndex((one) => slug(heading).startsWith(slug(one)));
+  if (at < 0) return null;
+  for (let back = at; back >= 0; back--) {
+    const fed = Object.entries(STEP_SECTIONS).find(([, section]) => section === SPEC_SECTIONS[back]);
+    if (fed) return fed[0];
+  }
+  return null;
+}
 
 /** The sections a spec has no heading for. A heading counts where it begins with the section's words. */
 export function missingSections(markdown: string): string[] {
