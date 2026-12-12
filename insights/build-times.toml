@@ -1,14 +1,14 @@
-# A row of the project's Build-times table for each build `./build-times` says (`carmack-factory.build.ran`).
+# A row of the project's Build-times table for each build `./build-times` says (`argofab.build.ran`).
 # Mythwright's examples/insights/build-times.toml, with only its topic changed: the Mythwright project's own pipeline
 # hears `build.ran` in the same factory, so a topic of this project's own keeps the two tables apart. The shaping blueprint it
 # names (`insights-shaping`) is examples/insights/shaping.js of the application, loaded once in the factory.
-# Set with: mw pipeline set carmack-factory insights/build-times.toml
+# Set with: mw pipeline set argofab insights/build-times.toml
 name = "Build times"
 fills = "build-times"
 
 [source]
 kind = "event"
-topic = "carmack-factory.build.ran"
+topic = "argofab.build.ran"
 
 [sync]
 when = "each"

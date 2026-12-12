@@ -40,10 +40,10 @@ as carmack-canvas records its own:
 - `./build-times` (it says there is nothing to build until there is a Cargo.toml) measures the build, after a change
   at the bottom and top of the workspace (fill in `[measure]` of `build-budget.toml`) and every test; `--clean` adds
   a build from nothing. It adds a line to `docs/build-history.csv` (commit it) and says each build as an event,
-  `carmack-factory.build.ran`, from `carmack-factory-build`.
+  `argofab.build.ran`, from `argofab-build`.
 - In the factory, the project's **Build times** pipeline (`insights/build-times.toml`, Mythwright's example with the
   topic made this project's own) hears it and fills the **Build-times** table. Set it with
-  `mw pipeline set carmack-factory insights/build-times.toml`.
+  `mw pipeline set argofab insights/build-times.toml`.
 - Write the first figures into `build-budget.toml` with a line saying when and at what load they were measured.
 
 **The key** that says the events may say that one topic and nothing else. It is a password: never in the repository,
@@ -51,8 +51,8 @@ a command line, a channel or a log. A person makes their own, into a file only t
 repository:
 
 ```sh
-umask 077; mkdir -p ~/.config/carmack-factory
-mw key carmack-factory-build --scope emit:carmack-factory.build.ran > ~/.config/carmack-factory/build-times.key
+umask 077; mkdir -p ~/.config/argofab
+mw key argofab-build --scope emit:argofab.build.ran > ~/.config/argofab/build-times.key
 ```
 
 `./build-times` reads it from there (or from the file `BUILD_TIMES_KEY_FILE` names) and hands it to `mw` as that

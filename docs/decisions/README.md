@@ -59,3 +59,4 @@ that exists, and this index to every entry with its status and date.
 | [0009](0009-panels-are-html-viewports-are-canvas.md) | Panels are HTML; viewports are canvas | accepted | 2026-12-11 |
 | [0010](0010-moon-glass-lives-in-its-own-repository.md) | moon glass lives in a repository of its own | accepted | 2026-12-11 |
 | [0011](0011-renamed-argofab-the-name-written-once.md) | Renamed ArgoFab, and the name written once | accepted | 2026-12-11 |
+| [0012](0012-the-factory-project-is-argofab.md) | The factory project is argofab | accepted | 2026-12-11 |

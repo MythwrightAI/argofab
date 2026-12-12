@@ -8,4 +8,4 @@ name = "ArgoFab"
 id = "argofab"
 # The project's id in a Mythwright factory. It never changes with a rename (`mw project rename` changes only what
 # it is called), so the build-times topic and key file that use it go on working.
-factory_project = "carmack-factory"
+factory_project = "argofab"
