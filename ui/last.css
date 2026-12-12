@@ -322,3 +322,8 @@
 .front-line {
   font-size: clamp(24px, 1rem + 1.7vw, 37px);
 }
+
+/* The header shows on the front screen too; the pair is moved up by its height, so the line stays where it was. */
+.front-inner {
+  margin-top: calc(2vh - 30px - 44px);
+}

@@ -40,7 +40,7 @@ try {
   await page.waitForFunction(() => document.activeElement?.matches('.front .mg-composer-field'));
   said(true, 'its field (moon glass\'s composer) has the keyboard as the page opens');
   said((await page.locator('.front .mg-composer-button[aria-label="Attach"]').count()) === 1 && (await page.locator('.front .mg-composer-send').count()) === 1, 'with + to attach at its start and an inline send at its end');
-  said((await page.locator('.bar, .mg-group, .segments, .steprail').count()) === 0, 'and nothing else is drawn: no bar, panels, views or steps');
+  said((await page.locator('.mg-group, .segments, .steprail').count()) === 0 && (await page.locator('.bar-name').count()) === 1, 'and nothing else but the header is drawn: no panels, views or objectives');
   await page.keyboard.type('A level editor');
   await page.keyboard.press('Shift+Enter');
   await page.keyboard.type('for a 2D platformer');

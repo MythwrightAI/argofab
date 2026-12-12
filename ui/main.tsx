@@ -207,9 +207,12 @@ function Shell() {
   return (
     <div class="shell">
       {stage === 'front' && (
-        <Guard>
-          <Front />
-        </Guard>
+        <>
+          <Bar />
+          <Guard>
+            <Front />
+          </Guard>
+        </>
       )}
       {(stage === 'connect' || stage === 'session') && (
         <>
