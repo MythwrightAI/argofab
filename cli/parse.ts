@@ -112,13 +112,15 @@ and a card for the building agent. Without a word, prints the spec's Extensions 
     usage: "step <name>\n\nMakes an objective the current one, by its name or id (argofab objectives lists them).",
   },
   spec: {
-    flags: {},
+    flags: { figures: 'string' },
     words: 'needed',
     line: 'spec write < spec.md: show the final spec, for the person to approve or change',
-    usage: `spec write < spec.md
+    usage: `spec write [--figures <folder>] < spec.md
 
-Shows the spec in the panel, with Approve and Ask for changes; each write is a new version. Says which of the spec's
-sections it has no heading for. Then wait for the person's answer.`,
+Shows the spec in the panel, with Approve and Ask for changes; each write is a new version. A picture on a line of
+its own, ![caption](develop.png), is a figure: --figures names the folder its files are in (where the command runs,
+if left out); PNG, JPEG, WebP or SVG. Each is kept with this version and drawn in the spec with its caption. Says
+which figures are missing (the spec still shows, with a gap marked) and which sections have no heading.`,
   },
   prototype: {
     flags: {},

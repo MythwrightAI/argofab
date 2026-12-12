@@ -405,3 +405,83 @@
   line-height: 1.45;
   letter-spacing: 0;
 }
+
+/* The spec's figures: at the column's width, the caption beneath; a gap marked where a figure is missing; full size
+   on a click, over everything, Esc or a click to close. */
+.figure {
+  margin: 20px 0;
+}
+
+.figure-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: var(--w-raised);
+  cursor: zoom-in;
+  overflow: hidden;
+}
+
+.figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.figure-missing {
+  padding: 28px 16px;
+  border-radius: var(--w-radius);
+  background: var(--w-raised);
+  color: var(--w-dim);
+  text-align: center;
+  font-size: 13px;
+}
+
+.figure figcaption {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--w-dim);
+  text-align: center;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  padding: 24px;
+  background: rgba(10, 11, 13, 0.92);
+  cursor: zoom-out;
+}
+
+.lightbox img {
+  max-width: 100%;
+  max-height: calc(100vh - 96px);
+  object-fit: contain;
+}
+
+.lightbox p {
+  margin: 0;
+  color: var(--w-dim);
+}
+
+/* Nothing in the spec may push the page sideways (a wide table, a long line): the bar beside it stays whole. */
+.with-rail,
+.session-body {
+  overflow: clip;
+}
+
+.spec-page {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.doc table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}

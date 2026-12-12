@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { request } from 'node:http';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Told } from '../server/serve.ts';
@@ -171,6 +171,16 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.match(readFileSync(join(folder, 'brief.md'), 'utf8'), /## Platform\n\n- Platform: Desktop/);
     assert.match(readFileSync(join(folder, 'spec.md'), 'utf8'), /^# Tile Forge/);
     assert.match(readFileSync(join(folder, 'prototype.html'), 'utf8'), /Prototype, version 2: not the application/);
+
+    // The spec's figures: two handed with it and kept with its version, a third it names reported missing.
+    assert.deepEqual(state.spec!.figures, ['level.svg', 'tiles.png']);
+    assert.ok(existsSync(join(folder, 'spec', '2', 'level.svg')) && existsSync(join(folder, 'spec', '2', 'tiles.png')));
+    assert.match(printed, /Spec version 1 is shown to the person, with Approve and Ask for changes, and 2 figures\./);
+    assert.match(printed, /Missing figures \(the spec shows a marked gap for each\): layers\.png \(not in /);
+    const figure = await fetch(`${url}/api/figures/${session.id}/2/level.svg`);
+    assert.equal(figure.headers.get('content-type'), 'image/svg+xml');
+    assert.match(figure.headers.get('content-security-policy') ?? '', /sandbox/);
+    assert.equal((await fetch(`${url}/api/figures/${session.id}/2/layers.png`)).status, 404);
 
     // Two extensions chosen: in the spec's Extensions section, and in the brief with a card each for the building agent.
     assert.deepEqual(state.extensions.map((one) => one.name), ['Google Drive', 'itch.io']);

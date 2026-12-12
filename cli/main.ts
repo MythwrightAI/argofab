@@ -4,10 +4,11 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join, resolve as resolvePath } from 'node:path';
 import { createInterface } from 'node:readline';
 import { brand, CLI, configDir, dataDir, env, PORT, ROOT } from '../shared/brand.ts';
 import type { Entry, Folded } from '../shared/session.ts';
+import { FIGURE_NAME } from '../shared/session.ts';
 import { missingSections, stepIndex, stepName } from '../shared/steps.ts';
 import type { Asked } from './parse.ts';
 import { help, Misread, optionsOf, parse, secondsOf } from './parse.ts';
@@ -215,10 +216,31 @@ async function run(argv: string[]): Promise<void> {
       if (words !== 'write') throw new Said(`spec takes one word, write: ${NAME} spec write < spec.md`);
       if (process.stdin.isTTY) throw new Said(`Hand the spec on standard input: ${NAME} spec write < spec.md`);
       const text = await readAll();
-      const answer = await call(url, 'POST', '/api/agent/spec', { text });
-      console.log(`Spec version ${answer.entry.version} is shown to the person, with Approve and Ask for changes.`);
-      const missing = missingSections(text, (answer.state as Folded).steps);
-      if (missing.length) console.log(`It has no heading for: ${missing.join('; ')}. Add them unless leaving them out is on purpose.`);
+      // The spec's figures: each picture on a line of its own, found in the folder --figures names.
+      const folder = resolvePath(typeof flags.figures === 'string' ? flags.figures : '.');
+      const named = [...text.matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)].map((one) => one[1]!).filter((src) => !/^[a-z]+:/i.test(src));
+      const found: { name: string; path: string }[] = [];
+      const missing: string[] = [];
+      for (const src of new Set(named)) {
+        const name = basename(src);
+        const path = [join(folder, src), join(folder, name)].find((one) => existsSync(one));
+        if (path && FIGURE_NAME.test(name)) found.push({ name, path });
+        else missing.push(FIGURE_NAME.test(name) ? `${src} (not in ${folder})` : `${src} (a figure is a .png, .jpg, .webp or .svg with a plain name)`);
+      }
+      const answer = await call(url, 'POST', '/api/agent/spec', { text, figures: found.map((one) => one.name) });
+      const version = answer.entry.version as number;
+      for (const one of found) {
+        const response = await fetch(`${url}/api/agent/figure?version=${version}&name=${encodeURIComponent(one.name)}`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${credential(url)}`, 'content-type': 'application/octet-stream' },
+          body: readFileSync(one.path),
+        });
+        if (!response.ok) missing.push(`${one.name} (${((await response.json().catch(() => ({}))) as { error?: string }).error ?? response.status})`);
+      }
+      console.log(`Spec version ${version} is shown to the person, with Approve and Ask for changes${found.length ? `, and ${found.length - missing.filter((one) => found.some((f) => one.startsWith(f.name))).length} figure${found.length === 1 ? '' : 's'}` : ''}.`);
+      if (missing.length) console.log(`Missing figures (the spec shows a marked gap for each): ${missing.join('; ')}.`);
+      const headless = missingSections(text, (answer.state as Folded).steps);
+      if (headless.length) console.log(`It has no heading for: ${headless.join('; ')}. Add them unless leaving them out is on purpose.`);
       console.log(`Next: ${NAME} wait for the person to approve it or ask for changes.`);
       return;
     }

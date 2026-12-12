@@ -5,13 +5,13 @@
 // cannot reach it by a name that resolves here. The person's routes take JSON alone, which a page of another origin
 // cannot send without asking first, and nothing here answers that asking. The agent's routes take its credential.
 
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { brand, CLI, ROOT } from '../shared/brand.ts';
 import type { Asked, Entry } from '../shared/session.ts';
-import { begun, briefOf, Refused } from '../shared/session.ts';
+import { begun, briefOf, FIGURE_NAME, Refused } from '../shared/session.ts';
 import { Doors } from './auth.ts';
 import { isPicture, keep, kept, PICTURES, settings } from './uploads.ts';
 import type { Session } from './store.ts';
@@ -38,6 +38,7 @@ export interface Told {
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.svg': 'image/svg+xml' };
 const MOST_BODY = 1 << 20;
+const FIGURE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const MOST_WAIT_S = 280;
 
 class Answer extends Error {
@@ -168,6 +169,16 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       });
       return response.end(readFileSync(file!.path));
     }
+    const figure = method === 'GET' && path.match(/^\/api\/figures\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([0-9]+)\/([^/]+)$/);
+    if (figure) {
+      // A figure of a spec version, for the panel's spec alone: a picture, never run, never anyone's but the panel's.
+      const name = decodeURIComponent(figure[3]!);
+      const kind = FIGURE_TYPES[extname(name).toLowerCase()];
+      const where = join(store.dir, 'sessions', figure[1]!, 'spec', figure[2]!, name);
+      if (!FIGURE_NAME.test(name) || !kind || !existsSync(where)) throw new Answer(404, 'There is no such figure.');
+      response.writeHead(200, { 'content-type': kind, 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' });
+      return response.end(readFileSync(where));
+    }
     if (method === 'GET' && !path.startsWith('/api/')) return file(response, dist, path);
     if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
@@ -202,6 +213,22 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       if (what === 'wait') {
         const seconds = Math.max(0, Math.min(MOST_WAIT_S, Number(url.searchParams.get('timeout') ?? 110) || 0));
         return wait(request, response, seconds);
+      }
+      if (what === 'figure') {
+        // A picture of the spec's, sent as it is after the spec that names it; kept with that version.
+        if (!(request.headers['content-type'] ?? '').startsWith('application/octet-stream')) throw new Answer(415, 'Send the figure as application/octet-stream.');
+        const session = openSession();
+        const version = Number(url.searchParams.get('version'));
+        const name = url.searchParams.get('name') ?? '';
+        const spec = session.entries.find((one) => one.kind === 'spec' && one.version === version);
+        if (!spec || spec.kind !== 'spec') throw new Answer(404, `There is no spec version ${version}; write the spec first, naming its figures.`);
+        if (!(spec.figures ?? []).includes(name)) throw new Answer(409, `Spec version ${version} names no figure "${name}"; its figures are ${(spec.figures ?? []).join(', ') || 'none'}.`);
+        const bytes = await raw(request, settings(store.dir).maxFileMb * 1024 * 1024);
+        const folder = join(store.dir, 'sessions', session.id, 'spec', String(version));
+        mkdirSync(folder, { recursive: true, mode: 0o700 });
+        writeFileSync(join(folder, name), bytes, { mode: 0o600 });
+        changed();
+        return send(response, 200, { figure: { version, name, size: bytes.length } });
       }
       if (what === 'leave') {
         doors.leave();

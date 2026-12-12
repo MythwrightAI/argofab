@@ -173,6 +173,16 @@ navigation set:
 - **Pan**: Space-drag, middle-drag, the arrow keys, two fingers.
 - **Drag**: drag to move; the arrow keys nudge (with `Shift`, further); `Esc` cancels a drag under way.
 
+**The spec is shown with visuals.** Every screen in "Screens and panels" gets a figure: a shot of that screen of
+your prototype, or a wireframe you draw as SVG. "Keys and gestures" may carry the key sheet as a figure, and a
+diagram goes wherever a flow or a shape of data is easier seen than read. A figure is a picture on a line of its
+own, `![The level, the main screen](level.png)`, its words the caption; hand the files with the spec:
+`argofab spec write --figures <folder> < spec.md` (PNG, JPEG, WebP or SVG, plain file names). To shoot your own
+prototype, open the HTML file you wrote in a headless browser you already have, for example
+`chromium --headless --window-size=1440,900 --screenshot=level.png prototype.html` (nothing is downloaded for it);
+the prototype runs in the panel's sandbox as before, and the shots are made by you, beforehand. A figure the command
+cannot find is reported, and the spec shows a marked gap for it.
+
 Start it with a `#` title naming the application. Write it for me to read, plainly: no code. Then
 `argofab spec write < spec.md`.
 

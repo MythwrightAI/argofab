@@ -3,6 +3,7 @@
 // https.
 
 import type { ComponentChildren, VNode } from 'preact';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { Block } from './blocks.ts';
 import { blocks } from './blocks.ts';
 import { sectionSlug } from '../shared/steps.ts';
@@ -33,8 +34,52 @@ export function inline(text: string): ComponentChildren[] {
   return out;
 }
 
-function draw(block: Block, key: number): VNode {
+/** Where a figure's picture is served from: a name of the spec's own figures, or nothing (no network: never fetched). */
+type Resolve = (src: string) => string | null;
+
+function Figure({ src, caption, resolve }: { src: string; caption: string; resolve: Resolve }) {
+  const url = resolve(src);
+  const [missing, setMissing] = useState(!url);
+  const [open, setOpen] = useState(false);
+  useEffect(() => setMissing(!url), [url]);
+  const name = src.split('/').pop() ?? src;
+  useLayoutEffect(() => {
+    if (!open) return;
+    const shut = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener('keydown', shut, true);
+    return () => window.removeEventListener('keydown', shut, true);
+  }, [open]);
+  return (
+    <figure class={`figure ${missing ? 'is-missing' : ''}`}>
+      {missing || !url ? (
+        <div class="figure-missing" role="img" aria-label={`Figure missing: ${name}`}>
+          Figure missing: {name}
+        </div>
+      ) : (
+        <button class="figure-open" type="button" onClick={() => setOpen(true)} aria-label={`See ${caption || name} full size`}>
+          <img src={url} alt={caption || name} loading="lazy" onError={() => setMissing(true)} />
+        </button>
+      )}
+      {caption && <figcaption>{inline(caption)}</figcaption>}
+      {open && url && (
+        <div class="lightbox" role="dialog" aria-modal="true" aria-label={caption || name} onClick={() => setOpen(false)}>
+          <img src={url} alt={caption || name} />
+          {caption && <p>{caption}</p>}
+        </div>
+      )}
+    </figure>
+  );
+}
+
+function draw(block: Block, key: number, resolve: Resolve): VNode {
   switch (block.kind) {
+    case 'figure':
+      return <Figure key={key} src={block.src} caption={block.caption} resolve={resolve} />;
     case 'heading': {
       const Tag = `h${Math.min(6, block.level + 1)}` as 'h2';
       return (
@@ -49,13 +94,13 @@ function draw(block: Block, key: number): VNode {
       const items = block.items.map((item, at) => (
         <li key={at}>
           {inline(item.text)}
-          {item.children.map(draw)}
+          {item.children.map((child, at) => draw(child, at, resolve))}
         </li>
       ));
       return block.ordered ? <ol key={key}>{items}</ol> : <ul key={key}>{items}</ul>;
     }
     case 'quote':
-      return <blockquote key={key}>{block.children.map(draw)}</blockquote>;
+      return <blockquote key={key}>{block.children.map((child, at) => draw(child, at, resolve))}</blockquote>;
     case 'code':
       return (
         <pre key={key}>
@@ -80,7 +125,10 @@ function draw(block: Block, key: number): VNode {
   }
 }
 
-/** A Markdown text drawn as a document. Headings are drawn a level down, so a spec's `#` sits under the page's own. */
-export function Markdown({ source }: { source: string }) {
-  return <div class="doc">{blocks(source).map(draw)}</div>;
+/**
+ * A Markdown text drawn as a document. Headings are drawn a level down, so a spec's `#` sits under the page's own.
+ * A figure's picture comes from `resolve`; one it cannot serve shows as missing, and nothing is fetched from the web.
+ */
+export function Markdown({ source, resolve = () => null }: { source: string; resolve?: Resolve }) {
+  return <div class="doc">{blocks(source).map((block, at) => draw(block, at, resolve))}</div>;
 }

@@ -8,7 +8,12 @@ export type Block =
   | { kind: 'quote'; children: Block[] }
   | { kind: 'code'; text: string }
   | { kind: 'table'; head: string[]; rows: string[][] }
-  | { kind: 'rule' };
+  | { kind: 'rule' }
+  /** A picture on a line of its own, `![caption](src)`: drawn at the column's width with its caption beneath. */
+  | { kind: 'figure'; src: string; caption: string };
+
+/** A figure on a line of its own: `![caption](src)`, or `![caption](src "title")` (the title then is the caption). */
+export const FIGURE = /^\s*!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"([^"]*)")?\s*\)\s*$/;
 
 const ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const indentOf = (line: string) => line.match(/^\s*/)![0].replace(/\t/g, '  ').length;
@@ -45,6 +50,12 @@ export function blocks(source: string): Block[] {
       at++;
       continue;
     }
+    const figure = line.match(FIGURE);
+    if (figure) {
+      out.push({ kind: 'figure', src: figure[2]!, caption: (figure[3] ?? figure[1] ?? '').trim() });
+      at++;
+      continue;
+    }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
       out.push({ kind: 'rule' });
       at++;
@@ -71,7 +82,7 @@ export function blocks(source: string): Block[] {
       continue;
     }
     const body: string[] = [];
-    while (at < lines.length && lines[at]!.trim() && !/^(#{1,6}\s|\s*>|\s*```|\s*~~~)/.test(lines[at]!) && !ITEM.test(lines[at]!)) body.push(lines[at++]!.trim());
+    while (at < lines.length && lines[at]!.trim() && !/^(#{1,6}\s|\s*>|\s*```|\s*~~~)/.test(lines[at]!) && !ITEM.test(lines[at]!) && !FIGURE.test(lines[at]!)) body.push(lines[at++]!.trim());
     out.push({ kind: 'paragraph', text: body.join(' ') });
   }
   return out;

@@ -54,7 +54,7 @@ test('a timeout is a number of seconds, held to the most', () => {
 test('help lists every command, and says one in full', () => {
   const all = help('cli');
   for (const name of Object.keys(COMMANDS)) assert.match(all, new RegExp(`^  ${name} `, 'm'));
-  assert.match(help('cli', 'spec'), /^cli spec write < spec.md/);
+  assert.match(help('cli', 'spec'), /^cli spec write \[--figures <folder>\] < spec.md/);
   assert.throws(() => help('cli', 'nope'), Misread);
 });
 

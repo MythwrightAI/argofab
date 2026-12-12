@@ -169,6 +169,16 @@ try {
   // The spec, drawn as a document beside its steps bar.
   await page.waitForSelector(`${shown} .spec-page h2`);
   said((await look(`${shown} .spec-page h2`).textContent()) === 'Tile Forge', 'the spec comes forward, drawn as a document');
+  // Its figures: two drawn with their captions, the third marked missing; one opens full size, Esc closes it.
+  await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .figure img').length === 2 && [...document.querySelectorAll('.pane:not([hidden]) .figure img')].every((one) => one.complete && one.naturalWidth > 0));
+  said((await page.locator(`${shown} .figure figcaption`).allTextContents()).slice(0, 2).join(' / ') === 'The level, the main screen / The tile panel', 'the spec draws its two figures with their captions');
+  said((await page.locator(`${shown} .figure-missing`).textContent()) === 'Figure missing: layers.png', 'and marks the one that is missing');
+  await page.click(`${shown} .figure-open >> nth=0`);
+  await page.waitForSelector('.lightbox img');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.lightbox', { state: 'detached' });
+  said(true, 'a figure opens full size, and Esc closes it');
+  said(await page.evaluate(() => { const rail = document.querySelector('.pane:not([hidden]) .steprail'); const box = rail?.getBoundingClientRect(); return Boolean(box && box.left >= 0 && box.width > 150); }), 'the objectives bar beside the spec stands whole, not cut at the edge');
   said((await page.locator(`${shown} .spec-page h3`).count()) === 12, 'with its twelve sections, Keys and gestures and Extensions among them');
   said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Spec') && (await page.locator('#seg-spec').textContent()).includes('v1'), 'the Spec segment is chosen and says v1');
   said((await look(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === 'Confirm', 'its steps bar marks Confirm');

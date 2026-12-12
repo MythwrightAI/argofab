@@ -24,7 +24,7 @@ function run(args, input) {
   if (done.status !== 0) throw new Error(`${id} ${args[0]} failed: ${done.stderr.trim()}`);
   const said = done.stdout.trim();
   // What `wait` printed is shown whole, since one wait may bring several things; the rest by their first line.
-  const shown = args[0] === 'wait' ? said.split('\n').join('\n    ') : said.split('\n')[0];
+  const shown = args[0] === 'wait' || args[0] === 'spec' ? said.split('\n').join('\n    ') : said.split('\n')[0];
   console.log(`[stand-in] ${id} ${args[0]} → ${shown}`);
   return said;
 }
@@ -50,7 +50,14 @@ The person who asked, working alone, a few hours a week.
 
 ## Screens and panels
 
+![The level, the main screen](level.svg)
+
 - **The level**: a canvas viewport of the grid, where tiles are placed and moved.
+
+![The tile panel](tiles.png)
+
+![The layers panel, not drawn yet](layers.png)
+
 - **Tiles**: a panel of the tile set to pick from.
 - **Layers**: a list of the level's layers, each shown or hidden.
 
@@ -203,7 +210,11 @@ run(['step', 'confirm']);
 run(['say', 'I have what I need. Here is the spec: approve it, or ask for changes.']);
 let version = 1;
 let prototypeVersion = 1;
-run(['spec', 'write'], SPEC(version, ''));
+// Two figures for the spec, made beforehand; a third it names is not there, and is reported.
+const figures = mkdtempSync(join(tmpdir(), 'standin-figures-'));
+writeFileSync(join(figures, 'level.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#ddd"/><text x="20" y="40" font-size="24">The level</text></svg>');
+writeFileSync(join(figures, 'tiles.png'), Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000' + '1f15c4890000000d49444154789c6300010000050001' + '0d0a2db40000000049454e44ae426082', 'hex'));
+run(['spec', 'write', '--figures', figures], SPEC(version, ''));
 // The first prototype on standard input; later ones from a file, as an agent writes them.
 run(['prototype', 'write'], PROTOTYPE(prototypeVersion, ''));
 const scratch = mkdtempSync(join(tmpdir(), 'standin-'));
@@ -218,7 +229,7 @@ for (;;) {
     const asked = said.match(/> (.*)/)?.[1] ?? '';
     if (/changes to (version \d+ of )?the spec|changes to the spec/.test(said) || said.includes('and the prototype')) {
       version += 1;
-      run(['spec', 'write'], SPEC(version, `Changed as asked: ${asked}`));
+      run(['spec', 'write', '--figures', figures], SPEC(version, `Changed as asked: ${asked}`));
     }
     if (said.includes('the prototype')) {
       prototypeVersion += 1;

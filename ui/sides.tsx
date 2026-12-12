@@ -35,7 +35,7 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
     const one = session.state.steps.find((each) => each.id === step);
     const want = sectionSlug(one ? sectionOfStep(one) : '');
     const heading = [...(scroller.current?.querySelectorAll<HTMLElement>('.doc [data-section]') ?? [])].find((one) => (one.dataset.section ?? '').startsWith(want));
-    heading?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    heading?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     setViewing(step);
   };
   return (
@@ -44,7 +44,14 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
       <div class="spec" ref={scroller} onScroll={spy}>
         <Verdict told={told} meta={meta} what="spec" />
         <div class="spec-page">
-          <Markdown source={spec.text} />
+          <Markdown
+            source={spec.text}
+            resolve={(src) => {
+              // A figure the spec names, kept with its version; the page asks again as figures arrive after it.
+              const name = src.split('/').pop() ?? '';
+              return (spec.figures ?? []).includes(name) ? `/api/figures/${session.id}/${spec.version}/${encodeURIComponent(name)}?at=${session.state.last}` : null;
+            }}
+          />
         </div>
       </div>
     </div>

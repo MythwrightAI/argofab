@@ -49,7 +49,8 @@ export type Said =
   | { kind: 'unsay'; from: 'agent'; id: string }
   | { kind: 'note'; from: 'agent'; id: string; step: string; text: string; replaces: string | null }
   | { kind: 'step'; from: 'agent'; step: string }
-  | { kind: 'spec'; from: 'agent'; version: number; text: string }
+  /** The spec: its text, and the names of the figures it carries (pictures handed after it, kept with this version). */
+  | { kind: 'spec'; from: 'agent'; version: number; text: string; figures?: string[] }
   /** A clickable prototype of the main screen: one self-contained HTML file, versioned as the spec is. */
   | { kind: 'prototype'; from: 'agent'; version: number; html: string }
   /** The spec approved, and the prototype shown beside it with it (none in a session from before prototypes). */
@@ -94,7 +95,7 @@ export interface Folded {
   questions: Question[];
   open: Question | null;
   notes: Note[];
-  spec: { version: number; text: string; seq: number } | null;
+  spec: { version: number; text: string; seq: number; figures: string[] } | null;
   /** What the person wrote first, on the front screen, or none. */
   brief: string | null;
   prototype: { version: number; html: string; seq: number } | null;
@@ -177,7 +178,7 @@ export function fold(entries: readonly Entry[]): Folded {
         state.step = entry.step;
         break;
       case 'spec':
-        state.spec = { version: entry.version, text: entry.text, seq: entry.seq };
+        state.spec = { version: entry.version, text: entry.text, seq: entry.seq, figures: entry.figures ?? [] };
         state.phase = 'spec';
         break;
       case 'prototype':
@@ -218,7 +219,7 @@ export type Asked =
   | { kind: 'extensions'; extensions: { name: string; does?: string; supply?: string }[] }
   | { kind: 'note'; text: string; step?: string; replaces?: string }
   | { kind: 'step'; step: string }
-  | { kind: 'spec'; text: string }
+  | { kind: 'spec'; text: string; figures?: string[] }
   | { kind: 'prototype'; html: string }
   | { kind: 'approved'; version: number; prototype?: number | null }
   | { kind: 'changes'; version: number; text: string; about?: string };
@@ -229,6 +230,8 @@ export class Refused extends Error {}
 const MAX_OPTIONS = 12;
 const MAX_TEXT = 4_000;
 const MAX_SPEC = 200_000;
+/** A figure's name: a plain file name of a picture the panel draws. */
+export const FIGURE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(png|jpe?g|webp|svg)$/i;
 const MAX_STEPS = 30;
 const MAX_PROTOTYPE = 900_000;
 
@@ -353,7 +356,11 @@ export function admit(state: Folded, asked: Asked): Said {
     case 'spec': {
       stopped();
       const text = words(asked.text, 'The spec', MAX_SPEC);
-      return { kind: 'spec', from: 'agent', version: (state.spec?.version ?? 0) + 1, text };
+      const figures = [...new Set((asked.figures ?? []).map((one) => String(one).trim()))].filter(Boolean);
+      if (figures.length > 60) throw new Refused(`That is ${figures.length} figures; keep a spec to 60.`);
+      const bad = figures.find((one) => !FIGURE_NAME.test(one));
+      if (bad) throw new Refused(`"${bad}" is not a figure's name: a file name of letters, digits, dots, dashes and underscores, ending .png, .jpg, .jpeg, .webp or .svg.`);
+      return { kind: 'spec', from: 'agent', version: (state.spec?.version ?? 0) + 1, text, ...(figures.length ? { figures } : {}) };
     }
     case 'prototype': {
       stopped();
