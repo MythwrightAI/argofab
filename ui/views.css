@@ -623,3 +623,30 @@
   line-height: 1.45;
   color: var(--w-faint);
 }
+
+/* It comes in softly: a short fade with a small rise and settle. Reduced motion and the flat tier show it at once. */
+.front-lines {
+  animation: front-lines-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: top right;
+}
+
+@keyframes front-lines-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .front-lines {
+    animation: none;
+  }
+}
+
+:root[data-tier='flat'] .front-lines {
+  animation: none;
+}
