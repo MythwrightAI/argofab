@@ -1,16 +1,12 @@
-// The default steps as a plain file, `<data>/steps.toml`, that the person may edit by hand or from the panel ("Make
-// these the defaults"). TOML, as Mythwright mirrors a table's rows (decision 0017): a [table] saying its fields and
-// their kinds, then a [[step]] for each row with a typed value per field. A new session copies the file's steps; a
-// session already begun keeps its own, so changing the defaults never rewrites one.
+// A session's objectives (its steps) as a plain file, its folder's `steps.toml`, shaped as Mythwright mirrors a
+// table's rows (decision 0017): a [table] saying its fields and their kinds, then a [[step]] for each row with a typed
+// value per field. Written from the transcript after each entry, for people and other programs to read.
 //
 // Only this shape is read: [table] and [[step]] headers, `key = "string"` (with \" \\ \n \t escapes) and
 // `key = number`, comments and blank lines. Anything else is a sentence saying which line.
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { Step } from '../shared/steps.ts';
-import { DEFAULT_STEPS, newStepId } from '../shared/steps.ts';
-import { writeWhole } from './files.ts';
+import { newStepId } from '../shared/steps.ts';
 
 /** The table's fields, as a Mythwright table names them: an id, a kind, and what the person reads. */
 export const FIELDS = [
@@ -24,9 +20,8 @@ const quote = (text: string) => `"${text.replace(/\\/g, '\\\\').replace(/"/g, '\
 
 export function writeSteps(steps: readonly Step[]): string {
   const lines = [
-    "# The interview's default steps: a new interview starts with a copy of these. Edit them here or in the panel",
-    '# (Edit steps, then "Make these the defaults"). Each [[step]] is a row; `order` puts them in order, `id` stays as a',
-    '# step is renamed, `learn` is the sentence of guidance the agent reads there.',
+    "# The interview's objectives, as the panel's Objectives table holds them. Each [[step]] is a row; `order` puts them",
+    '# in order, `id` stays as one is renamed, `learn` is what to learn or do there.',
     '',
     '[table]',
     'name = "steps"',
@@ -75,18 +70,4 @@ export function readSteps(text: string, file = 'steps.toml'): Step[] {
     });
   if (!steps.length) throw new Error(`${file}: holds no [[step]]`);
   return steps;
-}
-
-/** The defaults: the data folder's steps.toml, written from the built-in steps the first time it is asked for. */
-export function defaultSteps(data: string): Step[] {
-  const file = join(data, 'steps.toml');
-  if (!existsSync(file)) {
-    writeWhole(file, writeSteps(DEFAULT_STEPS));
-    return [...DEFAULT_STEPS];
-  }
-  return readSteps(readFileSync(file, 'utf8'), file);
-}
-
-export function saveDefaultSteps(data: string, steps: readonly Step[]): void {
-  writeWhole(join(data, 'steps.toml'), writeSteps(steps));
 }

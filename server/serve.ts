@@ -14,8 +14,6 @@ import type { Asked, Entry } from '../shared/session.ts';
 import { begun, briefOf, Refused } from '../shared/session.ts';
 import { Doors } from './auth.ts';
 import { isPicture, keep, kept, PICTURES, settings } from './uploads.ts';
-import { defaultSteps, saveDefaultSteps } from './stepsfile.ts';
-import { DEFAULT_STEPS } from '../shared/steps.ts';
 import type { Session } from './store.ts';
 import { Store } from './store.ts';
 
@@ -73,16 +71,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     for (const wake of [...waiters]) wake();
   };
 
-  /** The defaults a new session copies; the built-in steps, said in the log, where the file cannot be read. */
-  const defaults = () => {
-    try {
-      return defaultSteps(store.dir);
-    } catch (error) {
-      console.error(`${error instanceof Error ? error.message : String(error)}; new interviews take the built-in steps until it is mended.`);
-      return [...DEFAULT_STEPS];
-    }
-  };
-  const openSession = (): Session => store.open() ?? store.create('system', defaults());
+  const openSession = (): Session => store.open() ?? store.create('system');
 
   const add = (asked: Asked): Entry => {
     try {
@@ -210,10 +199,10 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         return send(response, 200, { left: true });
       }
       const body = await json(request);
-      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype' };
+      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
-      const entry = add({ ...body, kind } as Asked);
+      const entry = add({ ...body, kind, ...(kind === 'steps' ? { by: 'agent' } : {}) } as Asked);
       changed();
       return send(response, 200, { entry, state: openSession().state });
     }
@@ -243,7 +232,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (path === '/api/begin') {
       // What the person wants to build, from the front screen: the first thing in a fresh interview, or in a new one.
       const open = store.open();
-      const session = open && !begun(open.state) ? open : store.create('person', defaults());
+      const session = open && !begun(open.state) ? open : store.create('person');
       try {
         const entry = store.add(session, { kind: 'brief', text: String(body.text ?? ''), files: filesFor(session, body.files) });
         changed();
@@ -253,14 +242,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         throw error;
       }
     }
-    if (path === '/api/steps/defaults') {
-      // The open interview's steps become what every new interview starts with.
-      saveDefaultSteps(store.dir, openSession().state.steps);
-      changed();
-      return send(response, 200, { saved: true });
-    }
     if (path === '/api/sessions') {
-      const session = store.create('person', defaults());
+      const session = store.create('person');
       changed();
       return send(response, 200, { session: session.id });
     }

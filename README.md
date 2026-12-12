@@ -66,8 +66,9 @@ small command line (decision 0013), the way an external agent joins Mythwright.
    left of the interview and the spec shows where things stand, and in the spec jumps to the section each step fed.
    You answer in moon glass's composer: `+` attaches mockups, references or documents (or drop or paste them in),
    and they are kept in the session's `files/` folder for your agent to read. `/` opens a small composer to say
-   something to your agent. The steps are yours: **Edit steps** (or `T`) opens them
-   as a table to add, rename, reorder or remove steps (decision 0017); new interviews start from `data/steps.toml`.
+   something to your agent. After your first answer your agent proposes a few
+   **objectives** fitted to it (decision 0018), shown in a bar down the left; **Edit objectives** (or `T`) opens them
+   as a table to add, rename, reorder or remove.
 5. At the end it writes a spec, drawn as a document, and a clickable **prototype** of the main screen beside it, run
    in a sandbox that reaches nothing outside itself (decision 0015). **Approve** approves both together; **Ask for
    changes** may point at either. Approving marks them approved and stops there: this version builds nothing, and
@@ -79,7 +80,7 @@ Each interview is a folder of plain files, `data/sessions/<id>/` (decision 0014)
 brief (the agent's notes, kept though the panel does not show them for now), the spec and the prototype, which you may read, keep or delete. **New interview** starts another and keeps the one before.
 
 The command line is the agent's: `./argofab help` lists its commands (`connect`, `session`, `ask`, `wait`, `note`,
-`say`, `unsay`, `reword`, `steps`, `step`, `spec write`, `prototype write`, `leave`). Its credential is kept in `~/.config/argofab/`, readable by you alone.
+`say`, `unsay`, `reword`, `objectives`, `step`, `files`, `spec write`, `prototype write`, `leave`). Its credential is kept in `~/.config/argofab/`, readable by you alone.
 
 **How it looks.** A standard dark desktop app (`ui/theme.css`): neutral greys, quiet 1 px borders, one calm blue for
 the primary button and focus, and the system's own UI font. The question is the main thing on the screen, set large

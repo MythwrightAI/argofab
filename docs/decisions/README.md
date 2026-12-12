@@ -64,4 +64,5 @@ that exists, and this index to every entry with its status and date.
 | [0014](0014-interview-sessions-are-plain-files.md) | Interview sessions are plain files, the transcript the one read back | proposed | 2026-12-11 |
 | [0015](0015-prototypes-beside-the-spec-in-a-sandbox.md) | A clickable prototype beside the spec, run with no origin and no network | proposed | 2026-12-11 |
 | [0016](0016-every-app-has-keys-for-every-command.md) | Every application ArgoFab ships has a key for every command, and the standard navigation set | accepted | 2026-12-11 |
-| [0017](0017-the-steps-are-a-table-the-person-edits.md) | The interview's steps are a table the person edits, kept as a file shaped like a Mythwright table | proposed | 2026-12-11 |
+| [0017](0017-the-steps-are-a-table-the-person-edits.md) | The interview's steps are a table the person edits, kept as a file shaped like a Mythwright table | superseded by [0018](0018-objectives-proposed-by-the-agent-after-the-first-answer.md) | 2026-12-11 |
+| [0018](0018-objectives-proposed-by-the-agent-after-the-first-answer.md) | Objectives, proposed by the agent after the first answer, in place of fixed steps | proposed | 2026-12-11 |

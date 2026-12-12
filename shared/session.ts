@@ -21,8 +21,11 @@ export type Said =
   | { kind: 'connected'; from: 'system'; agent: string }
   /** What the person wants to build, written on the front screen: the purpose question, answered before it is asked. */
   | { kind: 'brief'; from: 'person'; text: string; files?: Attached[] }
-  /** The session's steps, whole: its copy of the defaults as it begins, then each change the person makes. */
-  | { kind: 'steps'; from: 'person' | 'system'; steps: Step[]; change: string }
+  /**
+   * The session's objectives (its steps), whole: none as it begins; then the list the agent proposes after the first
+   * answer, and each revision, the agent's or the person's. A session from before objectives began with the seven.
+   */
+  | { kind: 'steps'; from: 'person' | 'agent' | 'system'; steps: Step[]; change: string }
   | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean }
   /** An open question reworded in place: it keeps its number, and the person's half-written answer. */
   | { kind: 'reword'; from: 'agent'; question: string; text: string; options: string[] | null; why: string | null }
@@ -130,8 +133,8 @@ export function fold(entries: readonly Entry[]): Folded {
         break;
       case 'steps':
         state.steps = entry.steps;
-        // A step taken away while the interview was at it leaves it at the first of those left.
-        if (!state.steps.some((one) => one.id === state.step)) state.step = state.steps[0]?.id ?? state.step;
+        // An objective taken away while the interview was at it leaves it at the first of those left (none: none).
+        if (!state.steps.some((one) => one.id === state.step)) state.step = state.steps[0]?.id ?? '';
         break;
       case 'note': {
         const kept = { id: entry.id, step: entry.step, text: entry.text, seq: entry.seq };
@@ -173,7 +176,7 @@ export type Asked =
   | { kind: 'reword'; question: string; text: string; options?: string[]; why?: string }
   | { kind: 'answer'; question: string; chosen?: string[]; text?: string; skipped?: boolean; files?: Attached[] }
   | { kind: 'brief'; text: string; files?: Attached[] }
-  | { kind: 'steps'; steps: { id?: string; name: string; learn?: string }[] }
+  | { kind: 'steps'; steps: { id?: string; name: string; learn?: string }[]; by?: 'person' | 'agent' }
   | { kind: 'message'; text: string; files?: Attached[] }
   | { kind: 'say'; text: string }
   | { kind: 'unsay'; id: string }
@@ -251,18 +254,18 @@ export function admit(state: Folded, asked: Asked): Said {
       throw new Refused('This interview has begun already; start a new one to begin again.');
     case 'steps': {
       stopped();
-      if (!Array.isArray(asked.steps) || !asked.steps.length) throw new Refused('An interview has at least one step.');
-      if (asked.steps.length > MAX_STEPS) throw new Refused(`That is ${asked.steps.length} steps; keep it to ${MAX_STEPS}.`);
+      if (!Array.isArray(asked.steps) || !asked.steps.length) throw new Refused('Give at least one objective: it may be as small as "Gather more information".');
+      if (asked.steps.length > MAX_STEPS) throw new Refused(`That is ${asked.steps.length} objectives; keep them to ${MAX_STEPS}, and fewer is better.`);
       const steps: Step[] = [];
       for (const one of asked.steps) {
-        const name = words(one.name, 'A step\'s name', 60);
+        const name = words(one.name, 'An objective\'s name', 60);
         const learn = (one.learn ?? '').trim();
         if (learn.length > 500) throw new Refused(`What to learn in "${name}" is ${learn.length} characters long; keep it under 500.`);
-        if (steps.some((other) => other.name.toLowerCase() === name.toLowerCase())) throw new Refused(`Two steps are called "${name}"; give each its own name.`);
+        if (steps.some((other) => other.name.toLowerCase() === name.toLowerCase())) throw new Refused(`Two objectives are called "${name}"; give each its own name.`);
         const known = one.id && state.steps.some((old) => old.id === one.id) && !steps.some((other) => other.id === one.id);
         steps.push({ id: known ? one.id! : newStepId(name, [...state.steps, ...steps]), name, learn });
       }
-      return { kind: 'steps', from: 'person', steps, change: stepsChange(state.steps, steps) };
+      return { kind: 'steps', from: asked.by ?? 'person', steps, change: state.steps.length ? stepsChange(state.steps, steps) : `proposed ${steps.map((one) => `"${one.name}"`).join(', ')}` };
     }
     case 'message': {
       const files = attachments(asked.files);
@@ -284,13 +287,14 @@ export function admit(state: Folded, asked: Asked): Said {
       if (replaces && !replaced) throw new Refused(`There is no note ${replaces} to replace; the notes are ${state.notes.map((one) => one.id).join(', ') || 'none yet'}.`);
       // A note in place of another stays under its step unless another is named.
       const step = asked.step === undefined ? (replaced?.step ?? state.step) : stepOf(asked.step, state.steps)?.id;
-      if (!step) throw new Refused(`"${asked.step}" is not a step; the steps are ${state.steps.map((one) => one.id).join(', ')}.`);
+      if (step === undefined || (asked.step !== undefined && !step)) throw new Refused(`"${asked.step}" is not an objective; they are ${state.steps.map((one) => one.id).join(', ') || 'none yet'}.`);
       return { kind: 'note', from: 'agent', id: `n${noteCount(state) + 1}`, step, text, replaces };
     }
     case 'step': {
       stopped();
       const step = stepOf(asked.step, state.steps);
-      if (!step) throw new Refused(`"${asked.step}" is not a step; the steps are ${state.steps.map((one) => one.id).join(', ')}.`);
+      if (!state.steps.length) throw new Refused('There are no objectives yet: propose them (objectives set) after the first answer.');
+      if (!step) throw new Refused(`"${asked.step}" is not an objective; they are ${state.steps.map((one) => one.id).join(', ')}.`);
       return { kind: 'step', from: 'agent', step: step.id };
     }
     case 'spec': {
@@ -355,14 +359,14 @@ export function briefOf(state: Folded): string {
     lines.push(`## ${stepName(step.id, state.steps)}`, '', ...notes.map((one) => `- ${one.text}`), '');
   }
   const elsewhere = state.notes.filter((one) => !state.steps.some((step) => step.id === one.step));
-  if (elsewhere.length) lines.push('## Under steps since taken away', '', ...elsewhere.map((one) => `- ${one.text}`), '');
+  if (elsewhere.length) lines.push('## Not under an objective', '', ...elsewhere.map((one) => `- ${one.text}`), '');
   if (lines.length === 2) lines.push('Nothing yet.', '');
   return lines.join('\n');
 }
 
 /** A short title for a session: the first note on its purpose, cut short. */
 export function titleOf(state: Folded): string {
-  const first = state.notes.find((one) => one.step === 'purpose')?.text;
+  const first = state.brief?.split('\n')[0] ?? state.notes.find((one) => one.step === 'purpose')?.text ?? state.notes[0]?.text;
   if (!first) return 'A new application';
   return first.length > 60 ? `${first.slice(0, 57).trimEnd()}…` : first;
 }

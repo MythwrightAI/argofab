@@ -56,14 +56,14 @@ const IN_PLACE: [string, [string, string][]][] = [
   ],
 
   [
-    'The steps bar',
+    'The objectives bar',
     [
-      ['↑ ↓', 'Move through the steps'],
-      ['Enter', 'Jump to what the step fed'],
+      ['↑ ↓', 'Move through the objectives'],
+      ['Enter', 'Jump to what it fed'],
     ],
   ],
   [
-    'The steps table',
+    'The objectives table',
     [
       ['Enter', 'Edit the row chosen; Enter again keeps it'],
       ['Tab', 'Move across its cells'],
@@ -99,11 +99,16 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     if (actions.connecting()) return false;
     ask('say');
   });
-  add('steps.edit', "Edit the interview's steps", () => {
-    if (actions.connecting() || !state()) return false;
-    ask('steps');
-  });
-  add('steps.focus', 'Go to the steps bar', () => {
+  add(
+    'steps.edit',
+    'Edit the objectives',
+    () => {
+      if (actions.connecting() || !state()?.steps.length) return false;
+      ask('steps');
+    },
+    () => Boolean(state()?.steps.length),
+  );
+  add('steps.focus', 'Go to the objectives bar', () => {
     if (actions.connecting()) return false;
     later(() => document.querySelector<HTMLElement>('.pane:not([hidden]) .steprail-list button[tabindex="0"]')?.focus());
   });

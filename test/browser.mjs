@@ -80,7 +80,7 @@ try {
   // keeps; Alt+↑ moves the row up; Esc closes.
   await page.keyboard.press('t');
   await page.waitForSelector('.steps-table .mg-row');
-  said((await page.locator('.steps-table .mg-row').count()) === 8, 'T opens the steps table: seven steps and a New row');
+  said((await page.locator('.steps-table .mg-row').count()) === 8, 'T opens the objectives table: the seven the agent proposed and a New row');
   await page.focus('.steps-table .mg-table');
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
@@ -97,7 +97,7 @@ try {
   said(true, 'Alt+↑ moves it up');
   await page.keyboard.press('Escape');
   await page.waitForSelector('.steps-table', { state: 'detached' });
-  said((await page.locator(`${shown} .steprail-list li`).allTextContents()).some((one) => one.includes('Budget')), 'the steps bar shows the step added');
+  said((await page.locator(`${shown} .steprail-list li`).allTextContents()).some((one) => one.includes('Budget')), 'the objectives bar shows the one added');
   said((await page.locator('.card-keys, .card kbd').count()) === 0, 'no key hints are drawn inline: the keys are in the ? sheet');
   said((await page.locator('.composer').count()) === 0, 'there is no second box at the bottom: the answer box is the one place to answer');
   await page.keyboard.press('/');

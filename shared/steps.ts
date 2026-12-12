@@ -127,15 +127,12 @@ export function stepOfSection(heading: string, steps: readonly Step[] = DEFAULT_
   return null;
 }
 
-/**
- * The sections a spec has no heading for: the set ones, and one for each step the person added. A heading counts where
- * it begins with the section's words.
- */
+/** The sections a spec has no heading for. A heading counts where it begins with the section's words. */
 export function missingSections(markdown: string, steps: readonly Step[] = DEFAULT_STEPS): string[] {
   const headings = markdown
     .split('\n')
     .filter((line) => /^#{1,4}\s/.test(line))
     .map((line) => slug(line.replace(/^#+\s*/, '')));
-  const wanted = [...SPEC_SECTIONS, ...steps.filter((one) => !STEP_SECTIONS[one.id]).map((one) => one.name)];
-  return wanted.filter((section) => !headings.some((heading) => heading.startsWith(slug(section))));
+  void steps;
+  return SPEC_SECTIONS.filter((section) => !headings.some((heading) => heading.startsWith(slug(section))));
 }

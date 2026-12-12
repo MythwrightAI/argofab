@@ -1,8 +1,7 @@
-// The interview's steps as a table the person edits (decision 0017), drawn with moon glass's windowed table: the order
-// (its # column), the step, what to learn there, and where the interview stands. Mythwright's table conventions: Enter
+// The interview's objectives as a table the person edits (decisions 0017, 0018), drawn with moon glass's windowed
+// table: the order (its # column), the objective, what to learn or do there, and where the interview stands. Mythwright's table conventions: Enter
 // edits the row chosen (Tab moves across its cells, Enter keeps, Esc leaves it), a "New step" row at the foot,
-// Alt+↑/↓ or dragging a row moves it, Delete takes it away. Each change is sent at once; the session keeps its own copy,
-// and "Make these the defaults" writes them to the data folder's steps.toml for interviews to come.
+// Alt+↑/↓ or dragging a row moves it, Delete takes it away. Each change is sent at once, and the agent is told.
 //
 // moon glass's table chooses rows and does not edit cells yet, so a row is edited in a strip beneath the table, its
 // cells in order; when the kit's table edits in place, the strip goes.
@@ -18,14 +17,13 @@ import { send } from './live.ts';
 
 type Draft = { id?: string; name: string; learn: string };
 
-const NEW = '+ New step';
+const NEW = '+ New objective';
 
 export function StepsTable({ told }: { told: Told }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState(0);
   const [editing, setEditing] = useState<{ at: number; name: string; learn: string } | null>(null);
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState(false);
   const before = useRef<Element | null>(null);
   const holder = useRef<HTMLDivElement>(null);
   const nameField = useRef<HTMLInputElement>(null);
@@ -34,10 +32,9 @@ export function StepsTable({ told }: { told: Told }) {
   const approved = state?.phase === 'approved';
 
   useAsked('steps', () => {
-    if (!state) return;
+    if (!state || !state.steps.length) return;
     before.current = document.activeElement;
     setOpen(true);
-    setSaved(false);
     setChosen(Math.max(0, stepIndex(state.step, steps)));
   });
   // The table has the keyboard as it opens and when a row is left; the row being edited has it while it is edited.
@@ -54,8 +51,8 @@ export function StepsTable({ told }: { told: Told }) {
   const source = useMemo<TableSource>(
     () => ({
       fields: [
-        { id: 'name', name: 'Step', width: 190 },
-        { id: 'learn', name: 'What to learn there', width: 440 },
+        { id: 'name', name: 'Objective', width: 210 },
+        { id: 'learn', name: 'What to learn or do', width: 420 },
         { id: 'state', name: 'State', width: 96 },
       ],
       count: () => (now.current.length || 0) + 1,
@@ -101,11 +98,11 @@ export function StepsTable({ told }: { told: Told }) {
   const remove = (at: number) => {
     const one = steps[at];
     if (!one) return;
-    if (steps.length === 1) return setError('An interview keeps at least one step.');
-    if (confirm(`Take the step "${one.name}" away from this interview?`)) void put(steps.filter((_, index) => index !== at), Math.min(at, steps.length - 2));
+    if (steps.length === 1) return setError('An interview keeps at least one objective.');
+    if (confirm(`Take the objective "${one.name}" away from this interview?`)) void put(steps.filter((_, index) => index !== at), Math.min(at, steps.length - 2));
   };
   const edit = (at: number) => {
-    if (approved) return setError('The spec is approved; the steps stay as they were.');
+    if (approved) return setError('The spec is approved; the objectives stay as they were.');
     const one = steps[at];
     setEditing(one ? { at, name: one.name, learn: one.learn } : { at: steps.length, name: '', learn: '' });
   };
@@ -164,30 +161,18 @@ export function StepsTable({ told }: { told: Told }) {
 
   return (
     <div class="mg-scrim" onPointerDown={(event) => event.target === event.currentTarget && shut()}>
-      <div class="steps-table" role="dialog" aria-modal="true" aria-label="The interview's steps" ref={holder} onKeyDown={onTableKeys}>
+      <div class="steps-table" role="dialog" aria-modal="true" aria-label="Objectives" ref={holder} onKeyDown={onTableKeys}>
         <div class="sheet-head">
-          <h2>The interview's steps</h2>
+          <h2>Objectives</h2>
           <div class="steps-table-actions">
-            <button
-              class="mg-button quiet"
-              title="New interviews start with these steps"
-              onClick={() =>
-                send('/api/steps/defaults', {}).then(
-                  () => setSaved(true),
-                  (failed: Error) => setError(failed.message),
-                )
-              }
-            >
-              {saved ? 'Saved as the defaults' : 'Make these the defaults'}
-            </button>
-            <button class="mg-button quiet" onClick={shut} aria-label="Close the steps">
+            <button class="mg-button quiet" onClick={shut} aria-label="Close the objectives">
               Close
             </button>
           </div>
         </div>
         <p class="steps-table-lede">
-          Your agent goes through these in order, and learns at each what its sentence says. Add your own, rename, reorder or take one away: it is told at once. Enter edits a row,
-          Alt+↑/↓ moves it, Delete takes it away.
+          Your agent proposed these from what you asked for, and works through them in order. Add your own, rename, reorder or take one away: it is told at once. Enter edits a
+          row, Alt+↑/↓ moves it, Delete takes it away.
         </p>
         <div class="steps-table-grid" onPointerDown={onPointerDown} onKeyDownCapture={onMoveKeys}>
           <TableView source={source} label="steps" chosen={chosen} onChoose={setChosen} />
@@ -195,7 +180,7 @@ export function StepsTable({ told }: { told: Told }) {
         {editing && (
           <form
             class="steps-edit"
-            aria-label={editing.at < steps.length ? `Edit step ${editing.at + 1}` : 'A new step'}
+            aria-label={editing.at < steps.length ? `Edit objective ${editing.at + 1}` : 'A new objective'}
             onSubmit={(event) => {
               event.preventDefault();
               keep();
@@ -209,11 +194,11 @@ export function StepsTable({ told }: { told: Told }) {
             }}
           >
             <label>
-              <span>Step</span>
+              <span>Objective</span>
               <input ref={nameField} class="field" value={editing.name} onInput={(event) => setEditing({ ...editing, name: (event.target as HTMLInputElement).value })} />
             </label>
             <label class="steps-edit-learn">
-              <span>What to learn there</span>
+              <span>What to learn or do</span>
               <input class="field" value={editing.learn} onInput={(event) => setEditing({ ...editing, learn: (event.target as HTMLInputElement).value })} />
             </label>
             <button class="mg-button primary" type="submit" disabled={!editing.name.trim()}>

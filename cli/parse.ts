@@ -80,20 +80,23 @@ in place of note n3, where the person changed their mind.`,
     line: 'the files the person attached (mockups, references, documents), with where each is on disk',
     usage: 'files\n\nLists every file the person attached in the session, with what it came with and its path. Read them from disk.',
   },
-  steps: {
+  objectives: {
     flags: {},
-    words: 'none',
-    line: "the interview's steps, in the person's order, with what to learn at each and where it stands",
-    usage: `steps
+    words: 'optional',
+    line: 'objectives: list them; objectives set < lines: propose or revise them ("name | what to learn or do")',
+    usage: `objectives
+objectives set < objectives.txt
 
-Lists the session's steps: the person's own table (they may add, rename, reorder and remove steps), in their order,
-each with what to learn there and whether it is done, current or to do.`,
+Without a word, lists the interview's objectives in their order, each with what to learn or do there and whether it
+is done, current or to do. With set, proposes them (right after the person's first answer) or revises them: one a
+line on standard input, "name | what to learn or do". Each revision is shown to the person with what changed; they
+may add, rename, reorder and remove objectives too, and wait tells you when they do.`,
   },
   step: {
     flags: {},
     words: 'needed',
-    line: 'move the step the panel shows',
-    usage: "step <name>\n\nMoves the visible step to any step in the session's table (argofab steps lists them), by its name or id.",
+    line: 'move to an objective: the one the panel shows as current',
+    usage: "step <name>\n\nMakes an objective the current one, by its name or id (argofab objectives lists them).",
   },
   spec: {
     flags: {},

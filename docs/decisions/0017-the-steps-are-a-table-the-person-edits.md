@@ -2,7 +2,7 @@
 
 ## Status
 
-proposed
+superseded by [0018](0018-objectives-proposed-by-the-agent-after-the-first-answer.md)
 
 ## Date
 

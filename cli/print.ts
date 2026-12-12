@@ -2,7 +2,7 @@
 
 import type { Attached, Entry, Folded, Question } from '../shared/session.ts';
 import { filesOf } from '../shared/session.ts';
-import { DEFAULT_STEPS, STEP_SECTIONS, stepIndex, stepName } from '../shared/steps.ts';
+import { stepIndex, stepName } from '../shared/steps.ts';
 
 const quoted = (text: string) => text.split('\n').map((line) => `  > ${line}`).join('\n');
 
@@ -32,9 +32,9 @@ export function describe(entry: Entry, state: Folded, name: string): string {
         entry,
       );
     case 'brief':
-      return `The person began with what they want to build:\n${quoted(entry.text)}${attachedOf(entry.files)}\nThat answers the purpose question: do not ask it again. Note it (${name} note "..."), ask once about anything in it that is unclear, and go on to who it is for (${name} step users).`;
+      return `The person began with what they want to build:\n${quoted(entry.text)}${attachedOf(entry.files)}\nThat answers the purpose question: do not ask it again. Note it (${name} note "..."), propose a few objectives fitted to it (${name} objectives set < lines), and go on.`;
     case 'steps':
-      return `The person changed the interview's steps: ${entry.change}.\nRun ${name} steps to see them. Go on over them in their order; a step they added is to be asked about, and given a section of its own in the spec.`;
+      return `The person changed the objectives: ${entry.change}.\nRun ${name} objectives to see them. Go on over them in their order; one they added is to be worked through like yours.`;
     case 'message':
       return `The person wrote to you:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer them with ${name} say "...", then go on.`;
     case 'approved':
@@ -73,9 +73,13 @@ export function standing(seen: Seen, name: string): string {
   const lines: string[] = [];
   const phase = { interview: 'interviewing', spec: `spec version ${state.spec?.version} waiting for the person`, changes: 'the person asked for changes to the spec', approved: `spec version ${state.approved} approved: this version stops here` }[state.phase];
   const steps = state.steps;
-  lines.push(`Session ${id}: step ${stepName(state.step, steps)} (${stepIndex(state.step, steps) + 1} of ${steps.length}), ${phase}.`);
+  lines.push(`Session ${id}: ${steps.length ? `objective ${stepName(state.step, steps)} (${stepIndex(state.step, steps) + 1} of ${steps.length})` : 'no objectives yet'}, ${phase}.`);
   if (seen.agent) lines.push(`Connected as ${seen.agent.name}.`);
-  lines.push(`Steps: ${steps.map((one) => (one.id === state.step ? `[${one.id}]` : one.id)).join(' → ')}  (${name} steps says what to learn at each)`);
+  lines.push(
+    steps.length
+      ? `Objectives: ${steps.map((one) => (one.id === state.step ? `[${one.id}]` : one.id)).join(' → ')}  (${name} objectives says what to learn or do at each)`
+      : `Objectives: none yet. Right after the person's first answer, propose a few with ${name} objectives set.`,
+  );
   if (state.brief) lines.push(`The person began: "${state.brief.length > 200 ? `${state.brief.slice(0, 197)}…` : state.brief}" (the purpose question is answered; do not ask it again).`);
   const answered = state.questions.filter((one) => one.answer).length;
   lines.push(`Questions: ${state.questions.length} asked, ${answered} answered.`);
@@ -99,21 +103,22 @@ function nextFor(state: Folded, unread: number, name: string): string {
   if (state.phase === 'spec' && !state.prototype) return `Next: ${name} prototype write <file.html>, a clickable prototype of the main screen, then ${name} wait.`;
   if (state.phase === 'spec') return `Next: ${name} wait for the person to approve the spec and prototype, or ask for changes.`;
   if (state.phase === 'changes') return `Next: make the changes the person asked for, write again what they were about, and ${name} wait.`;
-  if (!state.questions.length && state.brief) return `Next: ${name} note what they want to build, then ${name} step users and ask who it is for.`;
+  if (!state.steps.length && state.brief) return `Next: ${name} note what they want to build, then propose a few objectives fitted to it (${name} objectives set < lines), and begin.`;
+  if (!state.questions.length && state.brief) return `Next: ask about the first objective that is not yet settled.`;
   if (!state.questions.length) return `Next: ${name} wait until the person writes what they want to build on the panel's front screen (or ${name} step purpose and ask it yourself).`;
   return `Next: ${name} ask the next question, ${name} step to move on, or ${name} spec write < spec.md when the idea is sharp.`;
 }
 
-/** The session's steps, as `steps` prints them. */
+/** The session's objectives, as `objectives` prints them. */
 export function stepsTable(state: Folded): string {
+  if (!state.steps.length) return 'No objectives yet. Propose a few, fitted to what the person asked for: objectives set < lines ("name | what to learn or do").';
   const at = stepIndex(state.step, state.steps);
   const width = Math.max(...state.steps.map((one) => one.name.length));
   const lines = state.steps.map((one, index) => {
     const where = state.phase === 'approved' || index < at ? 'done   ' : index === at ? 'current' : 'to do  ';
-    const added = !STEP_SECTIONS[one.id] && !DEFAULT_STEPS.some((d) => d.id === one.id) ? ' (added by the person: give it a section in the spec)' : '';
-    return `${String(index + 1).padStart(2)}. ${one.name.padEnd(width)}  ${where}  ${one.learn || '(nothing said; ask what matters here)'}${added}  [${one.id}]`;
+    return `${String(index + 1).padStart(2)}. ${one.name.padEnd(width)}  ${where}  ${one.learn || '(nothing said; find out what matters here)'}  [${one.id}]`;
   });
-  return `The interview's steps, in the person's order (they may change them; wait tells you when):\n${lines.join('\n')}`;
+  return `The interview's objectives, in order (the person may change them; wait tells you when):\n${lines.join('\n')}`;
 }
 
 /** Every file the person attached in a session, as `files` prints them. */

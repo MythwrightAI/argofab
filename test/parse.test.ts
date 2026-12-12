@@ -69,7 +69,7 @@ test('what the person said is printed as a sentence with what to do next', () =>
   assert.match(describe({ kind: 'message', from: 'person', text: 'Offline?', seq: 4, at: 't' }, state, 'cli'), /wrote to you:\n  > Offline\?\nAnswer them with cli say/);
   assert.match(describe({ kind: 'approved', from: 'person', version: 2, seq: 4, at: 't' }, state, 'cli'), /approved version 2.*Stop here: this version of the wizard builds nothing/);
   const said = standing({ agent: { name: 'Stand-in', joined: 't' }, session: { id: 's1', entries, state }, unread: 0 }, 'cli');
-  assert.match(said, /^Session s1: step Purpose \(1 of 7\), interviewing\./);
+  assert.match(said, /^Session s1: objective Purpose \(1 of 7\), interviewing\./);
   assert.match(said, /Questions: 1 asked, 1 answered\./);
   assert.match(said, /Next: cli ask the next question/);
 });
@@ -102,8 +102,8 @@ test("the agent reads the session's steps as a table, and is told plainly when t
   const state = fold(entries);
   const table = stepsTable(state);
   assert.match(table, / 1\. Purpose  done     Why it exists/);
-  assert.match(table, / 2\. Budget   current  How much it may cost \(added by the person: give it a section in the spec\)/);
-  assert.match(table, / 3\. Confirm  to do    \(nothing said; ask what matters here\)/);
-  assert.match(describe(entries[1]!, state, 'cli'), /^The person changed the interview's steps: added "Budget" \(to learn: How much it may cost\)\.\nRun cli steps/);
-  assert.match(standing({ agent: null, session: { id: 's', entries, state }, unread: 0 }, 'cli'), /step Budget \(2 of 3\)/);
+  assert.match(table, / 2\. Budget   current  How much it may cost/);
+  assert.match(table, / 3\. Confirm  to do    \(nothing said; find out what matters here\)/);
+  assert.match(describe(entries[1]!, state, 'cli'), /^The person changed the objectives: added "Budget" \(to learn: How much it may cost\)\.\nRun cli objectives/);
+  assert.match(standing({ agent: null, session: { id: 's', entries, state }, unread: 0 }, 'cli'), /objective Budget \(2 of 3\)/);
 });

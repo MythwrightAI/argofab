@@ -18,7 +18,6 @@ import { join } from 'node:path';
 import type { Asked, Entry, Folded, Said } from '../shared/session.ts';
 import { admit, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
 import type { Step } from '../shared/steps.ts';
-import { DEFAULT_STEPS } from '../shared/steps.ts';
 import { writeWhole } from './files.ts';
 import { writeSteps } from './stepsfile.ts';
 
@@ -77,8 +76,8 @@ export class Store {
     return readdirSync(join(this.dir, 'sessions')).filter((name) => existsSync(join(this.dir, 'sessions', name, 'transcript.jsonl'))).sort();
   }
 
-  /** Begins a new session, with its own copy of the steps it is given (the defaults), and makes it the open one. */
-  create(by: 'person' | 'system', steps: readonly Step[] = DEFAULT_STEPS): Session {
+  /** Begins a new session, with no objectives yet (the agent proposes them after the first answer), and opens it. */
+  create(by: 'person' | 'system', steps: readonly Step[] = []): Session {
     const at = this.now();
     const stamp = at.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
     let id = `${stamp}-${randomBytes(2).toString('hex')}`;
@@ -87,7 +86,7 @@ export class Store {
     const session: Session = { id, created: at.toISOString(), entries: [], state: fold([]) };
     this.kept.set(id, session);
     this.write(session, { kind: 'started', from: by });
-    this.write(session, { kind: 'steps', from: 'system', steps: [...steps], change: 'began with the default steps' });
+    this.write(session, { kind: 'steps', from: 'system', steps: [...steps], change: steps.length ? 'began with the steps given' : 'began with no objectives' });
     writeWhole(join(this.dir, 'open.json'), `${JSON.stringify({ id })}\n`);
     return session;
   }

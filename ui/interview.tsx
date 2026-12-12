@@ -64,6 +64,13 @@ function Row({ entry, told, openSpec }: { entry: Entry; told: Told; openSpec: ()
           </span>
         </li>
       );
+    case 'steps':
+      if (entry.from === 'system') return null;
+      return (
+        <li class="row marker">
+          {entry.from === 'agent' ? 'Objectives' : 'You changed the objectives'}: {entry.change}
+        </li>
+      );
     case 'step':
       return (
         <li class="row marker" data-step={entry.step}>
@@ -203,7 +210,7 @@ function Card({ question }: { question: Question }) {
 /** What the agent said, and what the person asked it, since the person last answered or approved. */
 function sinceLast(entries: readonly Entry[]): Entry[] {
   const last = entries.findLastIndex((one) => one.kind === 'answer' || one.kind === 'approved' || one.kind === 'changes' || one.kind === 'started' || one.kind === 'brief');
-  return entries.slice(last + 1).filter((one) => one.kind === 'say' || one.kind === 'message');
+  return entries.slice(last + 1).filter((one) => one.kind === 'say' || one.kind === 'message' || (one.kind === 'steps' && one.from === 'agent'));
 }
 
 /** The stage's headline where no question is open. */
@@ -250,6 +257,11 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
               <p key={entry.seq} class="remark said agent">
                 <span class="remark-who">{told.agent?.name ?? 'Your agent'}</span>
                 {entry.text}
+              </p>
+            ) : entry.kind === 'steps' ? (
+              <p key={entry.seq} class="remark said agent">
+                <span class="remark-who">Objectives</span>
+                {entry.change.charAt(0).toUpperCase() + entry.change.slice(1)}.
               </p>
             ) : entry.kind === 'message' ? (
               <p key={entry.seq} class="remark said person">

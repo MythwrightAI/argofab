@@ -77,7 +77,7 @@ test('notes go under the step the interview is at, or the one named, and one may
   assert.equal(titleOf(state), 'A level editor for a platformer');
   assert.match(briefOf(state), /## Purpose\n\n- A level editor for a platformer\n\n## Users\n\n- Just me\n\n## Look and feel\n\n- Dark/);
   refused(entries, { kind: 'note', text: 'x', replaces: 'n1' }, /no note n1/);
-  refused(entries, { kind: 'note', text: 'x', step: 'nowhere' }, /not a step/);
+  refused(entries, { kind: 'note', text: 'x', step: 'nowhere' }, /not an objective/);
 });
 
 test('steps are known by id, name or a start no other shares', () => {
@@ -181,11 +181,10 @@ test('the person adds, renames, reorders and removes steps; ids stay with rename
   assert.ok(change.kind === 'steps' && /renamed "Users" to "Audience"/.test(change.change) && /removed "Platform"/.test(change.change) && /put them in the order Budget, Purpose/.test(change.change));
   assert.equal(admit(state, { kind: 'step', step: 'Audience' }).kind, 'step', 'the agent may move to any step in the table');
   assert.equal(admit(state, { kind: 'step', step: 'budget' }).kind, 'step');
-  refused(entries, { kind: 'step', step: 'platform' }, /not a step; the steps are budget, purpose/);
-  refused(entries, { kind: 'steps', steps: [] }, /at least one step/);
-  refused(entries, { kind: 'steps', steps: [{ name: 'A' }, { name: 'a' }] }, /Two steps are called/);
-  assert.deepEqual(missingSections('# App\n## Budget\n', state.steps).includes('Budget'), false, 'a section is wanted for each step added');
-  assert.ok(missingSections('# App\n', state.steps).includes('Budget'));
+  refused(entries, { kind: 'step', step: 'platform' }, /not an objective; they are budget, purpose/);
+  refused(entries, { kind: 'steps', steps: [] }, /at least one objective/);
+  refused(entries, { kind: 'steps', steps: [{ name: 'A' }, { name: 'a' }] }, /Two objectives are called/);
+  assert.ok(!missingSections('# App\n', state.steps).includes('Budget'), 'objectives want no section of their own: the spec keeps its shape');
 });
 
 test('the agent may take one of its messages back: the panel stops showing it and the transcript keeps both', () => {

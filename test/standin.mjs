@@ -151,7 +151,7 @@ function waitForAnswer() {
   for (let round = 0; round < 200; round++) {
     const said = run(['wait', '--timeout', '30']);
     if (said.startsWith('Nothing yet')) continue;
-    if (said.includes("changed the interview's steps")) run(['steps']);
+    if (said.includes('changed the objectives')) run(['objectives']);
     if (said.includes('attached (read them from disk')) run(['files']);
     if (said.includes('The person wrote to you')) run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
     if (said.includes('The person answered') || said.includes('The person skipped') || said.includes('approved') || said.includes('asks for changes')) return said;
@@ -175,6 +175,17 @@ for (let round = 0; !began && round < 200; round++) {
   began = said.match(/began with what they want to build:\n  > (.*)/)?.[1];
 }
 run(['note', `For: ${began}`]);
+// Right after the first answer, a few objectives fitted to it.
+run(['objectives', 'set'], [
+  'Purpose | What it is for, in a sentence',
+  'Users | Who uses it, and how often',
+  'Must-haves | What the first version must do',
+  'Look and feel | How it should look and feel',
+  'Platform | Desktop, web or both',
+  'Data and files | What it keeps and where',
+  'Confirm | Play it back and agree on the spec',
+].join('\n'));
+run(['step', 'purpose']);
 for (const question of QUESTIONS.slice(1)) {
   run(['step', question.step]);
   run(['ask', ...question.ask]);

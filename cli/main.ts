@@ -110,7 +110,23 @@ async function run(argv: string[]): Promise<void> {
       console.log(filesTable(seen.session.entries));
       return;
     }
-    case 'steps': {
+    case 'objectives': {
+      if (words === 'set') {
+        if (process.stdin.isTTY) throw new Said(`Hand the objectives on standard input, one a line, "name | what to learn or do": ${NAME} objectives set < objectives.txt`);
+        const steps = (await readAll())
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => {
+            const [name, ...learn] = line.split('|');
+            return { name: name!.trim(), learn: learn.join('|').trim() };
+          });
+        const answer = await call(url, 'POST', '/api/agent/objectives', { steps });
+        console.log(`The objectives are shown to the person: ${(answer.entry as Extract<Entry, { kind: 'steps' }>).change}.`);
+        console.log(stepsTable(answer.state as Folded));
+        return;
+      }
+      if (words) throw new Said(`objectives takes no word but set: ${NAME} objectives, or ${NAME} objectives set < objectives.txt`);
       const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
       console.log(stepsTable(seen.session.state));
       return;
@@ -164,7 +180,7 @@ async function run(argv: string[]): Promise<void> {
       const step = (answer.entry as Extract<Entry, { kind: 'step' }>).step;
       const steps = (answer.state as Folded).steps;
       const learn = steps.find((one) => one.id === step)?.learn;
-      console.log(`The panel shows step ${stepName(step, steps)} (${stepIndex(step, steps) + 1} of ${steps.length}).${learn ? ` To learn here: ${learn}` : ''}`);
+      console.log(`${stepName(step, steps)} is the current objective (${stepIndex(step, steps) + 1} of ${steps.length}).${learn ? ` To learn or do here: ${learn}` : ''}`);
       return;
     }
     case 'spec': {

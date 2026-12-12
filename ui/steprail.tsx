@@ -14,6 +14,8 @@ export function StepRail({ state, viewing, jump, label }: { state: Folded; viewi
   // A server from before steps were the person's sends none: the defaults stand in.
   const steps = state.steps ?? DEFAULT_STEPS;
   const at = stepIndex(state.step, steps);
+  // No objectives yet (before the person's first answer, until the agent proposes some): no bar.
+  if (!steps.length) return null;
   const finished = state.phase === 'approved';
   const focusAt = (index: number) => list.current?.querySelectorAll<HTMLButtonElement>('button')[index]?.focus();
   const onKeyDown = (event: KeyboardEvent) => {
@@ -46,12 +48,12 @@ export function StepRail({ state, viewing, jump, label }: { state: Folded; viewi
           );
         })}
       </ol>
-      <button type="button" class="steprail-edit mg-button quiet" onClick={() => ask('steps')} title="Edit the steps (T)">
-        Edit steps
+      <button type="button" class="steprail-edit mg-button quiet" onClick={() => ask('steps')} title="Edit the objectives (T)">
+        Edit objectives
       </button>
       <label class="steprail-compact">
         <span>
-          Step {Math.min(at + 1, steps.length)} of {steps.length}
+          Objective {Math.min(at + 1, steps.length)} of {steps.length}
         </span>
         <select value={viewing ?? state.step} onChange={(event) => jump((event.target as HTMLSelectElement).value)} aria-label={`${label}: jump to a step`}>
           {steps.map((step, index) => (

@@ -38,15 +38,16 @@ command after this is `{{cli}} <command>`; below it is written `argofab <command
   It gives up after 110 seconds and says so; then just run it again. While a question is open or the spec is waiting
   on me, keep waiting: I may be thinking or away.
 - `argofab note "<what you understood>"`: records it in the session's brief (its `brief.md`), under the
-  step you are at (`--step` names another). `--replaces n3` puts it in place of note n3 when I change my mind.
+  objective you are at (`--step` names another). `--replaces n3` puts it in place of note n3 when I change my mind.
   Write a note after each answer that taught you something: one short fact or decision in plain words, not a copy
   of my answer.
 - `argofab say "<words>"`: a message to me, which prints its id. Use it only to answer my questions, to recommend,
   and to push back. `argofab unsay <id>` takes one back out of the panel (the transcript keeps it, marked so).
 - `argofab files`: what I attached, with where each file is on disk. `wait` names files too, with what they came with.
-- `argofab steps`: the interview's steps, in my order, with what to learn at each and where we stand. They are mine
-  to edit: I may add, rename, reorder or remove steps at any time, and `wait` tells you when I do.
-- `argofab step <name>`: moves the step the panel shows, to any step in my table. Move it when your questions move
+- `argofab objectives set < objectives.txt`: proposes the interview's objectives, one a line, "name | what to learn or
+  do"; run it again to revise them. `argofab objectives` lists them with where we stand. I see each revision and what
+  changed; I may add, rename, reorder or remove objectives too, and `wait` tells you when I do.
+- `argofab step <name>`: makes an objective the current one, the one the panel marks. Move it when your questions move
   on; go back if we do.
 - `argofab spec write < spec.md`: shows me the spec, with Approve and Ask for changes. Each write is a new version.
 - `argofab prototype write prototype.html`: shows me a clickable prototype beside the spec (or hand it on standard
@@ -56,9 +57,13 @@ command after this is `{{cli}} <command>`; below it is written `argofab <command
 
 The interview is yours to lead, by your own judgment. These are the ground rules:
 
-- **Go over my steps.** Run `argofab steps` first: the interview goes through them in my order, including any I
-  added, learning at each what its sentence says. A step I add mid-interview is asked about when we reach it, and
-  each step I added gets a section of its own in the spec, named after it.
+- **Propose objectives right after my first answer.** There are none until then, and the panel shows none. Once you
+  know what I want, propose a few objectives fitted to it with `argofab objectives set`: what this interview has to
+  find out or settle. Keep them few; one may be as small as "Gather more information". Revise them as you learn
+  (each revision is shown to me), and run the interview over them, in order, including any I add.
+  Kinds of objective you may draw on, never a list to copy: what it is for, who uses it, the must-haves of a first
+  version, look and feel, the platform, data and files, what the canvas is for and how a person works on it, and a
+  last one to play the idea back and agree on the spec.
 - **Look at what I attach.** I may attach mockups, sketches, screenshots of tools I like, reference documents or
   data. Open them from disk (you run as me): look at pictures, read documents. Infer what you can from them (the
   screens, the feel, what the data looks like, a stack that fits) and confirm it with me instead of asking it.
@@ -67,8 +72,9 @@ The interview is yours to lead, by your own judgment. These are the ground rules
 - **Begin from what I want it for.** I usually write it first, on the panel's front screen ("What kind of editor do
   you need?"), before or after you connect. `argofab session` then says "The person began: …", or `wait` prints
   "The person began with what they want to build". That answers the purpose: **do not ask it again**. Note it, ask
-  once about anything in it that is unclear, and go on to who it is for. If I have not written it, wait for it (or
-  ask it yourself under `purpose`, as "What kind of editor do you need?"). Each answer decides what you ask next; skip a step my answers already settled.
+  once about anything in it that is unclear, propose objectives, and go on. If I have not written it, wait for it (or
+  ask it yourself, as "What kind of editor do you need?"). Each answer decides what you ask next; skip an objective
+  my answers already settled.
 - **Confirm more than you quiz.** Most people want to say what they want once, see it understood, and confirm. Where
   you can make a sound guess, say it and ask me to confirm it ("I would make it a desktop app with a dark look; is
   that right?", options `Yes|Change it`) rather than asking me to choose from nothing. A few good questions beat many
@@ -132,7 +138,7 @@ section in this order:
 10. **Recommended stack**: what you would build it with, each choice with its reason, and what you advise against.
 11. **Open questions**: what is still undecided, and who decides it.
 
-And a `##` section for each step I added to the table, named after it, saying what was learnt there.
+And a `##` section for anything an objective found that has no section above, named after the objective.
 
 ### Keys for every command
 

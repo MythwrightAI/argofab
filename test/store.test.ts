@@ -8,7 +8,7 @@ import { after, test } from 'node:test';
 import { ROOT } from '../shared/brand.ts';
 import { Doors } from '../server/auth.ts';
 import { Store } from '../server/store.ts';
-import { defaultSteps, readSteps, saveDefaultSteps, writeSteps } from '../server/stepsfile.ts';
+import { readSteps, writeSteps } from '../server/stepsfile.ts';
 import { DEFAULT_STEPS } from '../shared/steps.ts';
 import { Refused } from '../shared/session.ts';
 
@@ -56,7 +56,7 @@ test('what is added is written to the transcript and its renderings, and read ba
     [1, 2, 3, 4, 5, 6],
   );
   assert.equal(readFileSync(join(folder, 'spec.md'), 'utf8'), '# Tile Forge\n\n## What it is\n\nAn editor.\n');
-  assert.match(readFileSync(join(folder, 'brief.md'), 'utf8'), /## Purpose\n\n- A level editor for a platformer/);
+  assert.match(readFileSync(join(folder, 'brief.md'), 'utf8'), /## Not under an objective\n\n- A level editor for a platformer/);
   const summary = JSON.parse(readFileSync(join(folder, 'session.json'), 'utf8'));
   assert.equal(summary.title, 'A level editor for a platformer');
   assert.equal(summary.phase, 'spec');
@@ -138,11 +138,8 @@ test('a newer invitation stops the one before', () => {
   assert.ok(doors.join(second, 'x'));
 });
 
-test('the default steps are a TOML file shaped as the rows of a table, written the first time and read back in order', () => {
-  const dir = scratch();
-  const steps = defaultSteps(dir);
-  assert.deepEqual(steps, [...DEFAULT_STEPS]);
-  const text = readFileSync(join(dir, 'steps.toml'), 'utf8');
+test('objectives are written as a TOML file shaped as the rows of a table, and read back in order', () => {
+  const text = writeSteps(DEFAULT_STEPS);
   assert.match(text, /\[table\]\nname = "steps"\nfield\.order = "number"/);
   assert.match(text, /\[\[step\]\]\norder = 1\nid = "purpose"\nname = "Purpose"\nlearn = "/);
   const edited = text.replace('order = 1\nid = "purpose"', 'order = 9\nid = "purpose"') + '\n[[step]]\norder = 2\nname = "Budget \\"rough\\""\nlearn = "How much it may cost"\n';
@@ -154,13 +151,15 @@ test('the default steps are a TOML file shaped as the rows of a table, written t
   assert.throws(() => readSteps('# nothing'), /holds no \[\[step\]\]/);
 });
 
-test('a new session copies the defaults; changing the defaults after never rewrites it', () => {
+test('a new session begins with no objectives; its folder mirrors them once there are some', () => {
   const dir = scratch();
   const store = new Store(dir, clock().now);
-  const mine = [{ id: 'purpose', name: 'Purpose', learn: 'Why' }, { id: 'budget', name: 'Budget', learn: 'How much' }];
-  const session = store.create('person', mine);
-  assert.deepEqual(session.state.steps, mine);
-  saveDefaultSteps(dir, [{ id: 'other', name: 'Other', learn: '' }]);
-  assert.deepEqual(new Store(dir).get(session.id)!.state.steps, mine);
-  assert.match(readFileSync(join(dir, 'sessions', session.id, 'steps.toml'), 'utf8'), /name = "Budget"/);
+  const session = store.create('person');
+  assert.equal(session.state.steps.length, 0);
+  assert.equal(session.state.step, '');
+  store.add(session, { kind: 'brief', text: 'A photo editor' });
+  store.add(session, { kind: 'steps', steps: [{ name: 'Gather more information', learn: 'What it is for' }], by: 'agent' });
+  assert.deepEqual(session.state.steps.map((one) => one.id), ['gather-more-information']);
+  assert.equal(session.state.step, 'gather-more-information');
+  assert.match(readFileSync(join(dir, 'sessions', session.id, 'steps.toml'), 'utf8'), /name = "Gather more information"/);
 });

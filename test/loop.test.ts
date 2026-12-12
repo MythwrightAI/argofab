@@ -144,9 +144,10 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.ok(session.entries.some((one) => one.kind === 'say' && one.text.includes('no network')), 'the person was answered');
     assert.match(state.spec!.text, /Changed as asked: Add a minimap/);
     assert.deepEqual(state.steps.map((one) => one.id).slice(0, 4), ['purpose', 'users', 'budget', 'must-haves']);
-    assert.match(printed, /The person changed the interview's steps: added "Budget" \(to learn: How much it may cost to make and run\)/, 'the agent was told of the step added');
+    assert.match(printed, /The person changed the objectives: added "Budget" \(to learn: How much it may cost to make and run\)/, 'the agent was told of the objective added');
+    assert.match(printed, /argofab objectives → The objectives are shown to the person: proposed "Purpose", "Users"/, 'the agent proposed objectives after the first answer');
     assert.ok(!printed.includes('started a new interview'), 'an agent joining is not told the interview it joins was started');
-    assert.match(printed, /argofab steps → The interview's steps, in the person's order/, 'and listed them');
+    assert.match(printed, /argofab objectives → The interview's objectives, in order/, 'and listed them');
     assert.equal(state.approvedPrototype, 2, 'the prototype was approved with the spec');
     assert.equal(state.prototype!.html, '', 'the page is not sent the prototype itself');
 
