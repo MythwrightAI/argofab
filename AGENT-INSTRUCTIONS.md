@@ -34,6 +34,8 @@ command after this is `{{cli}} <command>`; below it is written `argofab <command
 - `argofab reword q1 "<question>"`: says the open question better, in place, if I ask or you see a better way: it
   keeps its number and anything I have half written. `--options` and `--why` replace those too; `--why ""` takes
   the line under it away.
+- An answer may be choices, my own words, or both: every question has room for my words, and `wait` prints them as
+  "chose: …" and "in their own words: …". Words with no choice are the answer.
 - `argofab wait`: waits until I answer, write to you, approve the spec or ask for changes, and prints what I said.
   It gives up after 110 seconds and says so; then just run it again. While a question is open or the spec is waiting
   on me, keep waiting: I may be thinking or away.

@@ -168,7 +168,8 @@ async function run(argv: string[]): Promise<void> {
       if (typeof flags.replaces === 'string') body.replaces = flags.replaces;
       const answer = await call(url, 'POST', '/api/agent/note', body);
       const entry = answer.entry as Extract<Entry, { kind: 'note' }>;
-      console.log(`Noted ${entry.id} under ${stepName(entry.step, (answer.state as Folded).steps)}${entry.replaces ? `, in place of ${entry.replaces}` : ''}.`);
+      const under = entry.step ? `under ${stepName(entry.step, (answer.state as Folded).steps)}` : 'at the start, before any objective';
+      console.log(`Noted ${entry.id} ${under}${entry.replaces ? `, in place of ${entry.replaces}` : ''}.`);
       return;
     }
     case 'say': {

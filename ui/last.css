@@ -327,3 +327,14 @@
 .front-inner {
   margin-top: calc(2vh - 30px - 44px);
 }
+
+/* A selected choice is filled, with a check in place of its number. */
+.option[aria-checked='true'] {
+  background: var(--w-select);
+  color: var(--w-ink);
+}
+
+.option[aria-checked='true'] .option-key {
+  background: var(--w-fill);
+  color: var(--w-on-fill);
+}

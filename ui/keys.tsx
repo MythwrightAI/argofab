@@ -48,8 +48,8 @@ const IN_PLACE: [string, [string, string][]][] = [
   [
     'Answering a question',
     [
-      ['1 … 9', 'Choose a choice (a single choice answers at once)'],
-      ['Enter', 'Send what you wrote, or the choices (on a choice)'],
+      ['1 … 9', 'Select a choice (again to clear it)'],
+      ['Enter', 'Send your answer: the choices and your words (in the field, or on a choice)'],
       ['Shift+Enter', 'A new line in your own words'],
       ['Alt+Shift+S', 'Skip the question'],
     ],

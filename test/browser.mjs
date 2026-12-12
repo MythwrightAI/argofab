@@ -73,7 +73,7 @@ try {
   await page.keyboard.press('?');
   await page.waitForSelector('.sheet');
   const sheet = await page.locator('.sheet').textContent();
-  said(['Approve the spec', 'Ask for changes', 'Start a new interview', 'Say something to your agent', 'Skip the question', 'Choose a choice'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
+  said(['Approve the spec', 'Ask for changes', 'Start a new interview', 'Say something to your agent', 'Skip the question', 'Select a choice'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
   await page.keyboard.press('Escape');
   said((await page.locator('.sheet').count()) === 0, 'Esc closes it');
   // The steps are a table the person edits: T opens it; End reaches the New row, Enter edits, Tab moves across, Enter
@@ -116,8 +116,18 @@ try {
   await page.waitForSelector(`${shown} .card .mg-composer-chip img`);
   said(true, 'a picture attached shows as a thumbnail chip');
   await page.click(`${shown} .card .option >> nth=0`);
-  await page.waitForSelector('.row-answer:has-text("and later my team")');
-  said(true, 'the answer went back, with its words');
+  said((await page.locator(`${shown} .card .option[aria-checked="true"] .option-key`).textContent()) === '✓', 'a click only selects the choice, filled with a check');
+  await page.click(`${shown} .card .option >> nth=1`);
+  said((await page.locator(`${shown} .card .option[aria-checked="true"]`).count()) === 1, 'a click on another changes it');
+  await page.click(`${shown} .card .option >> nth=1`);
+  said((await page.locator(`${shown} .card .option[aria-checked="true"]`).count()) === 0, 'and a second click clears it');
+  await page.click(`${shown} .card .option >> nth=0`);
+  said((await (await fetch(`${url}/api/state`)).json()).session.state.questions[0].answer === null, 'nothing is sent until the person sends');
+  await page.click(`${shown} .card .mg-composer-send`);
+  await page.waitForSelector('.card[aria-labelledby="q-q2"]');
+  const first = (await (await fetch(`${url}/api/state`)).json()).session.state.questions[0].answer;
+  said(first.text === 'and later my team' && first.chosen.length === 1, 'the answer went back with its choice and its words');
+  said((await page.locator('.log, .log-rows, .row').count()) === 0, 'no history below the question: only the question, its choices and the composer');
 
   // The rest of the questions: the first two where several may be chosen; otherwise digits choose and Enter answers.
   for (let asked = 2; asked <= 5; asked++) {
@@ -125,11 +135,13 @@ try {
     if ((await page.locator('.card .option[role=checkbox]').count()) > 0) {
       await page.click('.card .option >> nth=0');
       await page.click('.card .option >> nth=1');
-      await page.click('.card button:has-text("Send the 2 choices")');
+      said(await page.locator('.card .mg-composer-send').isEnabled(), 'with choices selected and nothing written, send is enabled');
+      await page.click('.card .mg-composer-send');
       continue;
     }
     await page.focus('.card .option >> nth=0');
     await page.keyboard.press('1');
+    await page.keyboard.press('Enter');
   }
 
   // The spec, drawn as a document beside its steps bar.
@@ -195,7 +207,7 @@ try {
   said(agent.printed.includes('mockup.png') && agent.printed.includes('argofab files → What the person attached'), 'the agent was told of the mockup, with its path, and listed the files');
   await page.screenshot({ path: join(shots, '4-approved.png') });
   await page.keyboard.press('Control+1');
-  await page.waitForSelector('.said.agent:has-text("Thank you")');
+  await page.waitForSelector('.remark.agent:has-text("Thank you")');
   await page.screenshot({ path: join(shots, '5-interview.png') });
 
   // Every command in the palette has a key.

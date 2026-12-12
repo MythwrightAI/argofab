@@ -1,109 +1,25 @@
 // The interview. The question open now is the page's headline: set large on the stage at the top, with its choices
 // as full rows and room for the person's own words; what the agent said since the person last spoke sits above it.
-// What was asked and answered before lies below the stage, newest first. To say something to the agent beside an
-// answer, `/` opens a small field (say.tsx) that closes once it is sent.
+// Nothing else: what was asked and answered before stays in the transcript, for the agent and the spec, and is not
+// shown here. To say something to the agent beside an answer, `/` opens a small composer (say.tsx).
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Entry, Folded, Question } from '../shared/session.ts';
-import { stepName } from '../shared/steps.ts';
 import type { Told } from './live.ts';
 import { send, upload } from './live.ts';
 import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { StepRail } from './steprail.tsx';
 
-const number = (id: string) => id.replace(/^q/, '').padStart(2, '0');
-const answerText = (answer: NonNullable<Question['answer']>) => (answer.skipped ? 'Skipped' : [answer.chosen.join(', '), answer.text].filter(Boolean).join(' — '));
-
-/** One line of what came before. */
-function Row({ entry, told, openSpec }: { entry: Entry; told: Told; openSpec: () => void }) {
-  const state = told.session!.state;
-  const agent = told.agent?.name ?? 'Your agent';
-  switch (entry.kind) {
-    case 'ask': {
-      const asked = state.questions.find((one) => one.id === entry.id);
-      if (!asked?.answer) return null;
-      return (
-        <li class="row row-q">
-          <span class="row-num">{number(entry.id)}</span>
-          <span class="row-body">
-            <span class="row-question">{entry.question}</span>
-            <span class={`row-answer ${asked.answer.skipped ? 'is-skipped' : ''}`}>{answerText(asked.answer)}</span>
-          </span>
-        </li>
-      );
-    }
-    case 'say':
-      if (state.unsaid.includes(state.says.find((one) => one.seq === entry.seq)?.id ?? '')) return null;
-      return (
-        <li class="row said agent">
-          <span class="row-num">{agent}</span>
-          <span class="row-body">{entry.text}</span>
-        </li>
-      );
-    case 'brief':
-      return (
-        <li class="row said person">
-          <span class="row-num">You began</span>
-          <span class="row-body">{entry.text}</span>
-        </li>
-      );
-    case 'message':
-      return (
-        <li class="row said person">
-          <span class="row-num">You</span>
-          <span class="row-body">{entry.text}</span>
-        </li>
-      );
-    case 'changes':
-      return (
-        <li class="row said person">
-          <span class="row-num">You</span>
-          <span class="row-body">
-            Changes to {entry.about === 'prototype' ? 'the prototype' : entry.about === 'both' ? 'the spec and prototype' : `version ${entry.version}`}: {entry.text}
-          </span>
-        </li>
-      );
-    case 'steps':
-      if (entry.from === 'system') return null;
-      return (
-        <li class="row marker">
-          {entry.from === 'agent' ? 'Objectives' : 'You changed the objectives'}: {entry.change}
-        </li>
-      );
-    case 'step':
-      return (
-        <li class="row marker" data-step={entry.step}>
-          {stepName(entry.step, state.steps)}
-        </li>
-      );
-    case 'connected':
-      return <li class="row marker">{entry.agent} connected</li>;
-    case 'spec':
-      return (
-        <li class="row marker">
-          <button class="link" onClick={openSpec}>
-            Spec, version {entry.version}
-          </button>
-        </li>
-      );
-    case 'prototype':
-      return <li class="row marker">Prototype, version {entry.version}</li>;
-    case 'approved':
-      return <li class="row marker">You approved version {entry.version}{entry.prototype ? ` and prototype ${entry.prototype}` : ''}</li>;
-    default:
-      return null;
-  }
-}
 
 /**
  * The question open now: its choices, then moon glass's composer for the person's own words and files (+ to attach,
- * an inline send). A single choice answers when it is taken (digits take one); several are toggled and sent with Enter
- * on a choice, the composer's send, or "Send the choices". Alt+Shift+S skips: the field holds the keyboard.
+ * an inline send), on every question. A click or a digit only selects; the answer goes when the person sends it
+ * (the composer's send or Enter, or Enter on a choice): the choices with the words, or the words alone. Alt+Shift+S
+ * skips: the field holds the keyboard.
  */
 function Card({ question }: { question: Question }) {
   const [chosen, setChosen] = useState<string[]>([]);
-  const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
@@ -130,23 +46,14 @@ function Card({ question }: { question: Question }) {
       return false;
     }
   };
-  // The choices as they are now, for the composer's send, which may run before the choice is drawn.
+  // A click only selects: a single choice is changed by a click on another and cleared by a second click on itself;
+  // several are toggled. Nothing is sent until the person sends, with the composer's send or Enter.
+  const choose = (option: string) =>
+    setChosen((was) => (question.multi ? (was.includes(option) ? was.filter((one) => one !== option) : [...was, option]) : was[0] === option ? [] : [option]));
   const picked = useRef<string[]>([]);
   picked.current = chosen;
-  /** Sends the choices with whatever is in the composer: through its send where it holds words or files, else alone. */
-  const sendWith = (choices: string[]) => {
-    picked.current = choices;
-    const button = holder.current?.querySelector<HTMLButtonElement>('.mg-composer-send');
-    if (button && !button.disabled) button.click();
-    else void answer(choices, '');
-  };
-  const choose = (option: string) => {
-    if (!question.multi) {
-      setChosen([option]);
-      return sendWith([option]);
-    }
-    setChosen((was) => (was.includes(option) ? was.filter((one) => one !== option) : [...was, option]));
-  };
+  /** Sends what is selected with the composer's words and files, through its send. */
+  const submit = () => holder.current?.querySelector<HTMLButtonElement>('.mg-composer-send:not(:disabled)')?.click();
   const onKeyDown = (event: KeyboardEvent) => {
     const typing = (event.target as Element).tagName === 'TEXTAREA';
     if (event.altKey && event.shiftKey && event.code === 'KeyS') {
@@ -155,7 +62,7 @@ function Card({ question }: { question: Question }) {
     } else if (event.key === 'Enter' && !event.shiftKey && !typing && (event.target as Element).classList.contains('option')) {
       if (!chosen.length) return;
       event.preventDefault();
-      sendWith(chosen);
+      submit();
     } else if (!typing && /^[1-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
       const option = question.options[Number(event.key) - 1];
       if (option) {
@@ -176,30 +83,20 @@ function Card({ question }: { question: Question }) {
           {question.options.map((option, at) => (
             <button key={option} class="option" role={question.multi ? 'checkbox' : 'radio'} aria-checked={chosen.includes(option)} disabled={sending} onClick={() => choose(option)}>
               <span class="option-key" aria-hidden="true">
-                {at < 9 ? at + 1 : ''}
+                {chosen.includes(option) ? '✓' : at < 9 ? at + 1 : ''}
               </span>
               <span class="option-text">{option}</span>
             </button>
           ))}
         </div>
       )}
-      {question.multi && (
-        <div class="card-hint">
-          {chosen.length && !draft.trim() ? (
-            <button class="link" onClick={() => sendWith(chosen)} disabled={sending}>
-              Send the {chosen.length === 1 ? 'choice' : `${chosen.length} choices`}
-            </button>
-          ) : (
-            'Choose any that apply.'
-          )}
-        </div>
-      )}
+      {question.multi && <div class="card-hint">Choose any that apply.</div>}
       <Composer
         key={question.id}
         label="Your answer, in your own words"
-        placeholder={question.options.length ? 'Or say it in your own words' : 'Your answer'}
+        placeholder={question.options.length ? (chosen.length ? 'Add your own words, or send' : 'Or answer in your own words') : 'Your answer'}
         disabled={sending}
-        onText={setDraft}
+        mayBeEmpty={chosen.length > 0}
         onSend={({ text, files }: Sent) => answer(picked.current, text, files)}
       />
       {error && <p class="error">{error}</p>}
@@ -210,7 +107,7 @@ function Card({ question }: { question: Question }) {
 /** What the agent said, and what the person asked it, since the person last answered or approved. */
 function sinceLast(entries: readonly Entry[]): Entry[] {
   const last = entries.findLastIndex((one) => one.kind === 'answer' || one.kind === 'approved' || one.kind === 'changes' || one.kind === 'started' || one.kind === 'brief');
-  return entries.slice(last + 1).filter((one) => one.kind === 'say' || one.kind === 'message' || (one.kind === 'steps' && one.from === 'agent'));
+  return entries.slice(last + 1).filter((one) => one.kind === 'say' || one.kind === 'message');
 }
 
 /** The stage's headline where no question is open. */
@@ -230,16 +127,8 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const session = told.session;
   const scroller = useRef<HTMLDivElement>(null);
   if (!session) return <div class="interview" />;
-  // A step jumps to where it began in what was said (the log is newest first, so its last marker), or to the top for
-  // the step the interview is at.
-  const jump = (step: string) => {
-    const at = scroller.current;
-    const markers = [...(at?.querySelectorAll<HTMLElement>(`.log [data-step="${step}"]`) ?? [])];
-    const marker = markers[markers.length - 1];
-    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    if (step === session.state.step || !marker) at?.scrollTo({ top: 0, behavior });
-    else marker.scrollIntoView({ block: 'center', behavior });
-  };
+  // With nothing but the question on the page, an objective jumps to the top of it.
+  const jump = () => scroller.current?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   const state = session.state;
   const open = state.open;
   const unsaid = new Set(state.says.filter((one) => state.unsaid.includes(one.id)).map((one) => one.seq));
@@ -257,11 +146,6 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
               <p key={entry.seq} class="remark said agent">
                 <span class="remark-who">{told.agent?.name ?? 'Your agent'}</span>
                 {entry.text}
-              </p>
-            ) : entry.kind === 'steps' ? (
-              <p key={entry.seq} class="remark said agent">
-                <span class="remark-who">Objectives</span>
-                {entry.change.charAt(0).toUpperCase() + entry.change.slice(1)}.
               </p>
             ) : entry.kind === 'message' ? (
               <p key={entry.seq} class="remark said person">
@@ -295,16 +179,6 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
           )}
         </div>
       </section>
-      {session.entries.length > 2 && (
-        <section class="log" aria-label="So far">
-          <h2 class="log-head">So far</h2>
-          <ol class="log-rows">
-            {[...session.entries].reverse().map((entry) => (
-              <Row key={entry.seq} entry={entry} told={told} openSpec={openSpec} />
-            ))}
-          </ol>
-        </section>
-      )}
     </div>
     </div>
   );
