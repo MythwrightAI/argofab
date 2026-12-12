@@ -1,0 +1,154 @@
+/* The spec: its bar with the verdict, and the document itself. Imported by wizard.css, whose lines rule comes after. */
+
+/* The spec. */
+.spec {
+  height: 100%;
+  overflow: auto;
+}
+
+.spec.empty {
+  padding: 28px;
+}
+
+.spec-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 8px clamp(14px, 2vw, 24px);
+  border-bottom: 1px solid var(--w-rule);
+  background: var(--w-panel);
+}
+
+.spec-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.spec-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.spec-title .dim {
+  white-space: nowrap;
+}
+
+.approved,
+.changes {
+  max-width: 820px;
+  margin: 20px auto 0;
+  padding: 16px 20px;
+  border-radius: var(--w-radius);
+  line-height: 1.55;
+}
+
+.approved {
+  border: 1px solid var(--w-rule-strong);
+  border-left: 3px solid var(--w-accent);
+  background: var(--w-raised);
+}
+
+.changes {
+  display: grid;
+  gap: 10px;
+}
+
+.spec-page {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 20px clamp(20px, 4vw, 40px) 80px;
+}
+
+.doc {
+  font-size: 14px;
+  line-height: 1.65;
+  counter-reset: section;
+}
+
+.doc h2 {
+  margin: 16px 0 8px;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: var(--w-q-tracking);
+}
+
+.doc h3 {
+  counter-increment: section;
+  margin: 28px 0 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--w-rule);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.doc h4,
+.doc h5,
+.doc h6 {
+  margin: 18px 0 4px;
+  font-size: 14px;
+}
+
+.doc ul,
+.doc ol {
+  padding-left: 24px;
+}
+
+.doc li + li {
+  margin-top: 4px;
+}
+
+.doc li::marker {
+  color: var(--w-faint);
+}
+
+.doc blockquote {
+  margin: 12px 0;
+  padding: 2px 16px;
+  border-left: 3px solid var(--w-rule-strong);
+  color: var(--w-dim);
+}
+
+.doc pre {
+  padding: 14px 16px;
+  border-radius: var(--w-radius);
+  background: var(--w-rule);
+  overflow: auto;
+}
+
+.doc pre code {
+  padding: 0;
+  background: none;
+}
+
+.doc table {
+  border-collapse: collapse;
+  margin: 12px 0;
+}
+
+.doc th,
+.doc td {
+  padding: 8px 12px;
+  border: 1px solid var(--w-rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc a {
+  color: var(--w-accent);
+}
+
+.doc hr {
+  border: 0;
+  border-top: 1px solid var(--w-rule);
+  margin: 24px 0;
+}
+
