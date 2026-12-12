@@ -1,0 +1,160 @@
+// What the agent's command line was asked, read from its arguments: pure, so every way of asking is tested without
+// running it. Everything that is not a flag is the command's words, joined with spaces, so an agent that forgets to
+// quote a sentence is still understood.
+
+export type Kind = 'string' | 'boolean';
+
+export interface Command {
+  /** Flags it takes, beside `--url` and `--help`, which every command takes. */
+  flags: Record<string, Kind>;
+  /** Whether it needs words after it (a question, a note, a step's name). */
+  words: 'none' | 'needed' | 'optional';
+  /** One line for the list of commands. */
+  line: string;
+  /** How it is asked, and what it does, in full. */
+  usage: string;
+}
+
+export const COMMANDS: Record<string, Command> = {
+  connect: {
+    flags: { name: 'string' },
+    words: 'none',
+    line: 'connect with the invitation the panel shows, handed on standard input',
+    usage: `connect [--name "<what you are called>"] [--url <address>]   (the invitation on standard input)
+
+Joins the panel as the person's agent. The invitation works once, within an hour; the credential it is traded for
+is kept in a file only the person can read, and never printed. Run it again with a new invitation to connect again.`,
+  },
+  session: { flags: {}, words: 'none', line: 'which session is open, where it stands, and what to do next', usage: 'session\n\nSays the open session: its step, the question open, the notes, the spec, and what the person said last.' },
+  ask: {
+    flags: { options: 'string', why: 'string', multi: 'boolean', wait: 'boolean', timeout: 'string' },
+    words: 'needed',
+    line: 'ask the person a question, with choices and room for their own answer',
+    usage: `ask "<question>" [--options "a|b|c"] [--why "<why it matters>"] [--multi] [--wait [--timeout <seconds>]]
+
+Shows a question in the panel, one at a time: choices split at |, and a free answer always. --multi lets several
+choices be taken. --why says in a line why it matters. --wait waits for the answer as wait does.`,
+  },
+  wait: {
+    flags: { timeout: 'string' },
+    words: 'none',
+    line: 'wait until the person answers or writes, and print it',
+    usage: `wait [--timeout <seconds>]
+
+Blocks until the person answers a question, writes to you, approves the spec or asks for changes, and prints what
+they said. Gives up after 110 seconds unless --timeout says (at most 280), saying nothing came: run it again.`,
+  },
+  note: {
+    flags: { step: 'string', replaces: 'string' },
+    words: 'needed',
+    line: 'record what was understood, shown under "What we know so far"',
+    usage: `note "<what was understood>" [--step <step>] [--replaces <note id>]
+
+Records an answer or finding into the brief, under the step the interview is at (or --step). --replaces n3 puts it
+in place of note n3, where the person changed their mind.`,
+  },
+  say: { flags: {}, words: 'needed', line: 'say something to the person: an answer to their question, a recommendation', usage: 'say "<words>"\n\nShows a message from you in the panel. Use it to answer what the person asked you.' },
+  step: {
+    flags: {},
+    words: 'needed',
+    line: 'move the step the panel shows',
+    usage: 'step <name>\n\nMoves the visible step: purpose, users, must-haves, look-and-feel, platform, data-and-files, confirm.',
+  },
+  spec: {
+    flags: {},
+    words: 'needed',
+    line: 'spec write < spec.md: show the final spec, for the person to approve or change',
+    usage: `spec write < spec.md
+
+Shows the spec in the panel, with Approve and Ask for changes; each write is a new version. Says which of the spec's
+sections it has no heading for. Then wait for the person's answer.`,
+  },
+  leave: { flags: {}, words: 'none', line: 'disconnect: the credential stops working and its file is removed', usage: 'leave\n\nDisconnects you from the panel and removes your credential.' },
+  serve: {
+    flags: { port: 'string', data: 'string', 'no-build': 'boolean', background: 'boolean', stop: 'boolean' },
+    words: 'none',
+    line: "(the person's) start the panel's server",
+    usage: `serve [--port 7794] [--data <folder>] [--no-build] [--background | --stop]
+
+Builds the panel and serves it on 127.0.0.1. --background starts it apart, its process id in .serve.pid and what
+it says in .serve.log; --stop stops the one started so.`,
+  },
+  help: { flags: {}, words: 'optional', line: 'every command, or one in full', usage: 'help [<command>]' },
+};
+
+const EVERYWHERE: Record<string, Kind> = { url: 'string', help: 'boolean' };
+
+export interface Asked {
+  command: string;
+  words: string;
+  flags: Record<string, string | boolean>;
+}
+
+export class Misread extends Error {}
+
+export function parse(argv: readonly string[], name = 'this command'): Asked {
+  const [first, ...rest] = argv;
+  if (!first || first === '--help' || first === '-h') return { command: 'help', words: '', flags: {} };
+  const command = COMMANDS[first];
+  if (!command) throw new Misread(`"${first}" is not a command; run ${name} help for the commands.`);
+  const takes = { ...EVERYWHERE, ...command.flags };
+  const flags: Record<string, string | boolean> = {};
+  const words: string[] = [];
+  for (let at = 0; at < rest.length; at++) {
+    const one = rest[at]!;
+    if (one === '--') {
+      words.push(...rest.slice(at + 1));
+      break;
+    }
+    if (!one.startsWith('--') || one.length === 2) {
+      words.push(one);
+      continue;
+    }
+    const [flag, given] = one.slice(2).split(/=(.*)/s, 2) as [string, string | undefined];
+    const kind = takes[flag];
+    if (!kind) throw new Misread(`${first} takes no --${flag}; run ${name} help ${first}.`);
+    if (kind === 'boolean') {
+      if (given !== undefined) throw new Misread(`--${flag} takes no value.`);
+      flags[flag] = true;
+      continue;
+    }
+    const value = given ?? rest[++at];
+    if (value === undefined) throw new Misread(`--${flag} needs a value after it.`);
+    flags[flag] = value;
+  }
+  const said = words.join(' ').trim();
+  if (flags.help) return { command: 'help', words: first, flags: {} };
+  if (command.words === 'needed' && !said) throw new Misread(`${first} needs words after it: ${command.usage.split('\n')[0]}`);
+  if (command.words === 'none' && said) throw new Misread(`${first} takes no words; put text in quotes after a flag that takes it. ${command.usage.split('\n')[0]}`);
+  return { command: first, words: said, flags };
+}
+
+/** The choices of `--options "a|b|c"`, each trimmed, the empty left out. */
+export function optionsOf(said: string | boolean | undefined): string[] {
+  return typeof said === 'string' ? said.split('|').map((one) => one.trim()).filter(Boolean) : [];
+}
+
+/** Seconds from a flag, held between 0 and `most`; `fallback` where none was said. */
+export function secondsOf(said: string | boolean | undefined, fallback: number, most: number): number {
+  if (typeof said !== 'string') return fallback;
+  const value = Number(said);
+  if (!Number.isFinite(value) || value < 0) throw new Misread(`--timeout is a number of seconds, not "${said}".`);
+  return Math.min(most, value);
+}
+
+export function help(name: string, about?: string): string {
+  if (about) {
+    const command = COMMANDS[about];
+    if (!command) throw new Misread(`"${about}" is not a command; run ${name} help for the commands.`);
+    return `${name} ${command.usage}\n`;
+  }
+  const width = Math.max(...Object.keys(COMMANDS).map((one) => one.length));
+  const lines = Object.entries(COMMANDS).map(([one, command]) => `  ${one.padEnd(width)}  ${command.line}`);
+  return `${name}: the command line the person's agent runs the interview with.
+
+${lines.join('\n')}
+
+Every command takes --url <address> (the panel's; the one connect was given is kept) and --help.
+${name} help <command> says one in full.
+`;
+}

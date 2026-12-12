@@ -1,0 +1,219 @@
+// An interview session as plain values: what is said in it (entries, kept in order in its transcript) and what it
+// comes to (`fold`), with the checks each new entry is held to. Pure, so the store, the server, the command line and
+// the panel share it, and its cases are tested with no files and no server.
+
+import { stepName, STEPS, stepOf } from './steps.ts';
+
+export type Said =
+  /** A session begun: by the person (a new interview) or as an agent first connects. */
+  | { kind: 'started'; from: 'person' | 'system' }
+  | { kind: 'connected'; from: 'system'; agent: string }
+  | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean }
+  | { kind: 'answer'; from: 'person'; question: string; chosen: string[]; text: string; skipped: boolean }
+  | { kind: 'message'; from: 'person'; text: string }
+  | { kind: 'say'; from: 'agent'; text: string }
+  | { kind: 'note'; from: 'agent'; id: string; step: string; text: string; replaces: string | null }
+  | { kind: 'step'; from: 'agent'; step: string }
+  | { kind: 'spec'; from: 'agent'; version: number; text: string }
+  | { kind: 'approved'; from: 'person'; version: number }
+  | { kind: 'changes'; from: 'person'; version: number; text: string };
+
+export type Entry = Said & { seq: number; at: string };
+
+export interface Question {
+  id: string;
+  question: string;
+  options: string[];
+  why: string;
+  multi: boolean;
+  step: string;
+  asked: number;
+  answer: { chosen: string[]; text: string; skipped: boolean; seq: number } | null;
+}
+
+export interface Note {
+  id: string;
+  step: string;
+  text: string;
+  seq: number;
+}
+
+/** Interviewing; a spec written and waiting for the person; changes asked for; approved, where this version stops. */
+export type Phase = 'interview' | 'spec' | 'changes' | 'approved';
+
+export interface Folded {
+  step: string;
+  phase: Phase;
+  questions: Question[];
+  open: Question | null;
+  notes: Note[];
+  spec: { version: number; text: string; seq: number } | null;
+  approved: number | null;
+  /** The last number given to an entry. */
+  last: number;
+}
+
+/** What a session's entries come to. */
+export function fold(entries: readonly Entry[]): Folded {
+  const state: Folded = { step: STEPS[0]!.id, phase: 'interview', questions: [], open: null, notes: [], spec: null, approved: null, last: 0 };
+  for (const entry of entries) {
+    state.last = entry.seq;
+    switch (entry.kind) {
+      case 'ask': {
+        const asked: Question = { id: entry.id, question: entry.question, options: entry.options, why: entry.why, multi: entry.multi, step: state.step, asked: entry.seq, answer: null };
+        state.questions.push(asked);
+        state.open = asked;
+        break;
+      }
+      case 'answer': {
+        const asked = state.questions.find((one) => one.id === entry.question);
+        if (asked) asked.answer = { chosen: entry.chosen, text: entry.text, skipped: entry.skipped, seq: entry.seq };
+        if (state.open?.id === entry.question) state.open = null;
+        break;
+      }
+      case 'note': {
+        const kept = { id: entry.id, step: entry.step, text: entry.text, seq: entry.seq };
+        const at = entry.replaces ? state.notes.findIndex((one) => one.id === entry.replaces) : -1;
+        if (at >= 0) state.notes[at] = kept;
+        else state.notes.push(kept);
+        break;
+      }
+      case 'step':
+        state.step = entry.step;
+        break;
+      case 'spec':
+        state.spec = { version: entry.version, text: entry.text, seq: entry.seq };
+        state.phase = 'spec';
+        break;
+      case 'changes':
+        state.phase = 'changes';
+        break;
+      case 'approved':
+        state.approved = entry.version;
+        state.phase = 'approved';
+        break;
+      default:
+        break;
+    }
+  }
+  return state;
+}
+
+/** What may be asked to be added, before the store gives it its number, time and id. */
+export type Asked =
+  | { kind: 'ask'; question: string; options?: string[]; why?: string; multi?: boolean }
+  | { kind: 'answer'; question: string; chosen?: string[]; text?: string; skipped?: boolean }
+  | { kind: 'message'; text: string }
+  | { kind: 'say'; text: string }
+  | { kind: 'note'; text: string; step?: string; replaces?: string }
+  | { kind: 'step'; step: string }
+  | { kind: 'spec'; text: string }
+  | { kind: 'approved'; version: number }
+  | { kind: 'changes'; version: number; text: string };
+
+/** A refusal said as a sentence for whoever asked, with what to do next. */
+export class Refused extends Error {}
+
+const MAX_OPTIONS = 12;
+const MAX_TEXT = 4_000;
+const MAX_SPEC = 200_000;
+
+function words(text: unknown, what: string, most = MAX_TEXT): string {
+  const said = typeof text === 'string' ? text.trim() : '';
+  if (!said) throw new Refused(`${what} is empty; say it in words.`);
+  if (said.length > most) throw new Refused(`${what} is ${said.length} characters long; keep it under ${most}.`);
+  return said;
+}
+
+/**
+ * The entry an ask comes to in a session that has folded to `state`, with its id given, or a refusal saying why it
+ * cannot be added and what to do instead.
+ */
+export function admit(state: Folded, asked: Asked): Said {
+  const stopped = () => {
+    if (state.phase === 'approved') throw new Refused('The person approved the spec, and this version of the wizard stops there: nothing more is asked or built.');
+  };
+  switch (asked.kind) {
+    case 'ask': {
+      stopped();
+      if (state.open) throw new Refused(`Question ${state.open.id} is still open; run wait for the person's answer before asking another.`);
+      const question = words(asked.question, 'The question');
+      const options = (asked.options ?? []).map((one) => one.trim()).filter(Boolean);
+      if (options.length > MAX_OPTIONS) throw new Refused(`That is ${options.length} choices; give at most ${MAX_OPTIONS}, and let the person say the rest in their own words.`);
+      if (new Set(options).size !== options.length) throw new Refused('Two choices say the same thing; give each once.');
+      if (asked.multi && options.length < 2) throw new Refused('A question where several may be chosen needs at least two choices.');
+      return { kind: 'ask', from: 'agent', id: `q${state.questions.length + 1}`, question, options, why: (asked.why ?? '').trim(), multi: Boolean(asked.multi) };
+    }
+    case 'answer': {
+      const open = state.open;
+      if (!open || open.id !== asked.question) throw new Refused('That question is not open any more: it was answered, or another took its place.');
+      const chosen = asked.chosen ?? [];
+      const unknown = chosen.find((one) => !open.options.includes(one));
+      if (unknown !== undefined) throw new Refused(`"${unknown}" is not one of the question's choices.`);
+      if (!open.multi && chosen.length > 1) throw new Refused('Only one choice may be given to this question.');
+      const text = (asked.text ?? '').trim();
+      if (text.length > MAX_TEXT) throw new Refused(`The answer is ${text.length} characters long; keep it under ${MAX_TEXT}.`);
+      const skipped = Boolean(asked.skipped);
+      if (!skipped && !chosen.length && !text) throw new Refused('Choose an answer or write one, or skip the question.');
+      return { kind: 'answer', from: 'person', question: open.id, chosen: skipped ? [] : chosen, text: skipped ? '' : text, skipped };
+    }
+    case 'message':
+      return { kind: 'message', from: 'person', text: words(asked.text, 'The message') };
+    case 'say':
+      return { kind: 'say', from: 'agent', text: words(asked.text, 'What you say') };
+    case 'note': {
+      stopped();
+      const text = words(asked.text, 'The note');
+      const replaces = asked.replaces?.trim() || null;
+      const replaced = replaces ? state.notes.find((one) => one.id === replaces) : undefined;
+      if (replaces && !replaced) throw new Refused(`There is no note ${replaces} to replace; the notes are ${state.notes.map((one) => one.id).join(', ') || 'none yet'}.`);
+      // A note in place of another stays under its step unless another is named.
+      const step = asked.step === undefined ? (replaced?.step ?? state.step) : stepOf(asked.step)?.id;
+      if (!step) throw new Refused(`"${asked.step}" is not a step; the steps are ${STEPS.map((one) => one.id).join(', ')}.`);
+      return { kind: 'note', from: 'agent', id: `n${noteCount(state) + 1}`, step, text, replaces };
+    }
+    case 'step': {
+      stopped();
+      const step = stepOf(asked.step);
+      if (!step) throw new Refused(`"${asked.step}" is not a step; the steps are ${STEPS.map((one) => one.id).join(', ')}.`);
+      return { kind: 'step', from: 'agent', step: step.id };
+    }
+    case 'spec': {
+      stopped();
+      const text = words(asked.text, 'The spec', MAX_SPEC);
+      return { kind: 'spec', from: 'agent', version: (state.spec?.version ?? 0) + 1, text };
+    }
+    case 'approved':
+    case 'changes': {
+      if (!state.spec) throw new Refused('There is no spec yet to answer.');
+      if (state.phase === 'approved') throw new Refused(`Version ${state.approved} of the spec is approved already.`);
+      if (asked.version !== state.spec.version) throw new Refused(`Version ${state.spec.version} of the spec has arrived since; read it first.`);
+      if (asked.kind === 'approved') return { kind: 'approved', from: 'person', version: asked.version };
+      return { kind: 'changes', from: 'person', version: asked.version, text: words(asked.text, 'What to change') };
+    }
+  }
+}
+
+/** Notes are numbered by every note written, replacements too, so an id is never given twice. */
+function noteCount(state: Folded): number {
+  return state.notes.reduce((most, one) => Math.max(most, Number(one.id.slice(1)) || 0), 0);
+}
+
+/** The brief as Markdown: the notes under their steps, in the steps' order. */
+export function briefOf(state: Folded): string {
+  const lines = ['# What we know so far', ''];
+  for (const step of STEPS) {
+    const notes = state.notes.filter((one) => one.step === step.id);
+    if (!notes.length) continue;
+    lines.push(`## ${stepName(step.id)}`, '', ...notes.map((one) => `- ${one.text}`), '');
+  }
+  if (lines.length === 2) lines.push('Nothing yet.', '');
+  return lines.join('\n');
+}
+
+/** A short title for a session: the first note on its purpose, cut short. */
+export function titleOf(state: Folded): string {
+  const first = state.notes.find((one) => one.step === 'purpose')?.text;
+  if (!first) return 'A new application';
+  return first.length > 60 ? `${first.slice(0, 57).trimEnd()}…` : first;
+}

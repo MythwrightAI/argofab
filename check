@@ -4,8 +4,9 @@
   ./check          every gate
   ./check --fast   only the gates that build nothing: the ledger, sizes, the budget and the name
 
-Python's standard library, git and, where there is a Cargo.toml, cargo (always `--offline`):
-nothing to install. Each gate prints one line, with what is wrong under it when it fails, and
+Python's standard library, git, node, the TypeScript compiler borrowed from Mythwright's client checked out beside
+this repository (ARGOFAB_NODE_MODULES, named after brand.toml's id, names another) and, where there is a Cargo.toml,
+cargo (always `--offline`): nothing to install. Each gate prints one line, with what is wrong under it when it fails, and
 the last line says whether the whole gate passed. AGENTS.md says why each gate is here.
 """
 import csv
@@ -31,8 +32,8 @@ HISTORY = "docs/build-history.csv"
 # tool writes (Cargo.lock, goldens, reports) are not held.
 MAX_FILE_LINES = 1_000
 MAX_CRATE_LINES = 25_000
-SOURCE = {".rs", ".wgsl", ".ts", ".tsx", ".js", ".mjs", ".css", ".py", ".sh"}
-SCRIPTS = {"check", "build-times"}  # the gate's own scripts, source with no extension
+SOURCE = {".rs", ".wgsl", ".ts", ".tsx", ".js", ".mjs", ".css", ".html", ".py", ".sh"}
+SCRIPTS = {"check", "build-times", "build"}  # scripts with no extension; the command line, named after the id, too
 
 
 def files() -> list[str]:
@@ -189,7 +190,7 @@ def sizes(kept: list[str]) -> tuple[str, list[str]]:
     largest, per_crate = (0, "nothing"), {}
     for file in kept:
         path = Path(file)
-        if path.suffix not in SOURCE and file not in SCRIPTS:
+        if path.suffix not in SOURCE and file not in SCRIPTS | {brand_id()}:
             continue
         lines = len((ROOT / file).read_bytes().splitlines())
         largest = max(largest, (lines, file))
@@ -246,6 +247,35 @@ def budget(_: list[str]) -> tuple[str, list[str]]:
     return "; ".join(said), problems
 
 
+def brand_id() -> str:
+    return tomllib.loads((ROOT / "brand.toml").read_text()).get("id", "")
+
+
+def modules() -> Path:
+    """Where node's modules are borrowed from: Mythwright's client beside this repository, as moon glass borrows them,
+    until ArgoFab may have dependencies of its own."""
+    said = os.environ.get(brand_id().upper().replace("-", "_") + "_NODE_MODULES")
+    return Path(said) if said else ROOT.parent / "mythwright-app" / "ui" / "node_modules"
+
+
+def node(name: str, command: list[str], wants: str):
+    """A gate run with node: the type check, or the tests."""
+    def gate(_: list[str]) -> tuple[str, list[str]]:
+        if not (modules() / wants).exists():
+            return "", [f"{modules() / wants} is not there: check out Mythwright's client beside this repository, or "
+                        "name a node_modules that has typescript and preact (see the top of this file)"]
+        began = time.monotonic()
+        done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        took = f"{time.monotonic() - began:.1f} s"
+        if done.returncode == 0:
+            passed = re.search(r"^\S* ?pass (\d+)", done.stdout, re.M)
+            return took + (f", {passed.group(1)} tests" if passed else ""), []
+        lines = (done.stdout + done.stderr).rstrip().splitlines()
+        return took, [f"`{' '.join(command)}` ended with {done.returncode}; its last lines:"] + lines[-60:]
+    gate.__name__ = name
+    return gate
+
+
 def cargo(name: str, *args: str):
     def run(_: list[str]) -> tuple[str, list[str]]:
         began = time.monotonic()
@@ -285,6 +315,12 @@ def name(kept: list[str]) -> tuple[str, list[str]]:
 def main() -> int:
     fast = "--fast" in sys.argv[1:]
     gates = [ledger, sizes, budget, name]
+    if not fast:
+        tests = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "test").glob("*.test.ts"))
+        gates += [
+            node("types", [str(modules() / ".bin" / "tsc"), "--noEmit", "-p", "."], ".bin/tsc"),
+            node("tests", ["node", "--test", *tests], "preact"),
+        ]
     if (ROOT / "Cargo.toml").is_file() and not fast:
         gates += [
             cargo("fmt", "fmt", "--all", "--check"),

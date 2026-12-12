@@ -1,0 +1,133 @@
+// A stand-in for the person's agent: drives the command line through a short interview with canned questions, notes
+// what it is told, answers what the person asks it, writes a spec and waits for it to be approved (writing it again
+// once if changes are asked). The whole loop is tested with it and no real agent program.
+//
+//   printf '%s' '<invitation>' | node test/standin.mjs --url http://127.0.0.1:7794
+//
+// The command line keeps its credential where it would for a real agent unless the config folder is moved, as the
+// checks move it (ARGOFAB_CONFIG_DIR, named after brand.toml's id). Each line it prints says what it did.
+
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const id = readFileSync(join(root, 'brand.toml'), 'utf8').match(/^id\s*=\s*"([^"]+)"/m)[1];
+const cli = join(root, id);
+const at = process.argv.indexOf('--url');
+const url = at > 0 ? process.argv[at + 1] : `http://127.0.0.1:7794`;
+
+function run(args, input) {
+  const done = spawnSync(process.execPath, [cli, ...args, '--url', url], { input, encoding: 'utf8' });
+  if (done.status !== 0) throw new Error(`${id} ${args[0]} failed: ${done.stderr.trim()}`);
+  const said = done.stdout.trim();
+  console.log(`[stand-in] ${id} ${args[0]} → ${said.split('\n')[0]}`);
+  return said;
+}
+
+const QUESTIONS = [
+  { step: 'purpose', label: 'For', ask: ['What is the application for, in a sentence?', '--options', 'A level editor for a 2D game|A dashboard for a running program|Something else', '--why', 'It decides what the canvas draws.'] },
+  { step: 'users', label: 'Used by', ask: ['Who will use it?', '--options', 'Just me|My team|Customers'] },
+  { step: 'must-haves', label: 'First version', ask: ['Which of these must the first version do?', '--multi', '--options', 'Place and move tiles|Layers|Undo and redo|Export to JSON'] },
+  { step: 'look-and-feel', label: 'Look', ask: ['I would give it a dark, calm look that drops its glass effects on slower machines. Is that right?', '--options', 'Yes|Change it'] },
+  { step: 'platform', label: 'Platform', ask: ['A desktop app, the web, or both?', '--options', 'Desktop|Web|Both'] },
+  { step: 'data-and-files', label: 'Files', ask: ['I would keep each level as a JSON file next to the game. Is that right?', '--options', 'Yes|No, something else'] },
+];
+
+const SPEC = (version, changes) => `# Tile Forge
+
+## What it is
+
+A level editor for a 2D platformer: tiles placed on a grid, in layers, saved as files the game reads.
+
+## Who it is for
+
+The person who asked, working alone, a few hours a week.
+
+## Screens and panels
+
+- **The level**: a canvas viewport of the grid, where tiles are placed and moved.
+- **Tiles**: a panel of the tile set to pick from.
+- **Layers**: a list of the level's layers, each shown or hidden.
+
+## Must-haves for a first version
+
+1. Place, move and erase tiles.
+2. Layers.
+3. Undo and redo.
+4. Save and open levels as JSON.
+
+## Look and feel
+
+Dark and calm, moon glass's full tier on a capable machine and flat where motion is reduced.
+
+## Platform
+
+A desktop app, falling back to the browser; the viewport falls back from WebGPU to WebGL2 and Canvas 2D.
+
+## Data and files
+
+Each level is a JSON file next to the game, opened and saved from the editor.
+
+## Left for later
+
+- Scripting of tiles.
+- Working on one level together.
+
+## Recommended stack
+
+moon glass for the panels and carmack-canvas for the viewport: the grid can hold very many tiles, which HTML would
+draw slowly. A desktop window around the same page.${changes ? `\n\n${changes}` : ''}
+
+## Open questions
+
+- The tile size: the person decides once they have tried it (version ${version}).
+`;
+
+/** Waits until the person says something that answers, replying to what they ask meanwhile. */
+function waitForAnswer() {
+  for (let round = 0; round < 200; round++) {
+    const said = run(['wait', '--timeout', '30']);
+    if (said.startsWith('Nothing yet')) continue;
+    if (said.includes('The person wrote to you')) {
+      run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
+      if (!said.includes('The person answered') && !said.includes('approved') && !said.includes('asks for changes')) continue;
+    }
+    return said;
+  }
+  throw new Error('the person said nothing in 200 waits');
+}
+
+function answerOf(printed) {
+  const said = printed.slice(Math.max(0, printed.search(/The person (answered|skipped)/)));
+  if (said.startsWith('The person skipped')) return 'left to the agent';
+  const chose = said.match(/chose: (.*)/)?.[1];
+  const own = said.match(/in their own words:\n((?:  > .*\n?)+)/)?.[1].split('\n').map((line) => line.replace(/^  > /, '')).filter(Boolean).join(' ');
+  return [chose, own].filter(Boolean).join('; ');
+}
+
+run(['connect', '--name', 'Stand-in agent'], readFileSync(0, 'utf8'));
+run(['session']);
+for (const question of QUESTIONS) {
+  run(['step', question.step]);
+  run(['ask', ...question.ask]);
+  const said = waitForAnswer();
+  run(['note', `${question.label}: ${answerOf(said)}`]);
+}
+run(['step', 'confirm']);
+run(['say', 'I have what I need. Here is the spec: approve it, or ask for changes.']);
+let version = 1;
+run(['spec', 'write'], SPEC(version, ''));
+for (;;) {
+  const said = waitForAnswer();
+  if (said.includes('approved')) {
+    run(['say', 'Thank you. The spec is approved; building it is the second half, not in this version.']);
+    console.log('[stand-in] done: the spec is approved');
+    break;
+  }
+  if (said.includes('asks for changes')) {
+    version += 1;
+    run(['spec', 'write'], SPEC(version, `Changed as asked: ${said.match(/> (.*)/)?.[1] ?? ''}`));
+  }
+}

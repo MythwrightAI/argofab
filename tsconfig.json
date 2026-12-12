@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "paths": {
+      "preact": ["../mythwright-app/ui/node_modules/preact"],
+      "preact/*": ["../mythwright-app/ui/node_modules/preact/*"]
+    },
+    "typeRoots": ["../mythwright-app/ui/node_modules/@types"],
+    "types": ["node"]
+  },
+  "include": ["shared", "server", "cli", "ui", "test"]
+}

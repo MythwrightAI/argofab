@@ -1,0 +1,137 @@
+// The session store's files, read back as they were written, and the agent's door: an invitation once, a credential
+// kept as a hash.
+
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { ROOT } from '../shared/brand.ts';
+import { Doors } from '../server/auth.ts';
+import { Store } from '../server/store.ts';
+import { Refused } from '../shared/session.ts';
+
+mkdirSync(join(ROOT, 'target'), { recursive: true });
+const made: string[] = [];
+const scratch = () => {
+  const dir = mkdtempSync(join(ROOT, 'target', 'test-'));
+  made.push(dir);
+  return dir;
+};
+after(() => made.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
+const clock = (start = Date.parse('2026-12-11T10:00:00Z')) => {
+  let now = start;
+  return { now: () => new Date(now), pass: (ms: number) => (now += ms) };
+};
+
+test('a new session is open, in a folder of its own, begun by who began it', () => {
+  const store = new Store(scratch(), clock().now);
+  assert.equal(store.open(), null);
+  const session = store.create('person');
+  assert.match(session.id, /^20261211-100000-[0-9a-f]{4}$/);
+  assert.equal(store.open()?.id, session.id);
+  assert.equal(session.entries[0]!.kind, 'started');
+  assert.equal(session.entries[0]!.from, 'person');
+  assert.deepEqual(store.list(), [session.id]);
+  const folder = join(store.dir, 'sessions', session.id);
+  for (const file of ['transcript.jsonl', 'session.json', 'answers.json', 'brief.md']) assert.ok(existsSync(join(folder, file)), file);
+  assert.equal(statSync(join(folder, 'transcript.jsonl')).mode & 0o077, 0, 'readable by its owner alone');
+});
+
+test('what is added is written to the transcript and its renderings, and read back the same by a new store', () => {
+  const dir = scratch();
+  const store = new Store(dir, clock().now);
+  const session = store.create('system');
+  store.add(session, { kind: 'ask', question: 'What is it for?', options: ['Levels', 'Dashboards'] });
+  store.add(session, { kind: 'answer', question: 'q1', chosen: ['Levels'], text: 'for a platformer' });
+  store.add(session, { kind: 'note', text: 'A level editor for a platformer' });
+  store.add(session, { kind: 'spec', text: '# Tile Forge\n\n## What it is\n\nAn editor.' });
+  const folder = join(dir, 'sessions', session.id);
+  const lines = readFileSync(join(folder, 'transcript.jsonl'), 'utf8').trim().split('\n');
+  assert.equal(lines.length, 5);
+  assert.deepEqual(
+    lines.map((line) => JSON.parse(line).seq),
+    [1, 2, 3, 4, 5],
+  );
+  assert.equal(readFileSync(join(folder, 'spec.md'), 'utf8'), '# Tile Forge\n\n## What it is\n\nAn editor.\n');
+  assert.match(readFileSync(join(folder, 'brief.md'), 'utf8'), /## Purpose\n\n- A level editor for a platformer/);
+  const summary = JSON.parse(readFileSync(join(folder, 'session.json'), 'utf8'));
+  assert.equal(summary.title, 'A level editor for a platformer');
+  assert.equal(summary.phase, 'spec');
+  assert.equal(JSON.parse(readFileSync(join(folder, 'answers.json'), 'utf8'))[0].answer.text, 'for a platformer');
+
+  const again = new Store(dir).open()!;
+  assert.deepEqual(again.state, session.state);
+  assert.equal(again.entries.length, 5);
+});
+
+test('a refused entry writes nothing', () => {
+  const store = new Store(scratch(), clock().now);
+  const session = store.create('system');
+  assert.throws(() => store.add(session, { kind: 'answer', question: 'q1', text: 'yes' }), Refused);
+  assert.equal(session.entries.length, 1);
+  assert.equal(readFileSync(join(store.dir, 'sessions', session.id, 'transcript.jsonl'), 'utf8').trim().split('\n').length, 1);
+});
+
+test('the agent reads what the person said once: the cursor moves past it', () => {
+  const store = new Store(scratch(), clock().now);
+  const session = store.create('system');
+  store.add(session, { kind: 'ask', question: 'Who?' });
+  store.add(session, { kind: 'message', text: 'Can it run offline?' });
+  store.add(session, { kind: 'answer', question: 'q1', text: 'Just me' });
+  assert.deepEqual(
+    store.unread(session).map((one) => one.kind),
+    ['message', 'answer'],
+  );
+  store.setCursor(session, store.unread(session).at(-1)!.seq);
+  assert.deepEqual(store.unread(session), []);
+  store.add(session, { kind: 'say', text: 'Yes.' });
+  assert.deepEqual(store.unread(session), [], 'what the agent said itself is not read back to it');
+});
+
+test('a new interview is the open one; the earlier stays in its folder', () => {
+  const time = clock();
+  const store = new Store(scratch(), time.now);
+  const first = store.create('system');
+  time.pass(1000);
+  const second = store.create('person');
+  assert.equal(store.open()?.id, second.id);
+  assert.deepEqual(store.list(), [first.id, second.id]);
+});
+
+test('an invitation lets one agent in once, within an hour; its credential is kept only as a hash', () => {
+  const time = clock();
+  const dir = scratch();
+  const doors = new Doors(dir, time.now);
+  const code = doors.invite();
+  assert.match(code, /^[a-z2-9]{5}(-[a-z2-9]{5}){3}$/);
+  assert.equal(doors.join('wrong-code', 'x'), null);
+  const credential = doors.join(` ${code} `, 'Stand-in')!;
+  assert.ok(credential);
+  assert.equal(doors.join(code, 'Again'), null, 'used once');
+  assert.ok(doors.holds(credential));
+  assert.ok(!doors.holds('another'));
+  assert.ok(!doors.holds(''));
+  assert.equal(doors.agent()?.name, 'Stand-in');
+  assert.ok(!readFileSync(join(dir, 'agent.json'), 'utf8').includes(credential));
+
+  const late = doors.invite();
+  time.pass(60 * 60 * 1000);
+  assert.equal(doors.join(late, 'Late'), null, 'expired');
+  assert.ok(doors.holds(credential), 'a failed join lets nobody go');
+
+  const next = doors.join(doors.invite(), 'Second')!;
+  assert.ok(!doors.holds(credential), 'a new agent replaces the one before');
+  assert.ok(doors.holds(next));
+  doors.leave();
+  assert.ok(!doors.holds(next));
+  assert.equal(doors.agent(), null);
+});
+
+test('a newer invitation stops the one before', () => {
+  const doors = new Doors(scratch(), clock().now);
+  const first = doors.invite();
+  const second = doors.invite();
+  assert.equal(doors.join(first, 'x'), null);
+  assert.ok(doors.join(second, 'x'));
+});

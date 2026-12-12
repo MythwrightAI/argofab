@@ -1,2 +1,7 @@
 target/
 *.key
+data/
+dist/
+node_modules/
+.serve.pid
+.serve.log

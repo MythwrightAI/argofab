@@ -1,0 +1,118 @@
+// The whole loop with no real agent program and no browser: the server, the stand-in agent driving the real command
+// line, and a person played here through the panel's own API, who reacts to the events the page would get.
+
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { request } from 'node:http';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import type { Told } from '../server/serve.ts';
+import { serve } from '../server/serve.ts';
+import { envName, ROOT } from '../shared/brand.ts';
+
+test('a stand-in agent connects, interviews the person, answers their question and has its spec approved', { timeout: 120_000 }, async () => {
+  mkdirSync(join(ROOT, 'target'), { recursive: true });
+  const scratch = mkdtempSync(join(ROOT, 'target', 'loop-'));
+  const served = await serve({ port: 0, data: join(scratch, 'data') });
+  const url = `http://127.0.0.1:${served.port}`;
+  const post = async (path: string, body: unknown = {}) => {
+    const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const answer = await response.json();
+    assert.ok(response.ok, `${path}: ${JSON.stringify(answer)}`);
+    return answer;
+  };
+  const events = new AbortController();
+  let agent: ReturnType<typeof spawn> | null = null;
+  try {
+    // Requests that do not name this server as their host are refused, and the person's routes take JSON alone.
+    // (fetch will not send another host, so node's own client asks.)
+    const asHost = (host: string) =>
+      new Promise<number>((resolve, reject) => request({ port: served.port, host: '127.0.0.1', path: '/api/state', headers: { host } }, (answer) => resolve(answer.resume().statusCode ?? 0)).on('error', reject).end());
+    assert.equal(await asHost(`evil.example:${served.port}`), 421);
+    assert.equal(await asHost(`localhost:${served.port}`), 200);
+    assert.equal((await fetch(`${url}/api/answer`, { method: 'POST', body: 'question=q1' })).status, 415);
+    assert.equal((await fetch(`${url}/api/agent/session`)).status, 401);
+
+    const { code, instructions } = await post('/api/invitation');
+    assert.ok(instructions.includes(code) && instructions.includes(url) && !instructions.includes('{{'), 'the instructions carry the invitation and the address');
+
+    // The person, following the page's events.
+    const done = new Promise<Told>((resolve, reject) => {
+      const answered = new Set<string>();
+      const answeredSpecs = new Set<number>();
+      let asked = false;
+      const react = async (told: Told) => {
+        const state = told.session?.state;
+        if (!state) return;
+        if (state.open && !answered.has(state.open.id)) {
+          const open = state.open;
+          answered.add(open.id);
+          if (!asked) {
+            asked = true;
+            await post('/api/message', { text: 'Can it run offline?' });
+          }
+          const chosen = open.multi ? open.options.slice(0, 2) : open.options.slice(0, 1);
+          await post('/api/answer', { question: open.id, chosen, text: open.id === 'q1' ? 'for a platformer' : '' });
+        }
+        if (state.phase === 'spec' && state.spec && !answeredSpecs.has(state.spec.version)) {
+          answeredSpecs.add(state.spec.version);
+          if (state.spec.version === 1) await post('/api/changes', { version: 1, text: 'Add a minimap' });
+          else await post('/api/approve', { version: state.spec.version });
+        }
+        if (state.phase === 'approved' && told.session!.entries.some((one) => one.kind === 'say' && one.text.startsWith('Thank you'))) resolve(told);
+      };
+      fetch(`${url}/api/events`, { signal: events.signal })
+        .then(async (response) => {
+          let kept = '';
+          for await (const part of response.body!) {
+            kept += Buffer.from(part).toString('utf8');
+            let end: number;
+            while ((end = kept.indexOf('\n\n')) >= 0) {
+              const event = kept.slice(0, end);
+              kept = kept.slice(end + 2);
+              const data = event.split('\n').find((line) => line.startsWith('data: '));
+              if (data) await react(JSON.parse(data.slice(6)) as Told).catch(reject);
+            }
+          }
+        })
+        .catch((error: Error) => error.name !== 'AbortError' && reject(error));
+    });
+
+    let printed = '';
+    agent = spawn(process.execPath, [join(ROOT, 'test', 'standin.mjs'), '--url', url], { env: { ...process.env, [envName('CONFIG_DIR')]: join(scratch, 'config') }, stdio: ['pipe', 'pipe', 'pipe'] });
+    agent.stdout!.on('data', (part: Buffer) => (printed += part.toString()));
+    agent.stderr!.on('data', (part: Buffer) => (printed += part.toString()));
+    agent.stdin!.end(code);
+    const ended = new Promise<number>((resolve) => agent!.once('exit', (exit) => resolve(exit ?? -1)));
+
+    const told = await done;
+    assert.equal(await ended, 0, printed);
+    const session = told.session!;
+    const state = session.state;
+    assert.equal(state.phase, 'approved');
+    assert.equal(state.approved, 2);
+    assert.equal(state.questions.length, 6);
+    assert.ok(state.questions.every((one) => one.answer), 'every question answered');
+    assert.deepEqual(state.questions[2]!.answer?.chosen, ['Place and move tiles', 'Layers']);
+    assert.equal(state.notes.length, 6);
+    assert.equal(state.notes[0]!.text, 'For: A level editor for a 2D game; for a platformer');
+    assert.ok(session.entries.some((one) => one.kind === 'say' && one.text.includes('no network')), 'the person was answered');
+    assert.match(state.spec!.text, /Changed as asked: Add a minimap/);
+
+    const folder = join(scratch, 'data', 'sessions', session.id);
+    assert.match(readFileSync(join(folder, 'brief.md'), 'utf8'), /## Platform\n\n- Platform: Desktop/);
+    assert.match(readFileSync(join(folder, 'spec.md'), 'utf8'), /^# Tile Forge/);
+    assert.equal(JSON.parse(readFileSync(join(folder, 'session.json'), 'utf8')).phase, 'approved');
+    assert.equal(readFileSync(join(folder, 'transcript.jsonl'), 'utf8').trim().split('\n').length, session.entries.length);
+    // The credential is in the person's config folder, readable by them alone, and nowhere in what the server keeps.
+    const credential = readFileSync(join(scratch, 'config', `agent-127.0.0.1-${served.port}.token`), 'utf8').trim();
+    assert.ok(!readFileSync(join(scratch, 'data', 'agent.json'), 'utf8').includes(credential));
+    assert.ok(!printed.includes(credential), 'the credential is never printed');
+  } finally {
+    events.abort();
+    if (agent && agent.exitCode === null) agent.kill();
+    await served.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});

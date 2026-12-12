@@ -1,0 +1,144 @@
+// Interview sessions as plain files (decision 0014), one folder each under `<data>/sessions/<id>/`:
+//
+//   transcript.jsonl   every entry in order, one JSON object a line: the session itself, and the only file read back
+//   session.json       where it stands (step, phase, title, counts), written again after each entry, for people to read
+//   answers.json       each question with its choices and the person's answer
+//   brief.md           the notes under their steps: what we know so far
+//   spec.md            the spec as last written; every version is in the transcript
+//   cursor.json        how far the agent has read what the person said
+//
+// `<data>/open.json` names the session open now. Everything but the transcript is written from it again, so a folder
+// can be read, copied or deleted with nothing else to keep in step.
+
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { join } from 'node:path';
+import type { Asked, Entry, Folded, Said } from '../shared/session.ts';
+import { admit, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
+
+export interface Session {
+  id: string;
+  created: string;
+  entries: Entry[];
+  state: Folded;
+}
+
+/** Writes a file whole or not at all, readable by its owner alone. */
+export function writeWhole(path: string, text: string): void {
+  const part = `${path}.part`;
+  writeFileSync(part, text, { mode: 0o600 });
+  renameSync(part, path);
+}
+
+export class Store {
+  readonly dir: string;
+  private now: () => Date;
+  private kept = new Map<string, Session>();
+
+  constructor(dir: string, now: () => Date = () => new Date()) {
+    this.dir = dir;
+    this.now = now;
+    mkdirSync(join(dir, 'sessions'), { recursive: true, mode: 0o700 });
+  }
+
+  private folder(id: string): string {
+    if (!/^[0-9]{8}-[0-9]{6}-[0-9a-f]{4}$/.test(id)) throw new Refused(`"${id}" is not a session's id.`);
+    return join(this.dir, 'sessions', id);
+  }
+
+  /** The session open now, or none. */
+  open(): Session | null {
+    const pointer = join(this.dir, 'open.json');
+    if (!existsSync(pointer)) return null;
+    const { id } = JSON.parse(readFileSync(pointer, 'utf8')) as { id: string };
+    return this.get(id);
+  }
+
+  /** A session by its id, or none. */
+  get(id: string): Session | null {
+    const known = this.kept.get(id);
+    if (known) return known;
+    const folder = this.folder(id);
+    const transcript = join(folder, 'transcript.jsonl');
+    if (!existsSync(transcript)) return null;
+    const entries = readFileSync(transcript, 'utf8')
+      .split('\n')
+      .filter((line) => line.trim())
+      .map((line) => JSON.parse(line) as Entry);
+    const created = entries[0]?.at ?? this.now().toISOString();
+    const session = { id, created, entries, state: fold(entries) };
+    this.kept.set(id, session);
+    return session;
+  }
+
+  /** The ids of every session, the newest last. */
+  list(): string[] {
+    return readdirSync(join(this.dir, 'sessions')).filter((name) => existsSync(join(this.dir, 'sessions', name, 'transcript.jsonl'))).sort();
+  }
+
+  /** Begins a new session and makes it the open one. */
+  create(by: 'person' | 'system'): Session {
+    const at = this.now();
+    const stamp = at.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+    let id = `${stamp}-${randomBytes(2).toString('hex')}`;
+    while (existsSync(this.folder(id))) id = `${stamp}-${randomBytes(2).toString('hex')}`;
+    mkdirSync(this.folder(id), { recursive: true, mode: 0o700 });
+    const session: Session = { id, created: at.toISOString(), entries: [], state: fold([]) };
+    this.kept.set(id, session);
+    this.write(session, { kind: 'started', from: by });
+    writeWhole(join(this.dir, 'open.json'), `${JSON.stringify({ id })}\n`);
+    return session;
+  }
+
+  /** Adds what was asked to a session, held to its checks; the entry written, or a refusal. */
+  add(session: Session, asked: Asked): Entry {
+    return this.write(session, admit(session.state, asked));
+  }
+
+  /** Writes an entry already admitted (or one the system says) and everything read from the transcript. */
+  write(session: Session, said: Said): Entry {
+    const entry = { ...said, seq: session.state.last + 1, at: this.now().toISOString() } as Entry;
+    const folder = this.folder(session.id);
+    appendFileSync(join(folder, 'transcript.jsonl'), `${JSON.stringify(entry)}\n`, { mode: 0o600 });
+    session.entries.push(entry);
+    session.state = fold(session.entries);
+    this.render(session);
+    return entry;
+  }
+
+  private render(session: Session): void {
+    const folder = this.folder(session.id);
+    const state = session.state;
+    const summary = {
+      id: session.id,
+      created: session.created,
+      title: titleOf(state),
+      step: state.step,
+      phase: state.phase,
+      questions: state.questions.length,
+      notes: state.notes.length,
+      spec: state.spec?.version ?? null,
+      approved: state.approved,
+    };
+    writeWhole(join(folder, 'session.json'), `${JSON.stringify(summary, null, 2)}\n`);
+    writeWhole(join(folder, 'answers.json'), `${JSON.stringify(state.questions, null, 2)}\n`);
+    writeWhole(join(folder, 'brief.md'), briefOf(state));
+    if (state.spec) writeWhole(join(folder, 'spec.md'), state.spec.text.endsWith('\n') ? state.spec.text : `${state.spec.text}\n`);
+  }
+
+  /** How far the agent has read in a session. */
+  cursor(session: Session): number {
+    const path = join(this.folder(session.id), 'cursor.json');
+    return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as { seen: number }).seen : 0;
+  }
+
+  setCursor(session: Session, seen: number): void {
+    writeWhole(join(this.folder(session.id), 'cursor.json'), `${JSON.stringify({ seen })}\n`);
+  }
+
+  /** What the person said that the agent has not read yet. */
+  unread(session: Session): Entry[] {
+    const seen = this.cursor(session);
+    return session.entries.filter((one) => one.seq > seen && one.from === 'person');
+  }
+}

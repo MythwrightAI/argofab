@@ -1,0 +1,29 @@
+#!/bin/sh
+# Bundles the panel into dist/ with esbuild: ui/main.tsx and the stylesheet, moon glass with them (read only, from
+# ../moonglass beside this repository).
+#
+# Nothing is installed here: esbuild and preact are borrowed, read only, from Mythwright's client checked out beside
+# this repository (../mythwright-app/ui/node_modules), as moon glass borrows them. Point ARGOFAB_NODE_MODULES (named
+# after brand.toml's id) at another node_modules that has them to build from elsewhere.
+#
+#   ./build            bundle once, minified
+#   ./build --watch    bundle again on every change, for working on it
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+id=$(sed -n 's/^id *= *"\(.*\)"/\1/p' "$here/brand.toml" | tr 'a-z-' 'A-Z_')
+eval "modules=\${${id}_NODE_MODULES:-$here/../mythwright-app/ui/node_modules}"
+if [ ! -x "$modules/.bin/esbuild" ] || [ ! -d "$modules/preact" ]; then
+  echo "build: no esbuild and preact in $modules; check out Mythwright's client beside this repository, or set ${id}_NODE_MODULES." >&2
+  exit 1
+fi
+if [ ! -d "$here/../moonglass/src" ]; then
+  echo "build: moon glass is not beside this repository (../moonglass); the panel is built on it." >&2
+  exit 1
+fi
+mkdir -p "$here/dist"
+cp "$here/ui/index.html" "$here/dist/index.html"
+mode=--minify
+[ "${1:-}" = --watch ] && mode=--watch
+NODE_PATH=$modules exec "$modules/.bin/esbuild" main="$here/ui/main.tsx" main="$here/ui/wizard.css" \
+  --bundle --format=esm --target=es2022 --jsx=automatic --jsx-import-source=preact \
+  --sourcemap --outdir="$here/dist" --log-level=warning $mode

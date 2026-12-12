@@ -1,0 +1,83 @@
+// What the command line prints: plain sentences an agent reads easily, each ending with what it may do next. Pure.
+
+import type { Entry, Folded, Question } from '../shared/session.ts';
+import { stepIndex, stepName, STEPS } from '../shared/steps.ts';
+
+const quoted = (text: string) => text.split('\n').map((line) => `  > ${line}`).join('\n');
+
+function answerOf(question: Question | undefined, entry: Extract<Entry, { kind: 'answer' }>): string {
+  const title = question ? `${entry.question} (${question.question})` : entry.question;
+  if (entry.skipped) return `The person skipped ${title}. Decide by your own judgment, say so if it matters, and go on.`;
+  const lines = [`The person answered ${title}:`];
+  if (entry.chosen.length) lines.push(`  chose: ${entry.chosen.join('; ')}`);
+  if (entry.text) lines.push(`  in their own words:`, quoted(entry.text));
+  return lines.join('\n');
+}
+
+/** One thing the person said, as `wait` prints it. */
+export function describe(entry: Entry, state: Folded, name: string): string {
+  switch (entry.kind) {
+    case 'answer':
+      return answerOf(
+        state.questions.find((one) => one.id === entry.question),
+        entry,
+      );
+    case 'message':
+      return `The person wrote to you:\n${quoted(entry.text)}\nAnswer them with ${name} say "...", then go on.`;
+    case 'approved':
+      return `The person approved version ${entry.version} of the spec. Stop here: this version of the wizard builds nothing. Thank them in one line with ${name} say "...", and end.`;
+    case 'changes':
+      return `The person asks for changes to version ${entry.version} of the spec:\n${quoted(entry.text)}\nAsk if anything is unclear, then write it again with ${name} spec write < spec.md.`;
+    case 'started':
+      return `The person started a new interview (the earlier one is kept). Begin again from its purpose.`;
+    default:
+      return `The person: ${entry.kind}.`;
+  }
+}
+
+/** What to do after what `wait` printed. */
+export function next(entries: readonly Entry[], state: Folded, name: string): string {
+  if (state.phase === 'approved') return '';
+  if (state.phase === 'changes') return '';
+  if (entries.some((one) => one.kind === 'answer') && !state.open) return `Next: note what you understood (${name} note "..."), then ask the next question, or move the step.`;
+  if (state.open) return `Question ${state.open.id} is still open; ${name} wait for its answer.`;
+  return '';
+}
+
+export interface Seen {
+  agent: { name: string; joined: string } | null;
+  session: { id: string; entries: Entry[]; state: Folded };
+  unread: number;
+}
+
+/** Where the session stands, as `session` prints it. */
+export function standing(seen: Seen, name: string): string {
+  const { state, id, entries } = seen.session;
+  const lines: string[] = [];
+  const phase = { interview: 'interviewing', spec: `spec version ${state.spec?.version} waiting for the person`, changes: 'the person asked for changes to the spec', approved: `spec version ${state.approved} approved: this version stops here` }[state.phase];
+  lines.push(`Session ${id}: step ${stepName(state.step)} (${stepIndex(state.step) + 1} of ${STEPS.length}), ${phase}.`);
+  if (seen.agent) lines.push(`Connected as ${seen.agent.name}.`);
+  lines.push(`Steps: ${STEPS.map((one) => (one.id === state.step ? `[${one.id}]` : one.id)).join(' → ')}`);
+  const answered = state.questions.filter((one) => one.answer).length;
+  lines.push(`Questions: ${state.questions.length} asked, ${answered} answered.`);
+  if (state.open) lines.push(`Open question ${state.open.id}: ${state.open.question}${state.open.options.length ? ` (${state.open.options.join(' | ')})` : ''}`);
+  if (state.notes.length) {
+    lines.push(`What we know so far (${state.notes.length}):`);
+    for (const step of STEPS) for (const note of state.notes.filter((one) => one.step === step.id)) lines.push(`  ${note.id} [${step.id}] ${note.text}`);
+  } else lines.push('What we know so far: nothing yet.');
+  const last = [...entries].reverse().find((one) => one.from === 'person' && one.kind !== 'started');
+  if (last) lines.push(`Last from the person: ${describe(last, state, name).split('\n')[0]}`);
+  if (seen.unread) lines.push(`${seen.unread} thing${seen.unread === 1 ? '' : 's'} the person said you have not read: ${name} wait prints ${seen.unread === 1 ? 'it' : 'them'}.`);
+  lines.push(nextFor(state, seen.unread, name));
+  return lines.join('\n');
+}
+
+function nextFor(state: Folded, unread: number, name: string): string {
+  if (state.phase === 'approved') return 'Next: nothing. The spec is approved; building it is the second half, not in this version.';
+  if (unread) return `Next: ${name} wait.`;
+  if (state.open) return `Next: ${name} wait for the answer to ${state.open.id}.`;
+  if (state.phase === 'spec') return `Next: ${name} wait for the person to approve the spec or ask for changes.`;
+  if (state.phase === 'changes') return `Next: revise the spec and ${name} spec write < spec.md.`;
+  if (!state.questions.length) return `Next: ${name} step purpose, then ${name} ask "..." about what the application is for.`;
+  return `Next: ${name} ask the next question, ${name} step to move on, or ${name} spec write < spec.md when the idea is sharp.`;
+}

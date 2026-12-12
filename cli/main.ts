@@ -1,0 +1,227 @@
+// The command line: the agent's commands, said to the panel's server over HTTP with the agent's credential, and the
+// person's `serve`. Its credential is kept in the person's settings (decision 0013), one file per address, readable
+// by them alone and never printed.
+
+import { spawn, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { brand, CLI, configDir, dataDir, env, PORT, ROOT } from '../shared/brand.ts';
+import type { Entry, Folded } from '../shared/session.ts';
+import { missingSections, stepIndex, stepName, STEPS } from '../shared/steps.ts';
+import type { Asked } from './parse.ts';
+import { help, Misread, optionsOf, parse, secondsOf } from './parse.ts';
+import type { Seen } from './print.ts';
+import { describe, next, standing } from './print.ts';
+
+const NAME = brand.id;
+const WAIT_S = 110;
+const MOST_WAIT_S = 280;
+
+class Said extends Error {}
+
+function urlOf(flags: Asked['flags']): string {
+  if (typeof flags.url === 'string') return flags.url.replace(/\/+$/, '');
+  const fromEnv = env('URL');
+  if (fromEnv) return fromEnv.replace(/\/+$/, '');
+  const kept = join(configDir(), 'connected.json');
+  if (existsSync(kept)) return (JSON.parse(readFileSync(kept, 'utf8')) as { url: string }).url;
+  return `http://127.0.0.1:${PORT}`;
+}
+
+function credentialFile(url: string): string {
+  const where = new URL(url);
+  return join(configDir(), `agent-${where.hostname}-${where.port || '80'}.token`);
+}
+
+function credential(url: string): string {
+  const file = credentialFile(url);
+  if (!existsSync(file)) throw new Said(`Not connected to ${url}. Ask the person for the instructions from the panel, which carry an invitation, and run ${NAME} connect.`);
+  if ((statSync(file).mode & 0o077) !== 0) throw new Said(`${file} may be read by others than its owner; it is a password. Make it theirs alone (chmod 600) or connect again.`);
+  return readFileSync(file, 'utf8').trim();
+}
+
+async function call(url: string, method: 'GET' | 'POST', path: string, body?: unknown, signed = true): Promise<any> {
+  const headers: Record<string, string> = {};
+  if (signed) headers.authorization = `Bearer ${credential(url)}`;
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  let response: Response;
+  try {
+    response = await fetch(`${url}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch {
+    throw new Said(`Nothing answers at ${url}. Is the panel's server running? The person starts it with ${NAME} serve.`);
+  }
+  const answer = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) throw new Said(answer.error ?? `The server answered ${response.status}.`);
+  return answer;
+}
+
+async function readAll(): Promise<string> {
+  const parts: Buffer[] = [];
+  for await (const part of process.stdin) parts.push(part as Buffer);
+  return Buffer.concat(parts).toString('utf8');
+}
+
+async function invitationIn(): Promise<string> {
+  if (!process.stdin.isTTY) return (await readAll()).trim();
+  const reading = createInterface({ input: process.stdin, output: process.stderr });
+  const line = await new Promise<string>((done) => reading.question('The invitation from the panel: ', done));
+  reading.close();
+  return line.trim();
+}
+
+function printWaited(answer: { entries: Entry[]; state: Folded }, seconds: number): void {
+  if (!answer.entries.length) {
+    console.log(`Nothing yet after ${seconds} s: the person has not said anything. Run ${NAME} wait again.`);
+    return;
+  }
+  for (const entry of answer.entries) console.log(describe(entry, answer.state, NAME));
+  const then = next(answer.entries, answer.state, NAME);
+  if (then) console.log(then);
+}
+
+async function waitFor(url: string, seconds: number): Promise<void> {
+  printWaited(await call(url, 'GET', `/api/agent/wait?timeout=${seconds}`), seconds);
+}
+
+async function run(argv: string[]): Promise<void> {
+  const asked = parse(argv, NAME);
+  const { flags, words } = asked;
+  const url = urlOf(flags);
+  switch (asked.command) {
+    case 'help':
+      process.stdout.write(help(NAME, words || undefined));
+      return;
+    case 'connect': {
+      const invitation = await invitationIn();
+      if (!invitation) throw new Said(`Hand the invitation on standard input: printf '%s' '<invitation>' | ${NAME} connect`);
+      const answer = await call(url, 'POST', '/api/agent/join', { invitation, name: typeof flags.name === 'string' ? flags.name : '' }, false);
+      mkdirSync(configDir(), { recursive: true, mode: 0o700 });
+      const file = credentialFile(url);
+      writeFileSync(file, `${answer.credential}\n`, { mode: 0o600 });
+      chmodSync(file, 0o600);
+      writeFileSync(join(configDir(), 'connected.json'), `${JSON.stringify({ url })}\n`, { mode: 0o600 });
+      console.log(`Connected to ${url}; session ${answer.session} is open. Your credential is kept in ${file}, readable by the person alone.`);
+      console.log(`Next: ${NAME} session to see where it stands, then begin the interview.`);
+      return;
+    }
+    case 'session': {
+      const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
+      console.log(standing(seen, NAME));
+      return;
+    }
+    case 'ask': {
+      const options = optionsOf(flags.options);
+      const answer = await call(url, 'POST', '/api/agent/ask', { question: words, options, why: typeof flags.why === 'string' ? flags.why : '', multi: Boolean(flags.multi) });
+      console.log(`Asked ${answer.entry.id}; the panel shows it${options.length ? ` with ${options.length} choices` : ''} and room for the person's own answer.`);
+      if (flags.wait) return waitFor(url, secondsOf(flags.timeout, WAIT_S, MOST_WAIT_S));
+      console.log(`Next: ${NAME} wait for the answer.`);
+      return;
+    }
+    case 'wait':
+      return waitFor(url, secondsOf(flags.timeout, WAIT_S, MOST_WAIT_S));
+    case 'note': {
+      const body: Record<string, string> = { text: words };
+      if (typeof flags.step === 'string') body.step = flags.step;
+      if (typeof flags.replaces === 'string') body.replaces = flags.replaces;
+      const answer = await call(url, 'POST', '/api/agent/note', body);
+      const entry = answer.entry as Extract<Entry, { kind: 'note' }>;
+      console.log(`Noted ${entry.id} under ${stepName(entry.step)}${entry.replaces ? `, in place of ${entry.replaces}` : ''}.`);
+      return;
+    }
+    case 'say':
+      await call(url, 'POST', '/api/agent/say', { text: words });
+      console.log('Said; the panel shows it.');
+      return;
+    case 'step': {
+      const answer = await call(url, 'POST', '/api/agent/step', { step: words });
+      const step = (answer.entry as Extract<Entry, { kind: 'step' }>).step;
+      console.log(`The panel shows step ${stepName(step)} (${stepIndex(step) + 1} of ${STEPS.length}).`);
+      return;
+    }
+    case 'spec': {
+      if (words !== 'write') throw new Said(`spec takes one word, write: ${NAME} spec write < spec.md`);
+      if (process.stdin.isTTY) throw new Said(`Hand the spec on standard input: ${NAME} spec write < spec.md`);
+      const text = await readAll();
+      const answer = await call(url, 'POST', '/api/agent/spec', { text });
+      console.log(`Spec version ${answer.entry.version} is shown to the person, with Approve and Ask for changes.`);
+      const missing = missingSections(text);
+      if (missing.length) console.log(`It has no heading for: ${missing.join('; ')}. Add them unless leaving them out is on purpose.`);
+      console.log(`Next: ${NAME} wait for the person to approve it or ask for changes.`);
+      return;
+    }
+    case 'leave': {
+      await call(url, 'POST', '/api/agent/leave', {});
+      rmSync(credentialFile(url), { force: true });
+      console.log('Disconnected; the credential is removed.');
+      return;
+    }
+    case 'serve':
+      return serveCommand(flags);
+  }
+}
+
+const PID_FILE = join(ROOT, '.serve.pid');
+
+/** The process id of a server `serve --background` started that is still running, or none. */
+function running(): number | null {
+  if (!existsSync(PID_FILE)) return null;
+  const pid = Number(readFileSync(PID_FILE, 'utf8').trim());
+  try {
+    const said = readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+    return said.includes(CLI) && said.includes('serve') ? pid : null;
+  } catch {
+    return null;
+  }
+}
+
+async function serveCommand(flags: Asked['flags']): Promise<void> {
+  const port = typeof flags.port === 'string' ? Number(flags.port) : PORT;
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Said(`--port is a port number, not "${flags.port}".`);
+  if (flags.stop) {
+    const pid = running();
+    rmSync(PID_FILE, { force: true });
+    if (!pid) return console.log('Nothing was being served from here.');
+    process.kill(pid, 'SIGTERM');
+    return console.log(`Stopped the server (process ${pid}).`);
+  }
+  if (flags.background) {
+    const was = running();
+    if (was) return console.log(`Already serving (process ${was}); ${NAME} serve --stop stops it.`);
+    const log = openSync(join(ROOT, '.serve.log'), 'a');
+    const args = [CLI, 'serve', '--port', String(port), ...(typeof flags.data === 'string' ? ['--data', flags.data] : []), ...(flags['no-build'] ? ['--no-build'] : [])];
+    const child = spawn(process.execPath, args, { detached: true, stdio: ['ignore', log, log, 'ipc'] });
+    const ready = await new Promise<string>((done, failed) => {
+      child.once('message', (said) => done(String(said)));
+      child.once('exit', (code) => failed(new Said(`The server stopped as it started (${code}); .serve.log says why.`)));
+    });
+    writeFileSync(PID_FILE, `${child.pid}\n`);
+    child.disconnect();
+    child.unref();
+    return console.log(`${ready} (process ${child.pid}); ${NAME} serve --stop stops it.`);
+  }
+  if (!flags['no-build']) {
+    const built = spawnSync(join(ROOT, 'build'), { stdio: 'inherit' });
+    if (built.status !== 0) throw new Said('The panel did not build; what ./build said is above.');
+  }
+  const data = typeof flags.data === 'string' ? flags.data : dataDir();
+  const { serve } = await import('../server/serve.ts');
+  const served = await serve({ port, data }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'EADDRINUSE') throw new Said(`Port ${port} is taken: a server is running there already, or something else is. --port names another.`);
+    throw error;
+  });
+  const said = `Serving the panel on http://127.0.0.1:${served.port}`;
+  console.log(`${said}, its sessions kept in ${data}.`);
+  if (process.send) process.send(said);
+  const stop = () => served.close().then(() => process.exit(0));
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
+}
+
+run(process.argv.slice(2)).catch((error: unknown) => {
+  if (error instanceof Said || error instanceof Misread) {
+    console.error(error.message);
+    process.exit(1);
+  }
+  throw error;
+});

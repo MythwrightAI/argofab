@@ -1,0 +1,108 @@
+// What a session's entries come to, and what each new entry is held to.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Asked, Entry } from '../shared/session.ts';
+import { admit, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
+import { missingSections, SPEC_SECTIONS, stepOf } from '../shared/steps.ts';
+
+/** Entries from what was asked, each admitted against what came before, as the store adds them. */
+function play(...asked: Asked[]): Entry[] {
+  const entries: Entry[] = [{ kind: 'started', from: 'system', seq: 1, at: 't' }];
+  for (const one of asked) entries.push({ ...admit(fold(entries), one), seq: entries.length + 1, at: 't' } as Entry);
+  return entries;
+}
+
+const refused = (entries: Entry[], asked: Asked, says: RegExp) => assert.throws(() => admit(fold(entries), asked), (error: unknown) => error instanceof Refused && says.test(error.message));
+
+test('a new session begins at the purpose, interviewing, with nothing known', () => {
+  const state = fold(play());
+  assert.equal(state.step, 'purpose');
+  assert.equal(state.phase, 'interview');
+  assert.equal(state.open, null);
+  assert.deepEqual(state.notes, []);
+  assert.equal(titleOf(state), 'A new application');
+});
+
+test('a question asked is open until it is answered, and numbered in order', () => {
+  const asked = play({ kind: 'ask', question: 'What is it for?', options: ['A', 'B'] });
+  assert.equal(fold(asked).open?.id, 'q1');
+  const answered = play({ kind: 'ask', question: 'What is it for?', options: ['A', 'B'] }, { kind: 'answer', question: 'q1', chosen: ['B'], text: 'mostly' });
+  const state = fold(answered);
+  assert.equal(state.open, null);
+  assert.deepEqual(state.questions[0]!.answer, { chosen: ['B'], text: 'mostly', skipped: false, seq: 3 });
+  assert.equal(admit(state, { kind: 'ask', question: 'Next?' }).kind === 'ask' && (admit(state, { kind: 'ask', question: 'Next?' }) as { id: string }).id, 'q2');
+});
+
+test('a second question is refused while one is open, saying to wait', () => {
+  refused(play({ kind: 'ask', question: 'One?' }), { kind: 'ask', question: 'Two?' }, /q1 is still open.*wait/);
+});
+
+test('an answer must fit its question: open, among its choices, one unless several may be chosen', () => {
+  const entries = play({ kind: 'ask', question: 'Which?', options: ['A', 'B'] });
+  refused(entries, { kind: 'answer', question: 'q9', chosen: ['A'] }, /not open/);
+  refused(entries, { kind: 'answer', question: 'q1', chosen: ['C'] }, /not one of the question's choices/);
+  refused(entries, { kind: 'answer', question: 'q1', chosen: ['A', 'B'] }, /Only one/);
+  refused(entries, { kind: 'answer', question: 'q1' }, /Choose an answer/);
+  const several = play({ kind: 'ask', question: 'Which?', options: ['A', 'B'], multi: true }, { kind: 'answer', question: 'q1', chosen: ['A', 'B'] });
+  assert.deepEqual(fold(several).questions[0]!.answer?.chosen, ['A', 'B']);
+});
+
+test('a skipped question is answered with nothing chosen', () => {
+  const state = fold(play({ kind: 'ask', question: 'Which?', options: ['A'] }, { kind: 'answer', question: 'q1', chosen: ['A'], skipped: true }));
+  assert.deepEqual(state.questions[0]!.answer, { chosen: [], text: '', skipped: true, seq: 3 });
+});
+
+test('a question with several to choose needs two choices, and choices are not repeated', () => {
+  refused(play(), { kind: 'ask', question: 'Which?', options: ['A'], multi: true }, /at least two/);
+  refused(play(), { kind: 'ask', question: 'Which?', options: ['A', 'A'] }, /same thing/);
+  refused(play(), { kind: 'ask', question: '   ' }, /empty/);
+});
+
+test('notes go under the step the interview is at, or the one named, and one may replace another', () => {
+  const entries = play({ kind: 'note', text: 'A level editor' }, { kind: 'step', step: 'Look and feel' }, { kind: 'note', text: 'Dark' }, { kind: 'note', text: 'Just me', step: 'users' }, { kind: 'note', text: 'A level editor for a platformer', replaces: 'n1' });
+  const state = fold(entries);
+  assert.equal(state.step, 'look-and-feel');
+  assert.deepEqual(
+    state.notes.map((one) => [one.id, one.step, one.text]),
+    [
+      ['n4', 'purpose', 'A level editor for a platformer'],
+      ['n2', 'look-and-feel', 'Dark'],
+      ['n3', 'users', 'Just me'],
+    ],
+  );
+  assert.equal(titleOf(state), 'A level editor for a platformer');
+  assert.match(briefOf(state), /## Purpose\n\n- A level editor for a platformer\n\n## Users\n\n- Just me\n\n## Look and feel\n\n- Dark/);
+  refused(entries, { kind: 'note', text: 'x', replaces: 'n1' }, /no note n1/);
+  refused(entries, { kind: 'note', text: 'x', step: 'nowhere' }, /not a step/);
+});
+
+test('steps are known by id, name or a start no other shares', () => {
+  assert.equal(stepOf('Data and files')?.id, 'data-and-files');
+  assert.equal(stepOf('data & files')?.id, 'data-and-files');
+  assert.equal(stepOf('MUST_HAVES')?.id, 'must-haves');
+  assert.equal(stepOf('plat')?.id, 'platform');
+  assert.equal(stepOf('p'), null);
+  assert.equal(stepOf(''), null);
+});
+
+test('a spec is versioned, answered by the person for the version they read, and approval ends the interview', () => {
+  const written = play({ kind: 'spec', text: '# One' }, { kind: 'changes', version: 1, text: 'Add layers' }, { kind: 'spec', text: '# Two' });
+  const state = fold(written);
+  assert.equal(state.spec?.version, 2);
+  assert.equal(state.phase, 'spec');
+  refused(written, { kind: 'approved', version: 1 }, /Version 2 .* has arrived/);
+  const approved = play({ kind: 'spec', text: '# One' }, { kind: 'approved', version: 1 });
+  assert.equal(fold(approved).phase, 'approved');
+  refused(approved, { kind: 'ask', question: 'More?' }, /approved the spec.*stops there/);
+  refused(approved, { kind: 'spec', text: '# Again' }, /stops there/);
+  refused(approved, { kind: 'approved', version: 1 }, /approved already/);
+  assert.equal(admit(fold(approved), { kind: 'say', text: 'Thank you' }).kind, 'say');
+  refused(play(), { kind: 'approved', version: 1 }, /no spec/);
+});
+
+test('a spec is read for the sections it has no heading for', () => {
+  const whole = SPEC_SECTIONS.map((one) => `## ${one}\n\ntext`).join('\n\n');
+  assert.deepEqual(missingSections(`# App\n\n${whole}`), []);
+  assert.deepEqual(missingSections('# App\n\n## What it is\n\n## Recommended stack, with reasons\n'), SPEC_SECTIONS.filter((one) => one !== 'What it is' && one !== 'Recommended stack'));
+});

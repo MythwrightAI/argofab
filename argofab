@@ -1,0 +1,4 @@
+#!/usr/bin/env node
+// The wizard's command line: the agent's commands and the person's `serve`. `help` says each. Node runs the
+// TypeScript beneath as it is (its types stripped), so nothing is built for it.
+import './cli/main.ts';

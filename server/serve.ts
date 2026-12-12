@@ -1,0 +1,260 @@
+// The wizard's local server: the panel's page, a small JSON API for the panel and for the agent's command line, and
+// what changed pushed to the page as server-sent events (the page never polls). Node's own `http`, nothing else.
+//
+// It answers on this machine only (127.0.0.1), and only requests that name it as their host, so a page elsewhere
+// cannot reach it by a name that resolves here. The person's routes take JSON alone, which a page of another origin
+// cannot send without asking first, and nothing here answers that asking. The agent's routes take its credential.
+
+import { existsSync, readFileSync } from 'node:fs';
+import type { IncomingMessage, Server, ServerResponse } from 'node:http';
+import { createServer } from 'node:http';
+import { extname, join, resolve, sep } from 'node:path';
+import { brand, CLI, ROOT } from '../shared/brand.ts';
+import type { Asked, Entry } from '../shared/session.ts';
+import { briefOf, Refused } from '../shared/session.ts';
+import { Doors } from './auth.ts';
+import type { Session } from './store.ts';
+import { Store } from './store.ts';
+
+export interface Options {
+  port: number;
+  data: string;
+  dist?: string;
+  now?: () => Date;
+}
+
+/** What the page is told, whole, each time anything changes. */
+export interface Told {
+  agent: { name: string; joined: string } | null;
+  /** The agent is waiting on the person (a `wait` is held open). */
+  waiting: boolean;
+  session: (Session & { brief: string }) | null;
+}
+
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.svg': 'image/svg+xml' };
+const MOST_BODY = 1 << 20;
+const MOST_WAIT_S = 280;
+
+class Answer extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** The instructions to paste to an agent: AGENT-INSTRUCTIONS.md with its opening comment left out and its blanks filled. */
+export function instructions(url: string, code: string): string {
+  const text = readFileSync(join(ROOT, 'AGENT-INSTRUCTIONS.md'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '');
+  return text.replaceAll('{{cli}}', CLI).replaceAll('{{url}}', url).replaceAll('{{code}}', code);
+}
+
+export async function serve(options: Options): Promise<{ port: number; server: Server; close: () => Promise<void> }> {
+  const store = new Store(options.data, options.now);
+  const doors = new Doors(options.data, options.now);
+  const dist = options.dist ?? join(ROOT, 'dist');
+  const streams = new Set<ServerResponse>();
+  const waiters = new Set<() => void>();
+  let port = options.port;
+
+  const told = (): Told => {
+    const session = store.open();
+    return { agent: doors.agent(), waiting: waiters.size > 0, session: session && { ...session, brief: briefOf(session.state) } };
+  };
+
+  const changed = () => {
+    const data = `event: state\ndata: ${JSON.stringify(told())}\n\n`;
+    for (const stream of streams) stream.write(data);
+    for (const wake of [...waiters]) wake();
+  };
+
+  const openSession = (): Session => store.open() ?? store.create('system');
+
+  const add = (asked: Asked): Entry => {
+    try {
+      return store.add(openSession(), asked);
+    } catch (error) {
+      if (error instanceof Refused) throw new Answer(409, error.message);
+      throw error;
+    }
+  };
+
+  const credentialOf = (request: IncomingMessage) => (request.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+  const asAgent = (request: IncomingMessage) => {
+    if (!doors.holds(credentialOf(request))) throw new Answer(401, 'This credential lets nobody in: the person disconnected you, or another agent joined since. Ask them for a new invitation from the panel and run connect again.');
+  };
+
+  /** Holds a `wait` until the person says something the agent has not read, or the time runs out. */
+  const wait = (request: IncomingMessage, response: ServerResponse, seconds: number) => {
+    const session = openSession();
+    const deliver = (entries: Entry[], from: Session) => {
+      if (entries.length) store.setCursor(from, entries[entries.length - 1]!.seq);
+      send(response, 200, { session: from.id, entries, state: from.state });
+    };
+    const now = store.unread(session);
+    if (now.length || seconds <= 0) return deliver(now, session);
+    let done = false;
+    const finish = (entries: Entry[], from: Session) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      waiters.delete(check);
+      deliver(entries, from);
+      changed();
+    };
+    const check = () => {
+      const open = openSession();
+      const unread = store.unread(open);
+      if (unread.length) finish(unread, open);
+    };
+    const timer = setTimeout(() => finish([], openSession()), seconds * 1000);
+    request.on('close', () => {
+      if (done || response.writableEnded) return;
+      done = true;
+      clearTimeout(timer);
+      waiters.delete(check);
+      changed();
+    });
+    waiters.add(check);
+    changed();
+  };
+
+  const route = async (request: IncomingMessage, response: ServerResponse) => {
+    const url = new URL(request.url ?? '/', 'http://here');
+    const host = request.headers.host ?? '';
+    if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) throw new Answer(421, `This server answers as 127.0.0.1:${port} only.`);
+    const origin = request.headers.origin;
+    if (origin && origin !== `http://${host}`) throw new Answer(403, 'Requests from other pages are refused.');
+    const method = request.method ?? 'GET';
+    const path = url.pathname;
+
+    if (method === 'GET' && !path.startsWith('/api/')) return file(response, dist, path);
+    if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir });
+    if (method === 'GET' && path === '/api/state') return send(response, 200, told());
+    if (method === 'GET' && path === '/api/events') {
+      response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+      response.write(`event: state\ndata: ${JSON.stringify(told())}\n\n`);
+      streams.add(response);
+      request.on('close', () => streams.delete(response));
+      return;
+    }
+
+    if (method !== 'POST' && !(method === 'GET' && path.startsWith('/api/agent/'))) throw new Answer(405, `${method} ${path} is not something this server does.`);
+
+    // The agent's door.
+    if (path === '/api/agent/join') {
+      const body = await json(request);
+      const credential = doors.join(String(body.invitation ?? ''), String(body.name ?? ''));
+      if (!credential) throw new Answer(401, 'That invitation lets nobody in: it is mistyped, used already or more than an hour old. Ask the person for a new one from the panel.');
+      const session = openSession();
+      store.write(session, { kind: 'connected', from: 'system', agent: doors.agent()!.name });
+      changed();
+      return send(response, 200, { credential, session: session.id });
+    }
+    if (path.startsWith('/api/agent/')) {
+      asAgent(request);
+      const what = path.slice('/api/agent/'.length);
+      if (what === 'session') return send(response, 200, { agent: doors.agent(), session: openSession(), unread: store.unread(openSession()).length });
+      if (what === 'wait') {
+        const seconds = Math.max(0, Math.min(MOST_WAIT_S, Number(url.searchParams.get('timeout') ?? 110) || 0));
+        return wait(request, response, seconds);
+      }
+      if (what === 'leave') {
+        doors.leave();
+        changed();
+        return send(response, 200, { left: true });
+      }
+      const body = await json(request);
+      const kinds: Record<string, Asked['kind']> = { ask: 'ask', note: 'note', say: 'say', step: 'step', spec: 'spec' };
+      const kind = kinds[what];
+      if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
+      const entry = add({ ...body, kind } as Asked);
+      changed();
+      return send(response, 200, { entry, state: openSession().state });
+    }
+
+    // The person's door: JSON alone.
+    if (!(request.headers['content-type'] ?? '').startsWith('application/json')) throw new Answer(415, 'Send JSON.');
+    const body = await json(request);
+    if (path === '/api/invitation') {
+      const code = doors.invite();
+      return send(response, 200, { code, instructions: instructions(`http://127.0.0.1:${port}`, code) });
+    }
+    if (path === '/api/disconnect') {
+      doors.leave();
+      changed();
+      return send(response, 200, {});
+    }
+    if (path === '/api/sessions') {
+      const session = store.create('person');
+      changed();
+      return send(response, 200, { session: session.id });
+    }
+    const kinds: Record<string, Asked['kind']> = { answer: 'answer', message: 'message', approve: 'approved', changes: 'changes' };
+    const kind = kinds[path.slice('/api/'.length)];
+    if (!kind) throw new Answer(404, `There is nothing at ${path}.`);
+    const entry = add({ ...body, kind } as Asked);
+    changed();
+    return send(response, 200, { entry });
+  };
+
+  const server = createServer((request, response) => {
+    route(request, response).catch((error: unknown) => {
+      if (response.headersSent) return response.end();
+      if (error instanceof Answer) return send(response, error.status, { error: error.message });
+      console.error(error);
+      send(response, 500, { error: `Something went wrong in the server: ${error instanceof Error ? error.message : String(error)}` });
+    });
+  });
+  await new Promise<void>((done, failed) => {
+    server.once('error', failed);
+    server.listen(options.port, '127.0.0.1', () => done());
+  });
+  const address = server.address();
+  port = typeof address === 'object' && address ? address.port : options.port;
+  return {
+    port,
+    server,
+    close: () =>
+      new Promise((done) => {
+        for (const stream of streams) stream.end();
+        server.closeAllConnections();
+        server.close(() => done());
+      }),
+  };
+}
+
+function send(response: ServerResponse, status: number, body: unknown): void {
+  const text = JSON.stringify(body);
+  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  response.end(text);
+}
+
+async function json(request: IncomingMessage): Promise<Record<string, unknown>> {
+  let size = 0;
+  const parts: Buffer[] = [];
+  for await (const part of request) {
+    size += (part as Buffer).length;
+    if (size > MOST_BODY) throw new Answer(413, 'That is more than a megabyte; send less.');
+    parts.push(part as Buffer);
+  }
+  if (!size) return {};
+  try {
+    const value = JSON.parse(Buffer.concat(parts).toString('utf8')) as unknown;
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>;
+  } catch {
+    // said below
+  }
+  throw new Answer(400, 'The body is not a JSON object.');
+}
+
+function file(response: ServerResponse, dist: string, path: string): void {
+  const name = path === '/' ? 'index.html' : decodeURIComponent(path.slice(1));
+  const full = resolve(dist, name);
+  if (!full.startsWith(resolve(dist) + sep) || !existsSync(full)) {
+    if (!existsSync(join(dist, 'index.html'))) throw new Answer(404, `The panel is not built: run ./build, or start the server without --no-build.`);
+    throw new Answer(404, `There is nothing at ${path}.`);
+  }
+  response.writeHead(200, { 'content-type': TYPES[extname(full)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+  response.end(readFileSync(full));
+}

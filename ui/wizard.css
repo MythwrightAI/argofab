@@ -1,0 +1,661 @@
+/* The wizard's panel: moon glass's tokens, tiers and dock, and a calm, mostly blank page around one question at a time. */
+@import '../../moonglass/src/styles/moonglass.css';
+@import '../../moonglass/src/styles/tiers.css';
+
+.mg-backdrop {
+  position: fixed;
+  inset: -10%;
+  z-index: -1;
+  background: var(--mg-bg);
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.shell > .mg-workbench {
+  padding: 0 10px 10px;
+}
+
+code.code,
+.doc code {
+  font-family: var(--mg-mono);
+  font-size: 0.92em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Buttons and fields. */
+.mg-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--mg-line-strong);
+  border-radius: var(--mg-radius-small);
+  background: var(--mg-raised-solid);
+  color: var(--mg-text);
+  white-space: nowrap;
+}
+
+.mg-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.mg-button.primary {
+  background: var(--mg-accent);
+  border-color: var(--mg-accent);
+  color: #04121a;
+  font-weight: 600;
+}
+
+.mg-button.quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--mg-dim);
+}
+
+.mg-button.quiet:hover:not(:disabled) {
+  color: var(--mg-text);
+  border-color: var(--mg-line);
+}
+
+.link {
+  border: 0;
+  padding: 0 0 0 6px;
+  background: none;
+  color: var(--mg-accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.field {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--mg-line-strong);
+  border-radius: var(--mg-radius-small);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--mg-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.field:focus {
+  outline: none;
+  border-color: var(--mg-accent);
+}
+
+.error {
+  margin: 8px 0 0;
+  color: var(--mg-ember);
+}
+
+.tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--mg-dim);
+  border: 1px solid var(--mg-line);
+}
+
+.tag.warn {
+  color: var(--mg-ember);
+  border-color: rgba(255, 138, 61, 0.4);
+}
+
+.dim {
+  color: var(--mg-dim);
+  font-weight: 400;
+}
+
+.pulse {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--mg-accent);
+  animation: pulse 1.6s var(--mg-ease) infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* The bar along the top: the name, what is being made, the steps, the agent. */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 46px;
+  padding: 0 14px;
+  flex: none;
+}
+
+.bar-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  flex: 0 1 300px;
+}
+
+.bar-name {
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.bar-sub {
+  color: var(--mg-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.bar-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--mg-dim);
+  margin-right: 6px;
+}
+
+.bar-agent .dot,
+.steps .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mg-go);
+}
+
+.bar-agent.is-waiting .dot {
+  background: var(--mg-accent);
+}
+
+/* The steps: a slim strip under the bar, the one now lit, those before it marked. */
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  margin: -6px 0 6px;
+  padding: 0 14px;
+  list-style: none;
+  justify-content: center;
+  flex: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.steps:empty {
+  display: none;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--mg-faint);
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.steps li + li::before {
+  content: '';
+  width: 14px;
+  height: 1px;
+  margin-right: 6px;
+  background: var(--mg-line-strong);
+}
+
+.steps .dot {
+  background: var(--mg-faint);
+}
+
+.steps li.is-done {
+  color: var(--mg-dim);
+}
+
+.steps li.is-done .dot {
+  background: var(--mg-go);
+}
+
+.steps li.is-now {
+  color: var(--mg-text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.steps li.is-now .dot {
+  background: var(--mg-accent);
+  box-shadow: 0 0 8px var(--mg-accent);
+}
+
+.loading {
+  padding: 40px;
+  color: var(--mg-dim);
+}
+
+/* Connect your agent. */
+.connect {
+  height: 100%;
+  overflow: auto;
+}
+
+.connect-inner {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 48px 28px;
+}
+
+.connect h1 {
+  margin: 0 0 10px;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.lede {
+  margin: 0 0 26px;
+  color: var(--mg-dim);
+  line-height: 1.55;
+}
+
+.connect-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 22px;
+  line-height: 1.5;
+}
+
+.connect-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.instructions {
+  max-height: 340px;
+  overflow: auto;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--mg-line);
+  border-radius: var(--mg-radius-small);
+  background: rgba(0, 0, 0, 0.3);
+  font-family: var(--mg-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.waiting-line {
+  color: var(--mg-dim);
+}
+
+/* The interview. */
+.interview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.history {
+  flex: 1;
+  overflow: auto;
+}
+
+.history-inner {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 32px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.welcome {
+  color: var(--mg-dim);
+  padding: 24px 0 12px;
+  line-height: 1.55;
+}
+
+.pair {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.said {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.said.agent {
+  align-self: flex-start;
+  color: var(--mg-dim);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.said.person {
+  align-self: flex-end;
+  background: var(--mg-raised-solid);
+}
+
+.who {
+  display: block;
+  font-size: 11px;
+  color: var(--mg-faint);
+  margin-bottom: 2px;
+}
+
+.marker {
+  align-self: center;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mg-faint);
+  padding: 6px 0;
+}
+
+.marker .link {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  color: var(--mg-dim);
+  padding: 18px 0;
+}
+
+.status.is-waiting {
+  color: var(--mg-text);
+}
+
+/* The question open now. */
+.card {
+  margin-top: 10px;
+  padding: 22px 22px 16px;
+  border: 1px solid var(--mg-line-strong);
+  border-radius: var(--mg-radius);
+  background: var(--mg-panel-solid);
+  display: grid;
+  gap: 12px;
+}
+
+:root[data-tier='full'] .card {
+  box-shadow: 0 0 0 1px rgba(70, 227, 255, 0.08), 0 18px 40px rgba(0, 0, 0, 0.3);
+}
+
+.card-question {
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 550;
+}
+
+.card-why {
+  color: var(--mg-dim);
+  line-height: 1.5;
+  margin-top: -4px;
+}
+
+.card-hint {
+  color: var(--mg-faint);
+  font-size: 12px;
+}
+
+.options {
+  display: grid;
+  gap: 6px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--mg-line-strong);
+  border-radius: var(--mg-radius-small);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--mg-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.option:hover {
+  border-color: var(--mg-accent);
+}
+
+.option[aria-checked='true'] {
+  border-color: var(--mg-accent);
+  background: rgba(70, 227, 255, 0.1);
+}
+
+.option-key {
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--mg-faint);
+  border: 1px solid var(--mg-line);
+  flex: none;
+}
+
+.card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.composer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 10px 24px 18px;
+}
+
+.composer .field {
+  flex: 1;
+  width: auto;
+}
+
+.composer .error {
+  flex-basis: 100%;
+}
+
+/* What we know so far. */
+.known {
+  height: 100%;
+  overflow: auto;
+  padding: 16px 18px;
+}
+
+.known.empty,
+.spec.empty {
+  color: var(--mg-faint);
+  line-height: 1.55;
+}
+
+.known-step h3 {
+  margin: 14px 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mg-faint);
+  font-weight: 600;
+}
+
+.known-step.is-now h3 {
+  color: var(--mg-accent);
+}
+
+.known-step ul {
+  margin: 0;
+  padding-left: 16px;
+  display: grid;
+  gap: 5px;
+  line-height: 1.5;
+}
+
+/* The spec. */
+.spec {
+  height: 100%;
+  overflow: auto;
+}
+
+.spec.empty {
+  padding: 24px;
+}
+
+.spec-bar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--mg-line);
+  background: var(--mg-panel-solid);
+  z-index: 1;
+}
+
+.spec-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.spec-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.approved,
+.changes {
+  max-width: 760px;
+  margin: 16px auto 0;
+  padding: 12px 16px;
+  border-radius: var(--mg-radius-small);
+  line-height: 1.55;
+}
+
+.approved {
+  border: 1px solid rgba(93, 255, 168, 0.35);
+  background: rgba(93, 255, 168, 0.06);
+}
+
+.changes {
+  display: grid;
+  gap: 8px;
+}
+
+.spec-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 12px 28px 60px;
+}
+
+.doc {
+  line-height: 1.62;
+  font-size: 14px;
+}
+
+.doc h2 {
+  font-size: 22px;
+  margin: 22px 0 8px;
+}
+
+.doc h3 {
+  font-size: 16px;
+  margin: 26px 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--mg-line);
+}
+
+.doc h4,
+.doc h5,
+.doc h6 {
+  font-size: 14px;
+  margin: 18px 0 4px;
+}
+
+.doc ul,
+.doc ol {
+  padding-left: 22px;
+}
+
+.doc li + li {
+  margin-top: 3px;
+}
+
+.doc blockquote {
+  margin: 10px 0;
+  padding: 2px 14px;
+  border-left: 3px solid var(--mg-line-strong);
+  color: var(--mg-dim);
+}
+
+.doc pre {
+  padding: 12px 14px;
+  border-radius: var(--mg-radius-small);
+  background: rgba(0, 0, 0, 0.3);
+  overflow: auto;
+}
+
+.doc pre code {
+  padding: 0;
+  background: none;
+}
+
+.doc table {
+  border-collapse: collapse;
+  margin: 10px 0;
+}
+
+.doc th,
+.doc td {
+  padding: 6px 10px;
+  border: 1px solid var(--mg-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc a {
+  color: var(--mg-accent);
+}
+
+.doc hr {
+  border: 0;
+  border-top: 1px solid var(--mg-line);
+  margin: 20px 0;
+}

@@ -1,0 +1,61 @@
+// What the panel knows: the server's state, read once as the page opens and then followed as events (the page never
+// polls), and the few things the person sends.
+
+import type { Told } from '../server/serve.ts';
+
+export type { Told };
+
+export interface Meta {
+  name: string;
+  id: string;
+  cli: string;
+  url: string;
+  data: string;
+}
+
+type Heard = () => void;
+const heard = new Set<Heard>();
+let told: Told | null = null;
+let lost = false;
+
+export function now(): Told | null {
+  return told;
+}
+
+/** The server stopped answering; the page follows again by itself when it is back. */
+export function isLost(): boolean {
+  return lost;
+}
+
+export function listen(one: Heard): () => void {
+  heard.add(one);
+  return () => heard.delete(one);
+}
+
+const tell = () => heard.forEach((one) => one());
+
+/** Follows the server's events: the whole state each time anything changes. */
+export function follow(): void {
+  const events = new EventSource('/api/events');
+  events.addEventListener('state', (event) => {
+    told = JSON.parse((event as MessageEvent<string>).data) as Told;
+    lost = false;
+    tell();
+  });
+  events.addEventListener('error', () => {
+    lost = true;
+    tell();
+  });
+}
+
+export async function meta(): Promise<Meta> {
+  return (await fetch('/api/meta')).json() as Promise<Meta>;
+}
+
+/** Sends something as the person; the server's sentence where it refused. */
+export async function send<T = Record<string, unknown>>(path: string, body: unknown = {}): Promise<T> {
+  const response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const answer = (await response.json().catch(() => ({}))) as T & { error?: string };
+  if (!response.ok) throw new Error(answer.error ?? `The server answered ${response.status}.`);
+  return answer;
+}
