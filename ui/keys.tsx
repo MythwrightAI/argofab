@@ -95,9 +95,10 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   const switching = () => !actions.connecting() && Boolean(state()?.spec || state()?.prototype);
 
   add('keys.show', 'Show the keyboard shortcuts', () => ask('keys'));
-  add('say.open', 'Say something to your agent', () => {
+  add('say.open', 'Write to your agent (the composer)', () => {
     if (actions.connecting()) return false;
-    ask('say');
+    choose('interview');
+    later(() => document.querySelector<HTMLElement>('.pane:not([hidden]) .stage .mg-composer-field')?.focus());
   });
   add(
     'steps.edit',

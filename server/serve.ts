@@ -31,6 +31,8 @@ export interface Told {
   build: string;
   /** The agent is waiting on the person (a `wait` is held open). */
   waiting: boolean;
+  /** How far the agent has read what the person said: the number of the last entry `wait` handed it. */
+  read: number;
   session: (Session & { brief: string }) | null;
 }
 
@@ -70,7 +72,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
 
   const told = (): Told => {
     const session = store.open();
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, session: session && { ...slim(session), brief: briefOf(session.state) } };
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, read: session ? store.cursor(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) } };
   };
 
   const changed = () => {

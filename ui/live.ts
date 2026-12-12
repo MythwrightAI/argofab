@@ -47,6 +47,9 @@ export function follow(): void {
   events.addEventListener('error', () => {
     lost = true;
     tell();
+    // The browser tries again by itself while the connection is only broken; once it gives up (the server answered
+    // wrongly while starting again), follow anew, so a restart never leaves the page behind.
+    if (events.readyState === EventSource.CLOSED) window.setTimeout(follow, 1500);
   });
 }
 

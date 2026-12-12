@@ -355,3 +355,40 @@
 :root[data-motion='calm'] .steprail-list li.is-new {
   animation: none;
 }
+
+/* The loader where the question was: the agent's name and three quiet dots; still with reduced motion or at flat. */
+.stage-title.thinking .dots span {
+  display: inline-block;
+  animation: dot 1.4s ease-in-out infinite;
+}
+
+.stage-title.thinking .dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.stage-title.thinking .dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+:root[data-tier='flat'] .stage-title.thinking .dots span,
+:root[data-motion='calm'] .stage-title.thinking .dots span {
+  animation: none;
+  opacity: 1;
+}
+
+/* The composer under the loader or the empty state, to write to the agent. */
+.talk {
+  width: 100%;
+  margin-top: 28px;
+}

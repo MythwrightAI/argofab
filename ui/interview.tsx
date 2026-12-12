@@ -110,22 +110,80 @@ function sinceLast(entries: readonly Entry[]): Entry[] {
   return entries.slice(last + 1).filter((one) => one.kind === 'say' || one.kind === 'message');
 }
 
+/** What the agent does that the person reads: until one of these comes after what they sent, the agent owes them. */
+const ANSWERING = new Set(['ask', 'say', 'spec', 'prototype', 'reword']);
+const SENDING = new Set(['answer', 'message', 'brief', 'changes']);
+const QUIET_MS = 3 * 60 * 1000;
+
+/** Whether the agent owes the person a reply: what they sent last, whether the agent has read it, when it last acted. */
+function owed(told: Told, entries: readonly Entry[]) {
+  const sent = entries.findLast((one) => one.from === 'person' && SENDING.has(one.kind));
+  const answered = entries.findLast((one) => one.from === 'agent' && ANSWERING.has(one.kind));
+  if (!sent || (answered && answered.seq > sent.seq)) return null;
+  const acted = entries.findLast((one) => one.from === 'agent');
+  const since = Math.max(Date.parse(sent.at), acted ? Date.parse(acted.at) : 0);
+  return { read: (told.read ?? 0) >= sent.seq, since };
+}
+
 /** The stage's headline where no question is open. */
-function headline(told: Told, state: Folded, name: string): { title: string; sub: string; busy: boolean } {
-  if (!told.agent) return { title: 'Your agent is not connected.', sub: 'Connect it again to carry on where you left off.', busy: false };
-  if (state.phase === 'approved') return { title: 'Approved.', sub: `${name} stops here in this version: nothing is built yet.`, busy: false };
-  if (state.phase === 'spec' && state.prototype) return { title: 'The spec and a prototype are ready.', sub: 'Read the spec, try the prototype, then approve them or ask for changes.', busy: false };
-  if (state.phase === 'spec') return { title: 'The spec is ready.', sub: 'Read it, then approve it or ask for changes. Your agent may add a prototype to try.', busy: false };
-  if (state.phase === 'changes') return { title: 'Your agent is making your changes.', sub: 'It shows the next version here when it is done.', busy: true };
-  if (!state.questions.length && state.brief) return { title: 'Your agent is reading what you want to build…', sub: 'It asks about the rest a question at a time. Answer in a word, or in your own.', busy: true };
-  if (!state.questions.length && !told.waiting) return { title: 'Let’s describe your application.', sub: 'Your agent asks about it a question at a time. Answer in a word, or in your own.', busy: true };
-  if (told.waiting) return { title: 'Your turn.', sub: 'Your agent is waiting. Press / to say something to it.', busy: false };
-  return { title: 'Your agent is thinking…', sub: '', busy: true };
+function headline(told: Told, state: Folded, name: string, entries: readonly Entry[], now: number): { title: string; sub: string; busy: boolean; thinking: boolean } {
+  const agent = told.agent?.name ?? 'Your agent';
+  const plain = (title: string, sub = '', busy = false) => ({ title, sub, busy, thinking: false });
+  if (!told.agent) return plain('Your agent is not connected.', 'Connect it again to carry on where you left off.');
+  if (state.phase === 'approved') return plain('Approved.', `${name} stops here in this version: nothing is built yet.`);
+  if (state.phase === 'spec' && state.prototype) return plain('The spec and a prototype are ready.', 'Read the spec, try the prototype, then approve them or ask for changes.');
+  if (state.phase === 'spec') return plain('The spec is ready.', 'Read it, then approve it or ask for changes. Your agent may add a prototype to try.');
+  const pending = owed(told, entries);
+  if (pending) {
+    const quiet = now - pending.since > QUIET_MS;
+    const at = new Date(pending.since).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const minutes = Math.round((now - pending.since) / 60000);
+    const sub = quiet ? `Nothing from ${agent} since ${at} (${minutes} minutes ago). It may still be working.` : pending.read ? `${agent} read what you sent.` : '';
+    if (state.phase === 'changes') return { title: `${agent} is making your changes`, sub, busy: true, thinking: true };
+    return { title: pending.read ? `${agent} is thinking` : `Sent to ${agent}`, sub: sub || 'It reads it the moment it next listens.', busy: true, thinking: true };
+  }
+  if (!state.questions.length && !told.waiting) return { title: `${agent} is thinking`, sub: '', busy: true, thinking: true };
+  return plain('Your turn.');
+}
+
+/**
+ * With no question open, the same composer stays in its place: what is sent there reaches the agent as something the
+ * person wrote to it. `/` brings the keyboard here (or to the question's composer, when one is open).
+ */
+function Talk({ name }: { name: string }) {
+  const [error, setError] = useState('');
+  const say = async ({ text, files }: Sent): Promise<boolean> => {
+    try {
+      const ids = await Promise.all(files.map(upload));
+      await send('/api/message', { text, files: ids });
+      setError('');
+      return true;
+    } catch (failed) {
+      setError((failed as Error).message);
+      return false;
+    }
+  };
+  return (
+    <div class="talk">
+      <Composer label={`Write to ${name}`} placeholder={`Write to ${name}: a question, a thought, a change of mind`} onSend={say} />
+      {error && <p class="error">{error}</p>}
+    </div>
+  );
 }
 
 export function Interview({ told, name, openSpec, openPrototype }: { told: Told; name: string; openSpec: () => void; openPrototype: () => void }) {
   const session = told.session;
   const scroller = useRef<HTMLDivElement>(null);
+  // Drawn again once a reply has been owed for long enough to say so (one timer, for that moment alone).
+  const [, again] = useState(0);
+  const pending = session ? owed(told, session.entries) : null;
+  useEffect(() => {
+    if (!pending) return;
+    const left = pending.since + QUIET_MS - Date.now();
+    if (left <= 0) return;
+    const timer = window.setTimeout(() => again((n) => n + 1), left + 500);
+    return () => window.clearTimeout(timer);
+  }, [pending?.since]);
   if (!session) return <div class="interview" />;
   // With nothing but the question on the page, an objective jumps to the top of it.
   const jump = () => scroller.current?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -133,8 +191,8 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const open = state.open;
   const unsaid = new Set(state.says.filter((one) => state.unsaid.includes(one.id)).map((one) => one.seq));
   const lately = sinceLast(session.entries).filter((one) => !unsaid.has(one.seq));
-  const now = headline(told, state, name);
-  const stageKey = open ? open.id : `${state.phase}-${told.waiting}`;
+  const now = headline(told, state, name, session.entries, Date.now());
+  const stageKey = open ? open.id : `${state.phase}-${now.thinking}`;
   return (
     <div class="with-rail">
       <StepRail state={state} jump={jump} label="Steps of the interview" />
@@ -158,9 +216,15 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
             <Card key={open.id} question={open} />
           ) : (
             <div class="status">
-              <h1 class="stage-title">
-                {now.busy && <span class="pulse" aria-hidden="true" />}
+              <h1 class={`stage-title ${now.thinking ? 'thinking' : ''}`}>
                 {now.title}
+                {now.thinking && (
+                  <span class="dots" aria-hidden="true">
+                    <span>.</span>
+                    <span>.</span>
+                    <span>.</span>
+                  </span>
+                )}
               </h1>
               {now.sub && <p class="stage-sub">{now.sub}</p>}
               {state.phase === 'spec' && (
@@ -175,6 +239,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
                   )}
                 </div>
               )}
+              {state.phase !== 'approved' && told.agent && <Talk name={told.agent.name} />}
             </div>
           )}
         </div>

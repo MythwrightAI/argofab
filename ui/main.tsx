@@ -16,7 +16,6 @@ import { Interview } from './interview.tsx';
 import type { Meta, Told } from './live.ts';
 import { follow, isLost, isStale, listen, meta as readMeta, now, send, useFollowing, useTold } from './live.ts';
 import { Sheet, wireKeys } from './keys.tsx';
-import { Say } from './say.tsx';
 import { StepsTable } from './stepstable.tsx';
 import { Pane, SessionHead } from './session.tsx';
 import { Prototype, Spec } from './sides.tsx';
@@ -225,8 +224,7 @@ function Shell() {
       <Guard>
         <Palette app={app} />
         <Sheet app={app} />
-        <Say />
-        {told && <StepsTable told={told} />}
+          {told && <StepsTable told={told} />}
       </Guard>
     </div>
   );

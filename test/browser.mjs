@@ -73,7 +73,7 @@ try {
   await page.keyboard.press('?');
   await page.waitForSelector('.sheet');
   const sheet = await page.locator('.sheet').textContent();
-  said(['Approve the spec', 'Ask for changes', 'Start a new interview', 'Say something to your agent', 'Skip the question', 'Select a choice'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
+  said(['Approve the spec', 'Ask for changes', 'Start a new interview', 'Write to your agent', 'Skip the question', 'Select a choice'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
   await page.keyboard.press('Escape');
   said((await page.locator('.sheet').count()) === 0, 'Esc closes it');
   // The steps are a table the person edits: T opens it; End reaches the New row, Enter edits, Tab moves across, Enter
@@ -115,15 +115,10 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail-list .steprail-name')].some((one) => one.textContent === 'Platform'));
   said((await page.locator('.card-keys, .card kbd').count()) === 0, 'no key hints are drawn inline: the keys are in the ? sheet');
   said((await page.locator('.composer').count()) === 0, 'there is no second box at the bottom: the answer box is the one place to answer');
+  await page.locator('.card-question').click();
   await page.keyboard.press('/');
-  await page.waitForFunction(() => document.activeElement?.matches('.say .mg-composer-field'));
-  said(true, '/ opens a small composer to say something to the agent');
-  await page.keyboard.type('Can it run offline?');
-  await page.keyboard.press('Enter');
-  await page.waitForSelector('.say', { state: 'detached' });
-  said(true, 'Enter sends it, and the field closes');
-  await page.waitForSelector('.remark.agent:has-text("no network")');
-  said(true, 'the agent answered it');
+  await page.waitForFunction(() => document.activeElement?.matches('.pane:not([hidden]) .card .mg-composer-field'));
+  said((await page.locator('.say').count()) === 0, '/ brings the keyboard to the question\'s own composer, with no box of its own');
   said((await page.locator(`${shown} .card button:has-text("Answer"), ${shown} .card button:has-text("Skip")`).count()) === 0, 'no Skip or Answer buttons: the composer sends');
   // Words and a mockup in the composer, then a single choice taken: it answers at once, with them.
   await page.fill(`${shown} .card .mg-composer-field`, 'and later my team');
@@ -138,8 +133,20 @@ try {
   said((await page.locator(`${shown} .card .option[aria-checked="true"]`).count()) === 0, 'and a second click clears it');
   await page.click(`${shown} .card .option >> nth=0`);
   said((await (await fetch(`${url}/api/state`)).json()).session.state.questions[0].answer === null, 'nothing is sent until the person sends');
+  // From the send until the agent's next question, its name and a loader stand where the question was.
+  await page.evaluate(() => {
+    const seen = [];
+    window.__loader = seen;
+    new MutationObserver(() => {
+      const title = document.querySelector('.pane:not([hidden]) .stage-title.thinking');
+      if (title && !seen.includes(title.textContent)) seen.push(title.textContent);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
   await page.click(`${shown} .card .mg-composer-send`);
   await page.waitForSelector('.card[aria-labelledby="q-q2"]');
+  const loader = await page.evaluate(() => window.__loader);
+  said(loader.some((one) => one.startsWith('Stand-in agent is thinking') || one.startsWith('Sent to Stand-in agent')), `between the answer and the next question, a loader with the agent's name (${loader.join(' / ')})`);
+  said((await page.locator('.stage-title:has-text("Your turn")').count()) === 0, 'and never "Your turn" while the agent owes a reply');
   const first = (await (await fetch(`${url}/api/state`)).json()).session.state.questions[0].answer;
   said(first.text === 'and later my team' && first.chosen.length === 1, 'the answer went back with its choice and its words');
   said((await page.locator('.log, .log-rows, .row').count()) === 0, 'no history below the question: only the question, its choices and the composer');
@@ -165,6 +172,18 @@ try {
   said((await page.locator(`${shown} .spec-page h3`).count()) === 12, 'with its twelve sections, Keys and gestures and Extensions among them');
   said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Spec') && (await page.locator('#seg-spec').textContent()).includes('v1'), 'the Spec segment is chosen and says v1');
   said((await look(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === 'Confirm', 'its steps bar marks Confirm');
+  // With no question open, the same composer stays under the status: what is sent reaches the agent, and it answers.
+  await page.keyboard.press('Control+1');
+  await page.waitForSelector('#seg-interview[aria-selected="true"]');
+  await page.locator(`${shown} .stage-title`).click();
+  await page.keyboard.press('/');
+  await page.waitForFunction(() => document.activeElement?.matches('.pane:not([hidden]) .talk .mg-composer-field'));
+  await page.keyboard.type('Can it run offline?');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.remark.agent:has-text("no network")');
+  said(true, 'with no question open, / brings the keyboard to the same composer, and what is sent reaches the agent, which answers');
+  await page.keyboard.press('Control+2');
+  await page.waitForSelector('#seg-spec[aria-selected="true"]');
   await page.waitForSelector('#seg-prototype .segment-dot');
   said(true, 'the prototype arrives as a segment marked new, the spec staying in front');
   await page.keyboard.press('Alt+s');
