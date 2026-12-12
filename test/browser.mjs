@@ -40,12 +40,52 @@ try {
   await page.waitForFunction(() => document.activeElement?.matches('.front .mg-composer-field'));
   said(true, 'its field (moon glass\'s composer) has the keyboard as the page opens');
   said((await page.locator('.front .mg-composer-button[aria-label="Attach"]').count()) === 1 && (await page.locator('.front .mg-composer-send').count()) === 1, 'with + to attach at its start and an inline send at its end');
-  said((await page.locator('.mg-group, .segments, .steprail').count()) === 0 && (await page.locator('.bar-name').count()) === 1, 'and nothing else but the header is drawn: no panels, views or objectives');
-  said((await page.locator('.front .front-connect').textContent()).trim() === 'Connect agent' && (await page.locator('.front .mg-composer-send').count()) === 0 && (await page.locator('.bar button:has-text("Connect your agent")').count()) === 1, 'Connect agent stands where Send is until an agent is connected, and the header has Connect your agent');
+  said((await page.locator('.mg-group, .segments, .steprail').count()) === 0 && (await page.locator('.bar .hamburger').count()) === 1 && (await page.locator('.bar-name').count()) === 0, 'and nothing else but the header is drawn, the menu at its left: no panels, views or objectives');
+  said((await page.locator('.front .front-connect').textContent()).trim() === 'Connect agent' && (await page.locator('.front .mg-composer-send').count()) === 0 , 'Connect agent stands where Send is until an agent is connected');
   await page.screenshot({ path: join(shots, '0-front.png') });
 
-  // Connecting first, before anything is written: Connect your agent from the header, the few lines to paste.
-  await page.click('.bar button:has-text("Connect your agent")');
+  // The menu: the hamburger opens it, frosted where the browser blurs; it holds what the header held. It closes by
+  // Esc, a click outside, the hamburger and choosing an item, sliding out first each time.
+  const menu = '.sidenav.is-open';
+  const watchLeaving = () =>
+    page.evaluate(() => {
+      window.leavingSeen = false;
+      const element = document.querySelector('.sidenav');
+      new MutationObserver(() => element.classList.contains('is-leaving') && (window.leavingSeen = true)).observe(element, { attributes: true, attributeFilter: ['class'] });
+    });
+  const closed = async (how) => {
+    await page.waitForSelector('.sidenav:not(.is-open):not(.is-leaving)', { state: 'attached' });
+    return said(await page.evaluate(() => window.leavingSeen), `${how} closes the menu, sliding it out before it is hidden`);
+  };
+  await page.click('.bar .hamburger');
+  await page.waitForSelector(menu);
+  const items = await page.locator(`${menu} .sidenav-item`).allTextContents();
+  said(['New interview', 'Interviews', 'Connect your agent', 'Keyboard shortcuts'].every((one) => items.some((item) => item.startsWith(one))) && (await page.locator(`${menu} .sidenav-settings select`).count()) === 1, 'the hamburger opens the menu: New interview, Interviews, Connect your agent, the shortcuts, and the settings');
+  said(await page.evaluate(() => document.activeElement?.closest('.sidenav') !== null), 'the keyboard goes into it');
+  const glass = await page.evaluate(() => getComputedStyle(document.querySelector('.sidenav')).backdropFilter);
+  said(glass.includes('blur'), `it is frosted glass where the browser blurs what is behind (${glass})`);
+  await page.screenshot({ path: join(shots, '0-menu.png') });
+  await watchLeaving();
+  await page.keyboard.press('Escape');
+  await closed('Esc');
+  said(await page.evaluate(() => document.activeElement?.matches('.hamburger')), 'and the keyboard comes back to the hamburger');
+  await page.keyboard.press('Alt+m');
+  await page.waitForSelector(menu);
+  await watchLeaving();
+  await page.mouse.click(900, 600);
+  await closed('A click outside');
+  await page.click('.bar .hamburger');
+  await page.waitForSelector(menu);
+  await watchLeaving();
+  await page.click('.bar .hamburger');
+  await closed('The hamburger');
+
+  // Connecting first, before anything is written: Connect your agent from the menu, the few lines to paste.
+  await page.click('.bar .hamburger');
+  await page.waitForSelector(menu);
+  await watchLeaving();
+  await page.click(`${menu} .sidenav-item:has-text("Connect your agent")`);
+  await closed('Choosing an item');
   await page.waitForFunction(() => /^[a-z2-9]{5}(-[a-z2-9]{5}){3}$/.test(document.querySelector('code.code')?.textContent ?? ''));
   said((await page.locator('.connect h1').textContent()) === 'Connect your agent' && (await page.locator('.connect-brief').count()) === 0, 'Connect your agent opens before any interview, with nothing written yet');
   const code = await page.locator('code.code').textContent();
@@ -550,7 +590,7 @@ try {
   page.on('dialog', (dialog) => void dialog.accept());
   await fetch(`${url}/api/disconnect`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   await page.waitForSelector('.away:has-text("Your agent disconnected")');
-  said((await page.locator('.segment').count()) >= 4 && (await page.locator('.bar button:has-text("New interview")').count()) === 1, 'an agent that disconnects leaves the interview readable, with Reconnect and New interview');
+  said((await page.locator('.segment').count()) >= 4 && (await page.locator('.away button:has-text("New interview")').count()) === 1, 'an agent that disconnects leaves the interview readable, with Reconnect and New interview');
   await page.screenshot({ path: join(shots, '11-disconnected.png') });
   await page.click('.away button:has-text("Reconnect")');
   await page.waitForSelector('.connect h1');

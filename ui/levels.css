@@ -304,3 +304,154 @@
   font-size: 13px;
   line-height: 1.5;
 }
+
+/* The menu: a hamburger at the header's left, and a side panel sliding in over the page from the left, frosted glass
+   where the browser blurs what is behind (a lighter blur at the reduced tier; solid at the flat tier and where it
+   cannot), moving nothing in the page. Its slide is its own for now (TODO: moon glass's presence, `slide-right`). */
+.hamburger {
+  /* Above the open panel, so the same button closes it. */
+  position: relative;
+  z-index: 42;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: transparent;
+  color: var(--w-ink);
+  cursor: pointer;
+}
+
+.hamburger svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.hamburger:hover,
+.hamburger.is-open {
+  background: var(--w-raised);
+}
+
+.hamburger:focus-visible {
+  outline: 2px solid var(--w-focus);
+}
+
+.sidenav-outside {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.sidenav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 41;
+  width: min(300px, 86vw);
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: 56px 12px 16px;
+  background: var(--w-panel);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+  transform: translateX(-104%);
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.sidenav.is-open {
+  transform: translateX(0);
+}
+
+.sidenav:not(.is-open):not(.is-leaving) {
+  visibility: hidden;
+}
+
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .sidenav {
+    background: rgba(27, 28, 31, 0.62);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px) saturate(1.5);
+  }
+
+  :root[data-tier='reduced'] .sidenav {
+    background: rgba(27, 28, 31, 0.78);
+    -webkit-backdrop-filter: blur(6px) saturate(1.2);
+    backdrop-filter: blur(6px) saturate(1.2);
+  }
+}
+
+:root[data-tier='flat'] .sidenav {
+  background: var(--w-panel);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidenav {
+    transition: none;
+  }
+}
+
+.sidenav-items {
+  display: grid;
+  gap: 2px;
+}
+
+.sidenav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: transparent;
+  color: var(--w-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidenav-item:hover,
+.sidenav-item:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  outline: none;
+}
+
+.sidenav-item kbd {
+  color: var(--w-faint);
+  font-size: 12px;
+}
+
+.sidenav-settings {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px;
+}
+
+.sidenav-settings h2 {
+  margin: 0;
+  color: var(--w-dim);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sidenav-setting {
+  display: grid;
+  gap: 4px;
+}
+
+.sidenav-setting span {
+  color: var(--w-dim);
+  font-size: 13px;
+}

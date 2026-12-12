@@ -17,6 +17,7 @@ import type { Meta, Told } from './live.ts';
 import { follow, isLost, isStale, listen, meta as readMeta, now, send, useFollowing, useTold } from './live.ts';
 import { Sheet, wireKeys } from './keys.tsx';
 import { Interviews } from './sessions.tsx';
+import { chosenTier, Hamburger, SideNav } from './sidenav.tsx';
 import { StepsTable } from './stepstable.tsx';
 import { Pane, SessionHead } from './session.tsx';
 import { Plan } from './plan.tsx';
@@ -68,7 +69,8 @@ const meta: Meta = await readMeta();
 document.title = meta.name;
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const retier = () => applyTier(document.documentElement, chooseTier({ path: 'webgpu', reducedMotion: calm.matches }), calm.matches);
+// The tier the person chose in the menu's settings wins; else what the machine and their settings allow.
+const retier = () => applyTier(document.documentElement, chosenTier() ?? chooseTier({ path: 'webgpu', reducedMotion: calm.matches }), calm.matches);
 calm.addEventListener('change', retier);
 retier();
 
@@ -168,7 +170,7 @@ heardConnect.add(() => {
 const disconnect = () => {
   if (confirm('Disconnect your agent? Its credential stops working; you can connect it again.')) send('/api/disconnect').catch((failed: Error) => alert(failed.message));
 };
-wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect, reconnect });
+wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect, reconnect, menu: () => setMenu(!menuOpen) });
 
 // The layout follows the stage; a new spec comes forward, as does a prototype made for changes the person asked for.
 // The first prototype joins as a segment marked new, leaving the spec in front to be read first.
@@ -205,13 +207,28 @@ listen(() => {
 });
 
 
+/** Whether the menu is open: the hamburger, its key (Alt+M) and Esc share it. */
+let menuOpen = false;
+const heardMenu = new Set<() => void>();
+const setMenu = (open: boolean) => {
+  menuOpen = open;
+  heardMenu.forEach((one) => one());
+};
+
 function Bar() {
   const told = useTold();
   const agent = told?.agent;
+  useFollowing(
+    (heard) => {
+      heardMenu.add(heard);
+      return () => heardMenu.delete(heard);
+    },
+    () => menuOpen,
+  );
   return (
     <header class="bar">
       <div class="bar-brand">
-        <span class="bar-name">{meta.name}</span>
+        <Hamburger open={menuOpen} toggle={() => setMenu(!menuOpen)} />
       </div>
       <div class="bar-end">
         {isLost() && <span class="tag warn">The server is not answering; trying again</span>}
@@ -226,26 +243,18 @@ function Bar() {
             {agent.name}
           </span>
         )}
-        {!agent && stageOf(told) !== 'connect' && (
-          <button class="mg-button quiet" onClick={reconnect} title="Connect your agent (Alt+Shift+C)">
-            Connect your agent
-          </button>
-        )}
-        <button class="mg-button quiet" onClick={() => app.run('interviews.show')} title="Your interviews, to open one again (Alt+I)">
-          Interviews
-        </button>
-        <button class="mg-button quiet" onClick={fresh} title="Start a new interview (Alt+N)">
-          New interview
-        </button>
-        {agent && (
-          <button class="mg-button quiet" onClick={disconnect} title="Disconnect your agent (Alt+Shift+D)">
-            Disconnect
-          </button>
-        )}
-        <button class="mg-button quiet" onClick={() => app.run('keys.show')} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
-          <kbd>?</kbd>
-        </button>
       </div>
+      <SideNav
+        open={menuOpen}
+        close={() => setMenu(false)}
+        retier={retier}
+        items={[
+          { label: 'New interview', keys: 'Alt+N', run: fresh },
+          { label: 'Interviews', keys: 'Alt+I', run: () => app.run('interviews.show') },
+          ...(agent ? [{ label: 'Disconnect your agent', keys: 'Alt+Shift+D', run: disconnect }] : stageOf(told) !== 'connect' ? [{ label: 'Connect your agent', keys: 'Alt+Shift+C', run: reconnect }] : []),
+          { label: 'Keyboard shortcuts', keys: '?', run: () => app.run('keys.show') },
+        ]}
+      />
     </header>
   );
 }
@@ -290,21 +299,17 @@ function Shell() {
   const stage = stageOf(told);
   return (
     <div class="shell">
+      {/* One header for every stage, so the menu it holds lives on (and slides out) as the stage changes under it. */}
+      {stage !== 'loading' && <Bar />}
       {stage === 'front' && (
-        <>
-          <Bar />
-          <Guard>
-            <Front connected={Boolean(told?.agent)} connect={reconnect} />
-          </Guard>
-        </>
+        <Guard>
+          <Front connected={Boolean(told?.agent)} connect={reconnect} />
+        </Guard>
       )}
       {(stage === 'connect' || stage === 'session') && (
-        <>
-          <Bar />
-          <Guard>
-            <Dock />
-          </Guard>
-        </>
+        <Guard>
+          <Dock />
+        </Guard>
       )}
       <Guard>
         <Palette app={app} />
