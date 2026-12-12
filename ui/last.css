@@ -357,6 +357,10 @@
 }
 
 /* The loader where the question was: the agent's name and three quiet dots; still with reduced motion or at flat. */
+.stage-title.thinking .dots {
+  margin-left: 0.12em;
+}
+
 .stage-title.thinking .dots span {
   display: inline-block;
   animation: dot 1.4s ease-in-out infinite;
