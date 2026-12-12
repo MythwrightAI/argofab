@@ -5,7 +5,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { writeWhole } from './store.ts';
+import { writeWhole } from './files.ts';
 
 const INVITATION_LASTS_MS = 60 * 60 * 1000;
 // Letters and digits that cannot be read as one another.

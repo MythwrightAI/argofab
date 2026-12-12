@@ -23,12 +23,14 @@ function run(args, input) {
   const done = spawnSync(process.execPath, [cli, ...args, '--url', url], { input, encoding: 'utf8' });
   if (done.status !== 0) throw new Error(`${id} ${args[0]} failed: ${done.stderr.trim()}`);
   const said = done.stdout.trim();
-  console.log(`[stand-in] ${id} ${args[0]} → ${said.split('\n')[0]}`);
+  // What `wait` printed is shown whole, since one wait may bring several things; the rest by their first line.
+  const shown = args[0] === 'wait' ? said.split('\n').join('\n    ') : said.split('\n')[0];
+  console.log(`[stand-in] ${id} ${args[0]} → ${shown}`);
   return said;
 }
 
 const QUESTIONS = [
-  { step: 'purpose', label: 'For', ask: ['What is the application for, in a sentence?', '--options', 'A level editor for a 2D game|A dashboard for a running program|Something else', '--why', 'It decides what the canvas draws.'] },
+  { step: 'purpose', label: 'For', ask: ['What do you want to build?', '--options', 'A level editor for a 2D game|A dashboard for a running program|Something else', '--why', 'It decides what the canvas draws.'] },
   { step: 'users', label: 'Used by', ask: ['Who will use it?', '--options', 'Just me|My team|Customers'] },
   { step: 'must-haves', label: 'First version', ask: ['Which of these must the first version do?', '--multi', '--options', 'Place and move tiles|Layers|Undo and redo|Export to JSON'] },
   { step: 'look-and-feel', label: 'Look', ask: ['I would give it a dark, calm look that drops its glass effects on slower machines. Is that right?', '--options', 'Yes|Change it'] },
@@ -149,11 +151,9 @@ function waitForAnswer() {
   for (let round = 0; round < 200; round++) {
     const said = run(['wait', '--timeout', '30']);
     if (said.startsWith('Nothing yet')) continue;
-    if (said.includes('The person wrote to you')) {
-      run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
-      if (!said.includes('The person answered') && !said.includes('approved') && !said.includes('asks for changes')) continue;
-    }
-    return said;
+    if (said.includes("changed the interview's steps")) run(['steps']);
+    if (said.includes('The person wrote to you')) run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
+    if (said.includes('The person answered') || said.includes('The person skipped') || said.includes('approved') || said.includes('asks for changes')) return said;
   }
   throw new Error('the person said nothing in 200 waits');
 }

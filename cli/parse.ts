@@ -35,6 +35,15 @@ is kept in a file only the person can read, and never printed. Run it again with
 Shows a question in the panel, one at a time: choices split at |, and a free answer always. --multi lets several
 choices be taken. --why says in a line why it matters. --wait waits for the answer as wait does.`,
   },
+  reword: {
+    flags: { options: 'string', why: 'string' },
+    words: 'needed',
+    line: 'reword q1 "<question>": say the open question better, in place',
+    usage: `reword <id> "<question>" [--options "a|b|c"] [--why "<why it matters>"]
+
+Rewords the open question in place: it keeps its number, and whatever the person has half written in its answer.
+--options and --why replace those too (--why "" takes the line under the question away); left out, they stay.`,
+  },
   wait: {
     flags: { timeout: 'string' },
     words: 'none',
@@ -53,12 +62,32 @@ they said. Gives up after 110 seconds unless --timeout says (at most 280), sayin
 Records an answer or finding into the brief, under the step the interview is at (or --step). --replaces n3 puts it
 in place of note n3, where the person changed their mind.`,
   },
-  say: { flags: {}, words: 'needed', line: 'say something to the person: an answer to their question, a recommendation', usage: 'say "<words>"\n\nShows a message from you in the panel. Use it to answer what the person asked you.' },
+  say: {
+    flags: {},
+    words: 'needed',
+    line: 'say something to the person: an answer to their question, a recommendation, a push back',
+    usage: 'say "<words>"\n\nShows a message from you in the panel, and prints its id (m1, m2, …). Use it only to answer the person, to recommend, or to push back.',
+  },
+  unsay: {
+    flags: {},
+    words: 'needed',
+    line: 'unsay <id>: take one of your messages back out of the panel',
+    usage: 'unsay <id>\n\nTakes the message with that id (say printed it) out of what the panel shows. The transcript keeps it, marked as taken back.',
+  },
+  steps: {
+    flags: {},
+    words: 'none',
+    line: "the interview's steps, in the person's order, with what to learn at each and where it stands",
+    usage: `steps
+
+Lists the session's steps: the person's own table (they may add, rename, reorder and remove steps), in their order,
+each with what to learn there and whether it is done, current or to do.`,
+  },
   step: {
     flags: {},
     words: 'needed',
     line: 'move the step the panel shows',
-    usage: 'step <name>\n\nMoves the visible step: purpose, users, must-haves, look-and-feel, platform, data-and-files, confirm.',
+    usage: "step <name>\n\nMoves the visible step to any step in the session's table (argofab steps lists them), by its name or id.",
   },
   spec: {
     flags: {},

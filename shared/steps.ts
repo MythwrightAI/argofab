@@ -1,20 +1,28 @@
 // The interview's steps and the spec's shape: plain values, shared by the server, the command line and the panel.
-// The steps are where the panel shows the interview stands; the agent moves them by its own judgment, in any order.
+// The steps are data the person edits (a table: order, name, what to learn there; decision 0017): each session keeps
+// its own copy, starting from the defaults in the data folder's steps.toml, which start from DEFAULT_STEPS. The agent
+// runs the interview over them in their order, by its own judgment; the panel shows where it stands.
 
 export interface Step {
+  /** Kept as the step is renamed or moved, so what was noted under it stays under it. */
   id: string;
   name: string;
+  /** What to learn there: a sentence of guidance the agent reads. */
+  learn: string;
 }
 
-export const STEPS: readonly Step[] = [
-  { id: 'purpose', name: 'Purpose' },
-  { id: 'users', name: 'Users' },
-  { id: 'must-haves', name: 'Must-haves' },
-  { id: 'look-and-feel', name: 'Look and feel' },
-  { id: 'platform', name: 'Platform' },
-  { id: 'data-and-files', name: 'Data and files' },
-  { id: 'confirm', name: 'Confirm' },
+export const DEFAULT_STEPS: readonly Step[] = [
+  { id: 'purpose', name: 'Purpose', learn: 'What the application is for, in a sentence, and what it replaces or improves.' },
+  { id: 'users', name: 'Users', learn: 'Who uses it, how often, and what they already know.' },
+  { id: 'must-haves', name: 'Must-haves', learn: 'What the first version must let a person do; what can wait.' },
+  { id: 'look-and-feel', name: 'Look and feel', learn: 'How it should feel to use and look, and anything it must or must not resemble.' },
+  { id: 'platform', name: 'Platform', learn: 'Desktop, web or both, the systems it runs on, and what it falls back to.' },
+  { id: 'data-and-files', name: 'Data and files', learn: 'What it keeps, opens and saves, where, and what it talks to.' },
+  { id: 'confirm', name: 'Confirm', learn: 'Play back the whole idea, settle what is open, and agree on the spec.' },
 ];
+
+/** The default steps, by the name the code has always used for them. */
+export const STEPS = DEFAULT_STEPS;
 
 const slug = (text: string) =>
   text
@@ -24,21 +32,46 @@ const slug = (text: string) =>
     .replace(/^-+|-+$/g, '');
 
 /** The step a name says: its id, its name in any case and spacing, or the start of one that no other shares. */
-export function stepOf(said: string): Step | null {
+export function stepOf(said: string, steps: readonly Step[] = DEFAULT_STEPS): Step | null {
   const want = slug(said);
   if (!want) return null;
-  const exact = STEPS.find((one) => one.id === want || slug(one.name) === want);
+  const exact = steps.find((one) => one.id === want || slug(one.name) === want);
   if (exact) return exact;
-  const starting = STEPS.filter((one) => one.id.startsWith(want));
+  const starting = steps.filter((one) => one.id.startsWith(want) || slug(one.name).startsWith(want));
   return starting.length === 1 ? starting[0]! : null;
 }
 
-export function stepName(id: string): string {
-  return STEPS.find((one) => one.id === id)?.name ?? id;
+export function stepName(id: string, steps: readonly Step[] = DEFAULT_STEPS): string {
+  return steps.find((one) => one.id === id)?.name ?? DEFAULT_STEPS.find((one) => one.id === id)?.name ?? id;
 }
 
-export function stepIndex(id: string): number {
-  return STEPS.findIndex((one) => one.id === id);
+export function stepIndex(id: string, steps: readonly Step[] = DEFAULT_STEPS): number {
+  return steps.findIndex((one) => one.id === id);
+}
+
+/** An id for a new step named `name`: its words, made unique among `steps`. */
+export function newStepId(name: string, steps: readonly Step[]): string {
+  const base = slug(name) || 'step';
+  let id = base;
+  for (let n = 2; steps.some((one) => one.id === id); n++) id = `${base}-${n}`;
+  return id;
+}
+
+/** What changed from one list of steps to another, in a few words, for the agent. */
+export function stepsChange(was: readonly Step[], now: readonly Step[]): string {
+  const said: string[] = [];
+  for (const one of now) {
+    const before = was.find((old) => old.id === one.id);
+    if (!before) said.push(`added "${one.name}"${one.learn ? ` (to learn: ${one.learn})` : ''}`);
+    else {
+      if (before.name !== one.name) said.push(`renamed "${before.name}" to "${one.name}"`);
+      if (before.learn !== one.learn) said.push(`changed what to learn in "${one.name}" to: ${one.learn}`);
+    }
+  }
+  for (const old of was) if (!now.some((one) => one.id === old.id)) said.push(`removed "${old.name}"`);
+  const order = (list: readonly Step[]) => list.filter((one) => was.some((o) => o.id === one.id) && now.some((n) => n.id === one.id)).map((one) => one.id).join(',');
+  if (order(was) !== order(now)) said.push(`put them in the order ${now.map((one) => one.name).join(', ')}`);
+  return said.join('; ') || 'nothing that changes them';
 }
 
 /** The spec's sections, in order: the shape AGENT-INSTRUCTIONS.md asks for. */
@@ -72,11 +105,19 @@ export function sectionSlug(text: string): string {
   return slug(text);
 }
 
+/** The heading a step jumps to in the spec: the section a default step fed, or a section named after a step added. */
+export function sectionOfStep(step: Step): string {
+  return STEP_SECTIONS[step.id] ?? step.name;
+}
+
 /**
- * The step a section of the spec belongs to: the step that feeds it, or for a section no step feeds alone (screens,
- * keys, what is left for later), the step before it in the spec's order. Null for a heading before the first.
+ * The step a section of the spec belongs to: a step added by the person whose name it bears, the step that feeds it,
+ * or for a section no step feeds alone (screens, keys, what is left for later), the step before it in the spec's
+ * order. Null for a heading before the first.
  */
-export function stepOfSection(heading: string): string | null {
+export function stepOfSection(heading: string, steps: readonly Step[] = DEFAULT_STEPS): string | null {
+  const added = steps.find((one) => !STEP_SECTIONS[one.id] && slug(heading).startsWith(slug(one.name)));
+  if (added) return added.id;
   const at = SPEC_SECTIONS.findIndex((one) => slug(heading).startsWith(slug(one)));
   if (at < 0) return null;
   for (let back = at; back >= 0; back--) {
@@ -86,11 +127,15 @@ export function stepOfSection(heading: string): string | null {
   return null;
 }
 
-/** The sections a spec has no heading for. A heading counts where it begins with the section's words. */
-export function missingSections(markdown: string): string[] {
+/**
+ * The sections a spec has no heading for: the set ones, and one for each step the person added. A heading counts where
+ * it begins with the section's words.
+ */
+export function missingSections(markdown: string, steps: readonly Step[] = DEFAULT_STEPS): string[] {
   const headings = markdown
     .split('\n')
     .filter((line) => /^#{1,4}\s/.test(line))
     .map((line) => slug(line.replace(/^#+\s*/, '')));
-  return SPEC_SECTIONS.filter((section) => !headings.some((heading) => heading.startsWith(slug(section))));
+  const wanted = [...SPEC_SECTIONS, ...steps.filter((one) => !STEP_SECTIONS[one.id]).map((one) => one.name)];
+  return wanted.filter((section) => !headings.some((heading) => heading.startsWith(slug(section))));
 }

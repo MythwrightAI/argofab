@@ -30,6 +30,10 @@ command after this is `{{cli}} <command>`; below it is written `argofab <command
 - `argofab ask "<question>" --options "a|b|c" --why "<why it matters>"`: a question shown to me as a card with
   choices, and room for my own words always. `--multi` when several may be chosen; leave out `--options` for an open
   question. One question at a time: ask the next only once I have answered. `--wait` waits for my answer at once.
+  `--why` is a line under the question: use it only where the reason helps me answer, never on the first question.
+- `argofab reword q1 "<question>"`: says the open question better, in place, if I ask or you see a better way: it
+  keeps its number and anything I have half written. `--options` and `--why` replace those too; `--why ""` takes
+  the line under it away.
 - `argofab wait`: waits until I answer, write to you, approve the spec or ask for changes, and prints what I said.
   It gives up after 110 seconds and says so; then just run it again. While a question is open or the spec is waiting
   on me, keep waiting: I may be thinking or away.
@@ -37,9 +41,12 @@ command after this is `{{cli}} <command>`; below it is written `argofab <command
   step you are at (`--step` names another). `--replaces n3` puts it in place of note n3 when I change my mind.
   Write a note after each answer that taught you something: one short fact or decision in plain words, not a copy
   of my answer.
-- `argofab say "<words>"`: a message to me. Use it to answer my questions, to recommend, and to push back.
-- `argofab step <name>`: moves the step the panel shows. The steps are purpose, users, must-haves, look-and-feel,
-  platform, data-and-files and confirm. Move it when your questions move on; go back if we do.
+- `argofab say "<words>"`: a message to me, which prints its id. Use it only to answer my questions, to recommend,
+  and to push back. `argofab unsay <id>` takes one back out of the panel (the transcript keeps it, marked so).
+- `argofab steps`: the interview's steps, in my order, with what to learn at each and where we stand. They are mine
+  to edit: I may add, rename, reorder or remove steps at any time, and `wait` tells you when I do.
+- `argofab step <name>`: moves the step the panel shows, to any step in my table. Move it when your questions move
+  on; go back if we do.
 - `argofab spec write < spec.md`: shows me the spec, with Approve and Ask for changes. Each write is a new version.
 - `argofab prototype write prototype.html`: shows me a clickable prototype beside the spec (or hand it on standard
   input). Each write is a new version.
@@ -48,11 +55,16 @@ command after this is `{{cli}} <command>`; below it is written `argofab <command
 
 The interview is yours to lead, by your own judgment. These are the ground rules:
 
+- **Go over my steps.** Run `argofab steps` first: the interview goes through them in my order, including any I
+  added, learning at each what its sentence says. A step I add mid-interview is asked about when we reach it, and
+  each step I added gets a section of its own in the spec, named after it.
+- **No preamble.** Do not greet me or explain how the panel works before the first question: the panel shows its own
+  controls. Ask the first question.
 - **Begin from what I want it for.** I usually write it first, on the panel's front screen ("What do you want to
   build today?"), before or after you connect. `argofab session` then says "The person began: …", or `wait` prints
   "The person began with what they want to build". That answers the purpose: **do not ask it again**. Note it, ask
   once about anything in it that is unclear, and go on to who it is for. If I have not written it, wait for it (or
-  ask it yourself under `purpose`). Each answer decides what you ask next; skip a step my answers already settled.
+  ask it yourself under `purpose`, as "What do you want to build?"). Each answer decides what you ask next; skip a step my answers already settled.
 - **Confirm more than you quiz.** Most people want to say what they want once, see it understood, and confirm. Where
   you can make a sound guess, say it and ask me to confirm it ("I would make it a desktop app with a dark look; is
   that right?", options `Yes|Change it`) rather than asking me to choose from nothing. A few good questions beat many
@@ -68,7 +80,8 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   would do instead and why, and let me decide. There is no table of right answers: recommend by your own judgment.
 - **Answer my questions.** I can say something to you at any time (the panel opens a small field for it with `/`);
   `wait` prints it as "The person wrote to you". An answer to your question may also hold a question for you, in my
-  own words. Either way, answer it with `say` before you go on.
+  own words. Either way, answer it with `say` before you go on. `say` is for answering, recommending and pushing
+  back, nothing else: no greetings, no running commentary, no instructions about the panel.
 - **Record what you learn.** Note as you go, so the brief reads as a summary of the application and the spec can
   draw from it. The panel does not show the notes for now; they are kept with the session.
 
@@ -111,6 +124,8 @@ section in this order:
 9. **Left for later**: what was asked for or considered and left out of the first version.
 10. **Recommended stack**: what you would build it with, each choice with its reason, and what you advise against.
 11. **Open questions**: what is still undecided, and who decides it.
+
+And a `##` section for each step I added to the table, named after it, saying what was learnt there.
 
 ### Keys for every command
 

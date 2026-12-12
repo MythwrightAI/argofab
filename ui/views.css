@@ -331,6 +331,72 @@
   color: var(--w-faint);
 }
 
+/* The steps table: moon glass's table in a dialog, a strip beneath it for the row being edited. */
+.steps-table {
+  width: min(900px, 96vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: 10px;
+  background: var(--w-panel);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+.steps-table-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.steps-table-lede {
+  margin: 0;
+  padding: 10px 18px 0;
+  color: var(--w-dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.steps-table-grid {
+  position: relative;
+  height: min(360px, 46vh);
+  margin: 12px 18px;
+  border: 1px solid var(--w-rule);
+  border-radius: var(--w-radius);
+  overflow: hidden;
+}
+
+.steps-edit {
+  display: grid;
+  grid-template-columns: 200px 1fr auto;
+  align-items: end;
+  gap: 10px;
+  padding: 0 18px 14px;
+}
+
+.steps-edit label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--w-dim);
+}
+
+.steps-table-error {
+  padding: 0 18px 14px;
+}
+
+.steprail-edit {
+  width: 100%;
+  margin-top: 10px;
+  justify-content: flex-start;
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .steps-edit {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* The shortcuts sheet. */
 .sheet {
   width: min(760px, 94vw);
@@ -479,4 +545,20 @@
   .mg-button kbd {
     display: none;
   }
+}
+
+/* A part of the panel that could not be drawn says so, in place. */
+.guard {
+  margin: 24px auto;
+  max-width: 620px;
+  padding: 16px 18px;
+  border: 1px solid var(--w-rule-strong);
+  border-left: 3px solid #f2a6a0;
+  border-radius: var(--w-radius);
+  background: var(--w-panel);
+  line-height: 1.5;
+}
+
+.guard p {
+  margin: 0 0 8px;
 }

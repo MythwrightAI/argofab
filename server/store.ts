@@ -4,6 +4,7 @@
 //   session.json       where it stands (step, phase, title, counts), written again after each entry, for people to read
 //   answers.json       each question with its choices and the person's answer
 //   brief.md           the notes under their steps: what we know so far
+//   steps.toml         the session's own steps, in the defaults' shape (stepsfile.ts)
 //   spec.md            the spec as last written; every version is in the transcript
 //   prototype.html     the prototype as last written, likewise
 //   cursor.json        how far the agent has read what the person said
@@ -11,11 +12,15 @@
 // `<data>/open.json` names the session open now. Everything but the transcript is written from it again, so a folder
 // can be read, copied or deleted with nothing else to keep in step.
 
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import type { Asked, Entry, Folded, Said } from '../shared/session.ts';
 import { admit, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
+import type { Step } from '../shared/steps.ts';
+import { DEFAULT_STEPS } from '../shared/steps.ts';
+import { writeWhole } from './files.ts';
+import { writeSteps } from './stepsfile.ts';
 
 export interface Session {
   id: string;
@@ -24,12 +29,7 @@ export interface Session {
   state: Folded;
 }
 
-/** Writes a file whole or not at all, readable by its owner alone. */
-export function writeWhole(path: string, text: string): void {
-  const part = `${path}.part`;
-  writeFileSync(part, text, { mode: 0o600 });
-  renameSync(part, path);
-}
+export { writeWhole };
 
 export class Store {
   readonly dir: string;
@@ -77,8 +77,8 @@ export class Store {
     return readdirSync(join(this.dir, 'sessions')).filter((name) => existsSync(join(this.dir, 'sessions', name, 'transcript.jsonl'))).sort();
   }
 
-  /** Begins a new session and makes it the open one. */
-  create(by: 'person' | 'system'): Session {
+  /** Begins a new session, with its own copy of the steps it is given (the defaults), and makes it the open one. */
+  create(by: 'person' | 'system', steps: readonly Step[] = DEFAULT_STEPS): Session {
     const at = this.now();
     const stamp = at.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
     let id = `${stamp}-${randomBytes(2).toString('hex')}`;
@@ -87,6 +87,7 @@ export class Store {
     const session: Session = { id, created: at.toISOString(), entries: [], state: fold([]) };
     this.kept.set(id, session);
     this.write(session, { kind: 'started', from: by });
+    this.write(session, { kind: 'steps', from: 'system', steps: [...steps], change: 'began with the default steps' });
     writeWhole(join(this.dir, 'open.json'), `${JSON.stringify({ id })}\n`);
     return session;
   }
@@ -126,6 +127,7 @@ export class Store {
     writeWhole(join(folder, 'session.json'), `${JSON.stringify(summary, null, 2)}\n`);
     writeWhole(join(folder, 'answers.json'), `${JSON.stringify(state.questions, null, 2)}\n`);
     writeWhole(join(folder, 'brief.md'), briefOf(state));
+    writeWhole(join(folder, 'steps.toml'), writeSteps(state.steps));
     if (state.spec) writeWhole(join(folder, 'spec.md'), state.spec.text.endsWith('\n') ? state.spec.text : `${state.spec.text}\n`);
     if (state.prototype) writeWhole(join(folder, 'prototype.html'), state.prototype.html);
   }

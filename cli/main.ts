@@ -8,11 +8,11 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { brand, CLI, configDir, dataDir, env, PORT, ROOT } from '../shared/brand.ts';
 import type { Entry, Folded } from '../shared/session.ts';
-import { missingSections, stepIndex, stepName, STEPS } from '../shared/steps.ts';
+import { missingSections, stepIndex, stepName } from '../shared/steps.ts';
 import type { Asked } from './parse.ts';
 import { help, Misread, optionsOf, parse, secondsOf } from './parse.ts';
 import type { Seen } from './print.ts';
-import { describe, next, standing } from './print.ts';
+import { describe, next, standing, stepsTable } from './print.ts';
 
 const NAME = brand.id;
 const WAIT_S = 110;
@@ -105,6 +105,11 @@ async function run(argv: string[]): Promise<void> {
       console.log(`Next: ${NAME} session to see where it stands, then begin the interview.`);
       return;
     }
+    case 'steps': {
+      const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
+      console.log(stepsTable(seen.session.state));
+      return;
+    }
     case 'session': {
       const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
       console.log(standing(seen, NAME));
@@ -118,6 +123,17 @@ async function run(argv: string[]): Promise<void> {
       console.log(`Next: ${NAME} wait for the answer.`);
       return;
     }
+    case 'reword': {
+      const [id, ...rest] = words.split(' ');
+      const text = rest.join(' ').trim();
+      if (!id || !text) throw new Said(`Name the question and say it again: ${NAME} reword q1 "What do you want to build?"`);
+      const body: Record<string, unknown> = { question: id, text };
+      if (typeof flags.options === 'string') body.options = optionsOf(flags.options);
+      if (typeof flags.why === 'string') body.why = flags.why;
+      await call(url, 'POST', '/api/agent/reword', body);
+      console.log(`Reworded ${id} in place; the person's half-written answer stays. Next: ${NAME} wait for the answer.`);
+      return;
+    }
     case 'wait':
       return waitFor(url, secondsOf(flags.timeout, WAIT_S, MOST_WAIT_S));
     case 'note': {
@@ -126,17 +142,24 @@ async function run(argv: string[]): Promise<void> {
       if (typeof flags.replaces === 'string') body.replaces = flags.replaces;
       const answer = await call(url, 'POST', '/api/agent/note', body);
       const entry = answer.entry as Extract<Entry, { kind: 'note' }>;
-      console.log(`Noted ${entry.id} under ${stepName(entry.step)}${entry.replaces ? `, in place of ${entry.replaces}` : ''}.`);
+      console.log(`Noted ${entry.id} under ${stepName(entry.step, (answer.state as Folded).steps)}${entry.replaces ? `, in place of ${entry.replaces}` : ''}.`);
       return;
     }
-    case 'say':
-      await call(url, 'POST', '/api/agent/say', { text: words });
-      console.log('Said; the panel shows it.');
+    case 'say': {
+      const answer = await call(url, 'POST', '/api/agent/say', { text: words });
+      console.log(`Said ${answer.entry.id}; the panel shows it. (${NAME} unsay ${answer.entry.id} takes it back.)`);
+      return;
+    }
+    case 'unsay':
+      await call(url, 'POST', '/api/agent/unsay', { id: words });
+      console.log(`Took ${words} back; the panel no longer shows it, and the transcript keeps it marked so.`);
       return;
     case 'step': {
       const answer = await call(url, 'POST', '/api/agent/step', { step: words });
       const step = (answer.entry as Extract<Entry, { kind: 'step' }>).step;
-      console.log(`The panel shows step ${stepName(step)} (${stepIndex(step) + 1} of ${STEPS.length}).`);
+      const steps = (answer.state as Folded).steps;
+      const learn = steps.find((one) => one.id === step)?.learn;
+      console.log(`The panel shows step ${stepName(step, steps)} (${stepIndex(step, steps) + 1} of ${steps.length}).${learn ? ` To learn here: ${learn}` : ''}`);
       return;
     }
     case 'spec': {
@@ -145,7 +168,7 @@ async function run(argv: string[]): Promise<void> {
       const text = await readAll();
       const answer = await call(url, 'POST', '/api/agent/spec', { text });
       console.log(`Spec version ${answer.entry.version} is shown to the person, with Approve and Ask for changes.`);
-      const missing = missingSections(text);
+      const missing = missingSections(text, (answer.state as Folded).steps);
       if (missing.length) console.log(`It has no heading for: ${missing.join('; ')}. Add them unless leaving them out is on purpose.`);
       console.log(`Next: ${NAME} wait for the person to approve it or ask for changes.`);
       return;
@@ -224,7 +247,7 @@ async function serveCommand(flags: Asked['flags']): Promise<void> {
   }
   const data = typeof flags.data === 'string' ? flags.data : dataDir();
   const { serve } = await import('../server/serve.ts');
-  const served = await serve({ port, data }).catch((error: NodeJS.ErrnoException) => {
+  const served = await serve({ port, data, dist: env('DIST') }).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'EADDRINUSE') throw new Said(`Port ${port} is taken: a server is running there already, or something else is. --port names another.`);
     throw error;
   });

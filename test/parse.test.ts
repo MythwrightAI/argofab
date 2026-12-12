@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { describe, standing } from '../cli/print.ts';
+import { describe, standing, stepsTable } from '../cli/print.ts';
 import { COMMANDS, help, Misread, optionsOf, parse, secondsOf } from '../cli/parse.ts';
 import type { Entry } from '../shared/session.ts';
 import { fold } from '../shared/session.ts';
@@ -86,4 +86,24 @@ test('the spec is read into headings, paragraphs, nested lists, tables, quotes a
   assert.equal(list.items[0]!.children[0]!.kind, 'list');
   assert.deepEqual(read[4], { kind: 'table', head: ['a', 'b'], rows: [['1', '2']] });
   assert.deepEqual(read[6], { kind: 'code', text: 'code | here' });
+});
+
+test("the agent reads the session's steps as a table, and is told plainly when the person changes them", () => {
+  const steps = [
+    { id: 'purpose', name: 'Purpose', learn: 'Why it exists' },
+    { id: 'budget', name: 'Budget', learn: 'How much it may cost' },
+    { id: 'confirm', name: 'Confirm', learn: '' },
+  ];
+  const entries: Entry[] = [
+    { kind: 'started', from: 'system', seq: 1, at: 't' },
+    { kind: 'steps', from: 'person', steps, change: 'added "Budget" (to learn: How much it may cost)', seq: 2, at: 't' },
+    { kind: 'step', from: 'agent', step: 'budget', seq: 3, at: 't' },
+  ];
+  const state = fold(entries);
+  const table = stepsTable(state);
+  assert.match(table, / 1\. Purpose  done     Why it exists/);
+  assert.match(table, / 2\. Budget   current  How much it may cost \(added by the person: give it a section in the spec\)/);
+  assert.match(table, / 3\. Confirm  to do    \(nothing said; ask what matters here\)/);
+  assert.match(describe(entries[1]!, state, 'cli'), /^The person changed the interview's steps: added "Budget" \(to learn: How much it may cost\)\.\nRun cli steps/);
+  assert.match(standing({ agent: null, session: { id: 's', entries, state }, unread: 0 }, 'cli'), /step Budget \(2 of 3\)/);
 });

@@ -158,3 +158,53 @@ test('a session may begin with what the person wants to build, which answers the
   refused(entries, { kind: 'brief', text: 'Again' }, /begun already/);
   refused(play({ kind: 'ask', question: 'What is it for?' }), { kind: 'brief', text: 'Late' }, /begun already/);
 });
+
+test('the person adds, renames, reorders and removes steps; ids stay with renamed steps and the agent is told what changed', () => {
+  const start = fold(play()).steps;
+  const added = [...start.slice(0, 2), { name: 'Budget', learn: 'How much it may cost' }, ...start.slice(2)];
+  let entries = play({ kind: 'steps', steps: added });
+  let state = fold(entries);
+  assert.equal(state.steps.length, 8);
+  assert.deepEqual(state.steps[2], { id: 'budget', name: 'Budget', learn: 'How much it may cost' });
+  const last = entries.at(-1)!;
+  assert.ok(last.kind === 'steps' && last.from === 'person' && last.change === 'added "Budget" (to learn: How much it may cost)');
+
+  const renamed = state.steps.map((one) => (one.id === 'users' ? { ...one, name: 'Audience' } : one));
+  const reordered = [renamed[2]!, ...renamed.filter((_, at) => at !== 2)];
+  const removed = reordered.filter((one) => one.id !== 'platform');
+  entries = play({ kind: 'steps', steps: added }, { kind: 'step', step: 'platform' }, { kind: 'steps', steps: removed });
+  state = fold(entries);
+  assert.deepEqual(state.steps.map((one) => one.id), ['budget', 'purpose', 'users', 'must-haves', 'look-and-feel', 'data-and-files', 'confirm']);
+  assert.equal(state.steps[2]!.name, 'Audience', 'renamed, the step keeps its id');
+  assert.equal(state.step, 'budget', 'the step taken away while the interview was at it leaves it at the first');
+  const change = entries.at(-1)!;
+  assert.ok(change.kind === 'steps' && /renamed "Users" to "Audience"/.test(change.change) && /removed "Platform"/.test(change.change) && /put them in the order Budget, Purpose/.test(change.change));
+  assert.equal(admit(state, { kind: 'step', step: 'Audience' }).kind, 'step', 'the agent may move to any step in the table');
+  assert.equal(admit(state, { kind: 'step', step: 'budget' }).kind, 'step');
+  refused(entries, { kind: 'step', step: 'platform' }, /not a step; the steps are budget, purpose/);
+  refused(entries, { kind: 'steps', steps: [] }, /at least one step/);
+  refused(entries, { kind: 'steps', steps: [{ name: 'A' }, { name: 'a' }] }, /Two steps are called/);
+  assert.deepEqual(missingSections('# App\n## Budget\n', state.steps).includes('Budget'), false, 'a section is wanted for each step added');
+  assert.ok(missingSections('# App\n', state.steps).includes('Budget'));
+});
+
+test('the agent may take one of its messages back: the panel stops showing it and the transcript keeps both', () => {
+  const entries = play({ kind: 'say', text: 'Fresh start!' }, { kind: 'say', text: 'Good question: yes.' }, { kind: 'unsay', id: 'm1' });
+  const state = fold(entries);
+  assert.deepEqual(state.says.map((one) => one.id), ['m1', 'm2']);
+  assert.deepEqual(state.unsaid, ['m1']);
+  refused(entries, { kind: 'unsay', id: 'm1' }, /taken back already/);
+  refused(entries, { kind: 'unsay', id: 'm9' }, /no message m9 of yours; yours are m1, m2/);
+  const old: Entry[] = [{ kind: 'started', from: 'system', seq: 1, at: 't' }, { kind: 'say', from: 'agent', text: 'From before ids', seq: 2, at: 't' }];
+  assert.equal(fold(old).says[0]!.id, 'm1', 'a message from before ids is numbered by its place');
+});
+
+test('the open question may be reworded in place: it keeps its number; its line under it may be taken away', () => {
+  const entries = play({ kind: 'ask', question: 'In a sentence, what is the application for?', options: ['A', 'B'], why: 'Everything else follows.' }, { kind: 'reword', question: 'q1', text: 'What do you want to build?', why: '' });
+  const state = fold(entries);
+  assert.equal(state.open?.id, 'q1');
+  assert.equal(state.open?.question, 'What do you want to build?');
+  assert.equal(state.open?.why, '');
+  assert.deepEqual(state.open?.options, ['A', 'B'], 'choices stay unless new ones are given');
+  refused(play({ kind: 'ask', question: 'One?' }, { kind: 'answer', question: 'q1', text: 'x' }), { kind: 'reword', question: 'q1', text: 'Again?' }, /Only the open question/);
+});

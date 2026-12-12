@@ -5,7 +5,7 @@
 // cannot reach it by a name that resolves here. The person's routes take JSON alone, which a page of another origin
 // cannot send without asking first, and nothing here answers that asking. The agent's routes take its credential.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
@@ -13,6 +13,8 @@ import { brand, CLI, ROOT } from '../shared/brand.ts';
 import type { Asked, Entry } from '../shared/session.ts';
 import { begun, briefOf, Refused } from '../shared/session.ts';
 import { Doors } from './auth.ts';
+import { defaultSteps, saveDefaultSteps } from './stepsfile.ts';
+import { DEFAULT_STEPS } from '../shared/steps.ts';
 import type { Session } from './store.ts';
 import { Store } from './store.ts';
 
@@ -26,6 +28,8 @@ export interface Options {
 /** What the page is told, whole, each time anything changes. */
 export interface Told {
   agent: { name: string; joined: string } | null;
+  /** Which build of the page the server serves: a page built before reloads itself when it sees another. */
+  build: string;
   /** The agent is waiting on the person (a `wait` is held open). */
   waiting: boolean;
   session: (Session & { brief: string }) | null;
@@ -59,7 +63,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
 
   const told = (): Told => {
     const session = store.open();
-    return { agent: doors.agent(), waiting: waiters.size > 0, session: session && { ...slim(session), brief: briefOf(session.state) } };
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, session: session && { ...slim(session), brief: briefOf(session.state) } };
   };
 
   const changed = () => {
@@ -68,7 +72,16 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     for (const wake of [...waiters]) wake();
   };
 
-  const openSession = (): Session => store.open() ?? store.create('system');
+  /** The defaults a new session copies; the built-in steps, said in the log, where the file cannot be read. */
+  const defaults = () => {
+    try {
+      return defaultSteps(store.dir);
+    } catch (error) {
+      console.error(`${error instanceof Error ? error.message : String(error)}; new interviews take the built-in steps until it is mended.`);
+      return [...DEFAULT_STEPS];
+    }
+  };
+  const openSession = (): Session => store.open() ?? store.create('system', defaults());
 
   const add = (asked: Asked): Entry => {
     try {
@@ -154,6 +167,10 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const credential = doors.join(String(body.invitation ?? ''), String(body.name ?? ''));
       if (!credential) throw new Answer(401, 'That invitation lets nobody in: it is mistyped, used already or more than an hour old. Ask the person for a new one from the panel.');
       const session = openSession();
+      // An agent joining has nothing to hear of the interview having been started: what the person wrote first, and
+      // anything after, it reads as usual.
+      const started = session.entries.findLast((one) => one.kind === 'started');
+      if (started && store.cursor(session) < started.seq) store.setCursor(session, started.seq);
       store.write(session, { kind: 'connected', from: 'system', agent: doors.agent()!.name });
       changed();
       return send(response, 200, { credential, session: session.id });
@@ -172,7 +189,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         return send(response, 200, { left: true });
       }
       const body = await json(request);
-      const kinds: Record<string, Asked['kind']> = { ask: 'ask', note: 'note', say: 'say', step: 'step', spec: 'spec', prototype: 'prototype' };
+      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
       const entry = add({ ...body, kind } as Asked);
@@ -195,7 +212,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (path === '/api/begin') {
       // What the person wants to build, from the front screen: the first thing in a fresh interview, or in a new one.
       const open = store.open();
-      const session = open && !begun(open.state) ? open : store.create('person');
+      const session = open && !begun(open.state) ? open : store.create('person', defaults());
       try {
         const entry = store.add(session, { kind: 'brief', text: String(body.text ?? '') });
         changed();
@@ -205,12 +222,18 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         throw error;
       }
     }
+    if (path === '/api/steps/defaults') {
+      // The open interview's steps become what every new interview starts with.
+      saveDefaultSteps(store.dir, openSession().state.steps);
+      changed();
+      return send(response, 200, { saved: true });
+    }
     if (path === '/api/sessions') {
-      const session = store.create('person');
+      const session = store.create('person', defaults());
       changed();
       return send(response, 200, { session: session.id });
     }
-    const kinds: Record<string, Asked['kind']> = { answer: 'answer', message: 'message', approve: 'approved', changes: 'changes' };
+    const kinds: Record<string, Asked['kind']> = { answer: 'answer', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps' };
     const kind = kinds[path.slice('/api/'.length)];
     if (!kind) throw new Answer(404, `There is nothing at ${path}.`);
     const entry = add({ ...body, kind } as Asked);
@@ -281,6 +304,16 @@ function prototype(response: ServerResponse, html: string): void {
     'referrer-policy': 'no-referrer',
   });
   response.end(html);
+}
+
+/** The build of the page in `dist`: when its script was written and how long it is. */
+function buildOf(dist: string): string {
+  try {
+    const made = statSync(join(dist, 'main.js'));
+    return `${made.mtimeMs.toFixed(0)}-${made.size}`;
+  } catch {
+    return 'none';
+  }
 }
 
 function send(response: ServerResponse, status: number, body: unknown): void {

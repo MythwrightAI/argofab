@@ -71,6 +71,28 @@ try {
   said(['Approve the spec', 'Ask for changes', 'Show the spec', 'Show the prototype', 'Show the interview', 'Start a new interview', 'Say something to your agent', 'Skip the question', 'Choose a choice'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
   await page.keyboard.press('Escape');
   said((await page.locator('.sheet').count()) === 0, 'Esc closes it');
+  // The steps are a table the person edits: T opens it; End reaches the New row, Enter edits, Tab moves across, Enter
+  // keeps; Alt+↑ moves the row up; Esc closes.
+  await page.keyboard.press('t');
+  await page.waitForSelector('.steps-table .mg-row');
+  said((await page.locator('.steps-table .mg-row').count()) === 8, 'T opens the steps table: seven steps and a New row');
+  await page.focus('.steps-table .mg-table');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.matches('.steps-edit input'));
+  await page.keyboard.type('Budget');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('How much it may cost to make and run');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.steps-table .mg-row').length === 9);
+  said((await page.locator('.steps-table .mg-row').nth(7).textContent()).includes('Budget'), 'a new step is added at the foot');
+  await page.focus('.steps-table .mg-table');
+  await page.keyboard.press('Alt+ArrowUp');
+  await page.waitForFunction(() => document.querySelectorAll('.steps-table .mg-row')[6]?.textContent.includes('Budget'));
+  said(true, 'Alt+↑ moves it up');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.steps-table', { state: 'detached' });
+  said((await page.locator(`${shown} .steprail-list li`).allTextContents()).some((one) => one.includes('Budget')), 'the steps bar shows the step added');
   said((await page.locator('.card-keys, .card kbd').count()) === 0, 'no key hints are drawn inline: the keys are in the ? sheet');
   said((await page.locator('.composer').count()) === 0, 'there is no second box at the bottom: the answer box is the one place to answer');
   await page.keyboard.press('/');
@@ -158,7 +180,7 @@ try {
   await page.keyboard.press('Control+Enter');
   await page.waitForSelector(`${shown} .approved`);
   said((await look(`${shown} .approved`).textContent()).includes('nothing is built yet'), 'Ctrl+Enter approves both, and says on screen that nothing is built in this version');
-  said((await page.locator(`${shown} .steprail-list .is-done`).count()) === 7, 'every step is marked done');
+  said((await page.locator(`${shown} .steprail-list .is-done`).count()) === (await page.locator(`${shown} .steprail-list li`).count()), 'every step is marked done');
   said((await agentEnded) === 0, 'the stand-in ended once the spec was approved');
   const kept = (await (await fetch(`${url}/api/state`)).json()).session.state.notes;
   said(kept.length === 6 && kept[0].text.startsWith('For: A level editor'), 'the agent\'s notes are still kept with the session, though the panel shows none');

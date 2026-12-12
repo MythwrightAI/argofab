@@ -32,6 +32,7 @@ function Row({ entry, told, openSpec }: { entry: Entry; told: Told; openSpec: ()
       );
     }
     case 'say':
+      if (state.unsaid.includes(state.says.find((one) => one.seq === entry.seq)?.id ?? '')) return null;
       return (
         <li class="row said agent">
           <span class="row-num">{agent}</span>
@@ -64,7 +65,7 @@ function Row({ entry, told, openSpec }: { entry: Entry; told: Told; openSpec: ()
     case 'step':
       return (
         <li class="row marker" data-step={entry.step}>
-          {stepName(entry.step)}
+          {stepName(entry.step, state.steps)}
         </li>
       );
     case 'connected':
@@ -99,6 +100,8 @@ function Card({ question }: { question: Question }) {
     if (!at || at === document.body || holder.current?.closest('.stage')?.contains(at)) holder.current?.querySelector<HTMLElement>('.option, textarea')?.focus({ preventScroll: true });
   }, [question.id]);
 
+  // Reworded with other choices, a choice no longer offered is let go; what was typed stays.
+  useEffect(() => setChosen((was) => was.filter((one) => question.options.includes(one))), [question.options.join('|')]);
   const choose = (option: string) => setChosen((was) => (question.multi ? (was.includes(option) ? was.filter((one) => one !== option) : [...was, option]) : was[0] === option ? [] : [option]));
   const answer = (skipped = false) => {
     if (sending || (!skipped && !chosen.length && !text.trim())) return;
@@ -202,7 +205,8 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   };
   const state = session.state;
   const open = state.open;
-  const lately = sinceLast(session.entries);
+  const unsaid = new Set(state.says.filter((one) => state.unsaid.includes(one.id)).map((one) => one.seq));
+  const lately = sinceLast(session.entries).filter((one) => !unsaid.has(one.seq));
   const now = headline(told, state, name);
   const stageKey = open ? open.id : `${state.phase}-${told.waiting}`;
   return (
@@ -213,7 +217,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
         <div class="stage-inner arrive" key={stageKey}>
           <div class="kicker">
             {open ? <span class="kicker-num">Question {number(open.id)}</span> : <span class="kicker-num">{state.phase === 'interview' ? 'Interview' : 'Spec'}</span>}
-            <span class="kicker-step">{stepName(open ? open.step : state.step)}</span>
+            <span class="kicker-step">{stepName(open ? open.step : state.step, state.steps)}</span>
           </div>
           {lately.map((entry) =>
             entry.kind === 'say' ? (

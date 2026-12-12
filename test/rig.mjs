@@ -1,4 +1,4 @@
-// What the browser checks share: the panel built, a server of their own on a free port with data under target/
+// What the browser checks share: the panel built into a folder of their own (never dist/), a server of their own on a free port with data under target/
 // (never the one on 7794), the stand-in agent, and a headless Chromium borrowed with playwright-core from the
 // node_modules ./build borrows. BROWSER names a Chromium binary (the newest Playwright headless shell is used
 // otherwise), and BROWSER_LIBS directories of shared libraries it needs, colon-separated, where the system lacks them.
@@ -29,10 +29,11 @@ function browserPath() {
 
 /** Builds the panel, starts a server and a browser; `end()` stops everything it started. */
 export async function rig() {
-  if (spawnSync(join(root, 'build'), { stdio: 'inherit' }).status !== 0) throw new Error('the panel did not build');
   mkdirSync(join(root, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(root, 'target', 'browser-'));
-  const env = { ...process.env, [`${ENV}_CONFIG_DIR`]: join(scratch, 'config') };
+  // The panel is built into the check's own folder and served from there: dist/ is the page a running server shows.
+  const env = { ...process.env, [`${ENV}_CONFIG_DIR`]: join(scratch, 'config'), [`${ENV}_DIST`]: join(scratch, 'dist') };
+  if (spawnSync(join(root, 'build'), { stdio: 'inherit', env }).status !== 0) throw new Error('the panel did not build');
   const server = spawn(process.execPath, [join(root, id), 'serve', '--port', '0', '--data', join(scratch, 'data'), '--no-build'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   const url = await new Promise((done, fail) => {
     let kept = '';

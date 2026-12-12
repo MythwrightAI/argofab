@@ -8,6 +8,8 @@ import { after, test } from 'node:test';
 import { ROOT } from '../shared/brand.ts';
 import { Doors } from '../server/auth.ts';
 import { Store } from '../server/store.ts';
+import { defaultSteps, readSteps, saveDefaultSteps, writeSteps } from '../server/stepsfile.ts';
+import { DEFAULT_STEPS } from '../shared/steps.ts';
 import { Refused } from '../shared/session.ts';
 
 mkdirSync(join(ROOT, 'target'), { recursive: true });
@@ -48,10 +50,10 @@ test('what is added is written to the transcript and its renderings, and read ba
   store.add(session, { kind: 'spec', text: '# Tile Forge\n\n## What it is\n\nAn editor.' });
   const folder = join(dir, 'sessions', session.id);
   const lines = readFileSync(join(folder, 'transcript.jsonl'), 'utf8').trim().split('\n');
-  assert.equal(lines.length, 5);
+  assert.equal(lines.length, 6, 'begun, its steps, and four entries');
   assert.deepEqual(
     lines.map((line) => JSON.parse(line).seq),
-    [1, 2, 3, 4, 5],
+    [1, 2, 3, 4, 5, 6],
   );
   assert.equal(readFileSync(join(folder, 'spec.md'), 'utf8'), '# Tile Forge\n\n## What it is\n\nAn editor.\n');
   assert.match(readFileSync(join(folder, 'brief.md'), 'utf8'), /## Purpose\n\n- A level editor for a platformer/);
@@ -62,15 +64,15 @@ test('what is added is written to the transcript and its renderings, and read ba
 
   const again = new Store(dir).open()!;
   assert.deepEqual(again.state, session.state);
-  assert.equal(again.entries.length, 5);
+  assert.equal(again.entries.length, 6);
 });
 
 test('a refused entry writes nothing', () => {
   const store = new Store(scratch(), clock().now);
   const session = store.create('system');
   assert.throws(() => store.add(session, { kind: 'answer', question: 'q1', text: 'yes' }), Refused);
-  assert.equal(session.entries.length, 1);
-  assert.equal(readFileSync(join(store.dir, 'sessions', session.id, 'transcript.jsonl'), 'utf8').trim().split('\n').length, 1);
+  assert.equal(session.entries.length, 2);
+  assert.equal(readFileSync(join(store.dir, 'sessions', session.id, 'transcript.jsonl'), 'utf8').trim().split('\n').length, 2);
 });
 
 test('the agent reads what the person said once: the cursor moves past it', () => {
@@ -134,4 +136,31 @@ test('a newer invitation stops the one before', () => {
   const second = doors.invite();
   assert.equal(doors.join(first, 'x'), null);
   assert.ok(doors.join(second, 'x'));
+});
+
+test('the default steps are a TOML file shaped as the rows of a table, written the first time and read back in order', () => {
+  const dir = scratch();
+  const steps = defaultSteps(dir);
+  assert.deepEqual(steps, [...DEFAULT_STEPS]);
+  const text = readFileSync(join(dir, 'steps.toml'), 'utf8');
+  assert.match(text, /\[table\]\nname = "steps"\nfield\.order = "number"/);
+  assert.match(text, /\[\[step\]\]\norder = 1\nid = "purpose"\nname = "Purpose"\nlearn = "/);
+  const edited = text.replace('order = 1\nid = "purpose"', 'order = 9\nid = "purpose"') + '\n[[step]]\norder = 2\nname = "Budget \\"rough\\""\nlearn = "How much it may cost"\n';
+  const read = readSteps(edited);
+  assert.equal(read.at(-1)!.id, 'purpose', 'order puts the rows in order');
+  assert.deepEqual(read[1], { id: 'budget-rough', name: 'Budget "rough"', learn: 'How much it may cost' });
+  assert.deepEqual(readSteps(writeSteps(read)), read, 'what is written reads back the same');
+  assert.throws(() => readSteps('[[step]]\nname = Purpose'), /line 2: a text value is written in double quotes/);
+  assert.throws(() => readSteps('# nothing'), /holds no \[\[step\]\]/);
+});
+
+test('a new session copies the defaults; changing the defaults after never rewrites it', () => {
+  const dir = scratch();
+  const store = new Store(dir, clock().now);
+  const mine = [{ id: 'purpose', name: 'Purpose', learn: 'Why' }, { id: 'budget', name: 'Budget', learn: 'How much' }];
+  const session = store.create('person', mine);
+  assert.deepEqual(session.state.steps, mine);
+  saveDefaultSteps(dir, [{ id: 'other', name: 'Other', learn: '' }]);
+  assert.deepEqual(new Store(dir).get(session.id)!.state.steps, mine);
+  assert.match(readFileSync(join(dir, 'sessions', session.id, 'steps.toml'), 'utf8'), /name = "Budget"/);
 });

@@ -1,7 +1,7 @@
 // What the command line prints: plain sentences an agent reads easily, each ending with what it may do next. Pure.
 
 import type { Entry, Folded, Question } from '../shared/session.ts';
-import { stepIndex, stepName, STEPS } from '../shared/steps.ts';
+import { DEFAULT_STEPS, STEP_SECTIONS, stepIndex, stepName } from '../shared/steps.ts';
 
 const quoted = (text: string) => text.split('\n').map((line) => `  > ${line}`).join('\n');
 
@@ -24,6 +24,8 @@ export function describe(entry: Entry, state: Folded, name: string): string {
       );
     case 'brief':
       return `The person began with what they want to build:\n${quoted(entry.text)}\nThat answers the purpose question: do not ask it again. Note it (${name} note "..."), ask once about anything in it that is unclear, and go on to who it is for (${name} step users).`;
+    case 'steps':
+      return `The person changed the interview's steps: ${entry.change}.\nRun ${name} steps to see them. Go on over them in their order; a step they added is to be asked about, and given a section of its own in the spec.`;
     case 'message':
       return `The person wrote to you:\n${quoted(entry.text)}\nAnswer them with ${name} say "...", then go on.`;
     case 'approved':
@@ -61,9 +63,10 @@ export function standing(seen: Seen, name: string): string {
   const { state, id, entries } = seen.session;
   const lines: string[] = [];
   const phase = { interview: 'interviewing', spec: `spec version ${state.spec?.version} waiting for the person`, changes: 'the person asked for changes to the spec', approved: `spec version ${state.approved} approved: this version stops here` }[state.phase];
-  lines.push(`Session ${id}: step ${stepName(state.step)} (${stepIndex(state.step) + 1} of ${STEPS.length}), ${phase}.`);
+  const steps = state.steps;
+  lines.push(`Session ${id}: step ${stepName(state.step, steps)} (${stepIndex(state.step, steps) + 1} of ${steps.length}), ${phase}.`);
   if (seen.agent) lines.push(`Connected as ${seen.agent.name}.`);
-  lines.push(`Steps: ${STEPS.map((one) => (one.id === state.step ? `[${one.id}]` : one.id)).join(' → ')}`);
+  lines.push(`Steps: ${steps.map((one) => (one.id === state.step ? `[${one.id}]` : one.id)).join(' → ')}  (${name} steps says what to learn at each)`);
   if (state.brief) lines.push(`The person began: "${state.brief.length > 200 ? `${state.brief.slice(0, 197)}…` : state.brief}" (the purpose question is answered; do not ask it again).`);
   const answered = state.questions.filter((one) => one.answer).length;
   lines.push(`Questions: ${state.questions.length} asked, ${answered} answered.`);
@@ -71,7 +74,7 @@ export function standing(seen: Seen, name: string): string {
   if (state.open) lines.push(`Open question ${state.open.id}: ${state.open.question}${state.open.options.length ? ` (${state.open.options.join(' | ')})` : ''}`);
   if (state.notes.length) {
     lines.push(`What we know so far (${state.notes.length}):`);
-    for (const step of STEPS) for (const note of state.notes.filter((one) => one.step === step.id)) lines.push(`  ${note.id} [${step.id}] ${note.text}`);
+    for (const step of steps) for (const note of state.notes.filter((one) => one.step === step.id)) lines.push(`  ${note.id} [${step.id}] ${note.text}`);
   } else lines.push('What we know so far: nothing yet.');
   const last = [...entries].reverse().find((one) => one.from === 'person' && one.kind !== 'started' && one.kind !== 'brief');
   if (last) lines.push(`Last from the person: ${describe(last, state, name).split('\n')[0]}`);
@@ -90,4 +93,16 @@ function nextFor(state: Folded, unread: number, name: string): string {
   if (!state.questions.length && state.brief) return `Next: ${name} note what they want to build, then ${name} step users and ask who it is for.`;
   if (!state.questions.length) return `Next: ${name} wait until the person writes what they want to build on the panel's front screen (or ${name} step purpose and ask it yourself).`;
   return `Next: ${name} ask the next question, ${name} step to move on, or ${name} spec write < spec.md when the idea is sharp.`;
+}
+
+/** The session's steps, as `steps` prints them. */
+export function stepsTable(state: Folded): string {
+  const at = stepIndex(state.step, state.steps);
+  const width = Math.max(...state.steps.map((one) => one.name.length));
+  const lines = state.steps.map((one, index) => {
+    const where = state.phase === 'approved' || index < at ? 'done   ' : index === at ? 'current' : 'to do  ';
+    const added = !STEP_SECTIONS[one.id] && !DEFAULT_STEPS.some((d) => d.id === one.id) ? ' (added by the person: give it a section in the spec)' : '';
+    return `${String(index + 1).padStart(2)}. ${one.name.padEnd(width)}  ${where}  ${one.learn || '(nothing said; ask what matters here)'}${added}  [${one.id}]`;
+  });
+  return `The interview's steps, in the person's order (they may change them; wait tells you when):\n${lines.join('\n')}`;
 }

@@ -2,7 +2,8 @@
 // comes to (`fold`), with the checks each new entry is held to. Pure, so the store, the server, the command line and
 // the panel share it, and its cases are tested with no files and no server.
 
-import { stepName, STEPS, stepOf } from './steps.ts';
+import type { Step } from './steps.ts';
+import { DEFAULT_STEPS, newStepId, stepName, stepOf, stepsChange } from './steps.ts';
 
 export type Said =
   /** A session begun: by the person (a new interview) or as an agent first connects. */
@@ -10,10 +11,17 @@ export type Said =
   | { kind: 'connected'; from: 'system'; agent: string }
   /** What the person wants to build, written on the front screen: the purpose question, answered before it is asked. */
   | { kind: 'brief'; from: 'person'; text: string }
+  /** The session's steps, whole: its copy of the defaults as it begins, then each change the person makes. */
+  | { kind: 'steps'; from: 'person' | 'system'; steps: Step[]; change: string }
   | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean }
+  /** An open question reworded in place: it keeps its number, and the person's half-written answer. */
+  | { kind: 'reword'; from: 'agent'; question: string; text: string; options: string[] | null; why: string | null }
   | { kind: 'answer'; from: 'person'; question: string; chosen: string[]; text: string; skipped: boolean }
   | { kind: 'message'; from: 'person'; text: string }
-  | { kind: 'say'; from: 'agent'; text: string }
+  /** A message from the agent; `id` (m1, m2, …) is given by its place among the agent's messages. */
+  | { kind: 'say'; from: 'agent'; text: string; id?: string }
+  /** A message of the agent's taken back: the panel no longer shows it; the transcript keeps both. */
+  | { kind: 'unsay'; from: 'agent'; id: string }
   | { kind: 'note'; from: 'agent'; id: string; step: string; text: string; replaces: string | null }
   | { kind: 'step'; from: 'agent'; step: string }
   | { kind: 'spec'; from: 'agent'; version: number; text: string }
@@ -52,6 +60,8 @@ export interface Note {
 export type Phase = 'interview' | 'spec' | 'changes' | 'approved';
 
 export interface Folded {
+  /** The interview's steps, in order: the session's own copy. */
+  steps: Step[];
   step: string;
   phase: Phase;
   questions: Question[];
@@ -64,13 +74,17 @@ export interface Folded {
   approved: number | null;
   /** The prototype's version approved with the spec. */
   approvedPrototype: number | null;
+  /** The agent's messages, numbered m1, m2, … by their entries' numbers. */
+  says: { id: string; seq: number; text: string }[];
+  /** The ids of the agent's messages taken back. */
+  unsaid: string[];
   /** The last number given to an entry. */
   last: number;
 }
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { step: STEPS[0]!.id, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, says: [], unsaid: [], last: 0 };
   for (const entry of entries) {
     state.last = entry.seq;
     switch (entry.kind) {
@@ -78,6 +92,15 @@ export function fold(entries: readonly Entry[]): Folded {
         const asked: Question = { id: entry.id, question: entry.question, options: entry.options, why: entry.why, multi: entry.multi, step: state.step, asked: entry.seq, answer: null };
         state.questions.push(asked);
         state.open = asked;
+        break;
+      }
+      case 'reword': {
+        const asked = state.questions.find((one) => one.id === entry.question);
+        if (asked) {
+          asked.question = entry.text;
+          if (entry.options) asked.options = entry.options;
+          if (entry.why !== null) asked.why = entry.why;
+        }
         break;
       }
       case 'answer': {
@@ -88,6 +111,17 @@ export function fold(entries: readonly Entry[]): Folded {
       }
       case 'brief':
         state.brief = entry.text;
+        break;
+      case 'say':
+        state.says.push({ id: entry.id ?? `m${state.says.length + 1}`, seq: entry.seq, text: entry.text });
+        break;
+      case 'unsay':
+        state.unsaid.push(entry.id);
+        break;
+      case 'steps':
+        state.steps = entry.steps;
+        // A step taken away while the interview was at it leaves it at the first of those left.
+        if (!state.steps.some((one) => one.id === state.step)) state.step = state.steps[0]?.id ?? state.step;
         break;
       case 'note': {
         const kept = { id: entry.id, step: entry.step, text: entry.text, seq: entry.seq };
@@ -126,10 +160,13 @@ export function fold(entries: readonly Entry[]): Folded {
 /** What may be asked to be added, before the store gives it its number, time and id. */
 export type Asked =
   | { kind: 'ask'; question: string; options?: string[]; why?: string; multi?: boolean }
+  | { kind: 'reword'; question: string; text: string; options?: string[]; why?: string }
   | { kind: 'answer'; question: string; chosen?: string[]; text?: string; skipped?: boolean }
   | { kind: 'brief'; text: string }
+  | { kind: 'steps'; steps: { id?: string; name: string; learn?: string }[] }
   | { kind: 'message'; text: string }
   | { kind: 'say'; text: string }
+  | { kind: 'unsay'; id: string }
   | { kind: 'note'; text: string; step?: string; replaces?: string }
   | { kind: 'step'; step: string }
   | { kind: 'spec'; text: string }
@@ -143,6 +180,7 @@ export class Refused extends Error {}
 const MAX_OPTIONS = 12;
 const MAX_TEXT = 4_000;
 const MAX_SPEC = 200_000;
+const MAX_STEPS = 30;
 const MAX_PROTOTYPE = 900_000;
 
 function words(text: unknown, what: string, most = MAX_TEXT): string {
@@ -171,6 +209,16 @@ export function admit(state: Folded, asked: Asked): Said {
       if (asked.multi && options.length < 2) throw new Refused('A question where several may be chosen needs at least two choices.');
       return { kind: 'ask', from: 'agent', id: `q${state.questions.length + 1}`, question, options, why: (asked.why ?? '').trim(), multi: Boolean(asked.multi) };
     }
+    case 'reword': {
+      stopped();
+      const open = state.open;
+      if (!open || open.id !== String(asked.question ?? '').trim()) throw new Refused(`Only the open question can be reworded${open ? `, which is ${open.id}` : '; none is open'}.`);
+      const text = words(asked.text, 'The question');
+      const options = asked.options?.length ? asked.options.map((one) => one.trim()).filter(Boolean) : null;
+      if (options && options.length > MAX_OPTIONS) throw new Refused(`That is ${options.length} choices; give at most ${MAX_OPTIONS}.`);
+      if (options && open.multi && options.length < 2) throw new Refused('A question where several may be chosen needs at least two choices.');
+      return { kind: 'reword', from: 'agent', question: open.id, text, options, why: asked.why === undefined ? null : asked.why.trim() };
+    }
     case 'answer': {
       const open = state.open;
       if (!open || open.id !== asked.question) throw new Refused('That question is not open any more: it was answered, or another took its place.');
@@ -187,10 +235,31 @@ export function admit(state: Folded, asked: Asked): Said {
     case 'brief':
       if (!begun(state)) return { kind: 'brief', from: 'person', text: words(asked.text, 'What you want to build') };
       throw new Refused('This interview has begun already; start a new one to begin again.');
+    case 'steps': {
+      stopped();
+      if (!Array.isArray(asked.steps) || !asked.steps.length) throw new Refused('An interview has at least one step.');
+      if (asked.steps.length > MAX_STEPS) throw new Refused(`That is ${asked.steps.length} steps; keep it to ${MAX_STEPS}.`);
+      const steps: Step[] = [];
+      for (const one of asked.steps) {
+        const name = words(one.name, 'A step\'s name', 60);
+        const learn = (one.learn ?? '').trim();
+        if (learn.length > 500) throw new Refused(`What to learn in "${name}" is ${learn.length} characters long; keep it under 500.`);
+        if (steps.some((other) => other.name.toLowerCase() === name.toLowerCase())) throw new Refused(`Two steps are called "${name}"; give each its own name.`);
+        const known = one.id && state.steps.some((old) => old.id === one.id) && !steps.some((other) => other.id === one.id);
+        steps.push({ id: known ? one.id! : newStepId(name, [...state.steps, ...steps]), name, learn });
+      }
+      return { kind: 'steps', from: 'person', steps, change: stepsChange(state.steps, steps) };
+    }
     case 'message':
       return { kind: 'message', from: 'person', text: words(asked.text, 'The message') };
     case 'say':
-      return { kind: 'say', from: 'agent', text: words(asked.text, 'What you say') };
+      return { kind: 'say', from: 'agent', text: words(asked.text, 'What you say'), id: `m${state.says.length + 1}` };
+    case 'unsay': {
+      const id = String(asked.id ?? '').trim();
+      if (!state.says.some((one) => one.id === id)) throw new Refused(`There is no message ${id || '(none named)'} of yours; yours are ${state.says.map((one) => one.id).join(', ') || 'none yet'}.`);
+      if (state.unsaid.includes(id)) throw new Refused(`Message ${id} is taken back already.`);
+      return { kind: 'unsay', from: 'agent', id };
+    }
     case 'note': {
       stopped();
       const text = words(asked.text, 'The note');
@@ -198,14 +267,14 @@ export function admit(state: Folded, asked: Asked): Said {
       const replaced = replaces ? state.notes.find((one) => one.id === replaces) : undefined;
       if (replaces && !replaced) throw new Refused(`There is no note ${replaces} to replace; the notes are ${state.notes.map((one) => one.id).join(', ') || 'none yet'}.`);
       // A note in place of another stays under its step unless another is named.
-      const step = asked.step === undefined ? (replaced?.step ?? state.step) : stepOf(asked.step)?.id;
-      if (!step) throw new Refused(`"${asked.step}" is not a step; the steps are ${STEPS.map((one) => one.id).join(', ')}.`);
+      const step = asked.step === undefined ? (replaced?.step ?? state.step) : stepOf(asked.step, state.steps)?.id;
+      if (!step) throw new Refused(`"${asked.step}" is not a step; the steps are ${state.steps.map((one) => one.id).join(', ')}.`);
       return { kind: 'note', from: 'agent', id: `n${noteCount(state) + 1}`, step, text, replaces };
     }
     case 'step': {
       stopped();
-      const step = stepOf(asked.step);
-      if (!step) throw new Refused(`"${asked.step}" is not a step; the steps are ${STEPS.map((one) => one.id).join(', ')}.`);
+      const step = stepOf(asked.step, state.steps);
+      if (!step) throw new Refused(`"${asked.step}" is not a step; the steps are ${state.steps.map((one) => one.id).join(', ')}.`);
       return { kind: 'step', from: 'agent', step: step.id };
     }
     case 'spec': {
@@ -250,11 +319,13 @@ function noteCount(state: Folded): number {
 /** The brief as Markdown: the notes under their steps, in the steps' order. */
 export function briefOf(state: Folded): string {
   const lines = ['# What we know so far', ''];
-  for (const step of STEPS) {
+  for (const step of state.steps) {
     const notes = state.notes.filter((one) => one.step === step.id);
     if (!notes.length) continue;
-    lines.push(`## ${stepName(step.id)}`, '', ...notes.map((one) => `- ${one.text}`), '');
+    lines.push(`## ${stepName(step.id, state.steps)}`, '', ...notes.map((one) => `- ${one.text}`), '');
   }
+  const elsewhere = state.notes.filter((one) => !state.steps.some((step) => step.id === one.step));
+  if (elsewhere.length) lines.push('## Under steps since taken away', '', ...elsewhere.map((one) => `- ${one.text}`), '');
   if (lines.length === 2) lines.push('Nothing yet.', '');
   return lines.join('\n');
 }

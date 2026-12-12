@@ -13,7 +13,7 @@ import type { ViewId } from './views.ts';
 import { choose } from './views.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say';
+export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -69,6 +69,16 @@ const IN_PLACE: [string, [string, string][]][] = [
     ],
   ],
   [
+    'The steps table',
+    [
+      ['Enter', 'Edit the row chosen; Enter again keeps it'],
+      ['Tab', 'Move across its cells'],
+      ['Alt+↑ Alt+↓', 'Move the row up or down (or drag it)'],
+      ['Delete', 'Take the row away'],
+      ['Esc', 'Leave the row, or close the table'],
+    ],
+  ],
+  [
     'Asking for changes',
     [
       [mac ? '⌘+Enter' : 'Ctrl+Enter', 'Send them to your agent'],
@@ -91,6 +101,10 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   add('say.open', 'Say something to your agent', () => {
     if (actions.connecting()) return false;
     ask('say');
+  });
+  add('steps.edit', "Edit the interview's steps", () => {
+    if (actions.connecting() || !state()) return false;
+    ask('steps');
   });
   add('steps.focus', 'Go to the steps bar', () => {
     if (actions.connecting()) return false;
@@ -132,6 +146,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         '?': 'keys.show',
         '/': 'say.open',
         'alt+s': 'steps.focus',
+        t: 'steps.edit',
         'mod+1': 'view.interview',
         'mod+2': 'view.spec',
         'mod+3': 'view.prototype',

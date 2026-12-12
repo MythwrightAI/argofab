@@ -1,8 +1,9 @@
-// The wizard's panel. moon glass's dock holds two panels, laid out for where things stand: Connect your agent, or the
+// The wizard's panel. moon glass's dock holds one panel, chosen by where things stand: Connect your agent, or the
 // session (the Interview, the Spec and the Prototype behind a segmented control). The whole width is the session.
 // Every action has a key (keys.tsx). Everything shown comes from the server's events.
 
 import { render } from 'preact';
+import { useErrorBoundary } from 'preact/hooks';
 import { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Dock } from '../../moonglass/src/core/dock.ts';
 import { dock, group } from '../../moonglass/src/core/dock.ts';
@@ -13,9 +14,10 @@ import { Front } from './front.tsx';
 import { begun } from '../shared/session.ts';
 import { Interview } from './interview.tsx';
 import type { Meta, Told } from './live.ts';
-import { follow, isLost, listen, meta as readMeta, now, send, useFollowing, useTold } from './live.ts';
+import { follow, isLost, isStale, listen, meta as readMeta, now, send, useFollowing, useTold } from './live.ts';
 import { Sheet, wireKeys } from './keys.tsx';
 import { Say } from './say.tsx';
+import { StepsTable } from './stepstable.tsx';
 import { Pane, Segments } from './session.tsx';
 import { Prototype, Spec } from './sides.tsx';
 import type { ViewId } from './views.ts';
@@ -37,6 +39,13 @@ const stageOf = (told: Told | null): Stage => {
 // control).
 function layoutFor(stage: Stage): Dock {
   return dock(group('main', [stage === 'connect' ? 'connect' : 'session']));
+}
+
+// An address from an earlier version may carry `?look=`; there is one look now, so it is dropped.
+if (new URLSearchParams(location.search).has('look')) {
+  const url = new URL(location.href);
+  url.searchParams.delete('look');
+  history.replaceState(null, '', url);
 }
 
 const meta: Meta = await readMeta();
@@ -136,6 +145,11 @@ function Bar() {
       </div>
       <div class="bar-end">
         {isLost() && <span class="tag warn">The server is not answering; trying again</span>}
+        {isStale() && (
+          <button class="mg-button quiet" onClick={() => location.reload()}>
+            The panel was updated: reload
+          </button>
+        )}
         {agent && (
           <span class={`bar-agent ${told?.waiting ? 'is-waiting' : ''}`} title={`Connected ${new Date(agent.joined).toLocaleString()}`}>
             <span class="dot" aria-hidden="true" />
@@ -172,20 +186,48 @@ function Dock() {
   return <Workbench app={app} />;
 }
 
+/**
+ * Whatever goes wrong drawing a part of the panel, the page still draws: the part says so in a sentence, with a way
+ * to draw it again, and the rest of the page and the keys go on working.
+ */
+function Guard({ children }: { children: preact.ComponentChildren }) {
+  const [failed, reset] = useErrorBoundary((error: unknown) => console.error(error));
+  if (!failed) return <>{children}</>;
+  return (
+    <div class="guard" role="alert">
+      <p>This part of the panel could not be drawn: {failed instanceof Error ? failed.message : String(failed)}.</p>
+      <p>Your interview is safe on disk. Reload the page, or try drawing it again.</p>
+      <button class="mg-button" onClick={reset}>
+        Draw it again
+      </button>
+    </div>
+  );
+}
+
 function Shell() {
-  const stage = stageOf(useTold());
+  const told = useTold();
+  const stage = stageOf(told);
   return (
     <div class="shell">
-      {stage === 'front' && <Front />}
+      {stage === 'front' && (
+        <Guard>
+          <Front />
+        </Guard>
+      )}
       {(stage === 'connect' || stage === 'session') && (
         <>
           <Bar />
-          <Dock />
+          <Guard>
+            <Dock />
+          </Guard>
         </>
       )}
-      <Palette app={app} />
-      <Sheet app={app} />
-      <Say />
+      <Guard>
+        <Palette app={app} />
+        <Sheet app={app} />
+        <Say />
+        {told && <StepsTable told={told} />}
+      </Guard>
     </div>
   );
 }

@@ -20,10 +20,13 @@ if [ ! -d "$here/../moonglass/src" ]; then
   echo "build: moon glass is not beside this repository (../moonglass); the panel is built on it." >&2
   exit 1
 fi
-mkdir -p "$here/dist"
-cp "$here/ui/index.html" "$here/dist/index.html"
+# Where it goes: dist/, or the folder ${id}_DIST names (the browser checks build into one of their own, so a check
+# never replaces the page a running server is showing).
+eval "out=\${${id}_DIST:-$here/dist}"
+mkdir -p "$out"
+cp "$here/ui/index.html" "$out/index.html"
 mode=--minify
 [ "${1:-}" = --watch ] && mode=--watch
 NODE_PATH=$modules exec "$modules/.bin/esbuild" main="$here/ui/main.tsx" main="$here/ui/wizard.css" \
   --bundle --format=esm --target=es2022 --jsx=automatic --jsx-import-source=preact \
-  --sourcemap --outdir="$here/dist" --log-level=warning $mode
+  --sourcemap --outdir="$out" --log-level=warning $mode

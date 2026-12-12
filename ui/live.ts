@@ -41,12 +41,32 @@ export function follow(): void {
   events.addEventListener('state', (event) => {
     told = JSON.parse((event as MessageEvent<string>).data) as Told;
     lost = false;
+    renewed(told.build);
     tell();
   });
   events.addEventListener('error', () => {
     lost = true;
     tell();
   });
+}
+
+// The build this page is. When the server serves another (it was rebuilt and started again), the page reloads itself
+// so it never runs older code than the server, unless something is being typed: then it says so and waits.
+let mine: string | null = null;
+let stale = false;
+function renewed(build: string | undefined): void {
+  if (!build) return;
+  mine ??= build;
+  if (build === mine) return;
+  const at = document.activeElement;
+  const typing = at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement ? at.value.trim() !== '' : false;
+  if (!typing) location.reload();
+  else stale = true;
+}
+
+/** A newer page is served and this one waits to reload until nothing is being typed. */
+export function isStale(): boolean {
+  return stale;
 }
 
 export async function meta(): Promise<Meta> {

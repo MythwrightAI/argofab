@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { About } from '../shared/session.ts';
 import { ABOUTS } from '../shared/session.ts';
-import { sectionSlug, STEP_SECTIONS, stepOfSection } from '../shared/steps.ts';
+import { sectionOfStep, sectionSlug, stepOfSection } from '../shared/steps.ts';
 import type { Meta, Told } from './live.ts';
 import { send } from './live.ts';
 import { Markdown } from './markdown.tsx';
@@ -25,14 +25,15 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
     let found: string | null = null;
     for (const heading of at.querySelectorAll<HTMLElement>('.doc h3')) {
       if (heading.getBoundingClientRect().top > top) break;
-      found = stepOfSection(heading.textContent ?? '') ?? found;
+      found = stepOfSection(heading.textContent ?? '', session?.state.steps) ?? found;
     }
-    setViewing(found ?? 'purpose');
+    setViewing(found ?? session?.state.steps[0]?.id ?? null);
   };
   useEffect(spy, [spec?.text]);
   if (!session || !spec) return <div class="spec empty">No spec yet. Your agent writes one at the end of the interview.</div>;
   const jump = (step: string) => {
-    const want = sectionSlug(STEP_SECTIONS[step] ?? '');
+    const one = session.state.steps.find((each) => each.id === step);
+    const want = sectionSlug(one ? sectionOfStep(one) : '');
     const heading = [...(scroller.current?.querySelectorAll<HTMLElement>('.doc [data-section]') ?? [])].find((one) => (one.dataset.section ?? '').startsWith(want));
     heading?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     setViewing(step);

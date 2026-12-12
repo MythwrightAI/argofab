@@ -56,6 +56,10 @@ test('a stand-in agent connects, interviews the person, answers their question a
           if (!asked) {
             asked = true;
             await post('/api/message', { text: 'Can it run offline?' });
+            // The person adds a step of their own mid-interview, after the users.
+            const steps = state.steps.map(({ id, name, learn }) => ({ id, name, learn }));
+            steps.splice(2, 0, { id: '', name: 'Budget', learn: 'How much it may cost to make and run' });
+            await post('/api/steps', { steps });
           }
           const chosen = open.multi ? open.options.slice(0, 2) : open.options.slice(0, 1);
           await post('/api/answer', { question: open.id, chosen, text: open.id === 'q1' ? 'and later my team' : '' });
@@ -112,6 +116,10 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.equal(state.notes[1]!.text, 'Used by: Just me; and later my team');
     assert.ok(session.entries.some((one) => one.kind === 'say' && one.text.includes('no network')), 'the person was answered');
     assert.match(state.spec!.text, /Changed as asked: Add a minimap/);
+    assert.deepEqual(state.steps.map((one) => one.id).slice(0, 4), ['purpose', 'users', 'budget', 'must-haves']);
+    assert.match(printed, /The person changed the interview's steps: added "Budget" \(to learn: How much it may cost to make and run\)/, 'the agent was told of the step added');
+    assert.ok(!printed.includes('started a new interview'), 'an agent joining is not told the interview it joins was started');
+    assert.match(printed, /argofab steps → The interview's steps, in the person's order/, 'and listed them');
     assert.equal(state.approvedPrototype, 2, 'the prototype was approved with the spec');
     assert.equal(state.prototype!.html, '', 'the page is not sent the prototype itself');
 
