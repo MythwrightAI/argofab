@@ -48,7 +48,8 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
 - `ui/`: the panel, on moon glass (read only, `../moonglass`), bundled by `./build` into `dist/`. `theme.css` is
   its dark theme (colours, type, the one motion; every text pair WCAG AA, written at its top), `wizard.css` and
   `views.css` its layout. The front screen is `front.tsx`; the session's views and their segmented control
-  `session.tsx`; the steps bar `steprail.tsx`; every key and the `?` sheet `keys.tsx` (decision 0016: every action
+  `session.tsx`; the steps bar `steprail.tsx` and the Steps table `stepstable.tsx` (the
+  defaults in `server/stepsfile.ts`, decision 0017); every key and the `?` sheet `keys.tsx` (decision 0016: every action
   has a key, and the browser check fails on a palette command with none).
 - `AGENT-INSTRUCTIONS.md`: what the person pastes to their agent. It is the heart of the interview: change how the
   agent is asked to behave there, not in code.
