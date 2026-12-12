@@ -6,6 +6,8 @@ import type { Step } from './steps.ts';
 import { DEFAULT_STEPS, newStepId, stepName, stepOf, stepsChange } from './steps.ts';
 import type { Team } from './team.ts';
 import { checkTeam, teamChange, TeamRefused } from './team.ts';
+import type { SetupItem } from './setup.ts';
+import { checkSetup, setupChange, SetupRefused } from './setup.ts';
 
 /** A file the person attached: kept in the session's files/ folder, where the agent reads it (it runs as them). */
 export interface Attached {
@@ -98,6 +100,10 @@ export type Said =
   | { kind: 'plan'; from: 'person' | 'agent'; version: number; change: string; cards: string[] }
   /** The build team, whole: proposed by the agent, changed by either; the wizard's until the build starts. */
   | { kind: 'team'; from: 'person' | 'agent'; team: Team; change: string }
+  /** What Mythwright sets up for the application, whole: proposed by the agent, kept or changed by the person. */
+  | { kind: 'setup'; from: 'person' | 'agent'; items: SetupItem[]; change: string }
+  /** One thing of the setup set up in Mythwright, as the build starts; not set up again. */
+  | { kind: 'set-up'; from: 'system'; name: string }
   /** The build started: the team made in Mythwright and checked there, then the cards that wait on nothing moved to Ready. */
   | { kind: 'building'; from: 'person'; agents: string[]; cards: string[] }
   /** The spec approved, and the prototype shown beside it with it (none in a session from before prototypes). */
@@ -161,6 +167,9 @@ export interface Folded {
   plan: { version: number; seq: number; from: 'person' | 'agent'; change: string } | null;
   /** The build team as it stands, or none yet. */
   team: Team | null;
+  /** What Mythwright sets up for the application, or none proposed yet; and the names of those set up. */
+  setup: SetupItem[] | null;
+  setUp: string[];
   /** When the build was started, and what it started with; none until then. */
   building: { seq: number; at: string; agents: string[]; cards: string[] } | null;
   /** The agent's messages, numbered m1, m2, … by their entries' numbers. */
@@ -173,7 +182,7 @@ export interface Folded {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, plan: null, team: null, building: null, says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
   // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
   const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
   const left: string[] = [];
@@ -278,6 +287,12 @@ export function fold(entries: readonly Entry[]): Folded {
       case 'team':
         state.team = entry.team;
         break;
+      case 'setup':
+        state.setup = entry.items;
+        break;
+      case 'set-up':
+        state.setUp.push(entry.name);
+        break;
       case 'building':
         state.building = { seq: entry.seq, at: entry.at, agents: entry.agents, cards: entry.cards };
         break;
@@ -322,6 +337,8 @@ export type Asked =
   | { kind: 'plan'; change: string; cards: string[]; by?: 'person' | 'agent' }
   | { kind: 'team'; members: unknown[]; review?: Record<string, unknown>; by?: 'person' | 'agent' }
   | { kind: 'building'; agents: string[]; cards: string[] }
+  | { kind: 'setup'; items: unknown[]; by?: 'person' | 'agent' }
+  | { kind: 'set-up'; name: string }
   | { kind: 'approved'; version: number; prototype?: number | null }
   | { kind: 'changes'; version: number; text: string; about?: string };
 
@@ -527,6 +544,19 @@ export function admit(state: Folded, asked: Asked): Said {
         throw error;
       }
     }
+    case 'setup': {
+      planning(state);
+      if (state.building) throw new Refused('The build has started: what was set up is in Mythwright now, and is changed there.');
+      try {
+        const items = checkSetup((Array.isArray(asked.items) ? asked.items : []) as Record<string, unknown>[]);
+        return { kind: 'setup', from: asked.by ?? 'person', items, change: setupChange(state.setup, items) };
+      } catch (error) {
+        if (error instanceof SetupRefused) throw new Refused(error.message);
+        throw error;
+      }
+    }
+    case 'set-up':
+      return { kind: 'set-up', from: 'system', name: words(asked.name, 'What was set up', 60) };
     case 'building':
       planning(state);
       if (state.building) throw new Refused('The build has started already.');

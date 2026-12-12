@@ -105,8 +105,10 @@ test('a stand-in agent connects, interviews the person, answers their question a
           await post('/api/pin', { target: 'plan', figure: id('Undo and redo'), version: told.session!.state.plan!.version, x: 0.5, y: 0.5, view: 'graph', spot: { role: 'card', text: 'Undo and redo' }, text: 'Split undo from redo' });
         }
         // The team proposed and the pin answered: the person brings an agent of their own, and starts the build.
-        if (state.team && state.pins.at(-1)?.thread.length === 2 && !started) {
+        if (state.team && state.setup && state.pins.at(-1)?.thread.length === 2 && !started) {
           started = true;
+          // The person leaves the design library out of the setup.
+          await post('/api/setup', { items: state.setup.map((one) => (one.name === 'Design library' ? { ...one, keep: false } : one)) });
           const members = [...state.team.members, { name: 'gemini', does: 'discuss', workstreams: [], brought: true }];
           await post('/api/team', { members, review: { seats: state.team.seats, needed: state.team.needed } });
           startedWith = await post('/api/start');
@@ -251,6 +253,14 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.ok(!readFileSync(join(folder, 'transcript.jsonl'), 'utf8').includes('enrol_standin'), 'an invitation is kept nowhere');
     assert.match(printed, /argofab team → The team is shown to the person as a table they may change: proposed lead \(lead\)/);
     assert.match(printed, /The person changed the team: added gemini \(discuss, brought\)/);
+    // What Mythwright set up, as the person kept it, before any card moved.
+    const ran = JSON.parse(readFileSync(join(scratch, 'mw.json'), 'utf8')).ran as string[];
+    assert.deepEqual(ran.map((one) => one.split(' ').slice(0, 2).join(' ')), ['project environment', 'pipeline set', 'page make']);
+    assert.ok(ran[0]!.includes(`environment ${p} dev add`));
+    assert.deepEqual(state.setUp, ['dev', 'Build times', 'How it is built']);
+    assert.match(printed, /argofab offers → What Mythwright offers, as its help says it now/);
+    assert.match(printed, /argofab setup → The setup is shown to the person as a list they keep, leave or change: proposed dev, Build times, How it is built, Design library/);
+    assert.match(printed, /The person changed what Mythwright sets up: left out Design library/);
     assert.match(printed, /The person started the build: the team is in Mythwright, and 1 card that waits on nothing went to Ready/);
     assert.deepEqual(by('Keys for').more.after, [by('Tile canvas').id]);
     assert.equal(by('Zoom jumps').more.kind, 'a-level-editor-for-a-2d-platformer-kinds-3', 'a bug is the board\'s Bug');

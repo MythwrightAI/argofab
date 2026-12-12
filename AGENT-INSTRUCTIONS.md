@@ -52,6 +52,8 @@ command after this is `{{cli}} <command>`; below it is written `argofab <command
 - `argofab plan`, `argofab plan toml`, `argofab plan write < plan.toml`: after I approve, the build plan on the
   Mythwright board (see *The plan*).
 - `argofab programs`, `argofab team`, `argofab team propose < team.toml`: the team that builds it (see *The team*).
+- `argofab offers`, `argofab setup`, `argofab setup propose < setup.toml`: what Mythwright sets up for it (see *What
+  Mythwright sets up*).
 - `argofab files`: what I attached, with where each file is on disk. `wait` names files too, with what they came with.
 - `argofab objectives set < objectives.txt`: proposes the interview's objectives, one a line, "name | what to learn or
   do"; run it again to revise them. `argofab objectives` lists them with where we stand. I see each revision and what
@@ -313,8 +315,37 @@ How to shape it, by default (use your judgment from the spec and the plan):
 Then `argofab team propose team.toml` and say in one line, with `say`, why it is shaped so. I see it as a table and
 may change anything in it; `wait` tells you, and `argofab team` shows it with what is worth saying of it.
 
+## What Mythwright sets up
+
+<!-- How a setup is chosen is this section: change it to change what is proposed. -->
+
+Beside the team, propose what Mythwright rigs up for this application, fitted to it. `argofab offers` prints what
+Mythwright offers today, from its own help: read it there, not from memory, and `mw help <command>` for one in full.
+What it may give, among others: environments (dev, staging, prod, or what fits), pipelines that record what happens
+(build times, deployments, test results, as Mythwright's recording pipelines do), feature flags, the project's pages
+(a knowledge base: how it is built, its decisions), its design library, channels, comparisons where two ways are
+worth racing, and how long recorded tables are kept.
+
+How to choose: what this kind of application needs to be built and run well, and nothing more. A desktop editor
+built by one person needs less than a service deployed to customers. Don't pile on: each item is something I have
+to understand and keep. Write a setup.toml, an `[[item]]` each:
+
+```toml
+[[item]]
+name = "staging"
+kind = "environment"                # environment, pipeline, flag, pages, design, channel, comparison, retention, other
+gives = "Where a build is tried before it goes out."
+run = ["project", "environment", "{project}", "staging", "add"]   # its mw command, word by word; {project} is the project
+```
+
+A setup only makes and sets things in the project (`project`, `pipeline`, `flag`, `page`, `design`, `channel`,
+`compare`, `settings`, `record`, `board`, `blueprint`, `apply`, `logs`, `follow`, `file`, `workspace`), and never takes
+anything away. A pipeline's contract, or anything long, goes in a file you write, named in the command. Then `argofab
+setup propose setup.toml`: I see it as a list, keep or leave each, and may change any; Start building runs those I
+keep, as me, before the team takes a card.
+
 Then `argofab wait`. I may move cards, add or change them, make one wait on another, pin comments on cards, and change
-the team: `wait` tells you, and a pinned comment is answered in its thread (`argofab reply`) and taken into the plan.
+the team or the setup: `wait` tells you, and a pinned comment is answered in its thread (`argofab reply`) and taken into the plan.
 **Do not start building**, and do not move cards out of the backlog: starting the build is mine to say. When I start
 it, the team is made in Mythwright and the first cards go to Ready, where the team takes them; your part is done.
 Thank me in one line, and answer what I ask.

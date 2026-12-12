@@ -186,6 +186,28 @@ brought = true for an agent the person brings themselves (it discusses in the ch
 cards; it is never a lead or a reviewer). An optional [review] says seats and needed. Without a word, prints the
 team as it is, with who takes each workstream and what is worth saying of it. The person starts the build.`,
   },
+  offers: {
+    flags: {},
+    words: 'none',
+    line: 'what Mythwright offers, as its own help says it: what a setup may rig up for the application',
+    usage: `offers
+
+Prints \`mw help\` of the Mythwright here: every command and topic it has today. A setup item is one of its commands
+that makes or sets something of the project (\`mw help <command>\` says one in full).`,
+  },
+  setup: {
+    flags: {},
+    words: 'optional',
+    line: 'setup: what Mythwright sets up for the app; setup propose < setup.toml: propose it, for the person to keep or leave',
+    usage: `setup
+setup propose [<setup.toml>]      (or: setup propose < setup.toml)
+
+After approval, beside the team: what Mythwright rigs up for this application. An [[item]] each with name, kind
+(environment, pipeline, flag, pages, design, channel, comparison, retention or other), gives (a line on what it gives
+the application) and run (its mw command word by word, {project} for the project's id, as
+["project", "environment", "{project}", "dev", "add"]). The person keeps or leaves each, and may change it; Start
+building runs those kept, as them, before the team takes a card. A setup only makes and sets things in the project.`,
+  },
   leave: { flags: {}, words: 'none', line: 'disconnect: the credential stops working and its file is removed', usage: 'leave\n\nDisconnects you from the panel and removes your credential.' },
   serve: {
     flags: { port: 'string', data: 'string', 'no-build': 'boolean', background: 'boolean', stop: 'boolean' },

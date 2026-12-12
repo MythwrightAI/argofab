@@ -296,6 +296,19 @@ function team() {
     ].join('\n'),
   );
   run(['say', 'A lead to keep the plan, a worker for each workstream that can go at once, and a reviewer on another program.']);
+  // What Mythwright sets up for it, read from what Mythwright offers.
+  run(['offers']);
+  const contract = join(scratch, 'build-times.toml');
+  writeFileSync(contract, 'name = "build-times"\n');
+  run(
+    ['setup', 'propose'],
+    [
+      `[[item]]\nname = "dev"\nkind = "environment"\ngives = "Where the editor is run while it is built."\nrun = ["project", "environment", "{project}", "dev", "add"]\n`,
+      `[[item]]\nname = "Build times"\nkind = "pipeline"\ngives = "Each build's time, kept in a table and charted."\nrun = ["pipeline", "set", "{project}", "${contract}"]\n`,
+      `[[item]]\nname = "How it is built"\nkind = "pages"\ngives = "The project's first page: the approved spec and its decisions."\nrun = ["page", "make", "Tile Forge: how it is built", "--project", "{project}"]\n`,
+      `[[item]]\nname = "Design library"\nkind = "design"\ngives = "Tokens and components the editor's panels are drawn from."\nrun = ["design", "init", "{project}"]\n`,
+    ].join('\n'),
+  );
   for (let tries = 0; tries < 200; tries++) {
     const said = run(['wait', '--timeout', '30']);
     const pin = said.match(/commented at pin (p\d+) on card/);

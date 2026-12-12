@@ -69,6 +69,22 @@ export class Factory {
     });
   }
 
+  /** `mw help` as it prints it: every command and topic of the Mythwright here, read when asked. */
+  help(): Promise<string> {
+    return new Promise((done, failed) => {
+      execFile(this.options.program, ['help'], { timeout: 30_000, maxBuffer: 8 << 20 }, (error, stdout, stderr) => {
+        if (error && (error as NodeJS.ErrnoException).code === 'ENOENT') return failed(new FactoryRefused(`There is no \`${this.options.program}\` here: install Mythwright, or say where its mw is with ARGOFAB_MW.`));
+        if (error) return failed(new FactoryRefused(`mw help said: ${String(stderr || error.message).trim()}`));
+        done(stdout);
+      });
+    });
+  }
+
+  /** One command a setup says, as the person; what it answered. */
+  run(args: string[]): Promise<unknown> {
+    return this.mw(args);
+  }
+
   /** Whether a factory answers, as whom; a sentence saying how to reach one where none does. */
   async answers(): Promise<string> {
     const me = await this.mw(['whoami']);

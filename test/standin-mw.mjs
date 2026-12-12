@@ -219,6 +219,14 @@ else if (first === 'agent' && second === 'invite') {
   save();
   say({ agent: { name: rest[0] }, invitation: `enrol_standin_${rest[0]}` });
 } else if (first === 'channel' && second === 'add') say({ ok: true });
+else if (first === 'help') process.stdout.write('Mythwright (the stand-in): a software factory you run yourself.\n\nprojects\n  project environment <project> <env> add   an environment\n  pipeline set <project> <file>             a pipeline that fills a table\n  design init <project>                     its design library\n  page make <title...> --project P          a page of its library\n');
+else if ((first === 'project' && second === 'environment' && rest[2] === 'add') || (first === 'design' && second === 'init') || (first === 'page' && second === 'make') || (first === 'pipeline' && second === 'set')) {
+  // What a setup runs: kept, in order, for the checks to read.
+  (state.ran ??= []).push(args.join(' '));
+  if (first === 'pipeline' && !existsSync(rest[1])) fail(`there is no file ${rest[1]}`);
+  save();
+  say({ ok: true });
+}
 else if (first === 'record' && second === 'add' && rest[1] === 'releases') {
   const project = projectOf(rest[0]);
   const [, title] = pair(rest[2]);

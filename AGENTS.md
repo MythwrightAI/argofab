@@ -54,13 +54,16 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   has a key, and the browser check fails on a palette command with none).
 - `AGENT-INSTRUCTIONS.md`: what the person pastes to their agent. It is the heart of the interview: change how the
   agent is asked to behave there, not in code.
-- From the approved spec on, the build is made with Mythwright (decision 0019): `server/factory.ts` runs `mw` as the
+- From the approved spec on, the build is made with Mythwright (decisions 0019, 0020): `server/factory.ts` runs `mw` as the
   person (`ARGOFAB_MW`, `ARGOFAB_MW_URL` or `factory_url` in `<data>/settings.toml`), `server/building.ts` makes the
   session's project, writes the plan's cards to its board and follows its events; `shared/plan.ts` checks a plan and
   lays it out; `ui/plan.tsx` with `board.tsx` and `graph.tsx` draws the board as Mythwright says it is. The team is
   `shared/team.ts` (its checks, its routing and Mythwright's settings file) and `ui/team.tsx`; Start building
   (`Building.start`) makes it in Mythwright, checks it is there, and only then moves the cards that wait on nothing
-  to Ready, where the fleet takes them at once.
+  to Ready, where the fleet takes them at once. What Mythwright sets up for the app is `shared/setup.ts` and
+  `ui/setup.tsx`: each item an `mw` command the person keeps or leaves, held to the commands that make or set
+  something of the project (`MAY_RUN`) and never a word that takes something away; what Mythwright offers is read
+  from `mw help` when asked (`argofab offers`), never written here.
 - `test/standin.mjs`: a stand-in agent. Never start a real agent's program in a check. `test/standin-mw.mjs`: a
   stand-in `mw`; `node test/factory.ts` runs the same door against a real factory of its own on a free port, never
   the person's: run it after changing how the wizard talks to Mythwright.

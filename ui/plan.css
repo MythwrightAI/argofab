@@ -647,3 +647,54 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* The Setup: a row each, kept or left, its kind, what it gives, and its mw command. */
+.setup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.setup-item {
+  display: grid;
+  grid-template-columns: auto 130px 1fr auto;
+  align-items: start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--w-radius);
+  background: var(--w-panel);
+}
+
+.setup-item.is-left {
+  opacity: 0.6;
+}
+
+.setup-item input[type='checkbox'] {
+  margin-top: 9px;
+}
+
+.setup-what {
+  display: grid;
+  gap: 4px;
+}
+
+.setup-item .field {
+  padding: 5px 8px;
+}
+
+.setup-name {
+  font-weight: 600;
+}
+
+.setup-command {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.setup-command .field {
+  font-family: var(--w-mono);
+  font-size: 13px;
+}

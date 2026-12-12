@@ -20,6 +20,7 @@ import { StepsTable } from './stepstable.tsx';
 import { Pane, SessionHead } from './session.tsx';
 import { Plan } from './plan.tsx';
 import { TeamView } from './team.tsx';
+import { SetupView } from './setup.tsx';
 import { Prototype, Spec } from './sides.tsx';
 import type { ViewId } from './views.ts';
 import { choose, seenAll, track } from './views.ts';
@@ -69,7 +70,7 @@ function Live({ draw }: { draw: (told: Told) => preact.ComponentChildren }) {
 
 /** The session: its views behind the segmented control, each drawn always and shown when chosen. */
 function SessionViews({ told }: { told: Told }) {
-  const views: ViewId[] = ['interview', 'spec', 'prototype', 'plan', 'team'];
+  const views: ViewId[] = ['interview', 'spec', 'prototype', 'plan', 'setup', 'team'];
   return (
     <div class="session">
       <SessionHead told={told} views={views} />
@@ -85,6 +86,9 @@ function SessionViews({ told }: { told: Told }) {
         </Pane>
         <Pane view="plan">
           <Plan told={told} app={app} />
+        </Pane>
+        <Pane view="setup">
+          <SetupView told={told} />
         </Pane>
         <Pane view="team">
           <TeamView told={told} />

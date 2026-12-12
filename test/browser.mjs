@@ -403,12 +403,26 @@ try {
   await page.keyboard.press('Escape');
   await page.keyboard.press('m');
 
+  // What Mythwright sets up for the application, as the agent proposed it: one left out, saved.
+  await page.locator(`${shown} .spec-title`).click();
+  await page.waitForFunction(async () => Boolean((await (await fetch('/api/state')).json()).session.state.setup), null, { timeout: 30_000 });
+  await page.keyboard.press('Control+5');
+  await page.waitForSelector('#seg-setup[aria-selected="true"]');
+  await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .setup-item').length === 4);
+  said((await page.locator(`${shown} .setup-item .setup-command input`).first().inputValue()) === 'project environment {project} dev add', 'Ctrl+5 shows what Mythwright sets up, each with the mw command that does it');
+  const design = await page.evaluate(() => [...document.querySelectorAll('.pane:not([hidden]) .setup-item .setup-name')].findIndex((one) => one.value === 'Design library'));
+  await page.locator(`${shown} .setup-item`).nth(design).locator('input[type="checkbox"]').uncheck();
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.state.setup.find((one) => one.name === 'Design library')?.keep === false);
+  said(true, 'one is left out, and Ctrl+S saves the setup');
+  await page.screenshot({ path: join(shots, '8-setup.png') });
+
   // The team the agent proposed, as a table: an agent brought by the person added, saved, and the build started.
   await page.locator(`${shown} .spec-title`).click();
-  await page.keyboard.press('Control+5');
+  await page.keyboard.press('Control+6');
   await page.waitForSelector('#seg-team[aria-selected="true"]');
   await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .team-table tbody tr').length === 5);
-  said(true, 'Ctrl+5 shows the team the agent proposed, as a table');
+  said(true, 'Ctrl+6 shows the team the agent proposed, as a table');
   said((await page.locator(`${shown} .team-worth`).textContent()).includes("files's cards are reviewed by the program that wrote them"), 'it says what is worth saying: a card reviewed by the program that wrote it');
   await page.click(`${shown} button:has-text("Bring one")`);
   await page.waitForFunction(() => document.activeElement?.matches('.team-table tbody tr:last-child input'));
@@ -416,14 +430,15 @@ try {
   await page.keyboard.press('Control+s');
   await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.state.team.members.length === 6);
   said(true, 'Bring one adds an agent of the person\'s own, and Ctrl+S saves the team');
-  await page.screenshot({ path: join(shots, '8-team.png') });
+  await page.screenshot({ path: join(shots, '9-team.png') });
   await page.locator(`${shown} .spec-title`).click();
   await page.keyboard.press('Alt+b');
   await page.waitForSelector('.team-start');
   const starting = await page.locator('.team-start').textContent();
   said(starting.includes('1 card') && starting.includes('Keys for every command') && starting.includes('stay in Backlog'), 'Start building says how many cards start at once, who takes them, and that the rest stay in Backlog');
+  said(starting.includes('First Mythwright sets up what you kept for the application: dev, Build times, How it is built.'), 'and what Mythwright sets up first');
   await settled(page);
-  await page.screenshot({ path: join(shots, '9-start.png') });
+  await page.screenshot({ path: join(shots, '10-start.png') });
   await page.keyboard.press('Control+Enter');
   await page.waitForSelector(`${shown} .team-invites pre:has-text("enrol_standin")`);
   said(true, 'the team is made, the first card goes to Ready, and the brought agent\'s invitation is shown once');

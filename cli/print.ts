@@ -7,6 +7,7 @@ import type { Board } from '../shared/plan.ts';
 import { criticalPath, doneColumn, readyNow } from '../shared/plan.ts';
 import type { Program } from '../shared/team.ts';
 import { warnings } from '../shared/team.ts';
+import { line } from '../shared/setup.ts';
 
 const quoted = (text: string) => text.split('\n').map((line) => `  > ${line}`).join('\n');
 
@@ -75,6 +76,8 @@ export function describe(entry: Entry, state: Folded, name: string): string {
       return `The person changed the plan on the board: ${entry.change}.\nRun ${name} plan to see it as it is now; take it into account in what you plan next.`;
     case 'team':
       return `The person changed the team: ${entry.change}.\nRun ${name} team to see it; propose again only if they ask you to.`;
+    case 'setup':
+      return `The person changed what Mythwright sets up: ${entry.change}.\nRun ${name} setup to see it; propose again only if they ask you to.`;
     case 'building':
       return `The person started the build: the team is in Mythwright, and ${entry.cards.length === 1 ? '1 card that waits' : `${entry.cards.length} cards that wait`} on nothing went to Ready, where the team takes them. Your part is done: thank them in one line (${name} say "..."), answer what they ask, and end when they are done with you.`;
     case 'changes': {
@@ -137,6 +140,7 @@ export function standing(seen: Seen, name: string): string {
 function nextFor(state: Folded, unread: number, name: string): string {
   if (state.phase === 'approved' && !state.plan) return `Next: the spec is approved; write the build plan to the Mythwright board (${name} plan write < plan.toml; ${name} help plan), then ${name} wait.`;
   if (state.phase === 'approved' && state.building) return `Next: nothing. The build has started in Mythwright project ${state.project}; answer what the person asks.`;
+  if (state.phase === 'approved' && state.team && !state.setup) return `Next: propose what Mythwright sets up for the application (${name} offers, then ${name} setup propose < setup.toml), then ${name} wait.`;
   if (state.phase === 'approved' && !state.team) return `Next: the plan is on the board (${name} plan). Propose the team that builds it (${name} programs, then ${name} team propose < team.toml), then ${name} wait.`;
   if (state.phase === 'approved') return `Next: ${name} wait for the person to change the plan or the team, comment on a card, or start the build.`;
   if (unread) return `Next: ${name} wait.`;
@@ -219,4 +223,14 @@ export function teamTable(state: Folded, board: Board | null, name: string): str
   const worth = warnings(team, board, null);
   if (worth.length) lines.push('Worth saying:', ...worth.map((one) => `  ${one}`));
   return lines.join('\n');
+}
+
+/** What Mythwright sets up for the application, as `setup` prints it. */
+export function setupTable(state: Folded, name: string): string {
+  if (!state.setup) return `Nothing proposed yet: ${name} offers, then ${name} setup propose < setup.toml (${name} help setup).`;
+  if (!state.setup.length) return 'Nothing is to be set up.';
+  return [
+    state.building ? 'What Mythwright set up as the build started:' : 'What Mythwright sets up when the person starts the build (they keep or leave each):',
+    ...state.setup.map((one) => `  [${state.setUp.includes(one.name) ? 'set up' : one.keep ? 'kept' : 'left'}] ${one.name} (${one.kind}): ${one.gives || 'no line said'}\n      mw ${line(one.run)}`),
+  ].join('\n');
 }

@@ -14,7 +14,7 @@ import type { ViewId } from './views.ts';
 import { choose, chosenView } from './views.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start';
+export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -135,11 +135,15 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   add('plan.graph', 'Show the plan as a graph from start to finish', () => (typing() || !inPlan() ? false : ask('plan-graph')), planning);
   add('plan.add', 'Add a card to the plan', () => (typing() || !inPlan() || !now()?.making?.board ? false : ask('plan-add')), planning);
   add('plan.filter', 'Filter the plan\'s cards', () => (typing() || !inPlan() ? false : ask('plan-filter')), planning);
+  const setting = () => !actions.connecting() && Boolean(state()?.phase === 'approved' || state()?.setup);
+  const inSetup = () => setting() && chosenView() === 'setup';
+  add('view.setup', 'Show what Mythwright sets up for the application', view('setup', setting), setting);
   const teaming = () => !actions.connecting() && Boolean(state()?.plan || state()?.team);
   const inTeam = () => teaming() && chosenView() === 'team';
   add('view.team', 'Show the team', view('team', teaming), teaming);
-  add('team.add', 'Add a member to the team', () => (typing() || !inTeam() ? false : ask('team-add')), teaming);
-  add('team.save', 'Save the team', () => (!inTeam() ? false : ask('team-save')), teaming);
+  // One key adds a row, and one saves, in whichever of the Setup and the Team is in front: a key has one command.
+  add('row.add', 'Add a row: a member of the team, or something for Mythwright to set up', () => (typing() ? false : inTeam() ? ask('team-add') : inSetup() ? ask('setup-add') : false), () => teaming() || setting());
+  add('view.save', 'Save the team or the setup', () => (inTeam() ? ask('team-save') : inSetup() ? ask('setup-save') : false), () => teaming() || setting());
   add('team.start', 'Start building: make the team in Mythwright, then the first cards to Ready', () => (!inTeam() || !state()?.team || state()?.building ? false : ask('team-start')), () => teaming() && !state()?.building);
   add('spec.approve', 'Approve the spec and its prototype', () => {
     if (typing() || state()?.phase !== 'spec') return false;
@@ -192,10 +196,12 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         'alt+3': 'view.prototype',
         'mod+4': 'view.plan',
         'alt+4': 'view.plan',
-        'mod+5': 'view.team',
-        'alt+5': 'view.team',
-        a: 'team.add',
-        'mod+s': 'team.save',
+        'mod+5': 'view.setup',
+        'alt+5': 'view.setup',
+        'mod+6': 'view.team',
+        'alt+6': 'view.team',
+        a: 'row.add',
+        'mod+s': 'view.save',
         'alt+b': 'team.start',
         b: 'plan.board',
         g: 'plan.graph',

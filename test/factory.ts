@@ -163,6 +163,13 @@ try {
     { name: 'guest', does: 'discuss', brought: true },
   ];
   assert.equal((await call('/api/agent/team', { members }, credential)).status, 200);
+  const items = [
+    { name: 'staging', kind: 'environment', gives: 'Where it is tried before it goes out', run: ['project', 'environment', '{project}', 'staging', 'add'] },
+    { name: 'Builds', kind: 'channel', gives: 'Where builds are said', run: ['channel', 'create', '{project}-builds', '--project', '{project}'] },
+    { name: 'How it is built', kind: 'pages', gives: 'The first page of its library', run: ['page', 'make', 'Tile Forge: how it is built', '--project', '{project}'] },
+    { name: 'Not this', kind: 'other', gives: 'Left out by the person', run: ['channel', 'create', '{project}-left', '--project', '{project}'], keep: false },
+  ];
+  assert.equal((await call('/api/agent/setup', { items }, credential)).status, 200);
   const before = mw('board', 'a-level-editor').items.filter((one: any) => one.status === 'backlog').map((one: any) => one.id);
   const start = await call('/api/start', {});
   assert.equal(start.status, 200, JSON.stringify(start.body));
@@ -180,6 +187,12 @@ try {
   const after = mw('board', 'a-level-editor').items;
   assert.notEqual(after.find((one: any) => one.id === keysCard).status, 'backlog', 'the card that waits on nothing went to Ready (and the fleet may have taken it)');
   assert.deepEqual(after.filter((one: any) => one.status === 'backlog').map((one: any) => one.id).sort(), before.filter((id: string) => id !== keysCard).sort(), 'every other card stays in Backlog');
+  assert.ok(mw('project', 'environment', 'a-level-editor').environments?.some?.((one: any) => one.name === 'staging') ?? JSON.stringify(mw('project', 'environment', 'a-level-editor')).includes('staging'), 'the environment is made');
+  const channels = JSON.stringify(mw('channel', 'list'));
+  assert.ok(channels.includes('a-level-editor-builds') && !channels.includes('a-level-editor-left'), 'what the person kept is set up, and only that');
+  assert.ok(JSON.stringify(mw('page', 'list')).includes('Tile Forge: how it is built'));
+  assert.deepEqual((await state()).session.state.setUp, ['staging', 'Builds', 'How it is built']);
+  said('Start building sets up what the person kept (an environment, a channel, a page) before the team and the cards');
   said('Start building makes the team in Mythwright (rows, routing by workstream, a brought agent invited), checks it, then moves only the card that waits on nothing');
   console.log('factory check passed');
 } catch (error) {

@@ -7,6 +7,7 @@ import type { Board, PlanCard } from '../shared/plan.ts';
 import { checkKinds, checkPlan, planChange, PlanRefused, PRIORITIES, readyNow, wouldCircle } from '../shared/plan.ts';
 import type { Program } from '../shared/team.ts';
 import { agentName, agentsOf, mythwrightTeam, routing } from '../shared/team.ts';
+import { argv } from '../shared/setup.ts';
 import type { Entry } from '../shared/session.ts';
 import { drafting, planning, Refused, titleOf } from '../shared/session.ts';
 import type { Factory } from './factory.ts';
@@ -253,6 +254,16 @@ export class Building {
     if (!board.cards.length) throw new BuildRefused(409, 'The board has no cards yet: the plan comes first.');
     const project = board.project;
     const said: string[] = [];
+    // What Mythwright sets up for the application first, each once: one set up before (a start that stopped) is not
+    // set up again. One that fails stops the start, with nothing moved.
+    for (const item of (state.setup ?? []).filter((one) => one.keep && !session.state.setUp.includes(one.name))) {
+      try {
+        await this.factory.run(argv(item, project));
+      } catch (error) {
+        throw new BuildRefused(409, `Setting up "${item.name}" (mw ${argv(item, project).join(' ')}) did not work: ${(error as Error).message.replace(/^Mythwright said: /, '')}. No card was moved; change it or leave it out in the Setup, then start again.`);
+      }
+      this.store.add(session, { kind: 'set-up', name: item.name });
+    }
     await this.mythwright(() => this.factory.applyTeam(project, (version) => mythwrightTeam(team, project, version)));
     const stages = await this.mythwright(() => this.factory.stages(project));
     const work = stages.find((one) => one.does === 'work');

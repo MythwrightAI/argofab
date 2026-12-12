@@ -252,13 +252,13 @@ export function TeamView({ told }: { told: Told }) {
           </div>
         )}
       </div>
-      {confirming && board && team && <Starting board={board} team={team} close={() => setConfirming(false)} started={(given) => (setInvitations(given), setConfirming(false))} />}
+      {confirming && board && team && <Starting board={board} team={team} setup={(state.setup ?? []).filter((one) => one.keep && !state.setUp.includes(one.name)).map((one) => one.name)} close={() => setConfirming(false)} started={(given) => (setInvitations(given), setConfirming(false))} />}
     </div>
   );
 }
 
 /** The confirmation before the build starts: what starts at once and who takes it, and what waits. */
-function Starting({ board, team, close, started }: { board: Board; team: Team; close: () => void; started: (invitations: { name: string; invitation: string }[]) => void }) {
+function Starting({ board, team, setup, close, started }: { board: Board; team: Team; setup: string[]; close: () => void; started: (invitations: { name: string; invitation: string }[]) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const go = useRef<HTMLButtonElement>(null);
@@ -299,8 +299,13 @@ function Starting({ board, team, close, started }: { board: Board; team: Team; c
         <div class="sheet-head">
           <h2>Start building</h2>
         </div>
+        {setup.length > 0 && (
+          <p>
+            First Mythwright sets up what you kept for the application: <strong>{setup.join(', ')}</strong>.
+          </p>
+        )}
         <p>
-          The team is made in Mythwright first ({team.members.length} members) and checked to be there. Only then do{' '}
+          The team is made in Mythwright {setup.length ? 'next' : 'first'} ({team.members.length} members) and checked to be there. Only then do{' '}
           <strong>
             {starting.length} card{starting.length === 1 ? '' : 's'}
           </strong>{' '}

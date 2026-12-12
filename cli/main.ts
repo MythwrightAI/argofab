@@ -13,9 +13,10 @@ import { missingSections, stepIndex, stepName } from '../shared/steps.ts';
 import type { Asked } from './parse.ts';
 import { help, Misread, optionsOf, parse, secondsOf } from './parse.ts';
 import type { Seen } from './print.ts';
-import { describe, extensionsSection, filesTable, next, pinsTable, planTable, programsTable, standing, stepsTable, teamTable } from './print.ts';
+import { describe, extensionsSection, filesTable, next, pinsTable, planTable, programsTable, setupTable, standing, stepsTable, teamTable } from './print.ts';
 import type { Program } from '../shared/team.ts';
 import { readTeam } from '../shared/team.ts';
+import { readSetup } from '../shared/setup.ts';
 import type { Board } from '../shared/plan.ts';
 import { readPlan } from '../shared/plan.ts';
 
@@ -341,6 +342,37 @@ async function run(argv: string[]): Promise<void> {
       }
       const answer = await call(url, 'POST', '/api/agent/team', { members: read.rows, review: read.review });
       console.log(`The team is shown to the person as a table they may change: ${answer.entry.change}. Say in one line why it is shaped so (${NAME} say "..."), then ${NAME} wait.`);
+      return;
+    }
+    case 'offers': {
+      const answer = await call(url, 'GET', '/api/agent/offers');
+      console.log(`What Mythwright offers, as its help says it now. A setup item is one of these commands that makes or sets something of the project ({project} for its id); ${NAME} help setup says how.\n`);
+      process.stdout.write(answer.help as string);
+      return;
+    }
+    case 'setup': {
+      const [verb, ...rest] = words.split(' ');
+      if (!verb) {
+        const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
+        console.log(setupTable(seen.session.state, NAME));
+        return;
+      }
+      if (verb !== 'propose') throw new Said(`setup takes propose, or nothing: ${NAME} setup propose < setup.toml`);
+      const path = rest.join(' ').trim();
+      let text: string;
+      if (path) {
+        if (!existsSync(path)) throw new Said(`There is no file ${path}.`);
+        text = readFileSync(path, 'utf8');
+      } else if (process.stdin.isTTY) throw new Said(`Name the file, or hand it on standard input: ${NAME} setup propose setup.toml`);
+      else text = await readAll();
+      let items;
+      try {
+        items = readSetup(text, path || 'setup.toml');
+      } catch (error) {
+        throw new Said(error instanceof Error ? error.message : String(error));
+      }
+      const answer = await call(url, 'POST', '/api/agent/setup', { items });
+      console.log(`The setup is shown to the person as a list they keep, leave or change: ${answer.entry.change}. Start building runs those they keep. Then ${NAME} wait.`);
       return;
     }
     case 'leave': {

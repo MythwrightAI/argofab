@@ -9,6 +9,7 @@
 //   spec.md            the spec as last written; every version is in the transcript
 //   prototype.html     the prototype as last written, likewise
 //   team.toml          the build team as proposed and changed, until the build starts (then Mythwright's)
+//   setup.toml         what Mythwright sets up for the application, likewise
 //   cursor.json        how far the agent has read what the person said
 //
 // `<data>/open.json` names the session open now. Everything but the transcript is written from it again, so a folder
@@ -25,6 +26,7 @@ import { writeWhole } from './files.ts';
 import { writeSteps } from './stepsfile.ts';
 import { writeBrief } from './brieffile.ts';
 import { writeTeam } from '../shared/team.ts';
+import { writeSetup } from '../shared/setup.ts';
 
 export interface Session {
   id: string;
@@ -138,6 +140,7 @@ export class Store {
     if (state.spec) writeWhole(join(folder, 'spec.md'), state.spec.text.endsWith('\n') ? state.spec.text : `${state.spec.text}\n`);
     if (state.prototype) writeWhole(join(folder, 'prototype.html'), state.prototype.html);
     if (state.team) writeWhole(join(folder, 'team.toml'), writeTeam(state.team));
+    if (state.setup) writeWhole(join(folder, 'setup.toml'), writeSetup(state.setup));
   }
 
   /** How far the agent has read in a session. */
