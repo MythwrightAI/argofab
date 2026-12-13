@@ -13,7 +13,7 @@ import type { Tokens } from '../../moonglass/src/core/tokens.ts';
 import { listen, useFollowing } from './live.ts';
 import { chosenView, listenViews } from './views.ts';
 import { animationsOff, listenAnimations } from './motion.ts';
-import { look } from './look.ts';
+import { backdropChosen } from './look.ts';
 
 /**
  * The page's content, which the bubbles flow round and never cross (moon glass's obstacles, its decision 0012): the
@@ -58,7 +58,7 @@ const heardBackground = new Set<() => void>();
 export function background(): Background {
   const kept = localStorage.getItem(KEY);
   if (kept === 'flowers' || kept === 'none' || kept === 'bubbles') return kept;
-  const said = look().backdrop;
+  const said = backdropChosen();
   return said === 'flowers' || said === 'none' ? said : 'bubbles';
 }
 export function chooseBackground(next: Background): void {
@@ -127,7 +127,7 @@ export function Bubbles({ stage, frames, tokens }: { stage: string; frames: Fram
   useFollowing(listenAnimations, animationsOff);
   useFollowing(listenBackground, background);
   // look.toml's backdrop, as the server says the file changed (its settings are tokens the layer hears itself).
-  useFollowing(listen, () => look().backdrop);
+  useFollowing(listen, backdropChosen);
   // Every state the server tells, and every view chosen, may change what is on the page: the content is read again.
   useEffect(() => listen(() => requestAnimationFrame(refreshClear)), []);
   useEffect(() => listenViews(() => requestAnimationFrame(refreshClear)), []);

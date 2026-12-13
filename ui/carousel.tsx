@@ -11,16 +11,20 @@
 // "more"; past that it scrolls inside the stage, with fades at its edges. Going to a slide is a crossfade and a short
 // drift inside the stage alone, and nothing outside it is laid out again.
 //
-// What slides.css sets of the frame itself, where the panel's rules are not yet the kit's: the first line counted from
-// the pill's foot over the stage's top and as a share of the window (the kit's share is of the stage's height); the
-// stage's height, which holds the field at the front screen's height whatever stands under it; the column kept clear
-// of the page's margin; ‹ and › at the middle down to the field, past the field gap; and the round glass of ‹ and ›.
+// The first line is the lower of look.toml's gap under the views' pill and its share of the window (the kit's
+// `firstLine`); the stage's height is held (`upper`), so the field stays at the front screen's height whatever stands
+// under it; ‹ and › stand midway between the first line and the field (`navAt`); the foot is as wide as the page
+// (`footWidth`), the field in the front screen's column inside it. slides.css draws ‹ and › as round glass.
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Question } from '../shared/session.ts';
 import { holdClear, refreshClear } from './bubbles.tsx';
 import { SlideStage } from '../../moonglass/src/preact/index.ts';
+
+/** The upper part's height: from the slides' first line to a notch over the field, at the front screen's height, and
+ *  never so short that a question has no room. Its size is the window's alone. */
+const UPPER = 'calc(max(50% - 12px + 1vh, var(--mg-stage-first-line) + var(--mg-stage-field-gap, 8px) + 196px) - var(--mg-stage-field-gap, 8px))';
 
 /** How long the bubbles hold their places after an answer is sent, for the agent's next question to come in. */
 const ANSWERED_HOLD_MS = 1500;
@@ -65,6 +69,10 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
           nav
           names={ids.map((id) => names[id] ?? id)}
           fit
+          firstLine={{ from: '.session-head .segments' }}
+          upper={UPPER}
+          navAt="between"
+          footWidth="page"
           foot={
             <div class="slides-foot">
               {/* One box under the stage: the field on the slide of the question open now, Back and Edit on any other,

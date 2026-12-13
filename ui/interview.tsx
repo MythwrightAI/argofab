@@ -100,9 +100,7 @@ export function useAnswer(question: Question, revising?: Revising) {
       const by = { ArrowUp: -columns, ArrowDown: columns, ArrowLeft: -1, ArrowRight: 1 }[event.key as 'ArrowUp'] ?? 0;
       if (columns === 1 && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return;
       const to = tiles[here + by];
-      // Taken here: moon glass's stage around the slide goes along on ← and → it hears, handled or not.
       event.preventDefault();
-      event.stopPropagation();
       to?.focus();
     }
   };

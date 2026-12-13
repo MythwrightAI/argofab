@@ -11,6 +11,7 @@ import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Told } from './live.ts';
 import { send, upload } from './live.ts';
+import { frontLine } from './look.ts';
 import { Card, Visuals } from './interview.tsx';
 import { FitText } from '../../moonglass/src/preact/index.ts';
 
@@ -188,7 +189,7 @@ function Began({ state, line }: { state: Folded; line: string }) {
  */
 export function SlideOf({ told, id }: { told: Told; id: string }) {
   const state = told.session!.state;
-  if (id === 'start') return <Began state={state} line={told.front?.line ?? 'Describe your next workspace'} />;
+  if (id === 'start') return <Began state={state} line={frontLine()} />;
   if (id.startsWith('q-')) {
     const question = state.questions.find((one) => one.id === id.slice(2));
     return question ? <PastQuestion question={question} /> : null;

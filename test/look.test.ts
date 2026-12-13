@@ -43,19 +43,23 @@ test("look.toml's values are moon glass's layout tokens, each a token there is, 
   const tokens = lookTokens({ ...LOOK_DEFAULTS, wide: 900, slide_ms: 300, bubbles_density: 2, flowers_density: 0.5, nudge_after: '2m' }, 'bubbles');
   assert.equal(tokens['content-width'], 900);
   assert.equal(tokens['slide-ms'], 300);
-  assert.equal(tokens['first-line-share'], 16, "the first line's share of the window, the panel's own token");
+  assert.equal(tokens['stage-first-share'], 16, "the first line's share of the window (the kit's, with firstLine)");
+  assert.equal(tokens['backdrop'], 'bubbles');
+  assert.equal(tokens['front-line'], 'Describe your next workspace');
   assert.equal(tokens['backdrop-density'], 2, "the bubbles' density while they are drawn");
   assert.equal(tokens['backdrop-pops'], 0.5);
   assert.equal(tokens['nudge-after'], 120_000);
-  const petals = lookTokens({ ...LOOK_DEFAULTS, flowers_density: 0.5 }, 'flowers', 30_000);
+  const petals = lookTokens({ ...LOOK_DEFAULTS, flowers_density: 0.5 }, 'flowers', { nudgeAfterMs: 30_000, front: { line: 'Make a thing', examples: ['One'] } });
   assert.equal(petals['backdrop-density'], 0.5, "the petals' density while they are drawn");
   assert.equal(petals['backdrop-pops'], undefined, 'petals do not pop');
   assert.equal(petals['nudge-after'], 30_000, 'the wait the server says, settings.toml under look.toml');
+  assert.equal(petals['front-line'], 'Make a thing', "the front screen's line as the server says it");
+  assert.deepEqual(petals['front-examples'], ['One']);
   const known = new Set([...KIT_TOKENS, ...OWN_TOKENS].map((one) => one.id));
   for (const id of Object.keys(lookTokens(LOOK_DEFAULTS, 'bubbles'))) assert.ok(known.has(id), `${id} is a token`);
   // Every default of look.toml is one its token takes.
-  for (const one of LOOK_KEYS.filter((key) => key.token && key.kind !== 'duration')) {
-    const token = [...KIT_TOKENS, ...OWN_TOKENS].find((each) => each.id === one.token)!;
+  for (const one of LOOK_KEYS.filter((key) => key.token && ['px', 'number', 'ms'].includes(key.kind))) {
+    const token = [...KIT_TOKENS, ...OWN_TOKENS].find((each) => each.id === one.token) as { id: string; least: number; most: number };
     assert.ok(Number(one.fallback) >= token.least && Number(one.fallback) <= token.most, `${one.key}'s default is within ${token.id}'s range`);
   }
 });

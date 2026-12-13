@@ -17,7 +17,20 @@ let tokens: MoonGlass['tokens'] | null = null;
 
 /** How long what the person sent may sit unread before the nudge: the token, as the server last said it. */
 export function nudgeAfterMs(): number {
-  return tokens?.get('nudge-after') ?? 45_000;
+  return tokens?.number('nudge-after') ?? 45_000;
+}
+
+/** The front screen's line and examples, and the backdrop look.toml chooses: their tokens. */
+export function frontLine(): string {
+  return tokens?.text('front-line') ?? String(LOOK_DEFAULTS.front_line);
+}
+
+export function frontExamples(): readonly string[] {
+  return tokens?.lines('front-examples') ?? (LOOK_DEFAULTS.front_examples as string[]);
+}
+
+export function backdropChosen(): string {
+  return tokens?.choice('backdrop') ?? 'bubbles';
 }
 
 /**
@@ -26,15 +39,18 @@ export function nudgeAfterMs(): number {
  * value keeps its last good one, said in the console.
  */
 export function followLook(app: MoonGlass, scene: () => string, sceneChanged: (heard: () => void) => () => void): void {
-  for (const one of OWN_TOKENS) app.tokens.define({ ...one });
+  for (const one of OWN_TOKENS) app.tokens.define({ ...one } as Parameters<typeof app.tokens.define>[0]);
   tokens = app.tokens;
   let applied = '';
   const apply = () => {
-    const values = lookTokens(look(), scene(), now()?.nudgeAfterMs);
+    const values = lookTokens(look(), scene(), { nudgeAfterMs: now()?.nudgeAfterMs, front: now()?.front });
     const said = JSON.stringify(values);
     if (said === applied) return;
     applied = said;
-    for (const one of app.tokens.apply(values, { whole: true }).refused) console.warn(`look.toml: ${one}`);
+    const done = app.tokens.apply(values, { whole: true });
+    for (const one of done.refused) console.warn(`look.toml: ${one}`);
+    // Another backdrop chosen: its own density, speed and pops are the ones to apply.
+    if (done.changed.includes('backdrop')) apply();
   };
   apply();
   listen(apply);

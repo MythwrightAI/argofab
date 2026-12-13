@@ -10,7 +10,7 @@ import { Composer, presenceProps, usePresence } from '../../moonglass/src/preact
 import { AgentLine } from './agentline.tsx';
 import type { Presented, Sent } from '../../moonglass/src/preact/index.ts';
 import { send, upload, useTold } from './live.ts';
-import { EXAMPLES } from '../shared/examples.ts';
+import { frontExamples, frontLine } from './look.ts';
 import { animationsOff } from './motion.ts';
 import { Everything } from './connect.tsx';
 
@@ -101,10 +101,11 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
   // While the field is empty, focused or not, its placeholder types kinds of editor, so the line does not read as
   // drawing alone; it stops the moment the person types. A screen reader hears the field's steady label instead.
   const [empty, setEmpty] = useState(true);
-  const told = useTold();
-  const line = told?.front?.line ?? 'Describe your next workspace';
+  // Drawn again as the server tells, which applies look.toml's words as tokens first.
+  useTold();
+  const line = frontLine();
   const [focused, setFocused] = useState(true);
-  const placeholder = useTypewriter(empty, focused, told?.front?.examples ?? EXAMPLES.map((one) => one.text));
+  const placeholder = useTypewriter(empty, focused, frontExamples() as string[]);
   const typed = useHeadline(line);
   const holder = useRef<HTMLDivElement>(null);
   useEffect(() => holder.current?.querySelector<HTMLElement>('textarea')?.focus(), []);

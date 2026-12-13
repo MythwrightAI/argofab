@@ -33,29 +33,17 @@
   padding: 0 0 24px;
 }
 
-/* The stage, moon glass's SlideStage framed (carousel.tsx). The first line stands at one height on every slide, low
-   enough to read as the front screen's line does: a sixth of the window down (look.toml's first_line_share, of the
-   window, where the kit's share is of the stage), and never nearer the views' pill (its foot 37 px down, over the
-   stage's top) than look.toml's first_line_gap. The stage runs to a notch over the field, the anchor, at the front
-   screen's height whatever stands under it, and never so short that a question has no room: its size is the window's
-   alone. The column keeps clear of the page's margin as well as of ‹ and ›; the foot is as wide as the page, the field
-   in the front screen's column inside it. */
+/* The stage, moon glass's SlideStage framed (carousel.tsx): the page's margin kept outside ‹ and › and either side of
+   the foot, as wide as the front screen's (a token is a number of pixels; this one follows the window). */
 .slides-body > .mg-stage-frame {
-  --pill-foot: 37px;
-  --field-gap: var(--mg-stage-field-gap, 8px);
-  --first-line: max(calc(var(--pill-foot) + var(--mg-stage-first-gap, 64px)), calc(var(--first-line-share, 16) * 1vh));
-  --mg-stage-first-line: var(--first-line);
-  --mg-stage-column: min(var(--mg-content-width, 1080px), 100% - 2 * clamp(18px, 3vw, 40px) - 2 * var(--mg-stage-nav-room));
+  --mg-stage-page-margin: clamp(18px, 3vw, 40px);
 }
 
-.slides-body > .mg-stage-frame > .mg-stage-upper {
-  flex: none;
-  height: calc(max(50% - 12px + 1vh, var(--first-line) + var(--field-gap) + 196px) - var(--field-gap));
-}
-
+/* Not clipped: moon glass 0.36's held upper part makes the foot a scroll box, which cut off the agent's menu that opens
+   upward from the field (a click on it landed on the slide). Until the kit lets what opens from the foot out, the
+   foot shows what stands over it; .slides-body scrolls as before. */
 .slides-body > .mg-stage-frame > .mg-stage-foot {
-  width: auto;
-  margin-inline: 0;
+  overflow: visible;
 }
 
 /* The slides: one over another in the stage, each from its first line; going to one is a crossfade and a short drift
@@ -86,7 +74,7 @@
   box-sizing: border-box;
   min-height: 100%;
   align-items: center;
-  padding-top: var(--field-gap, 8px);
+  padding-top: var(--mg-stage-field-gap, 8px);
 }
 
 .slides-track .slide > .stage-inner {
@@ -95,8 +83,8 @@
 }
 
 .slides-track[data-overflowing] > .mg-stage-slide[data-place='here'] {
-  -webkit-mask-image: linear-gradient(to bottom, transparent var(--first-line), #000 calc(var(--first-line) + 14px), #000 calc(100% - 18px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent var(--first-line), #000 calc(var(--first-line) + 14px), #000 calc(100% - 18px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent var(--mg-stage-first-line), #000 calc(var(--mg-stage-first-line) + 14px), #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent var(--mg-stage-first-line), #000 calc(var(--mg-stage-first-line) + 14px), #000 calc(100% - 18px), transparent 100%);
 }
 
 /* One alignment: everything in the column centred, as the question and the front screen are. */
@@ -145,10 +133,10 @@
   font-size: 13px;
 }
 
-/* The field under the slide, in the column the front screen's field is as wide as. */
+/* The field under the slide, in the column the front screen's field is as wide as (the foot keeps the page's margin). */
 .slides-foot {
   flex: none;
-  width: min(720px, calc(100% - 2 * clamp(18px, 3vw, 40px)));
+  width: min(720px, 100%);
   margin: 0 auto;
 }
 
@@ -297,11 +285,10 @@
 
 /* ‹ and ›: moon glass's, --mg-stage-nav-gap (look.toml's chevron_gap) outside the widest a slide's content may be on
    this window (a long list of choices' grid), the same on every slide, put away at an end; at the middle of the room
-   from the slides' first line to the field, past the field gap. Round glass buttons here (the round menu button's
+   from the slides' first line to the field (the kit's navAt). Round glass buttons here (the round menu button's
    glass: a light edge and a faint gradient, plain at flat); hovered, the pane brightens; reached by the keyboard, an
    accent ring. A 44 px target round each. */
 .slides .mg-stage-nav {
-  top: calc((var(--mg-stage-first-line) + 100cqh + var(--field-gap)) / 2);
   z-index: 2;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 50%;
@@ -540,8 +527,8 @@
   padding-bottom: 3px;
 }
 
-/* The question a step smaller from its own size, said here: moon glass's FitText measures its size only while the
-   slide is not fitted, so a question that comes into a slide already fitted would be a step smaller than 1em. */
+/* The question a step smaller from its own size, said here: moon glass 0.36's FitText, reading its size at every
+   level, sets a question that comes into a slide already fitted smaller than that (at 1920x1080, 49 px tall, not 70). */
 .slides .card-question.mg-fit[data-fit] {
   font-size: calc(var(--w-q-size) * var(--mg-fit-cramped, 0.86));
 }

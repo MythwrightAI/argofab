@@ -558,7 +558,7 @@ try {
   // Once what came before has settled (the choices clicked above), so only what the answer brings is followed.
   await page.waitForTimeout(1_500);
   const jitter = await bubbleTurns(page, 1_500, () => page.click(`${shown} .card .mg-composer-send`));
-  said(jitter.followed > 3 && jitter.worst && jitter.worst.x <= 1 && jitter.worst.y <= 1, `the bubbles go round the question that comes in without jitter: over 1.5 s no bubble's axis turns back by more than 2 px more than once (${jitter.followed} followed; the worst ${JSON.stringify(jitter.worst)})`);
+  said(jitter.frames >= 45 && jitter.followed > 3 && jitter.worst && jitter.worst.x <= 1 && jitter.worst.y <= 1, jitter.frames < 45 ? `the bubbles go round the question that comes in: too few frames to judge: ${jitter.frames} (load ${jitter.load})` : `the bubbles go round the question that comes in without jitter: over 1.5 s no bubble's axis turns back by more than 2 px more than once (${jitter.followed} followed; the worst ${JSON.stringify(jitter.worst)})`);
   await page.waitForSelector('.card[aria-labelledby="q-q2"]');
   const loader = await page.evaluate(() => window.__loader);
   said(loader.some((one) => one.startsWith('Stand-in agent is thinking') || one.startsWith('Sent to Stand-in agent')), `between the answer and the next question, a loader with the agent's name (${loader.join(' / ')})`);
