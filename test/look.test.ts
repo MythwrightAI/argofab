@@ -21,12 +21,12 @@ test('look.toml as first written sets nothing, and says every key with its defau
 
 test('a value of look.toml is checked: its kind, its range, the keys there are', () => {
   const cases: [string, string | null][] = [
-    ['column = 640', null],
+    ['wide = 900', null],
     ['slide_ms = 0', null],
     ['nudge_after = "2m"', null],
     ['backdrop = "flowers"', null],
     ['front_examples = ["A, b", "C"]', null],
-    ['column = 100', 'look.toml: column is a number of pixels from 320 to 1600 (by default 720), not 100.'],
+    ['wide = 100', 'look.toml: wide is a number of pixels from 480 to 2400 (by default 1080), not 100.'],
     ['backdrop = "snow"', 'look.toml: backdrop is one of "bubbles", "flowers", "none" (by default "bubbles"), not "snow".'],
     ['nudge_after = "soon"', 'look.toml: nudge_after is a duration as "45s" or "2m" (by default "45s"), not "soon".'],
     ['front_line = ""', 'look.toml: front_line is a "string" (by default "Describe your next workspace"), not "".'],
@@ -36,7 +36,7 @@ test('a value of look.toml is checked: its kind, its range, the keys there are',
     if (problem === null) assert.doesNotThrow(() => readLook(line), line);
     else assert.throws(() => readLook(line), { message: problem }, line);
   }
-  assert.deepEqual(lookCss({ ...LOOK_DEFAULTS, column: 640, slide_ms: 300 })['--slides-max'], '640px');
+  assert.deepEqual(lookCss({ ...LOOK_DEFAULTS, wide: 900, slide_ms: 300 })['--slides-max'], '900px');
   assert.equal(lookCss({ ...LOOK_DEFAULTS, slide_ms: 300 })['--look-slide-ms'], '300ms');
   assert.equal(lookCss(LOOK_DEFAULTS)['--look-first-line-share'], '16vh');
 });
@@ -45,8 +45,8 @@ test('the page is told what look.toml sets as the file changes, and the last goo
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'look-'));
   const data = join(scratch, 'data');
-  const served = await serve({ port: 0, data });
-  const url = `http://127.0.0.1:${served.port}`;
+  let served = await serve({ port: 0, data });
+  let url = `http://127.0.0.1:${served.port}`;
   const state = async () => (await (await fetch(`${url}/api/state`)).json()) as Told;
   const toldUntil = async (ok: (told: Told) => boolean) => {
     for (let looked = 0; looked < 100; looked++) {
@@ -59,19 +59,25 @@ test('the page is told what look.toml sets as the file changes, and the last goo
   try {
     const file = join(data, 'look.toml');
     assert.equal(readFileSync(file, 'utf8'), lookToml(), 'written once as the server starts, every key commented out');
+    // One that sets nothing is written again as the server starts, so its comments say the keys there are now.
+    writeFileSync(file, '# column = 720\n');
+    await served.close();
+    served = await serve({ port: 0, data });
+    url = `http://127.0.0.1:${served.port}`;
+    assert.equal(readFileSync(file, 'utf8'), lookToml(), 'an old file that set nothing is written with today\'s keys');
     assert.deepEqual((await state()).look, { set: {}, file: 'look.toml', problem: '' });
-    writeFileSync(file, 'column = 640\nfront_line = "What shall we make?"\nnudge_after = "2m"\n');
-    const set = await toldUntil((told) => told.look.set.column === 640);
-    assert.deepEqual(set.look.set, { column: 640, front_line: 'What shall we make?', nudge_after: '2m' });
+    writeFileSync(file, 'wide = 900\nfront_line = "What shall we make?"\nnudge_after = "2m"\n');
+    const set = await toldUntil((told) => told.look.set.wide === 900);
+    assert.deepEqual(set.look.set, { wide: 900, front_line: 'What shall we make?', nudge_after: '2m' });
     assert.deepEqual([set.front.line, set.nudgeAfterMs], ['What shall we make?', 120_000], 'over settings.toml where it says them');
     const refused = await fetch(`${url}/api/settings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nudge_after: '30s' }) });
     assert.equal(refused.status, 409, 'Help and settings does not set a wait look.toml overrides');
-    writeFileSync(file, 'column = 640\nfirst_line_gap = "far"\n');
+    writeFileSync(file, 'wide = 900\nfirst_line_gap = "far"\n');
     const kept = await toldUntil((told) => Boolean(told.look.problem));
-    assert.equal(kept.look.set.column, 640, 'a value that is not one keeps the last good file');
+    assert.equal(kept.look.set.wide, 900, 'a value that is not one keeps the last good file');
     assert.equal(kept.look.problem, 'look.toml: first_line_gap is a number of pixels from 0 to 400 (by default 64), not "far". The last good look.toml is kept until it is fixed.');
     writeFileSync(file, lookToml());
-    assert.deepEqual((await toldUntil((told) => told.look.set.column === undefined && !told.look.problem)).look.set, {}, 'back to the defaults');
+    assert.deepEqual((await toldUntil((told) => told.look.set.wide === undefined && !told.look.problem)).look.set, {}, 'back to the defaults');
   } finally {
     await served.close();
     rmSync(scratch, { recursive: true, force: true });

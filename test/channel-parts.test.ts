@@ -67,15 +67,15 @@ test('the spec, the prototype, the objectives and the pins are the project’s',
 
     // The project's own look.toml, laid over the data folder's as the factory says it changed; one that cannot be read
     // keeps the last good, with why.
-    assert.equal((await as('PUT', `/api/projects/${project}/file`, { path: 'argofab/look.toml', content: 'column = 640\n' })).status, 200);
-    let looked = await until('the project\'s look', (one) => one.look.set.column === 640);
+    assert.equal((await as('PUT', `/api/projects/${project}/file`, { path: 'argofab/look.toml', content: 'wide = 900\n' })).status, 200);
+    let looked = await until('the project\'s look', (one) => one.look.set.wide === 900);
     assert.equal(looked.look.file, `${project}: argofab/look.toml`);
-    await as('PUT', `/api/projects/${project}/file`, { path: 'argofab/look.toml', content: 'column = "wide"\n' });
+    await as('PUT', `/api/projects/${project}/file`, { path: 'argofab/look.toml', content: 'wide = "very"\n' });
     looked = await until('why the project\'s look cannot be read', (one) => Boolean(one.look.problem));
-    assert.equal(looked.look.set.column, 640, 'the last good kept');
-    assert.match(looked.look.problem, /argofab\/look\.toml: column is a number of pixels from 320 to 1600 \(by default 720\), not "wide"\. The last good argofab\/look\.toml is kept/);
+    assert.equal(looked.look.set.wide, 900, 'the last good kept');
+    assert.match(looked.look.problem, /argofab\/look\.toml: wide is a number of pixels from 480 to 2400 \(by default 1080\), not "very"\. The last good argofab\/look\.toml is kept/);
     await as('PUT', `/api/projects/${project}/file`, { path: 'argofab/look.toml', content: '# nothing set\n' });
-    await until('the project\'s look taken away', (one) => one.look.set.column === undefined && !one.look.problem);
+    await until('the project\'s look taken away', (one) => one.look.set.wide === undefined && !one.look.problem);
 
     // The objectives, a row each; what the agent learnt there its notes.
     await as('POST', `/api/collections/${project}/objectives/records`, { fields: { title: 'Who uses it', step: 'users', learn: 'Who it is for', order: 1 } });

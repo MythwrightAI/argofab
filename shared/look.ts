@@ -27,8 +27,8 @@ export const LOOK_KEYS: readonly Key[] = [
   { key: 'first_line_gap', kind: 'px', says: "The least room between the views' pill and the slides' first line", fallback: 64, least: 0, most: 400, css: '--look-first-line-gap' },
   { key: 'first_line_share', kind: 'number', says: "How far down the window the slides' first line stands, in hundredths of its height, where that is lower", fallback: 16, least: 0, most: 50, css: '--look-first-line-share' },
   { key: 'field_gap', kind: 'px', says: 'The room between the bottom of the stage (the slides) and the field under it', fallback: 8, least: 0, most: 120, css: '--look-field-gap' },
-  { key: 'chevron_gap', kind: 'px', says: 'How far ‹ and › stand outside the column', fallback: 14, least: 0, most: 200, css: '--chevron-gap' },
-  { key: 'column', kind: 'px', says: "The column every slide's content and the field stay in", fallback: 720, least: 320, most: 1600, css: '--slides-max' },
+  { key: 'chevron_gap', kind: 'px', says: "How far ‹ and › stand outside the widest a slide's content may be", fallback: 14, least: 0, most: 200, css: '--chevron-gap' },
+  { key: 'wide', kind: 'px', says: 'The widest a slide\'s content goes (a long list of choices, in columns); ‹ and › stand outside it on every slide', fallback: 1080, least: 480, most: 2400, css: '--slides-max' },
   { key: 'question_size', kind: 'px', says: "The question's type at its largest (it is smaller on a narrow window)", fallback: 28, least: 14, most: 64, css: '--look-q-max' },
   { key: 'cramped_step', kind: 'number', says: 'A question too long for the stage is set this much of its size first (the first fit level)', fallback: 0.86, least: 0.5, most: 1, css: '--look-cramped' },
   { key: 'clamp_lines', kind: 'number', says: "Past that, it is cut to this many lines, with \"more\" (the second fit level)", fallback: 3, least: 1, most: 12, css: '--look-clamp-lines' },
@@ -85,6 +85,11 @@ export function readLook(text: string, file = 'look.toml'): Partial<Look> {
     }
   }
   return out;
+}
+
+/** Whether a look.toml sets nothing (every line a comment or blank): one that cannot be read sets something. */
+export function lookSetsNothing(text: string): boolean {
+  return text.split('\n').every((line) => !line.trim() || line.trim().startsWith('#'));
 }
 
 /** The file as it is first written: every key commented out, with what it is, its unit and its default. */

@@ -417,7 +417,7 @@ try {
       const rail = at('.interview-rail > .steprail');
       return { centre: Math.round((foot.left + foot.width / 2 - innerWidth / 2) * 10) / 10, inline: Boolean(rail && rail.getBoundingClientRect().width > 0), button: document.querySelectorAll('.rail-button').length, badge: document.querySelector('.rail-button .rail-badge')?.textContent ?? '' };
     });
-  for (const [width, height, inline] of [[1901, 955, true], [1593, 825, true], [1135, 656, false], [808, 559, false], [390, 844, false]]) {
+  for (const [width, height, inline] of [[1901, 955, true], [1593, 825, false], [1135, 656, false], [808, 559, false], [390, 844, false]]) {
     await page.setViewportSize({ width, height });
     await settled(page);
     const seen = await place();
@@ -644,8 +644,7 @@ try {
   for (let asked = 2; asked <= 5; asked++) {
     await page.waitForSelector(`.card[aria-labelledby="q-q${asked}"]`);
     if (asked === 2) {
-      // Twelve choices: compact tiles in columns, the column's width (so ‹ and › stand outside every slide alike), the
-      // field still where the front screen had it.
+      // Twelve choices: compact tiles in columns, wider than the column, the field still where the front screen had it.
       for (const [width, height] of [[1110, 928], [1920, 1080]]) {
         await page.setViewportSize({ width, height });
         await settled(page);
@@ -663,7 +662,7 @@ try {
           };
         });
         const moved = Math.round(Math.abs(laid.top - frontTop[`${width}x${height}`]));
-        said(laid.columns > 1 && Math.abs(laid.wide - laid.column) <= 1 && moved <= 40 && !laid.scrolls, `at ${width}x${height}, twelve choices stand in ${laid.columns} columns ${laid.wide} px wide, the column's ${laid.column}, the field ${moved} px from the front screen's, nothing scrolling`);
+        said(laid.columns > 1 && laid.wide > laid.column && moved <= 40 && !laid.scrolls, `at ${width}x${height}, twelve choices stand in ${laid.columns} columns ${laid.wide} px wide, the column's ${laid.column}, the field ${moved} px from the front screen's, nothing scrolling`);
         said(laid.keys === '1,2,3,4,5,6,7,8,9,0,,', `their keys are 1 to 9 and 0, none past the tenth (${laid.keys})`);
       }
       // In a short window, with something said: what was said stands under the field as one line, opening on a click,

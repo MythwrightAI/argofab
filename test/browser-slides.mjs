@@ -41,7 +41,12 @@ function fixed(page, shown) {
     const field = pane.querySelector('.slides-field').getBoundingClientRect();
     const upper = pane.querySelector('.slides-upper');
     const line = upper.getBoundingClientRect().top + parseFloat(getComputedStyle(upper).paddingTop);
-    const column = pane.querySelector('.slides-foot').getBoundingClientRect();
+    // The widest a slide's content may be on this window (a long list of choices' grid), as slides.css works it out.
+    const root = getComputedStyle(document.documentElement);
+    const frame = pane.querySelector('.slides-frame').getBoundingClientRect();
+    const pad = Math.min(40, Math.max(18, innerWidth * 0.03));
+    const grid = Math.min(parseFloat(root.getPropertyValue('--slides-max')), frame.width - 2 * pad - 2 * (parseFloat(root.getPropertyValue('--chevron-gap')) + 36));
+    const column = { left: frame.left + frame.width / 2 - grid / 2, right: frame.left + frame.width / 2 + grid / 2 };
     const before = pane.querySelector('.slides-step.is-before')?.getBoundingClientRect();
     const after = pane.querySelector('.slides-step.is-after')?.getBoundingClientRect();
     return {
@@ -90,7 +95,7 @@ async function stageHolds({ page, said, shown }) {
     const still = (points) => points.every((one) => near(one.x, points[0].x) && near(one.y, points[0].y));
     const same = firsts.every((one) => near(one, firsts[0])) && fields.size === 1 && still(sides('before')) && still(sides('after'));
     const placed = all.every((one) => one.line - one.pill >= 64 && one.gaps.every((gap) => gap === null || (gap >= 12 && gap <= 16)) && one.off.every((off) => off <= 1));
-    said(placed, `at ${width}x${height}, the first line stands at least 64 px under the pill (${all[0].line - all[0].pill}), and the chevrons 12 to 16 px outside the column (${all[0].gaps.join(', ')}), at the middle of the first line to the field (${[...new Set(all.flatMap((one) => one.off))].join(', ')} px off)`);
+    said(placed, `at ${width}x${height}, the first line stands at least 64 px under the pill (${all[0].line - all[0].pill}), and the chevrons 12 to 16 px outside the widest content, a long list's grid (${all[0].gaps.join(', ')}), at the middle of the first line to the field (${[...new Set(all.flatMap((one) => one.off))].join(', ')} px off)`);
     said(all.length > 4 && same && !moved.length, `at ${width}x${height}, across ${new Set(all.map((one) => one.id)).size} slides the first line's top (${[...new Set(firsts)].join(', ')}), the chevrons' middles and the field's box (${[...fields].join(' | ')}) stay put, and midway through a move nothing outside the stage moves${moved.length ? `; ${moved.slice(0, 2).join('; ')}` : ''}`);
   }
 }

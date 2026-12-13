@@ -261,15 +261,17 @@
   }
 }
 
-/* A long list of choices: compact tiles in a grid the column's width (--slides-max), so ‹ and › stand just outside
-   every slide alike. Two columns from five choices, three from nine, fewer where the room is narrow. */
+/* A long list of choices: compact tiles in a grid wider than the 720 px column (the owner: "widen the content area,
+   use multiple columns if you have to"), up to --slides-max (1080 px), never past the slide less room for ‹ and ›
+   beside it; centred under the question, the question and the field keeping the column. Two columns from five
+   choices, three from nine, fewer where the room is narrow. */
 .slides-track > .mg-stage-slide > .slide {
   container-type: inline-size;
 }
 
 .options.cols-2,
 .options.cols-3 {
-  --options-wide: min(var(--slides-max, 720px), 100cqw - 2 * clamp(18px, 3vw, 40px));
+  --options-wide: min(var(--slides-max, 1080px), 100cqw - 2 * clamp(18px, 3vw, 40px) - 2 * var(--chevron-room, 50px));
   width: var(--options-wide);
   margin-left: calc((100% - var(--options-wide)) / 2);
   gap: 6px 8px;
@@ -311,10 +313,10 @@
   }
 }
 
-/* ‹ and ›: round glass buttons --chevron-gap outside the column every slide's content stays in, at the middle of the
-   room from the slides' first line to the field (the frame runs from the first line to 8 px over the field) (the
+/* ‹ and ›: round glass buttons --chevron-gap outside the widest a slide's content may be on this window (a long list
+   of choices' grid), the same on every slide, at the middle of the room from the slides' first line to the field (the frame runs from the first line to 8 px over the field) (the
    round menu button's glass: a light edge and a faint gradient, plain at flat); hovered, the pane brightens; reached
-   by the keyboard, an accent ring. A 44 px target round each. On a narrow window they tuck inside the column's edge.
+   by the keyboard, an accent ring. A 44 px target round each. On a narrow window they tuck inside the content's edge.
    None before the first slide or after the last. */
 .slides-frame {
   position: relative;
@@ -349,11 +351,11 @@
 }
 
 .slides-step.is-before {
-  left: max(4px, calc(50% - min(var(--slides-max) / 2, 50% - clamp(18px, 3vw, 40px)) - var(--chevron-room)));
+  left: max(4px, calc(50% - min(var(--slides-max) / 2, 50% - clamp(18px, 3vw, 40px) - var(--chevron-room)) - var(--chevron-room)));
 }
 
 .slides-step.is-after {
-  right: max(4px, calc(50% - min(var(--slides-max) / 2, 50% - clamp(18px, 3vw, 40px)) - var(--chevron-room)));
+  right: max(4px, calc(50% - min(var(--slides-max) / 2, 50% - clamp(18px, 3vw, 40px) - var(--chevron-room)) - var(--chevron-room)));
 }
 
 :root .slides-step:hover,
@@ -461,7 +463,7 @@
 
 @container (min-width: 760px) {
   .q-shows {
-    --shows-wide: min(var(--slides-max, 720px), 100cqw - 2 * clamp(18px, 3vw, 40px));
+    --shows-wide: min(var(--slides-max, 1080px), 100cqw - 2 * clamp(18px, 3vw, 40px) - 2 * var(--chevron-room, 50px));
     width: var(--shows-wide);
     margin-left: calc((100% - var(--shows-wide)) / 2);
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);

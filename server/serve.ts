@@ -28,7 +28,7 @@ import type { Profile } from '../shared/profile.ts';
 import { checkedProfile, NO_PROFILE, profileToml, readProfile, saysAnything } from '../shared/profile.ts';
 import { writeWhole } from './files.ts';
 import type { Look } from '../shared/look.ts';
-import { durationOf, lookToml, readLook } from '../shared/look.ts';
+import { durationOf, lookSetsNothing, lookToml, readLook } from '../shared/look.ts';
 
 export interface Options {
   port: number;
@@ -164,7 +164,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   // How the panel looks and feels, followed the same way: written once with every key commented out, so the file says
   // each one, its unit and its default; a line set is taken up by every open panel at once.
   const lookFile = join(store.dir, 'look.toml');
-  if (!existsSync(lookFile)) writeWhole(lookFile, lookToml());
+  // One that sets nothing (as it was first written) is written again, so its comments name the keys there are now.
+  if (!existsSync(lookFile) || (lookSetsNothing(readFileSync(lookFile, 'utf8')) && readFileSync(lookFile, 'utf8') !== lookToml())) writeWhole(lookFile, lookToml());
   const look = new Watched(lookFile, (text) => readLook(text), {} as Partial<Look>, () => changed());
   const building = new Building(store, factory, () => changed());
   const channelled = new ChannelInterview(store, factory, () => changed(), () => profile.value);

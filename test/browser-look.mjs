@@ -11,9 +11,15 @@ const measured = (page) =>
     const pane = document.querySelector('.pane:not([hidden])');
     const upper = pane.querySelector('.slides-upper');
     const before = pane.querySelector('.slides-step.is-before').getBoundingClientRect();
+    // The widest a slide's content may be on this window (a long list of choices' grid), as slides.css works it out.
+    const root = getComputedStyle(document.documentElement);
+    const frame = pane.querySelector('.slides-frame').getBoundingClientRect();
+    const pad = Math.min(40, Math.max(18, innerWidth * 0.03));
+    const grid = Math.min(parseFloat(root.getPropertyValue('--slides-max')), frame.width - 2 * pad - 2 * (parseFloat(root.getPropertyValue('--chevron-gap')) + 36));
+    const column = { left: frame.left + frame.width / 2 - grid / 2, right: frame.left + frame.width / 2 + grid / 2 };
     return {
       line: Math.round(upper.getBoundingClientRect().top + parseFloat(getComputedStyle(upper).paddingTop)),
-      gap: Math.round(pane.querySelector('.slides-foot').getBoundingClientRect().left - before.right),
+      gap: Math.round(column.left - before.right),
     };
   });
 
@@ -35,9 +41,11 @@ export async function lookLive({ browser, url, data, said }) {
     }, before, { timeout: 5_000 }).then(() => true, () => false);
     await settled(page);
     const after = await measured(page);
-    said(moved && after.line === 37 + 200 && after.gap === 40 && (await page.evaluate(() => window.__notReloaded === true)), `look.toml changed, the open page moves its first line (${before.line} → ${after.line}) and its chevrons (${before.gap} → ${after.gap} px from the column) with no reload`);
+    said(moved && after.line === 37 + 200 && after.gap === 40 && (await page.evaluate(() => window.__notReloaded === true)), `look.toml changed, the open page moves its first line (${before.line} → ${after.line}) and its chevrons (${before.gap} → ${after.gap} px from the widest content) with no reload`);
     writeFileSync(file, 'first_line_gap = 200\nchevron_gap = "wide"\n');
-    await page.click('.pane:not([hidden]) .column-help');
+    // Help and settings from the column, inline or in its drawer where the column is folded.
+    if (await page.locator('.rail-button').count()) await page.click('.rail-button');
+    await page.click('.pane:not([hidden]) .column-help, #mg-drawer-column .column-help');
     await page.click('.mg-dialog-section:has-text("Settings")');
     const problem = await page.waitForSelector('.help-look-problem', { timeout: 5_000 }).then((one) => one.textContent(), () => '');
     await page.keyboard.press('Escape');
