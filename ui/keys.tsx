@@ -339,11 +339,11 @@ export function byArrows(rows: [string, string][]): [string, string][] {
     const id = `${key[1]}|${said[1]}|${said[3]}`;
     const at = seen.get(id);
     if (at) {
-      at.keys += ARROWS[key[2]];
+      at.keys += ARROWS[key[2]!];
       at.rows.push(row);
       continue;
     }
-    const folded = { keys: key[1] + ARROWS[key[2]], what: (said[1].trimEnd() + said[3]).trim(), rows: [row] };
+    const folded = { keys: `${key[1]}${ARROWS[key[2]!]}`, what: (said[1]!.trimEnd() + said[3]).trim(), rows: [row] };
     seen.set(id, folded);
     out.push(folded);
   }
