@@ -305,6 +305,15 @@
   line-height: 1.5;
 }
 
+/* The header a touch lower from the top edge (5 px), the menu button and everything beside it together; on a phone
+   it keeps its own. */
+@media (min-width: 761px) {
+  .bar {
+    padding-top: 5px;
+    min-height: 49px;
+  }
+}
+
 /* The menu: a hamburger at the header's left, and a side panel sliding in over the page from the left, frosted glass
    where the browser blurs what is behind (a lighter blur at the reduced tier; solid at the flat tier and where it
    cannot), moving nothing in the page. It comes and goes by moon glass's presence (`slide-right`). */
@@ -358,7 +367,7 @@
   display: grid;
   align-content: start;
   gap: 18px;
-  padding: 56px 12px 16px;
+  padding: 62px 12px 16px;
   background: var(--w-panel);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
 }

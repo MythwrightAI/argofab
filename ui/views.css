@@ -655,13 +655,15 @@
 /* The person's field as a pane of glass, the same on every screen with one (`.glass`: the front screen, a question,
    the line to the agent): a thin light edge, a clear body with a faint sheen across its top like a lens,
    what is behind it softly blurred and brightened, and its words drawn a touch larger, as through a magnifier. The flat
-   tier keeps the edge alone. */
+   tier keeps the edge alone, on the page's own plain, opaque ground. */
 .glass .mg-composer-row {
   position: relative;
   padding: 6px 8px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015) 55%, rgba(255, 255, 255, 0.035));
+  /* The fill a third lighter than the menu button's, so the field reads as clearer glass; text on it stays WCAG AA
+     (typed 12.5:1, the placeholder 6.6:1 over the page; 9.6 and 5.0 over a raised control behind it). */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.048), rgba(255, 255, 255, 0.01) 55%, rgba(255, 255, 255, 0.024));
   -webkit-backdrop-filter: blur(10px) saturate(1.6) brightness(1.08);
   backdrop-filter: blur(10px) saturate(1.6) brightness(1.08);
   box-shadow:
@@ -697,7 +699,7 @@
 }
 
 :root[data-tier='flat'] .glass .mg-composer-row {
-  background: transparent;
+  background: var(--w-page);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;

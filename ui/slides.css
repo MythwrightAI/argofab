@@ -1,0 +1,205 @@
+/* The interview as slides (interview.tsx): one in view, side by side, slid to with moon glass's motion; dots and ‹ ›
+   under them; the field fixed below. Reduced motion, calm motion and the flat tier move at once. Nothing scrolls the
+   questions vertically: a slide taller than the view (a long objective) scrolls within itself alone. */
+
+.interview.is-slides {
+  overflow: hidden;
+}
+
+.slides {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--w-stage);
+  color: var(--w-stage-ink);
+}
+
+/* Not a question's card: the question's group, its choices on home and its field in the foot. */
+.interview .slides.card {
+  display: flex;
+  gap: 0;
+}
+
+/* Clipped, not hidden: nothing (a focus, a find in the page) can scroll the slides out of where the view says. */
+.slides-view {
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+}
+
+.slides-track {
+  display: flex;
+  height: 100%;
+  transition: transform calc(var(--mg-motion-enter, 180ms) * 1.8) var(--mg-motion-ease-enter, cubic-bezier(0.2, 0.7, 0.2, 1));
+  will-change: transform;
+}
+
+.slides-track > .slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  background: none;
+}
+
+.slides-track > .slide > .stage-inner {
+  padding-bottom: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slides-track {
+    transition: none;
+  }
+}
+
+:root[data-tier='flat'] .slides-track {
+  transition: none;
+}
+
+.card-choices {
+  display: grid;
+  gap: 14px;
+}
+
+.card-reasked {
+  margin: -6px 0 0;
+  text-align: center;
+  color: var(--w-dim);
+  font-size: 13px;
+}
+
+/* The current objective's answers on home, small, above the question open now. */
+.slide-earlier {
+  margin: 0 0 18px;
+  font-size: 14px;
+}
+
+.slide-earlier .past-q {
+  margin: 6px 0;
+}
+
+.slides-nav {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0 10px;
+}
+
+.slides-dot {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.slides-dot::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--w-rule-strong);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.slides-dot.is-home::before {
+  box-shadow: 0 0 0 1px var(--w-accent);
+}
+
+.slides-dot.is-at::before {
+  background: var(--w-ink);
+  transform: scale(1.25);
+}
+
+.slides-step {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--w-dim);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.slides-step:hover:not(:disabled) {
+  color: var(--w-ink);
+  background: var(--w-raised);
+}
+
+.slides-step:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* The field below the slides, in the column the front screen's field is as wide as. */
+.slides-foot {
+  flex: none;
+  width: min(720px, calc(100% - 2 * clamp(18px, 3vw, 40px)));
+  margin: 0 auto;
+  padding-bottom: clamp(16px, 4vh, 40px);
+}
+
+.slides-foot .glass,
+.slides-foot .talk {
+  margin-top: 0;
+}
+
+.slides-back {
+  display: block;
+  margin: 0 auto;
+}
+
+/* Changing an answer: its earlier answers struck through beneath it, quiet, with why. */
+.past-before {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--w-faint);
+}
+
+.past-was {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.past-was-said {
+  display: inline-flex;
+  gap: 4px 10px;
+}
+
+.past-was-why {
+  font-style: italic;
+}
+
+.past-editing {
+  margin: 12px 0;
+}
+
+.past-cancel {
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.steprail-reopened {
+  margin-left: 6px;
+  color: var(--w-accent);
+  font-size: 11px;
+}
+
+.past-where.is-reopened {
+  color: var(--w-accent);
+}

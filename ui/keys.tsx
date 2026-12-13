@@ -14,7 +14,7 @@ import type { ViewId } from './views.ts';
 import { choose, chosenView } from './views.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'menu-close';
+export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'menu-close';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -59,6 +59,13 @@ const IN_PLACE: [string, [string, string][]][] = [
     ],
   ],
 
+  [
+    "The interview's slides",
+    [
+      ['← →', 'The objective before or after (with the field empty or not focused)'],
+      ['Esc', 'Back to the current question'],
+    ],
+  ],
   [
     'The objectives bar',
     [
@@ -117,8 +124,18 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   add('say.open', 'Write to your agent (the composer)', () => {
     if (actions.connecting()) return false;
     choose('interview');
-    later(() => document.querySelector<HTMLElement>('.pane:not([hidden]) .stage .mg-composer-field')?.focus());
+    later(() => document.querySelector<HTMLElement>('.pane:not([hidden]) .slides-foot .mg-composer-field')?.focus());
   });
+  add(
+    'answers.edit',
+    'Edit an earlier answer',
+    () => {
+      if (actions.connecting() || state()?.brief == null) return false;
+      choose('interview');
+      later(() => ask('edit'));
+    },
+    () => state()?.brief != null,
+  );
   add(
     'steps.edit',
     'Edit the objectives',
@@ -199,6 +216,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         '/': 'say.open',
         'alt+s': 'steps.focus',
         t: 'steps.edit',
+        e: 'answers.edit',
         'mod+1': 'view.interview',
         'mod+2': 'view.spec',
         'mod+3': 'view.prototype',

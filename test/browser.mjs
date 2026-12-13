@@ -24,7 +24,7 @@ mkdirSync(shots, { recursive: true });
 // A file that, while it is there, keeps the stand-in from running `wait` (an agent whose turn ended).
 const hold = join(root, 'target', `hold-${process.pid}`);
 process.env.STANDIN_HOLD = hold;
-const { url, browser, standin, cli, end } = await rig();
+const { url, browser, standin, cli, end, data } = await rig();
 let agent = null;
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
@@ -33,6 +33,22 @@ try {
   await page.goto(url);
   const shown = '.pane:not([hidden])';
   const look = (selector) => page.locator(selector).first();
+  // A slide is in view when it stands where the slides' view does (the track slid to it), give or take a pixel.
+  const inView = (selector) =>
+    page.evaluate((selector) => {
+      const slide = document.querySelector(selector)?.closest('.slide') ?? document.querySelector(selector);
+      const view = document.querySelector('.pane:not([hidden]) .slides-view');
+      if (!slide || !view) return false;
+      return Math.abs(slide.getBoundingClientRect().left - view.getBoundingClientRect().left) < 2;
+    }, selector);
+  const slidTo = async (selector, line) => {
+    const ok = await page.waitForFunction((selector) => {
+      const slide = document.querySelector(selector)?.closest('.slide') ?? document.querySelector(selector);
+      const view = document.querySelector('.pane:not([hidden]) .slides-view');
+      return Boolean(slide && view && Math.abs(slide.getBoundingClientRect().left - view.getBoundingClientRect().left) < 2);
+    }, selector, { timeout: 5_000 }).then(() => true, () => false);
+    said(ok, line);
+  };
   // At rest, nothing scrolls: neither the document nor the screen's own container, at the owner's size and a small one.
   const scrollsNowhere = async (where, container) => {
     const before = page.viewportSize();
@@ -178,7 +194,7 @@ try {
   said((await page.locator('.connect h1').textContent()) === 'Connect your agent' && (await page.locator('.connect-brief').count()) === 0, 'Connect your agent opens before any interview, with nothing written yet');
   const code = await page.locator('code.code').textContent();
   const instructions = await page.locator('.instructions').textContent();
-  said(instructions.includes(code) && instructions.includes(`--url ${url}`) && instructions.includes('do not build') && instructions.trim().split('\n').length <= 4, 'the lines to paste are a few: the invitation, the address, and not to build');
+  said(instructions.includes(code) && instructions.includes(`--url ${url}`) && instructions.includes('do not build') && instructions.includes('wait --forever` running in the background') && instructions.trim().split('\n').length <= 4, 'the lines to paste are a few: the invitation, the address, not to build, and to keep a wait running');
   await page.click('.connect button:has-text("See everything your agent will be told")');
   await page.waitForSelector('.everything-text');
   said((await page.locator('.everything-text').textContent()).includes('## The commands') && (await page.locator('.everything h2').textContent()).includes('version'), 'See everything your agent will be told shows the whole of it, with its version');
@@ -213,7 +229,7 @@ try {
   await scrollsNowhere('the question screen', `${shown} .interview`);
   const cardGlass = await glassOf(`${shown} .card .mg-composer-row`);
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
-  said((await page.locator(`${shown} .whole`).count()) === 0, 'the interview so far is not drawn above the question until the person goes to it');
+  said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot.is-home.is-at`).count()) === 1, 'the interview is slides side by side, the current question\'s (home) in view, its dot marked');
   // Loaded again (a hard reload) on a question: the keyboard is in the answer's field, never on the menu button.
   await page.reload();
   await page.waitForSelector(`${shown} .card .card-question`);
@@ -325,15 +341,60 @@ try {
   said(first.text === 'and later my team' && first.chosen.length === 1, 'the answer went back with its choice and its words');
   said((await page.locator('.log, .log-rows, .row').count()) === 0, 'no history below the question: only the question, its choices and the composer');
 
-  // A done objective in the bar scrolls to its section: its question, the answer with its words; Esc goes back.
+  // A done objective in the steps bar slides to its own slide: its question, the answer with its words; the field
+  // gives way to Back to the current question. ← → (nothing focused), ‹ › and the dots slide; Esc comes home.
   await page.click(`${shown} .steprail-list button[data-step="users"]`);
-  await page.waitForFunction(() => { const box = document.querySelector('.pane:not([hidden]) #obj-users')?.getBoundingClientRect(); return Boolean(box && box.top >= 0 && box.top < 300); });
+  await slidTo(`${shown} #obj-users`, 'an objective in the steps bar slides to its slide');
   const users = await page.locator(`${shown} #obj-users`).textContent();
-  said(users.includes('Who will use it?') && users.includes('and later my team') && users.includes('Done'), 'a done objective in the bar shows its question and the answer, with its words');
+  said(users.includes('Who will use it?') && users.includes('and later my team') && users.includes('Done'), 'a done objective\'s slide shows its question and the answer, with its words');
+  said((await page.locator(`${shown} .slides-foot .slides-back`).textContent()) === 'Back to the current question' && (await page.locator(`${shown} .slides-foot .mg-composer`).count()) === 0, 'away from home, the field gives way to Back to the current question');
+  said((await page.locator(`${shown} .steprail-list .is-viewing button[data-step="users"]`).count()) === 1, 'and the steps bar marks the objective in view');
+  await scrollsNowhere('a past objective\'s slide', `${shown} .interview`);
   await page.locator(`${shown} #obj-users .past-name`).click();
+  await page.keyboard.press('ArrowRight');
+  await slidTo(`${shown} [data-slide="must-haves"]`, '→ slides to the objective after');
+  await page.keyboard.press('ArrowLeft');
+  await slidTo(`${shown} #obj-users`, '← back to the one before');
+  await page.click(`${shown} .slides-step >> nth=0`);
+  await slidTo(`${shown} [data-slide="purpose"]`, '‹ slides to the one before');
+  await page.click(`${shown} .slides-dot >> nth=0`);
+  await slidTo(`${shown} [data-slide="start"]`, 'a dot slides to its slide: What you asked for first');
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => { const box = document.querySelector('.pane:not([hidden]) .stage')?.getBoundingClientRect(); return Boolean(box && Math.abs(box.top - document.querySelector('.pane:not([hidden]) .interview').getBoundingClientRect().top) < 4); });
-  said(true, 'Esc goes back to the question');
+  await slidTo(`${shown} .slide.stage`, 'Esc comes home, to the question open now');
+  said((await page.locator(`${shown} .slides-foot .mg-composer`).count()) === 1, 'with the field below again');
+
+  // Changing an earlier answer: q1 from the steps bar, in the same glass composer, its choice and words in place.
+  await page.click(`${shown} .steprail-list button[data-step="users"]`);
+  await slidTo(`${shown} #obj-users`, 'to change an answer, its objective in the steps bar');
+  await page.click(`${shown} #obj-users [data-question="q1"] .past-change`);
+  await page.waitForSelector(`${shown} #obj-users .card .option`);
+  said((await page.locator(`${shown} #obj-users .card .option[aria-checked="true"]`).textContent()).includes('Just me') && (await page.inputValue(`${shown} #obj-users .card .mg-composer-field`)) === 'and later my team', 'Edit opens its choices and its words as they were');
+  said(JSON.stringify(await glassOf(`${shown} #obj-users .card .mg-composer-row`)) === JSON.stringify(frontGlass), 'in the same glass composer');
+  await page.click(`${shown} #obj-users .card .option >> nth=2`);
+  await page.click(`${shown} #obj-users .card .mg-composer-send`);
+  await page.waitForSelector(`${shown} #obj-users [data-question="q1"] .past-chosen:has-text("Customers")`);
+  const was = await page.locator(`${shown} #obj-users [data-question="q1"] .past-was`).textContent();
+  said(was.includes('Just me') && was.includes('changed') && (await page.locator(`${shown} #obj-users [data-question="q1"] .past-was s`).count()) === 1, 'the new answer stands, the old one kept beneath it, struck through, changed');
+  said((await (await fetch(`${url}/api/state`)).json()).session.state.open?.id === 'q2', 'and the question open stays open');
+  // E goes to the last answer given, its Edit with the keyboard; What you asked for, from its slide.
+  await page.keyboard.press('Escape');
+  await slidTo(`${shown} .slide.stage`, 'Esc home again');
+  await page.locator(`${shown} .card-question`).click();
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => document.activeElement?.matches('.pane:not([hidden]) #obj-users [data-question="q1"] .past-change'), null, { timeout: 5_000 }).catch(() => {});
+  said(await page.evaluate(() => document.activeElement?.matches('.pane:not([hidden]) #obj-users [data-question="q1"] .past-change')), 'E goes to the last answer given, its Edit with the keyboard');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await slidTo(`${shown} [data-slide="start"]`, 'and ← to What you asked for');
+  await page.click(`${shown} [data-slide="start"] .past-change`);
+  await page.waitForFunction(() => document.querySelector('.pane:not([hidden]) [data-slide="start"] .mg-composer-field')?.value.startsWith('A level editor'));
+  await page.fill(`${shown} [data-slide="start"] .mg-composer-field`, 'A level editor for a 2D platformer, with a minimap');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(`${shown} [data-slide="start"] .past-brief:has-text("with a minimap")`);
+  const began = await page.locator(`${shown} [data-slide="start"] .past-was`).textContent();
+  said(began.includes('for a 2D platformer') && began.includes('changed') && (await (await fetch(`${url}/api/state`)).json()).session.state.briefBefore.length === 1, 'the first message changed: the new one stands, the old one kept beneath it, struck through');
+  await page.keyboard.press('Escape');
+  await slidTo(`${shown} .slide.stage`, 'and Esc comes home to the question still open');
 
   // The rest of the questions: the first two where several may be chosen; otherwise digits choose and Enter answers.
   for (let asked = 2; asked <= 5; asked++) {
@@ -348,6 +409,10 @@ try {
     await page.focus('.card .option >> nth=0');
     await page.keyboard.press('1');
     await page.keyboard.press('Enter');
+    if (asked === 3) {
+      await page.waitForSelector('.card[aria-labelledby="q-q4"]');
+      said(await inView(`${shown} .slide.stage`), 'after an answer, the next question is home, in view');
+    }
   }
 
   // The spec, drawn as a document beside its steps bar.
@@ -370,15 +435,16 @@ try {
   // answers; and an answer may be changed from there, reaching the agent as a changed answer.
   await page.keyboard.press('Control+1');
   await page.waitForSelector('#seg-interview[aria-selected="true"]');
-  await page.waitForFunction(() => document.querySelector('.pane:not([hidden]) .interview')?.scrollTop === 0);
-  said(true, 'with the spec out, the Interview reads from the top');
-  const sections = await page.locator(`${shown} .past[data-objective]`).count();
+  await slidTo(`${shown} .slide.stage`, 'with the spec out, the Interview is home where it stands');
+  const sections = await page.locator(`${shown} .slide[data-slide]`).count();
   const objectives = (await (await fetch(`${url}/api/state`)).json()).session.state.steps.length;
-  said(sections === objectives && (await page.locator(`${shown} .past-q`).count()) === 5, `with the spec out, the Interview shows every objective (${sections}) with its questions and answers`);
+  said(sections === objectives + 1 && (await page.locator(`${shown} .past-q`).count()) === 5, `with the spec out, a slide for each objective and What you asked for (${sections}), with the questions and answers`);
+  await page.click(`${shown} .steprail-list button[data-step="users"]`);
+  await slidTo(`${shown} #obj-users`, 'its objective in the steps bar');
   await page.click(`${shown} .past-q[data-question="q1"] .past-change`);
-  await page.waitForSelector(`${shown} .whole .card .option`);
-  await page.click(`${shown} .whole .card .option >> nth=1`);
-  await page.click(`${shown} .whole .card .mg-composer-send`);
+  await page.waitForSelector(`${shown} .slide .card .option`);
+  await page.click(`${shown} .slide .card .option >> nth=1`);
+  await page.click(`${shown} .slide .card .mg-composer-send`);
   await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.state.questions[0].answer.chosen[0] === 'My team');
   await page.waitForSelector(`${shown} .past-q[data-question="q1"] .past-chosen:has-text("My team")`);
   said(true, 'Change this answer sends a changed answer, and the section shows it');
@@ -388,6 +454,8 @@ try {
   // With no question open, the same composer stays under the status: what is sent reaches the agent, and it answers.
   await page.keyboard.press('Control+1');
   await page.waitForSelector('#seg-interview[aria-selected="true"]');
+  await page.click(`${shown} .slides-foot .slides-back`);
+  await slidTo(`${shown} .slide.stage`, 'Back to where the interview stands brings the Interview home');
   await page.locator(`${shown} .stage-title`).click();
   await page.keyboard.press('/');
   await page.waitForFunction(() => document.activeElement?.matches('.pane:not([hidden]) .talk .mg-composer-field'));
@@ -408,14 +476,19 @@ try {
   const inactive = await page.getAttribute(`${shown} .agent-line .dot`, 'title');
   said(inactive.startsWith('Inactive, last listening'), `not listening, the line says (inactive), its dot grey, and when it last listened (${inactive})`);
   said((await page.locator(`${shown} .unheard`).count()) === 0, 'what it picked up before it stopped listening is not marked');
+  // The nudge waits for what was sent to sit unread a while: a second here (45 to start), read from the settings.
+  writeFileSync(join(data, 'settings.toml'), 'nudge_after = "1s"\n');
   await page.locator(`${shown} .talk .mg-composer-field`).fill('Are you there?');
   await page.keyboard.press('Enter');
+  await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.entries.at(-1)?.text === 'Are you there?');
+  said((await page.locator(`${shown} .unheard`).count()) === 0, 'sent, the nudge waits a while first');
   await page.waitForSelector(`${shown} .unheard:has-text("Your agent hasn't picked this up.")`, { timeout: 5_000 });
   await page.waitForFunction(() => (document.querySelector('.pane:not([hidden]) .unheard-copy')?.getAttribute('title') ?? '') !== '', null, { timeout: 5_000 }).catch(() => {});
   const nudge = await page.getAttribute(`${shown} .unheard-copy`, 'title');
   said((await page.locator(`${shown} .unheard-copy`).textContent()) === 'Copy nudge' && nudge.includes(' wait` and answer'), `sent while it does not listen, the line under the field says so, with a nudge to copy (${nudge})`);
   rmSync(hold, { force: true });
   await page.waitForSelector(`${shown} .unheard`, { state: 'detached', timeout: 20_000 });
+  writeFileSync(join(data, 'settings.toml'), '');
   said(!(await page.locator(`${shown} .agent-line`).textContent()).includes('(inactive)'), 'the agent waits again and picks it up: the line goes, and the agent listens');
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
@@ -703,7 +776,8 @@ try {
   said((await agentEnded) === 0, 'the stand-in ended once the build started');
   const kept = (await (await fetch(`${url}/api/state`)).json()).session.state.notes;
   said(kept.length === 6 && kept[0].text.startsWith('For: A level editor'), 'the agent\'s notes are still kept with the session, though the panel shows none');
-  said(agent.printed.includes('changed their answer to q1 (Who will use it?): they chose My team, wrote "and later my team", where before they chose Just me'), 'the agent was told of the changed answer, with what it said before');
+  const toldOf = agent.printed.split('\n').filter((line) => line.includes('changed their answer') || line.includes('changed what they want')).join(' / ');
+  said(toldOf.includes('changed their answer to q1 (Who will use it?): they chose Customers, wrote "and later my team", where before they chose Just me') && toldOf.includes('they chose My team, wrote "and later my team", where before they chose Customers') && toldOf.includes('changed what they want to build'), `the agent was told of each changed answer and of the changed beginning, with what each said before (${toldOf})`);
   said(/commented at pin p1 on the prototype \(version 1; [^)]*at: [^)]*path [^)]*aside/.test(agent.printed), 'the agent was told the spot, the view and what is there');
   said(agent.printed.includes('mockup.png') && agent.printed.includes('argofab files → What the person attached'), 'the agent was told of the mockup, with its path, and listed the files');
   said(agent.printed.includes('The person changed the plan on the board: moved "Tile canvas with pan and zoom" to ready'), 'the agent was told of the person\'s changes to the plan');

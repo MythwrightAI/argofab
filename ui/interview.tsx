@@ -3,7 +3,8 @@
 // the way while a question is open, the whole interview so far, by objective (history.tsx); once the spec is out, it
 // reads from the top.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Entry, Folded, Question } from '../shared/session.ts';
 import type { Told } from './live.ts';
 import { send, upload } from './live.ts';
@@ -12,27 +13,32 @@ import { AgentLine } from './agentline.tsx';
 import { Unheard } from './unheard.tsx';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { StepRail } from './steprail.tsx';
-import { History } from './history.tsx';
+import { SlideOf } from './history.tsx';
+import { useAsked } from './keys.tsx';
 
+
+type Revising = { chosen: string[]; text: string; done: () => void };
 
 /**
- * The question open now: its choices, then moon glass's composer for the person's own words and files (+ to attach,
- * an inline send), on every question. A click or a digit only selects; the answer goes when the person sends it
- * (the composer's send or Enter, or Enter on a choice): the choices with the words, or the words alone. Alt+Shift+S
- * skips: the field holds the keyboard.
+ * A question being answered: what is chosen, the send, and the keys. Its choices (`Choices`) and its field
+ * (`AnswerField`) may stand apart, as on the interview's slides, where the field stays below them; `Card` puts the two
+ * together. A click or a digit only selects; the answer goes when the person sends it (the composer's send or Enter,
+ * or Enter on a choice): the choices with the words, or the words alone. Alt+Shift+S skips.
  */
-export function Card({ question, revising }: { question: Question; revising?: { chosen: string[]; text: string; done: () => void } }) {
+export function useAnswer(question: Question, revising?: Revising) {
   const [chosen, setChosen] = useState<string[]>(revising?.chosen ?? []);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
-  const holder = useRef<HTMLDivElement>(null);
+  const choices = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLDivElement>(null);
   // A new question takes the keyboard only where the person was not typing elsewhere (the / field): its first choice
   // after an answer, so digits go on choosing; as the page loads, with nothing focused yet, the composer's field.
   useEffect(() => {
     const at = document.activeElement;
-    const field = holder.current?.querySelector<HTMLElement>('textarea');
-    if (!revising && (!at || at === document.body) && field) field.focus({ preventScroll: true });
-    else if (revising || !at || at === document.body || holder.current?.closest('.stage')?.contains(at)) holder.current?.querySelector<HTMLElement>('.option, textarea')?.focus({ preventScroll: true });
+    const words = field.current?.querySelector<HTMLElement>('textarea');
+    const here = Boolean(at && (choices.current?.closest('.interview, .card')?.contains(at) || field.current?.contains(at)));
+    if (!revising && (!at || at === document.body) && words) words.focus({ preventScroll: true });
+    else if (revising || !at || at === document.body || here) (choices.current?.querySelector<HTMLElement>('.option') ?? words)?.focus({ preventScroll: true });
   }, [question.id]);
 
   // Reworded with other choices, a choice no longer offered is let go; what was typed stays.
@@ -64,7 +70,7 @@ export function Card({ question, revising }: { question: Question; revising?: { 
   const picked = useRef<string[]>([]);
   picked.current = chosen;
   /** Sends what is selected with the composer's words and files, through its send. */
-  const submit = () => holder.current?.querySelector<HTMLButtonElement>('.mg-composer-send:not(:disabled)')?.click();
+  const submit = () => field.current?.querySelector<HTMLButtonElement>('.mg-composer-send:not(:disabled)')?.click();
   const onKeyDown = (event: KeyboardEvent) => {
     const typing = (event.target as Element).tagName === 'TEXTAREA';
     if (event.altKey && event.shiftKey && event.code === 'KeyS') {
@@ -82,17 +88,25 @@ export function Card({ question, revising }: { question: Question; revising?: { 
       }
     }
   };
+  return { question, revising, chosen, choose, error, sending, answer, picked, onKeyDown, choices, field };
+}
 
+export type Answering = ReturnType<typeof useAnswer>;
+
+/** The question, why it matters and its choices. */
+export function Choices({ a }: { a: Answering }) {
+  const { question, chosen } = a;
   return (
-    <div class="card" ref={holder} onKeyDown={onKeyDown} role="group" aria-labelledby={`q-${question.id}`}>
+    <div class="card-choices" ref={a.choices} onKeyDown={a.onKeyDown}>
       <h1 class="card-question" id={`q-${question.id}`}>
         {question.question}
       </h1>
+      {question.reasked && <p class="card-reasked">Asked again: {question.reasked}</p>}
       {question.why && <p class="card-why">{question.why}</p>}
       {question.options.length > 0 && (
         <div class="options" role={question.multi ? 'group' : 'radiogroup'} aria-labelledby={`q-${question.id}`}>
           {question.options.map((option, at) => (
-            <button key={option} class="option" role={question.multi ? 'checkbox' : 'radio'} aria-checked={chosen.includes(option)} disabled={sending} onClick={() => choose(option)}>
+            <button key={option} class="option" role={question.multi ? 'checkbox' : 'radio'} aria-checked={chosen.includes(option)} disabled={a.sending} onClick={() => a.choose(option)}>
               <span class="option-key" aria-hidden="true">
                 {chosen.includes(option) ? '✓' : at < 9 ? at + 1 : ''}
               </span>
@@ -102,20 +116,40 @@ export function Card({ question, revising }: { question: Question; revising?: { 
         </div>
       )}
       {question.multi && <div class="card-hint">Choose any that apply.</div>}
-      <div class="glass">
-      <AgentLine />
-      <Composer
-        key={question.id}
-        initial={revising?.text ?? ''}
-        label="Your answer, in your own words"
-        placeholder={question.options.length ? (chosen.length ? 'Add your own words, or send' : 'Or answer in your own words') : 'Your answer'}
-        disabled={sending}
-        mayBeEmpty={chosen.length > 0}
-        onSend={({ text, files }: Sent) => answer(picked.current, text, files)}
-      />
-      <Unheard />
+    </div>
+  );
+}
+
+/** The answer's field: moon glass's composer in the front screen's glass, with the agent over Send. */
+export function AnswerField({ a }: { a: Answering }) {
+  const { question, chosen } = a;
+  return (
+    <>
+      <div class="glass" ref={a.field} onKeyDown={a.onKeyDown}>
+        <AgentLine />
+        <Composer
+          key={question.id}
+          initial={a.revising?.text ?? ''}
+          label="Your answer, in your own words"
+          placeholder={question.options.length ? (chosen.length ? 'Add your own words, or send' : 'Or answer in your own words') : 'Your answer'}
+          disabled={a.sending}
+          mayBeEmpty={chosen.length > 0}
+          onSend={({ text, files }: Sent) => a.answer(a.picked.current, text, files)}
+        />
+        <Unheard />
       </div>
-      {error && <p class="error">{error}</p>}
+      {a.error && <p class="error">{a.error}</p>}
+    </>
+  );
+}
+
+/** A question with its field beneath it, as one: changing an earlier answer. */
+export function Card({ question, revising }: { question: Question; revising?: Revising }) {
+  const a = useAnswer(question, revising);
+  return (
+    <div class="card" role="group" aria-labelledby={`q-${question.id}`}>
+      <Choices a={a} />
+      <AnswerField a={a} />
     </div>
   );
 }
@@ -128,7 +162,7 @@ function sinceLast(entries: readonly Entry[]): Entry[] {
 
 /** What the agent does that the person reads: until one of these comes after what they sent, the agent owes them. */
 const ANSWERING = new Set(['ask', 'say', 'spec', 'prototype', 'reword', 'pin-reply']);
-const SENDING = new Set(['answer', 'message', 'brief', 'changes', 'revise', 'pin', 'pin-reply']);
+const SENDING = new Set(['answer', 'message', 'brief', 'rebrief', 'changes', 'revise', 'pin', 'pin-reply']);
 const QUIET_MS = 3 * 60 * 1000;
 
 /** Whether the agent owes the person a reply: what they sent last, whether the agent has read it, when it last acted. */
@@ -189,9 +223,62 @@ function Talk({ name }: { name: string }) {
   );
 }
 
+/** The slides: one in view, laid out side by side and slid to; dots and ‹ › under them; the foot fixed below. */
+function Carousel({ ids, at, homeId, home, slide, foot, go, question, back }: { ids: string[]; at: number; homeId: string; home: ComponentChildren; slide: (id: string) => ComponentChildren; foot: ComponentChildren; go: (id: string) => void; question: Question | null; back: string }) {
+  const here = ids[at];
+  const name = (id: string, index: number) => (id === 'start' ? 'What you asked for' : id === homeId ? 'Where the interview stands' : `Objective ${index}`);
+  return (
+    <div class={`slides ${question ? 'card' : ''}`} role={question ? 'group' : undefined} aria-labelledby={question ? `q-${question.id}` : undefined}>
+      <div class="slides-view">
+        <div class="slides-track" style={{ transform: `translateX(${-at * 100}%)` }}>
+          {ids.map((id) => (
+            <section key={id} class={`slide ${id === homeId ? 'stage' : ''}`} id={id === 'now' ? undefined : `obj-${id}`} data-slide={id} aria-hidden={id !== here} inert={id !== here} aria-live={id === homeId ? 'polite' : undefined}>
+              {id === homeId ? home : <div class="stage-inner slide-inner">{slide(id)}</div>}
+            </section>
+          ))}
+        </div>
+      </div>
+      {ids.length > 1 && (
+        <nav class="slides-nav" aria-label="The interview's slides">
+          <button type="button" class="slides-step" disabled={at === 0} onClick={() => go(ids[at - 1]!)} aria-label="The slide before (←)" title="The slide before (←)">
+            ‹
+          </button>
+          {ids.map((id, index) => (
+            <button key={id} type="button" class={`slides-dot ${index === at ? 'is-at' : ''} ${id === homeId ? 'is-home' : ''}`} aria-current={index === at ? 'true' : undefined} aria-label={name(id, index)} title={name(id, index)} onClick={() => go(id)} />
+          ))}
+          <button type="button" class="slides-step" disabled={at === ids.length - 1} onClick={() => go(ids[at + 1]!)} aria-label="The slide after (→)" title="The slide after (→)">
+            ›
+          </button>
+        </nav>
+      )}
+      <div class="slides-foot">
+        {here === homeId ? (
+          foot
+        ) : (
+          <button type="button" class="mg-button slides-back" onClick={() => go(homeId)}>
+            {back}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The question open now on its slide, its field in the foot below the slides. */
+function Asking({ question, frame }: { question: Question; frame: (home: ComponentChildren, foot: ComponentChildren, question: Question) => ComponentChildren }) {
+  const a = useAnswer(question);
+  return <>{frame(<Choices a={a} />, <AnswerField a={a} />, question)}</>;
+}
+
+/**
+ * The interview as slides, one objective a slide (and "What you asked for" first), side by side in the column the
+ * front screen's field is as wide as: the one where the interview stands is home, with the question open now; the
+ * others show their answers (each with Edit) or what is to come. The steps bar, ← and → (with the field empty or not
+ * focused), ‹ › and the dots slide to one; Esc and a new question come home. Nothing scrolls the questions vertically.
+ */
 export function Interview({ told, name, openSpec, openPrototype }: { told: Told; name: string; openSpec: () => void; openPrototype: () => void }) {
   const session = told.session;
-  const scroller = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   // Drawn again once a reply has been owed for long enough to say so (one timer, for that moment alone).
   const [, again] = useState(0);
   const pending = session ? owed(told, session.entries) : null;
@@ -202,126 +289,120 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     const timer = window.setTimeout(() => again((n) => n + 1), left + 500);
     return () => window.clearTimeout(timer);
   }, [pending?.since]);
-  // Where the interview stands is the stage. While a question is open (or the agent at work) it is the whole view
-  // and nothing scrolls: the earlier sections are drawn only once the person goes to one from the steps bar, above
-  // the stage, until Esc or the next question. Once the spec is out and nothing is asked, the whole interview reads
-  // from the top.
-  const stage = useRef<HTMLElement>(null);
-  const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
-  const asking = Boolean(session?.state.open) || session?.state.phase === 'interview' || session?.state.phase === 'changes';
-  // The section gone to, for the question open then: a new question puts the history away again.
-  const [visit, setVisit] = useState<{ step: string; during: string } | null>(null);
+  // The slide gone to, for the question open then: a new question (or phase) brings the interview home again.
+  const [visit, setVisit] = useState<{ slide: string; during: string } | null>(null);
   const during = session ? `${session.id}:${session.state.open?.id ?? session.state.phase}` : '';
-  const visiting = asking && visit?.during === during ? visit.step : null;
-  const leaving = useRef(() => {});
-  const toStage = (behavior: ScrollBehavior = 'auto') => {
-    setVisit(null);
-    stage.current?.scrollIntoView({ block: 'start', inline: 'nearest', behavior });
-  };
-  leaving.current = () => toStage();
-  const placed = useRef(asking);
-  placed.current = asking;
-  const place = () => {
-    if (placed.current) toStage();
-    else scroller.current?.scrollTo({ top: 0 });
-  };
-  useLayoutEffect(place, [session?.state.open?.id, asking, session?.id]);
-  useLayoutEffect(() => {
-    if (visiting) scroller.current?.querySelector<HTMLElement>(`#obj-${CSS.escape(visiting)}`)?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: smooth() });
-    else place();
-  }, [visiting, visit]);
-  // A view hidden behind another has no size to scroll; it is placed again the moment it is shown.
+  const moves = useRef({ by: (_: number) => {}, home: () => {} });
   useEffect(() => {
-    const at = scroller.current;
-    if (!at) return;
-    let shown = at.clientHeight > 0;
-    const watch = new ResizeObserver(() => {
-      const now = at.clientHeight > 0;
-      if (now && !shown) place();
-      shown = now;
-    });
-    watch.observe(at);
-    return () => watch.disconnect();
-  }, [Boolean(session)]);
-  // Esc goes back to where the interview stands, from a section the bar scrolled to.
-  useEffect(() => {
-    const back = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || !scroller.current?.offsetParent) return;
+    const away = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !root.current?.offsetParent) return;
       const at = document.activeElement;
-      if (at instanceof HTMLTextAreaElement || at instanceof HTMLInputElement) return;
-      leaving.current();
+      if (at?.closest('[role=dialog], .mg-scrim, .mg-palette, [role=tablist], .segments, select')) return;
+      const typing = at instanceof HTMLTextAreaElement || at instanceof HTMLInputElement;
+      if (event.key === 'Escape' && !typing) moves.current.home();
+      else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !(typing && (at as HTMLInputElement).value !== '')) {
+        event.preventDefault();
+        moves.current.by(event.key === 'ArrowLeft' ? -1 : 1);
+      }
     };
-    window.addEventListener('keydown', back);
-    return () => window.removeEventListener('keydown', back);
+    window.addEventListener('keydown', away);
+    return () => window.removeEventListener('keydown', away);
   }, []);
-  if (!session) return <div class="interview" />;
-  // An objective scrolls to its section; the current one, to where the interview stands; "Approve the spec", to it.
-  const jump = (step: string) => {
-    const objective = session.state.steps.find((one) => one.id === step);
-    if (objective && /approve( the)? spec/i.test(objective.name) && session.state.spec) return openSpec();
-    if (step === session.state.step && asking) return toStage();
-    if (asking) return setVisit({ step, during });
-    scroller.current?.querySelector<HTMLElement>(`#obj-${CSS.escape(step)}`)?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: smooth() });
-  };
+  useAsked('edit', () => {
+    // E: to the last answer given (what was begun with, before any), its Edit taking the keyboard.
+    if (!session || !root.current?.offsetParent) return;
+    const state = session.state;
+    const last = state.questions.filter((one) => one.answer).sort((x, y) => y.answer!.seq - x.answer!.seq)[0];
+    const target = last ? (state.steps.some((one) => one.id === last.step) ? last.step : null) : state.brief !== null ? 'start' : null;
+    if (target) setVisit({ slide: target, during });
+    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-slide="${target}"] ${last ? `[data-question="${last.id}"]` : '[data-question="brief"]'} .past-change`)?.focus({ preventScroll: true }));
+  });
+  if (!session) return <div class="interview" ref={root} />;
   const state = session.state;
+  const steps = state.steps ?? [];
   const open = state.open;
+  // Home: the objective the interview is at, or a slide of its own while there are no objectives yet.
+  const homeId = steps.some((one) => one.id === state.step) ? state.step : 'now';
+  const ids = [...(state.brief !== null ? ['start'] : []), ...steps.map((one) => one.id), ...(homeId === 'now' ? ['now'] : [])];
+  const viewing = visit?.during === during && ids.includes(visit.slide) ? visit.slide : homeId;
+  const at = ids.indexOf(viewing);
+  const go = (id: string) => setVisit(id === homeId ? null : { slide: id, during });
+  moves.current = { by: (by: number) => go(ids[Math.max(0, Math.min(ids.length - 1, at + by))]!), home: () => setVisit(null) };
+  // An objective in the steps bar slides to it; "Approve the spec", to the spec once there is one.
+  const jump = (step: string) => {
+    const objective = steps.find((one) => one.id === step);
+    if (objective && /approve( the)? spec/i.test(objective.name) && state.spec) return openSpec();
+    go(step);
+  };
   const unsaid = new Set(state.says.filter((one) => state.unsaid.includes(one.id)).map((one) => one.seq));
   const lately = sinceLast(session.entries).filter((one) => !unsaid.has(one.seq));
   const now = headline(told, state, name, session.entries, Date.now());
   const stageKey = open ? open.id : `${state.phase}-${now.thinking}`;
-  return (
-    <div class="with-rail">
-      <StepRail state={state} jump={jump} label="Steps of the interview" />
-    <div class="interview" ref={scroller}>
-      {(!asking || visiting) && <History told={told} />}
-      <section class="stage" aria-live="polite" ref={stage}>
+  const said = lately.map((entry) =>
+    entry.kind === 'say' ? (
+      <p key={entry.seq} class="remark said agent">
+        <span class="remark-who">{told.agent?.name ?? 'Your agent'}</span>
+        {entry.text}
+      </p>
+    ) : entry.kind === 'message' ? (
+      <p key={entry.seq} class="remark said person">
+        <span class="remark-who">You asked</span>
+        {entry.text}
+      </p>
+    ) : null,
+  );
+  const frame = (main: ComponentChildren, foot: ComponentChildren, question: Question | null) => (
+    <Carousel
+      ids={ids}
+      at={at}
+      homeId={homeId}
+      go={go}
+      question={question}
+      back={question ? 'Back to the current question' : 'Back to where the interview stands'}
+      slide={(id) => <SlideOf told={told} id={id} />}
+      foot={foot}
+      home={
         <div class="stage-inner arrive" key={stageKey}>
-          {lately.map((entry) =>
-            entry.kind === 'say' ? (
-              <p key={entry.seq} class="remark said agent">
-                <span class="remark-who">{told.agent?.name ?? 'Your agent'}</span>
-                {entry.text}
-              </p>
-            ) : entry.kind === 'message' ? (
-              <p key={entry.seq} class="remark said person">
-                <span class="remark-who">You asked</span>
-                {entry.text}
-              </p>
-            ) : null,
-          )}
-          {open ? (
-            <Card key={open.id} question={open} />
-          ) : (
-            <div class="status">
-              <h1 class={`stage-title ${now.thinking ? 'thinking' : ''}`}>
-                {now.title}
-                {now.thinking && (
-                  <span class="dots" aria-hidden="true">
-                    <span>.</span>
-                    <span>.</span>
-                    <span>.</span>
-                  </span>
-                )}
-              </h1>
-              {now.sub && <p class="stage-sub">{now.sub}</p>}
-              {state.phase === 'spec' && (
-                <div class="card-actions start">
-                  <button class="mg-button primary" onClick={openSpec}>
-                    Read the spec
-                  </button>
-                  {state.prototype && (
-                    <button class="mg-button" onClick={openPrototype}>
-                      Try the prototype
-                    </button>
-                  )}
-                </div>
-              )}
-              {state.phase !== 'approved' && told.agent && <Talk name={told.agent.name} />}
-            </div>
+          {homeId !== 'now' && <SlideOf told={told} id={homeId} home />}
+          {said}
+          {main}
+        </div>
+      }
+    />
+  );
+  const status = (
+    <div class="status">
+      <h1 class={`stage-title ${now.thinking ? 'thinking' : ''}`}>
+        {now.title}
+        {now.thinking && (
+          <span class="dots" aria-hidden="true">
+            <span>.</span>
+            <span>.</span>
+            <span>.</span>
+          </span>
+        )}
+      </h1>
+      {now.sub && <p class="stage-sub">{now.sub}</p>}
+      {state.phase === 'spec' && (
+        <div class="card-actions start">
+          <button class="mg-button primary" onClick={openSpec}>
+            Read the spec
+          </button>
+          {state.prototype && (
+            <button class="mg-button" onClick={openPrototype}>
+              Try the prototype
+            </button>
           )}
         </div>
-      </section>
+      )}
     </div>
+  );
+  return (
+    <div class="with-rail">
+      <StepRail state={state} viewing={viewing === homeId ? null : viewing} jump={jump} label="Steps of the interview" />
+      <div class="interview is-slides" ref={root}>
+        {open ? <Asking key={open.id} question={open} frame={frame} /> : frame(status, state.phase !== 'approved' && told.agent ? <Talk name={told.agent.name} /> : null, null)}
+      </div>
     </div>
   );
 }

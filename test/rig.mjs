@@ -92,7 +92,7 @@ export async function rig() {
     factory.kill();
     rmSync(scratch, { recursive: true, force: true });
   };
-  return { url, browser, standin, post, cli, end };
+  return { url, browser, standin, post, cli, end, data: join(scratch, 'data') };
 }
 
 /** Waits until every animation that ends has ended (a pulse that repeats forever is left to run). */

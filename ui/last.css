@@ -487,12 +487,9 @@
   overflow-x: auto;
 }
 
-/* The whole interview, read first, above the stage: sections by objective, the spec's type, space between them. */
-.whole {
-  width: 100%;
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 40px clamp(18px, 3vw, 40px) 8px;
+/* An objective's slide, and the current one's answers on home: the spec's type. */
+.slide-inner,
+.slide-earlier {
   font-size: 15px;
   line-height: 1.6;
 }
@@ -589,7 +586,7 @@
   font-size: 14px;
 }
 
-.whole .card {
+.slide .past .card {
   margin: 12px 0;
 }
 

@@ -1,6 +1,7 @@
 // The interview's steps as a vertical bar down the left of the Spec and the Interview: numbered, ticked when done,
 // the step the interview is at marked, and in the spec the section in view marked as it scrolls. A step jumps to what
-// it fed: its section of the spec, or where it began in what was said. With the keyboard, up and down move through the
+// it fed: its section of the spec, or where it began in what was said. One with a question asked again is marked
+// reopened. With the keyboard, up and down move through the
 // steps and Enter jumps. On a phone it folds into one "Step 3 of 7" control. It is a compact view of the session's
 // Steps table (stepstable.tsx), which opens from it with "Edit steps".
 
@@ -39,13 +40,16 @@ export function StepRail({ state, viewing, jump, label }: { state: Folded; viewi
       <ol class="steprail-list" ref={list} onKeyDown={onKeyDown}>
         {steps.map((step, index) => {
           const done = finished || (index !== at && (state.done ?? []).includes(step.id));
+          // Reopened: a question under it asked again after the person changed an earlier answer.
+          const reopened = !finished && (state.reopened ?? []).includes(step.id);
           return (
-            <li key={step.id} class={`${done ? 'is-done' : ''} ${index === at && !finished ? 'is-now' : ''} ${viewing === step.id ? 'is-viewing' : ''} ${first.current!.has(step.id) ? '' : 'is-new'}`}>
+            <li key={step.id} class={`${done ? 'is-done' : ''} ${reopened ? 'is-reopened' : ''} ${index === at && !finished ? 'is-now' : ''} ${viewing === step.id ? 'is-viewing' : ''} ${first.current!.has(step.id) ? '' : 'is-new'}`}>
               <button type="button" tabIndex={index === stop ? 0 : -1} aria-current={index === at ? 'step' : undefined} data-step={step.id} onClick={() => jump(step.id)}>
                 <span class="steprail-mark" aria-hidden="true">
                   {done ? '✓' : index + 1}
                 </span>
                 <span class="steprail-name">{step.name}</span>
+                {reopened && <span class="steprail-reopened">reopened</span>}
                 {done && <span class="visually-hidden">, done</span>}
                 {index === at && !finished && <span class="visually-hidden">, where the interview is</span>}
               </button>
