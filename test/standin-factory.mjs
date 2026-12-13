@@ -332,6 +332,11 @@ export async function standinFactory({ file, token }) {
       if (!(request.headers['content-type'] ?? 'application/json').startsWith('application/json') && !url.pathname.endsWith('/attachments')) throw new Refused(415, 'send JSON');
       const answer = await route(request.method ?? 'GET', url.pathname, url.searchParams, body, who);
       save();
+      // A file's bytes, as they are.
+      if (answer && Buffer.isBuffer(answer.raw)) {
+        response.writeHead(200, { 'content-type': answer.type ?? 'application/octet-stream' });
+        return response.end(answer.raw);
+      }
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(JSON.stringify(answer));
     } catch (error) {

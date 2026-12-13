@@ -158,7 +158,14 @@ export async function channelled(factory: string, scratch: string, program: stri
     await until('the spec', (one) => one.session.state.spec?.version === 1);
     await mwAs(['record', 'set', specPage, `body=${body('Version two.')}`]);
     await until('the spec revised', (one) => one.session.state.spec?.version === 2);
-    said('the spec is the project’s page Spec, made with mw page make and revised with mw record set, each revision a version');
+    writeFileSync(join(scratch, 'map.png'), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    const attached = JSON.parse(await mwAs(['record', 'attach', specPage, join(scratch, 'map.png'), '--json']));
+    const figureId = String(attached.id ?? attached[0]?.id ?? attached.attached?.[0]?.id);
+    await mwAs(['record', 'set', specPage, `body=${body(`Version two.\n\n![The map](attachment:${figureId})`)}`]);
+    const withFigure = await until('the spec with its figure', (one) => one.session.state.spec?.version === 3);
+    assert.deepEqual(withFigure.session.state.spec.figures, ['map.png']);
+    assert.equal((await fetch(`${url}/api/figures/${withFigure.session.id}/3/map.png`)).status, 200, 'the page’s picture is the spec’s figure');
+    said('the spec is the project’s page Spec, made with mw page make and revised with mw record set, each revision a version, its figures the page’s own pictures');
     await mwAs(['file', 'write', project, 'prototype/index.html'], '<p>one</p>');
     await until('the prototype', (one) => one.session.state.prototype?.version === 1);
     said('the prototype is the project’s file, written with mw file write');
@@ -169,10 +176,10 @@ export async function channelled(factory: string, scratch: string, program: stri
     said('a pin is a row the person puts in the project’s table pins, answered by the agent with mw record comment');
     const refusedApprove = await as(agent, 'POST', `/api/pages/${specPage}/decide`, { block: 'approve', choice: 'Approve' });
     assert.equal(refusedApprove.status, 403, 'an agent never approves for the person');
-    const approved = await post('/api/approve', { version: 2, prototype: 1 });
+    const approved = await post('/api/approve', { version: 3, prototype: 1 });
     assert.equal(approved.status, 200, JSON.stringify(approved.body));
-    await until('the approval', (one) => one.session.state.phase === 'approved' && one.session.state.approved === 2);
-    said('Approve is the Spec page’s decide block, pressed as the person, and read back as the approval of version 2');
+    await until('the approval', (one) => one.session.state.phase === 'approved' && one.session.state.approved === 3);
+    said('Approve is the Spec page’s decide block, pressed as the person, and read back as the approval of version 3');
 
     // Or the factory starts it, on its built-in assistant (no agent's real program): a slot of the project, in its
     // channel, from the template, asked to begin by the press.

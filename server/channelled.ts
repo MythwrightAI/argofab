@@ -57,10 +57,15 @@ export function templateText(holds: readonly string[] = HOLDS): string {
 }
 
 /** The instructions page's words: INTERVIEWER.md, its opening comment left out and its blanks filled. */
-export function interviewerPage(blanks: { url: string; factory: string; project: string; channel: string; agent: string }): string {
+export function interviewerPage(blanks: { url: string; factory: string; project: string; channel: string; agents: readonly string[] }): string {
   const text = readFileSync(join(ROOT, 'INTERVIEWER.md'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '');
-  return text.replaceAll('{{cli}}', CLI).replaceAll('{{url}}', blanks.url).replaceAll('{{factory}}', blanks.factory).replaceAll('{{project}}', blanks.project).replaceAll('{{channel}}', blanks.channel).replaceAll('{{agent}}', blanks.agent);
+  return text.replaceAll('{{cli}}', CLI).replaceAll('{{url}}', blanks.url).replaceAll('{{factory}}', blanks.factory).replaceAll('{{project}}', blanks.project).replaceAll('{{channel}}', blanks.channel).replaceAll('{{agents}}', agentsSaid(blanks.agents));
 }
+
+/** The agents of an interview as its instructions page names them. */
+export const agentsSaid = (agents: readonly string[]) => agents.map((one) => `\`${one}\``).join(', ');
+/** The page's line that names them, kept up to date by the panel as more are brought in. */
+const AGENTS_LINE = /^(The interview's agents: )(.*?)(\. You are one of them)/m;
 
 /** How many of a channel's messages are read at a time, going back. */
 const PAGE = 100;
@@ -112,7 +117,8 @@ export class ChannelInterview {
     const where = this.store.channelOf(session);
     if (!where) return;
     const was = where.parts ?? NO_PARTS;
-    const now = part ? await this.parts.read(where.project, was, part) : await this.parts.readAll(where.project, was);
+    const figures = (version: number) => join(this.store.dir, 'sessions', session.id, 'spec', String(version));
+    const now = part ? await this.parts.read(where.project, was, part, figures) : await this.parts.readAll(where.project, was, figures);
     this.store.setChannel(session, { ...this.store.channelOf(session)!, parts: now });
     await this.read(session);
   }
@@ -349,8 +355,15 @@ export class ChannelInterview {
   /** The instructions page of the interview's project, made the first time an agent is brought in. */
   private async page(session: Session, panel: string, agent: string): Promise<string> {
     const where = this.store.channelOf(session)!;
-    if (where.page) return where.page;
-    const body = interviewerPage({ url: panel, factory: this.factory.where(), project: where.project, channel: where.channel, agent });
+    const agents = [...new Set([...where.agents.map((one) => one.name), agent])];
+    if (where.page) {
+      // Another agent brought in: named on the page beside the others, the rest of it left as the person has it.
+      const now = String((await this.factory.api.get(`/api/pages/${at(where.page)}`)).page?.data?.body ?? '');
+      const line = now.match(AGENTS_LINE);
+      if (line && line[2] !== agentsSaid(agents)) await this.factory.api.patch(`/api/pages/${at(where.page)}`, { fields: { body: now.replace(AGENTS_LINE, `$1${agentsSaid(agents)}$3`) }, base: { body: now } });
+      return where.page;
+    }
+    const body = interviewerPage({ url: panel, factory: this.factory.where(), project: where.project, channel: where.channel, agents });
     const made = await this.factory.api.post('/api/pages', { title: PAGE_TITLE, body, project: where.project });
     const page = String(made.page?.id ?? made.id);
     this.store.setChannel(session, { ...this.store.channelOf(session)!, page });

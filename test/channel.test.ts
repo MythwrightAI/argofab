@@ -228,7 +228,8 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     assert.doesNotMatch(template, /admin|secrets|agents:write|settings|blueprints|columns/);
     const page = mw().pages[0];
     assert.deepEqual([page.title, page.project], ['Interviewer instructions', project]);
-    assert.ok(page.body.includes(`mw --as ${name} read ${channel}`), 'its blanks filled');
+    assert.ok(page.body.includes(`mw --as <you> read ${channel}`), 'its blanks filled');
+    assert.ok(page.body.includes(`The interview's agents: \`${name}\`.`), 'the agent named');
     mw().templates['argofab-interviewer'] = template.replace('Interviews', 'Kindly interviews');
     assert.equal((await post('/api/invitation')).status, 200);
     assert.match(mw().templates['argofab-interviewer'], /Kindly/, 'a template the person changed is left as it is');

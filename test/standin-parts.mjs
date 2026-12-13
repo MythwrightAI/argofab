@@ -111,6 +111,24 @@ export function partRoutes({ state, emit, Refused, projectOf, idOf }) {
       emit('record.created', { id: record.id, project, collection: table.name });
       return record;
     }
+    if ((found = path.match(/^\/api\/records\/(page_[0-9]+)\/attachments$/))) {
+      // A page's own pictures: bytes sent as they are, named by the query, kept beside it.
+      const page = pageOf(found[1]);
+      page.attached ??= [];
+      if (method === 'GET') return { attachments: page.attached.map(({ bytes: _, ...one }) => one) };
+      if (!Buffer.isBuffer(body) || !body.length) throw new Refused(400, 'send the file as it is, not empty');
+      const name = String(query.get('name') ?? 'file');
+      const media = /\.png$/i.test(name) ? 'image/png' : /\.svg$/i.test(name) ? 'image/svg+xml' : 'application/octet-stream';
+      const attached = { id: `ratt_${page.id}_${page.attached.length + 1}`, record: page.id, name, media, size: body.length, by: who, bytes: body };
+      page.attached.push(attached);
+      const { bytes: _, ...shownOne } = attached;
+      return shownOne;
+    }
+    if ((found = path.match(/^\/api\/attachments\/(ratt_[A-Za-z0-9_]+)$/)) && method === 'GET') {
+      const attached = state.pages.flatMap((one) => one.attached ?? []).find((one) => one.id === found[1]);
+      if (!attached) throw new Refused(404, `there is no attachment \`${found[1]}\``, 'not_found');
+      return { raw: Buffer.from(attached.bytes), type: attached.media };
+    }
     if ((found = path.match(/^\/api\/records\/([^/]+)(\/history|\/comments)?$/))) {
       const id = decodeURIComponent(found[1]);
       const page = state.pages.find((one) => one.id === id);

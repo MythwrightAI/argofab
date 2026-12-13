@@ -6,6 +6,9 @@
 // as the session's entries, whenever the factory says it changed (it never polls), as it reads the channel.
 
 import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { FIGURE_NAME } from '../shared/session.ts';
 import type { FromChannel } from '../shared/fromchannel.ts';
 import type { PinTarget, Spot } from '../shared/session.ts';
 import type { Step } from '../shared/steps.ts';
@@ -60,6 +63,14 @@ export function partOf(event: Heard, project: string, spec: string | null): Part
   return event.topic === 'record.created' && !spec ? 'spec' : null;
 }
 
+/** A page's picture as a figure's name: its own where it is one, else one of its id; never two alike in a version. */
+function figureName(id: string, name: string, media: string, taken: ReadonlyMap<string, string>): string {
+  const ext = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' } as Record<string, string>)[media] ?? 'png';
+  let chosen = FIGURE_NAME.test(name) ? name : `${id}.${ext}`;
+  if (taken.has(chosen) && taken.get(chosen) !== id) chosen = `${id}-${chosen}`;
+  return chosen;
+}
+
 const iso = (ms: unknown) => new Date(Number(ms) || Date.now()).toISOString();
 const notFound = (error: unknown) => error instanceof MythwrightRefused && error.status === 404;
 
@@ -81,9 +92,9 @@ export class ProjectParts {
     }
   }
 
-  /** One part read again from the factory, into `parts`. */
-  async read(project: string, parts: Parts, part: Part): Promise<Parts> {
-    if (part === 'spec') return this.spec(project, parts);
+  /** One part read again from the factory, into `parts`; a spec's figures kept in `figures` (a version's folder). */
+  async read(project: string, parts: Parts, part: Part, figures?: (version: number) => string): Promise<Parts> {
+    if (part === 'spec') return this.spec(project, parts, figures);
     if (part === 'prototype') return this.prototype(project, parts);
     const records = await this.records(project, part);
     if (part === 'objectives') return { ...parts, said: { ...parts.said, objectives: objectivesOf(records) } };
@@ -97,8 +108,8 @@ export class ProjectParts {
   }
 
   /** Every part read again. */
-  async readAll(project: string, parts: Parts): Promise<Parts> {
-    for (const part of ['spec', 'prototype', 'objectives', 'pins'] as const) parts = await this.read(project, parts, part).catch(() => parts);
+  async readAll(project: string, parts: Parts, figures?: (version: number) => string): Promise<Parts> {
+    for (const part of ['spec', 'prototype', 'objectives', 'pins'] as const) parts = await this.read(project, parts, part, figures).catch(() => parts);
     return parts;
   }
 
@@ -111,7 +122,7 @@ export class ProjectParts {
     }
   }
 
-  private async spec(project: string, parts: Parts): Promise<Parts> {
+  private async spec(project: string, parts: Parts, figures?: (version: number) => string): Promise<Parts> {
     let page = parts.spec;
     if (!page) {
       const pages = ((await this.api.get('/api/pages')).pages ?? []) as any[];
@@ -120,13 +131,36 @@ export class ProjectParts {
       page = String(found.id);
     }
     const revisions = ((await this.api.get(`/api/pages/${at(page)}/revisions`)).revisions ?? []) as any[];
+    // The page's own pictures (`![…](attachment:<id>)`), as the spec's figures: by their names, kept with the version.
+    const attached = new Map((((await this.api.get(`/api/records/${at(page)}/attachments`).catch(() => ({}))).attachments ?? []) as any[]).map((one) => [String(one.id), one]));
     const said: FromChannel[] = [];
     let last = '';
     for (const one of revisions) {
-      const text = specText(String(one.body ?? ''));
-      if (!text || text === last) continue;
-      last = text;
-      said.push({ kind: 'spec', from: 'agent', version: said.length + 1, text, figures: [], at: iso(one.at), message: `${page}#${one.nth}` } as FromChannel);
+      const body = specText(String(one.body ?? ''));
+      if (!body || body === last) continue;
+      last = body;
+      const version = said.length + 1;
+      const named = new Map<string, string>();
+      const text = body.replace(/(!\[[^\]]*\]\()attachment:([\w-]+)/g, (whole, head: string, id: string) => {
+        const file = attached.get(id);
+        if (!file) return whole;
+        const name = figureName(id, String(file.name ?? ''), String(file.media ?? ''), named);
+        named.set(name, id);
+        return `${head}${name}`;
+      });
+      const kept: string[] = [];
+      for (const [name, id] of named) {
+        const folder = figures?.(version);
+        if (!folder) continue;
+        if (!existsSync(join(folder, name))) {
+          const bytes = await this.api.bytes(`/api/attachments/${at(id)}`).catch(() => null);
+          if (!bytes) continue;
+          mkdirSync(folder, { recursive: true, mode: 0o700 });
+          writeFileSync(join(folder, name), bytes, { mode: 0o600 });
+        }
+        kept.push(name);
+      }
+      said.push({ kind: 'spec', from: 'agent', version, text, figures: kept, at: iso(one.at), message: `${page}#${one.nth}` } as FromChannel);
     }
     const blocks = ((await this.api.get(`/api/pages/${at(page)}/decided`)).blocks ?? []) as any[];
     const approve = blocks.find((one) => one.block === APPROVE);

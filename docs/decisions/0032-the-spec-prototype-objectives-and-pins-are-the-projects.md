@@ -28,7 +28,7 @@ for what is said below.
   `record.*` of the two tables, `project.file.changed`) and reads it back into the session's entries, as it reads
   the channel. It never polls.
   - **The spec** is the project's page "Spec". Each revision whose text (its body without the Approve block) changed
-    is a version. **Approve** is its `decide` block named `approve`, `who: people`; the panel's Approve presses it as
+    is a version; its pictures are its figures. **Approve** is its `decide` block named `approve`, `who: people`; the panel's Approve presses it as
     the person, and the approval is read back from its history, of the spec and the prototype as they stood then.
     The plan is still drafted with the spec and approved with it (0020 as carried into 0030).
   - **The prototype** is the project's file `prototype/index.html`; each content it has held is a version, kept by
@@ -61,14 +61,19 @@ for what is said below.
   build can take up, and not what 0030 and the spec say.
 - **Keep `projects:write` out until Mythwright has a scope for a project's files alone.** The prototype would then
   have no way in. Chosen against for now, and said here: within its one project, `projects:write` also lets the
-  agent change that project's settings, which 0031 kept from it. A narrower scope is a Mythwright card.
+  agent change that project's settings, which 0031 kept from it. A narrower scope is Mythwright's card 1379; when it
+  lands, the template holds it in place of `projects:write` (the plan, on the coordinator's word the same day). Until
+  then a channel's interview runs only on the trial panel, and whether to hold it until then is the owner's.
 
 ## Consequences
 
 - A factory's interviewing agents may write their project's files and settings; never another project's (an agent
   opens only its own).
 - Approve waits on the agent having written the Approve block at the spec's top; the panel says so where it has not.
-- The spec's figures are the page's own pictures; ArgoFab's `figure` door has nothing to keep them by in a channel.
+- The spec's figures are the page's own pictures (`mw record attach <page>`, named in its body as
+  `![…](attachment:<id>)`); the panel keeps each with the version that names it and shows it as it shows a figure.
+- The instructions page names every agent brought in: the panel changes that one line as another comes, the rest of
+  the page left as the person has it.
 
 ## Where it lives
 

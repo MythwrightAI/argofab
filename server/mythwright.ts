@@ -126,6 +126,15 @@ export class Api {
   patch = (path: string, body: unknown) => this.call('PATCH', path, body);
   put = (path: string, body: unknown) => this.call('PUT', path, body);
   delete = (path: string) => this.call('DELETE', path);
+  /** A file read back as it is (an attachment's bytes). */
+  async bytes(path: string): Promise<Buffer> {
+    const { url, token } = reach(this.options.url());
+    const response = await fetch(url + path, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(60_000) }).catch((error: Error) => {
+      throw this.unreachable(url, error.message);
+    });
+    if (!response.ok) throw new MythwrightRefused(`Mythwright said: ${response.status} ${response.statusText} for ${path}`, response.status);
+    return Buffer.from(await response.arrayBuffer());
+  }
   /** A file sent as it is (an attachment), its type said. */
   send = (path: string, data: Buffer, type: string) => this.call('POST', path, undefined, { data, type: type || 'application/octet-stream' });
 

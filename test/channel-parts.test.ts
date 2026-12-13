@@ -85,6 +85,15 @@ test('the spec, the prototype, the objectives and the pins are the project’s',
     await as('PATCH', `/api/records/${made.body.id}`, { fields: { body: `${APPROVE_BLOCK}\n\n# Tile Forge\n\nVersion two.` } });
     now = await until('the spec revised', (one) => one.session.state.spec?.version === 2);
     assert.match(now.session.state.spec.text, /Version two/);
+    // A figure is the page's own picture: attached to it, named in its body, kept with the version that names it.
+    const picture = await fetch(`${factory.url}/api/records/${made.body.id}/attachments?name=map.png`, { method: 'POST', headers: { authorization: `Bearer ${agent}`, 'content-type': 'image/png' }, body: new Uint8Array([137, 80, 78, 71]) });
+    const { id: figure } = (await picture.json()) as any;
+    await as('PATCH', `/api/records/${made.body.id}`, { fields: { body: `${APPROVE_BLOCK}\n\n# Tile Forge\n\nVersion two.\n\n![The map](attachment:${figure})` } });
+    now = await until('the spec with its figure', (one) => one.session.state.spec?.version === 3);
+    assert.deepEqual([now.session.state.spec.figures, /!\[The map\]\(map\.png\)/.test(now.session.state.spec.text) || now.session.state.spec.text === ''], [['map.png'], true]);
+    const shownFigure = await fetch(`${url}/api/figures/${now.session.id}/3/map.png`);
+    assert.equal(shownFigure.status, 200);
+    assert.deepEqual([...new Uint8Array(await shownFigure.arrayBuffer())], [137, 80, 78, 71]);
 
     // The prototype: the project's file, each change a version.
     await as('PUT', `/api/projects/${project}/file`, { path: 'prototype/index.html', content: '<p>one</p>' });
@@ -118,17 +127,19 @@ test('the spec, the prototype, the objectives and the pins are the project’s',
 
     // Approve is for people: the agent cannot press it; the person's press approves version two.
     assert.equal((await as('POST', `/api/pages/${made.body.id}/decide`, { block: 'approve', choice: 'Approve' })).status, 403);
-    const approved = await post('/api/approve', { version: 2, prototype: 3 });
+    const approved = await post('/api/approve', { version: 3, prototype: 3 });
     assert.equal(approved.status, 200, JSON.stringify(approved.body));
     assert.equal(mw().pages.find((one: any) => one.id === made.body.id).decided.approve[0].by, 'user:standin');
     now = await until('the approval', (one) => one.session.state.phase === 'approved');
-    assert.deepEqual([now.session.state.approved, now.session.state.approvedPrototype], [2, 3]);
+    assert.deepEqual([now.session.state.approved, now.session.state.approvedPrototype], [3, 3]);
 
     // An agent the factory starts is another of the project's, beside the one invited.
     const started = await post('/api/agent-start', { adapter: 'claude' });
     assert.equal(started.status, 200, JSON.stringify(started.body));
     assert.equal(started.body.name, `${project}-claude-interviewer`);
     assert.deepEqual(mw().agents.filter((one: any) => one.project === project).map((one: any) => one.name).sort(), [name, started.body.name].sort());
+    const page = mw().pages.find((one: any) => one.title === 'Interviewer instructions' && one.project === project);
+    assert.ok(page.body.includes(`The interview's agents: \`${name}\`, \`${started.body.name}\`.`), 'the instructions page names both');
   } finally {
     stream?.abort();
     await served.close().catch(() => undefined);

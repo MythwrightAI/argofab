@@ -330,7 +330,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (method === 'GET' && path === '/api/instructions') {
       // Held in a channel: what the agent is told is the project's page, as it was first written here.
       const held = store.open() && store.channelOf(store.open()!);
-      if (held) return send(response, 200, { version: held.page ? `page ${held.page}` : 'not yet written', text: interviewerPage({ url: `http://127.0.0.1:${port}`, factory: factory.where(), project: held.project, channel: held.channel, agent: `${held.project}-interviewer` }) });
+      if (held) return send(response, 200, { version: held.page ? `page ${held.page}` : 'not yet written', text: interviewerPage({ url: `http://127.0.0.1:${port}`, factory: factory.where(), project: held.project, channel: held.channel, agents: held.agents.length ? held.agents.map((one) => one.name) : [`${held.project}-interviewer`] }) });
       return send(response, 200, instructions(`http://127.0.0.1:${port}`));
     }
     if (method === 'GET' && path === '/api/guides') return send(response, 200, { guides: guides() });

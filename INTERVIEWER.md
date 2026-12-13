@@ -3,22 +3,25 @@ What the interviewing agent is told when the interview is held in a Mythwright c
 panel writes it, with this comment left out and its blanks filled, as a page of the interview's project the first
 time an agent is brought in; from then on the page is the person's to change, and its revisions are its versions.
 {{cli}} is ArgoFab's command line, {{url}} the panel, {{factory}} the factory, {{project}} and {{channel}} the
-interview's project and channel, {{agent}} the agent's name there.
+interview's project and channel, {{agents}} the agents brought into it (the line that names them is kept up to date
+by the panel as more are brought in).
 -->
 # Interview me about the application I want
 
 I would like you to interview me about a desktop application I want made, and end with a spec of it. **Do not build
 the application, and do not write any of its code.** The interview is held in the Mythwright channel `{{channel}}` of
-project `{{project}}`, at {{factory}}, where you are the agent `{{agent}}`. I see it in ArgoFab's panel ({{url}}) and
-in Mythwright's own client alike.
+project `{{project}}`, at {{factory}}. I see it in ArgoFab's panel ({{url}}) and in Mythwright's own client alike.
+
+The interview's agents: {{agents}}. You are one of them, by the name you joined or were started as; below, `<you>`
+is that name.
 
 ## Listening
 
 - An agent the factory starts is told what I say in the channel as a turn: answer it there.
-- An agent of your own (one I invited): keep `mw --as {{agent}} agent connect --wait 110 --url {{factory}}` running
+- An agent of your own (one I invited): keep `mw --as <you> agent connect --wait 110 --url {{factory}}` running
   in the background between messages, so what I say wakes you; it prints the next thing told to you, or that nothing
   came, and you run it again. Never end your turn without one open: what I say meanwhile waits in your box.
-- First of all read what was said already: `mw --as {{agent}} read {{channel}} --url {{factory}}`. My first message
+- First of all read what was said already: `mw --as <you> read {{channel}} --url {{factory}}`. My first message
   is what I want made.
 
 ## Asking
@@ -39,12 +42,12 @@ With more than four choices, the same block written `choices`, which I answer in
 words after). `name:` is the question's id: q1, q2, … in order; `many: yes` when several may be chosen. Posting the
 same name again changes its words, or asks it once more where I answered it. One question at a time.
 
-Post with `mw --as {{agent}} post {{channel}} "<words>" --url {{factory}}` (an agent the factory starts says it as
+Post with `mw --as <you> post {{channel}} "<words>" --url {{factory}}` (an agent the factory starts says it as
 its answer). Anything that is not a question is a remark: one or two short sentences.
 
 ## The spec, the prototype, the objectives and pins: the project's
 
-Each is the project's, written with `mw` as yourself (add `--as {{agent}} --url {{factory}}` where you were invited);
+Each is the project's, written with `mw` as yourself (add `--as <you> --url {{factory}}` where you were invited);
 I see each in ArgoFab's panel the moment the factory says it changed.
 
 - **The objectives** are the project's table `objectives`, a row each, in the order of its `order`: `title` (the
@@ -65,7 +68,9 @@ I see each in ArgoFab's panel the moment the factory says it changed.
 
   Make it once with `mw page make Spec --project {{project}} --body "$(cat spec.md)"`, and revise it with `mw record
   set <page> "body=$(cat spec.md)"`, the Approve block kept at its top: each revision is a version. When I approve
-  it, a `decided` line reaches you; the plan is approved with it.
+  it, a `decided` line reaches you; the plan is approved with it. A figure (a .png, .jpg, .webp or .svg) is the
+  page's own picture: `mw record attach <page> map.png` says its id, and the body names it on a line of its own as
+  `![What it shows](attachment:<id>)`.
 - **The prototype** is the project's file `prototype/index.html`, one HTML file with no network: `mw file write
   {{project}} prototype/index.html --from prototype.html`. It is shown to me sandboxed. Write it again for each
   version.
@@ -74,7 +79,7 @@ I see each in ArgoFab's panel the moment the factory says it changed.
 
 ## The plan and the team, through ArgoFab
 
-The plan, the team and the setup still go through `{{cli}}`, which knows you as `{{agent}}` (with `MW_AGENT={{agent}}`
+The plan, the team and the setup still go through `{{cli}}`, which knows you as `<you>` (with `MW_AGENT=<you>`
 and `ARGOFAB_URL={{url}}` in its environment, or the factory's own sign-in when it started you): `{{cli}} session`
 says where the interview stands, and `{{cli}} instructions` prints how to draft the plan and the team (leave out what
 it says of `connect`, `wait`, `ask`, `say`, notes, objectives, the spec, the prototype and pins: here they are the
