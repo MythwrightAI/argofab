@@ -14,6 +14,7 @@ export async function bubbleTurns(page, ms, start) {
         const paths = new Map();
         const NEAR = 120;
         const until = performance.now() + ms;
+        let frames = 0;
         const turns = (values) => {
           let turned = 0;
           let way = 0;
@@ -41,7 +42,9 @@ export async function bubbleTurns(page, ms, start) {
             if (!paths.has(one.id)) paths.set(one.id, []);
             paths.get(one.id).push({ x: one.x, y: one.y, room: one.room });
           }
-          if (performance.now() < until) return requestAnimationFrame(step);
+          // As long as 1.5 s at 60 frames a second would give, in frames as well as time: a busy machine draws fewer.
+          frames += 1;
+          if ((performance.now() < until || frames < (ms / 1000) * 60) && performance.now() < until + 4 * ms) return requestAnimationFrame(step);
           // Those beside the content at some moment (their disc within 120 px of the room kept round it): one far off
           // meanders as it always does, and is not what is asked of.
           const all = [...paths].filter(([, path]) => path.length > 10 && path.some((one) => one.room < NEAR)).map(([id, path]) => ({ id, samples: path.length, x: turns(path.map((one) => one.x)), y: turns(path.map((one) => one.y)), path: path.map((one) => `${Math.round(one.x)},${Math.round(one.y)},${Math.round(one.room)}`).join(' ') }));

@@ -4,15 +4,20 @@
 
 import { settled } from './rig.mjs';
 
-/** What the backdrop does now: none, or its scene, whether it is calm, and whether it draws (frames go by). */
+/**
+ * What the backdrop does now: none, or its scene, whether it is calm, and whether it draws: four frames gone by, waited
+ * for up to 5 s (a layer just made has a new GPU context, whose first frames a busy machine may take a second over),
+ * with how long they took.
+ */
 const drawing = (page) =>
   page.evaluate(async () => {
     const layer = window.__bubbles;
     if (!layer) return { layer: false };
     const before = layer.stats().drawn;
-    await new Promise((done) => setTimeout(done, 600));
+    const began = performance.now();
+    while (layer.stats().drawn <= before + 3 && performance.now() - began < 5_000) await new Promise((done) => setTimeout(done, 50));
     const now = layer.stats();
-    return { layer: true, scene: now.scene, calm: now.calm, state: now.state, moving: now.drawn > before + 3 };
+    return { layer: true, scene: now.scene, calm: now.calm, state: now.state, moving: now.drawn > before + 3, ms: Math.round(performance.now() - began) };
   });
 
 export async function motionKept({ browser, url, said }) {

@@ -699,7 +699,7 @@ try {
         });
       const before = await look();
       await page.click(`${shown} .slides-foot .remark.agent`);
-      const opened = (await page.getAttribute(`${shown} .slides-foot .remark.agent`, 'aria-expanded')) === 'true';
+      const opened = await page.waitForSelector(`${shown} .slides-foot .remark.agent[aria-expanded="true"]`, { timeout: 3_000 }).then(() => true, () => false);
       if (!opened) console.log(`DEBUG remark before ${JSON.stringify(before)} after ${JSON.stringify(await look())}`);
       said(opened, 'and the remark opens in place on a click');
       await page.setViewportSize({ width: 1920, height: 1080 });
