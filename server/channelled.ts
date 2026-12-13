@@ -200,10 +200,39 @@ export class ChannelInterview {
         if (event.topic.startsWith('agent.slot.')) return this.presence(id, event);
         if (event.data.channel === where.channel) again();
       },
-      connected: again,
-      behind: again,
+      // The stream opened (the server started, or reached the factory again) or events were missed: what was said
+      // meanwhile, and who is in the channel now, asked of the factory.
+      connected: () => {
+        again();
+        void this.present(id).catch(() => undefined);
+      },
+      behind: () => {
+        again();
+        void this.present(id).catch(() => undefined);
+      },
     });
     this.following = { session: id, stop };
+  }
+
+  /** The interview's agents as the factory says they stand now: an external agent connected while a stream of its
+   *  own is open, a slot it starts there while it is kept. A held brief is said where one is there to hear it. */
+  private async present(id: string): Promise<void> {
+    const said = await this.factory.api.get('/api/agents');
+    const session = this.store.get(id);
+    const where = session && this.store.channelOf(session);
+    if (!session || !where || !where.agents.length) return;
+    const slots = new Map(((said.agents ?? []) as any[]).map((one) => [String(one.name), one]));
+    const agents = where.agents.map((one) => {
+      const slot = slots.get(one.name);
+      if (!slot) return { ...one, connected: false };
+      if (one.how === 'started') return { ...one, connected: slot.active !== false };
+      const since = slot.external?.connected;
+      const last = slot.external?.last_connected;
+      return since ? { ...one, connected: true, joined: one.joined ?? new Date(Number(since)).toISOString() } : { ...one, connected: false, ...(one.connected && last ? { left: new Date(Number(last)).toISOString() } : {}) };
+    });
+    this.store.setChannel(session, { ...where, agents });
+    this.changed();
+    if (agents.some((one) => one.connected)) await this.release(session);
   }
 
   /** An agent of the interview connected or away, as the factory says it. */

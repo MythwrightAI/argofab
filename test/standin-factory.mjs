@@ -32,6 +32,9 @@ class Refused extends Error {
 export async function standinFactory({ file, token }) {
   const state = { projects: {}, agents: [], aliases: {}, forgotten: [], seq: 0 };
   const streams = new Set();
+  /** The agents it does not start with a stream of their own open (since when, how many), and when each last left. */
+  const open = new Map();
+  const left = new Map();
   const save = () => {
     writeFileSync(`${file}.next`, JSON.stringify(state, null, 2));
     renameSync(`${file}.next`, file);
@@ -237,7 +240,9 @@ export async function standinFactory({ file, token }) {
     }
     if (method === 'GET' && path === '/api/packages')
       return { packages: [{ name: 'claude', title: 'Claude Code', agent: true, available: true }], offered: [{ name: 'kimi', title: 'Kimi', agent: true, available: false }] };
-    if (method === 'GET' && path === '/api/agents') return { agents: state.agents, adapters: ['builtin', 'claude'] };
+    if (method === 'GET' && path === '/api/agents')
+      // Of one it does not start, whether it stands connected (a stream of its own open) as Mythwright says it.
+      return { agents: state.agents.map((one) => (one.adapter === 'external' ? { ...one, external: { joined: true, connected: open.get(one.name)?.since ?? null, last_connected: open.has(one.name) ? null : (left.get(one.name) ?? null) } } : one)), adapters: ['builtin', 'claude'] };
     if (method === 'POST' && path === '/api/agent/invite') {
       projectOf(body.project);
       if (body.template && !state.templates[body.template] && body.template !== 'helper') throw new Refused(400, `there is no template \`${body.template}\``, 'not_found');
@@ -306,10 +311,19 @@ export async function standinFactory({ file, token }) {
       streams.add(response);
       // An agent the factory does not start is connected while a stream of its own is open, and away once none is.
       const external = who.startsWith('agent:') && state.agents.find((one) => `agent:${one.name}` === who && one.adapter === 'external');
-      if (external) emit('agent.slot.connected', { name: external.name, project: external.project, since: Date.now() });
+      if (external) {
+        const was = open.get(external.name);
+        open.set(external.name, { since: was?.since ?? Date.now(), streams: (was?.streams ?? 0) + 1 });
+        emit('agent.slot.connected', { name: external.name, project: external.project, since: Date.now() });
+      }
       request.on('close', () => {
         streams.delete(response);
-        if (external) emit('agent.slot.away', { name: external.name, project: external.project, since: Date.now(), left: Date.now() });
+        if (!external) return;
+        const was = open.get(external.name);
+        if (was && was.streams > 1) return open.set(external.name, { ...was, streams: was.streams - 1 });
+        open.delete(external.name);
+        left.set(external.name, Date.now());
+        emit('agent.slot.away', { name: external.name, project: external.project, since: Date.now(), left: Date.now() });
       });
       return;
     }

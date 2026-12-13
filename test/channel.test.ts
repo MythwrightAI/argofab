@@ -290,3 +290,43 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     rmSync(scratch, { recursive: true, force: true });
   }
 });
+
+test('a brief held when the panel’s server starts is said if the agent is in the channel already', { timeout: 60_000 }, async () => {
+  mkdirSync(join(ROOT, 'target'), { recursive: true });
+  const scratch = mkdtempSync(join(ROOT, 'target', 'channel-'));
+  process.env.MW_TOKEN = 'standin-token';
+  const factory = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
+  const data = join(scratch, 'data');
+  mkdirSync(data, { recursive: true });
+  settings(data);
+  const file = join(data, 'settings.toml');
+  writeFileSync(file, readFileSync(file, 'utf8').replace('interview = "files"', 'interview = "channel"'));
+  const opts = { port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url };
+  let served = await serve(opts);
+  let stream: AbortController | null = null;
+  const mw = () => factory.state as any;
+  try {
+    const call = async (path: string) => (await (await fetch(`http://127.0.0.1:${served.port}${path}`, { method: path === '/api/state' ? 'GET' : 'POST', headers: { 'content-type': 'application/json' }, body: path === '/api/state' ? undefined : JSON.stringify(path === '/api/begin' ? { text: 'A map editor' } : {}) })).json()) as any;
+    await call('/api/begin');
+    const invited = await call('/api/invitation');
+    // The panel's server stops; the agent joins and connects while nobody is there to hear it.
+    await served.close();
+    const joined = await fetch(`${factory.url}/api/agent/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invitation: invited.code }) });
+    const { token } = (await joined.json()) as any;
+    stream = new AbortController();
+    assert.equal((await fetch(`${factory.url}/api/events`, { headers: { authorization: `Bearer ${token}` }, signal: stream.signal })).status, 200);
+    assert.deepEqual(mw().messages ?? [], [], 'nothing said while the panel was away');
+    // Started again, it asks the factory who is in the channel, and says the brief to the agent there.
+    served = await serve(opts);
+    for (let tries = 0; tries < 400 && !(mw().messages ?? []).length; tries++) await new Promise((done) => setTimeout(done, 10));
+    assert.deepEqual((mw().messages ?? []).map((one: any) => [one.author, one.body]), [['user:standin', 'A map editor']]);
+    const now = await call('/api/state');
+    assert.deepEqual([now.listening, now.channel.held], [true, false]);
+  } finally {
+    stream?.abort();
+    await served.close().catch(() => undefined);
+    await factory.close().catch(() => undefined);
+    delete process.env.MW_TOKEN;
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
