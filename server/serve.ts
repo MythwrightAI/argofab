@@ -5,7 +5,7 @@
 // cannot reach it by a name that resolves here. The person's routes take JSON alone, which a page of another origin
 // cannot send without asking first, and nothing here answers that asking. The agent's routes take its credential.
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, watch, writeFileSync } from 'node:fs';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
@@ -130,6 +130,27 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     settingsFile: join(store.dir, 'settings.toml'),
   });
   const building = new Building(store, factory, () => changed());
+  // The page is told when the panel is built again with the server running (a change to the page alone): it reloads
+  // itself at once rather than at the next thing that happens. The system says so; nothing looks.
+  let served = buildOf(dist);
+  let settle: ReturnType<typeof setTimeout> | undefined;
+  let rebuilt: ReturnType<typeof watch> | null = null;
+  try {
+    rebuilt = watch(dist, (_, name) => {
+      if (name !== 'main.js') return;
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        const now = buildOf(dist);
+        if (now !== served) {
+          served = now;
+          changed();
+        }
+      }, 300);
+    });
+    rebuilt.on('error', () => undefined);
+  } catch {
+    // No dist yet (served with --no-build before a build): the page finds the build at the next change.
+  }
 
   const told = (): Told => {
     const session = store.open();
@@ -513,6 +534,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     close: () =>
       new Promise((done) => {
         building.stop();
+        rebuilt?.close();
+        clearTimeout(settle);
         // Listening as it stops (a wait held, or within the grace): kept as when it last listened, as it stops.
         const listened = waiters.size > 0 || Date.now() - lastWaited < listenMs;
         for (const early of [...ending]) early();

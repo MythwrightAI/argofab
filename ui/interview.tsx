@@ -80,12 +80,24 @@ export function useAnswer(question: Question, revising?: Revising) {
       if (!chosen.length) return;
       event.preventDefault();
       submit();
-    } else if (!typing && /^[1-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      const option = question.options[Number(event.key) - 1];
+    } else if (!typing && /^[0-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      // 1 to 9, and 0 for the tenth.
+      const option = question.options[event.key === '0' ? 9 : Number(event.key) - 1];
       if (option) {
         event.preventDefault();
         choose(option);
       }
+    } else if (!typing && (event.target as Element).classList.contains('option') && /^Arrow(Up|Down|Left|Right)$/.test(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      // Within the choices: up and down a row; left and right too where they stand in columns (in one column, left and
+      // right are the slides').
+      const tiles = [...(choices.current?.querySelectorAll<HTMLButtonElement>('.option') ?? [])];
+      const here = tiles.indexOf(event.target as HTMLButtonElement);
+      const columns = Math.max(1, new Set(tiles.map((one) => one.offsetLeft)).size);
+      const by = { ArrowUp: -columns, ArrowDown: columns, ArrowLeft: -1, ArrowRight: 1 }[event.key as 'ArrowUp'] ?? 0;
+      if (columns === 1 && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return;
+      const to = tiles[here + by];
+      event.preventDefault();
+      to?.focus();
     }
   };
   return { question, revising, chosen, choose, error, sending, answer, picked, onKeyDown, choices, field };
@@ -104,15 +116,22 @@ export function Choices({ a }: { a: Answering }) {
       {question.reasked && <p class="card-reasked">Asked again: {question.reasked}</p>}
       {question.why && <p class="card-why">{question.why}</p>}
       {question.options.length > 0 && (
-        <div class="options" role={question.multi ? 'group' : 'radiogroup'} aria-labelledby={`q-${question.id}`}>
-          {question.options.map((option, at) => (
-            <button key={option} class="option" role={question.multi ? 'checkbox' : 'radio'} aria-checked={chosen.includes(option)} disabled={a.sending} onClick={() => a.choose(option)}>
-              <span class="option-key" aria-hidden="true">
-                {chosen.includes(option) ? '✓' : at < 9 ? at + 1 : ''}
-              </span>
-              <span class="option-text">{option}</span>
-            </button>
-          ))}
+        // A long list is a grid of compact tiles, wider than the column: one column up to four, two up to eight, three
+        // past that, as the room allows (slides.css).
+        <div class={`options cols-${question.options.length <= 4 ? 1 : question.options.length <= 8 ? 2 : 3}`} role={question.multi ? 'group' : 'radiogroup'} aria-labelledby={`q-${question.id}`}>
+          {question.options.map((option, at) => {
+            const key = chosen.includes(option) ? '✓' : at < 9 ? String(at + 1) : at === 9 ? '0' : '';
+            return (
+              <button key={option} class="option" role={question.multi ? 'checkbox' : 'radio'} aria-checked={chosen.includes(option)} disabled={a.sending} onClick={() => a.choose(option)}>
+                {key && (
+                  <span class="option-key" aria-hidden="true">
+                    {key}
+                  </span>
+                )}
+                <span class="option-text">{option}</span>
+              </button>
+            );
+          })}
         </div>
       )}
       {question.multi && <div class="card-hint">Choose any that apply.</div>}
@@ -222,9 +241,10 @@ function Talk({ name }: { name: string }) {
 }
 
 /**
- * The slides: ‹ dots › at the top; then one slide in view, side by side and slid to, and the field directly under it,
- * the two one group set high as on the front screen. The view is as tall as the slide in view (measured, so a short
- * slide keeps the field close under it); a tall one grows the column, never a scroll of the questions.
+ * The slides: ‹ dots › at the top; then one slide in view, side by side and slid to, and the field under it, held
+ * where the front screen's field stood: the slide sits above the field and grows upward, a notch above it. The view is
+ * as tall as the slide in view (measured); a slide taller than the room above moves the field down only as far as it
+ * needs, smoothly, and a short one leaves it where it is.
  */
 function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, back }: { ids: string[]; names: Record<string, string>; at: number; homeId: string; home: ComponentChildren; slide: (id: string) => ComponentChildren; foot: ComponentChildren; go: (id: string) => void; question: Question | null; back: string }) {
   const here = ids[at];
@@ -256,6 +276,7 @@ function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, bac
         )}
       </nav>
       <div class="slides-body">
+        <div class="slides-upper">
         <div class="slides-view" style={tall === null ? undefined : { height: `${tall}px` }}>
           <div class="slides-track" ref={track} style={{ transform: `translateX(${-at * 100}%)` }}>
             {ids.map((id) => (
@@ -264,6 +285,7 @@ function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, bac
               </section>
             ))}
           </div>
+        </div>
         </div>
         <div class="slides-foot">
           {here === homeId ? (
@@ -339,7 +361,8 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     if (!session || !root.current?.offsetParent) return;
     const state = session.state;
     const last = state.questions.filter((one) => one.answer).sort((x, y) => y.answer!.seq - x.answer!.seq)[0];
-    const target = last ? (state.steps.some((one) => one.id === last.step) ? last.step : null) : state.brief !== null ? 'start' : null;
+    const under = last && state.steps.some((one) => one.id === last.step) ? last.step : null;
+    const target = last ? (under === state.step ? `was-${under}` : under) : state.brief !== null ? 'start' : null;
     if (target) setVisit({ slide: target, during });
     requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-slide="${target}"] ${last ? `[data-question="${last.id}"]` : '[data-question="brief"]'} .past-change`)?.focus({ preventScroll: true }));
   });
@@ -347,9 +370,11 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const state = session.state;
   const steps = state.steps ?? [];
   const open = state.open;
-  // Home: the objective the interview is at, or a slide of its own while there are no objectives yet.
+  // Home: the objective the interview is at, or a slide of its own while there are no objectives yet. Home shows the
+  // question open now alone; what was answered under its objective so far is the slide before it (`was-…`).
   const homeId = steps.some((one) => one.id === state.step) ? state.step : 'now';
-  const ids = [...(state.brief !== null ? ['start'] : []), ...steps.map((one) => one.id), ...(homeId === 'now' ? ['now'] : [])];
+  const answeredHere = homeId !== 'now' && state.questions.some((one) => one.answer && one.step === homeId && one.id !== open?.id);
+  const ids = [...(state.brief !== null ? ['start'] : []), ...steps.flatMap((one) => (one.id === homeId && answeredHere ? [`was-${one.id}`, one.id] : [one.id])), ...(homeId === 'now' ? ['now'] : [])];
   const viewing = visit?.during === during && ids.includes(visit.slide) ? visit.slide : homeId;
   const at = ids.indexOf(viewing);
   const go = (id: string) => setVisit(id === homeId ? null : { slide: id, during });
@@ -380,7 +405,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const frame = (main: ComponentChildren, foot: ComponentChildren, question: Question | null) => (
     <Carousel
       ids={ids}
-      names={Object.fromEntries(ids.map((id) => [id, id === 'start' ? 'What you asked for' : (steps.find((one) => one.id === id)?.name ?? 'Where the interview stands')]))}
+      names={Object.fromEntries(ids.map((id) => [id, id === 'start' ? 'What you asked for' : id.startsWith('was-') ? `${steps.find((one) => `was-${one.id}` === id)?.name}: answered so far` : (steps.find((one) => one.id === id)?.name ?? 'Where the interview stands')]))}
       at={at}
       homeId={homeId}
       go={go}
@@ -390,7 +415,6 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
       foot={foot}
       home={
         <div class="stage-inner arrive" key={stageKey}>
-          {homeId !== 'now' && <SlideOf told={told} id={homeId} home />}
           {said}
           {main}
         </div>
@@ -432,7 +456,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   );
   return (
     <div class="with-rail">
-      <StepRail state={state} viewing={viewing === homeId ? null : viewing} jump={jump} label="Steps of the interview" />
+      <StepRail state={state} viewing={viewing === homeId || viewing === `was-${homeId}` ? null : viewing} jump={jump} label="Steps of the interview" />
       <div class="interview is-slides" ref={root}>
         {open ? <Asking key={open.id} question={open} frame={frame} /> : frame(status, state.phase !== 'approved' && told.agent ? <Talk name={told.agent.name} /> : null, null)}
       </div>

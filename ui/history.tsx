@@ -154,10 +154,9 @@ function Began({ state }: { state: Folded }) {
 /**
  * One slide of the interview: "What you asked for" (`start`), or an objective with the questions asked under it and
  * their answers (each with Edit), what was said while it was current, and the agent's notes. One not reached yet shows
- * its name, what it is to learn and To do. On the current objective's slide (`home`), its answered questions alone,
- * above the question open now.
+ * its name, what it is to learn and To do. Home (interview.tsx) shows the question open now alone.
  */
-export function SlideOf({ told, id, home = false }: { told: Told; id: string; home?: boolean }) {
+export function SlideOf({ told, id }: { told: Told; id: string }) {
   const session = told.session!;
   const state = session.state;
   const agent = told.agent?.name ?? 'Your agent';
@@ -185,18 +184,11 @@ export function SlideOf({ told, id, home = false }: { told: Told; id: string; ho
       </div>
     );
   }
-  const objective = (state.steps ?? []).find((one) => one.id === id);
+  // `was-<objective>`: what was answered so far under the objective the interview is at, the slide before home.
+  const step = id.startsWith('was-') ? id.slice('was-'.length) : id;
+  const objective = (state.steps ?? []).find((one) => one.id === step);
   if (!objective) return null;
   const questions = state.questions.filter((one) => under(state, objective, one.step) && one.id !== state.open?.id && !state.queue.includes(one.id));
-  if (home) {
-    return questions.length ? (
-      <div class="past slide-earlier" data-objective={objective.id}>
-        {questions.map((one) => (
-          <Answered key={one.id} question={one} />
-        ))}
-      </div>
-    ) : null;
-  }
   const notes = state.notes.filter((one) => under(state, objective, one.step));
   const reopened = (state.reopened ?? []).includes(objective.id) && state.phase !== 'approved';
   const where = reopened ? 'Reopened' : objective.id === state.step && state.phase !== 'approved' ? 'Current' : state.phase === 'approved' || (state.done ?? []).includes(objective.id) ? 'Done' : 'To do';

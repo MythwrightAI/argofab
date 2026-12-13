@@ -52,7 +52,8 @@ const IN_PLACE: [string, [string, string][]][] = [
   [
     'Answering a question',
     [
-      ['1 … 9', 'Select a choice (again to clear it)'],
+      ['1 … 9, 0', 'Select a choice, 0 the tenth (again to clear it)'],
+      ['↑ ↓ ← →', 'Move between the choices (← → where they stand in columns)'],
       ['Enter', 'Send your answer: the choices and your words (in the field, or on a choice)'],
       ['Shift+Enter', 'A new line in your own words'],
       ['Alt+Shift+S', 'Skip the question'],

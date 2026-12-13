@@ -90,6 +90,14 @@ try {
       return { background: style.backgroundImage, blur: style.backdropFilter, size: getComputedStyle(field).fontSize, width: Math.round(found.getBoundingClientRect().width) };
     }, row);
   const frontGlass = await glassOf('.front .mg-composer-row');
+  // Where the front screen's field stands at the owner's size and in their window: the interview holds it there.
+  const frontTop = {};
+  for (const [width, height] of [[1920, 1080], [1275, 800], [1110, 928]]) {
+    await page.setViewportSize({ width, height });
+    await settled(page);
+    frontTop[`${width}x${height}`] = await page.evaluate(() => document.querySelector('.front .mg-composer-row').getBoundingClientRect().top);
+  }
+  await page.setViewportSize({ width: 1360, height: 860 });
 
   // Connect agent: the lines to paste pop from the field's top right (moon glass's presence) over the page, moving
   // nothing, and leave softly however they are put away (Esc, a click outside, Connect agent again), kept in the page
@@ -221,7 +229,7 @@ try {
   // The interview goes on from the purpose: the first question is about the users.
   await page.waitForSelector(`${shown} .card .card-question`);
   said((await look(`${shown} .card-question`).textContent()) === 'Who will use it?', 'the agent does not ask the purpose again: its first question is the next');
-  said((await page.locator(`${shown} .card .option`).count()) === 3, 'with its three choices');
+  said((await page.locator(`${shown} .card .option`).count()) === 5, 'with its five choices');
   said((await page.locator(`${shown} .card .agent-line`).textContent()).includes('Stand-in 1.0'), 'the agent and its model sit over the answer\'s field too');
   said((await look(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === 'Users', 'the steps bar beside the interview marks Users');
   said((await page.locator('.mg-group, .known').count()) === 1, 'the session takes the whole width: no side panel');
@@ -230,17 +238,20 @@ try {
   const cardGlass = await glassOf(`${shown} .card .mg-composer-row`);
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot.is-home.is-at`).count()) === 1, 'the interview is slides side by side, the current question\'s (home) in view, its dot marked');
-  // The dots at the top, above the slide; the field directly under the slide's content, one group with it.
+  // The dots at the top, above the slide, level with the steps bar; the field where it stood on the front screen,
+  // the five choices ending a notch above it.
   for (const [width, height] of [[1920, 1080], [1275, 800]]) {
     await page.setViewportSize({ width, height });
     await settled(page);
     const placed = await page.evaluate(() => {
       const box = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`)?.getBoundingClientRect();
-      const dots = box('.slides-nav'), content = box('.slide.stage .card-hint') ?? box('.slide.stage .options'), field = box('.slides-foot'), first = box('.steprail-list li');
-      return { above: dots.bottom <= box('.slide.stage').top, gap: Math.round(field.top - content.bottom), level: Math.abs((dots.top + dots.bottom) / 2 - (first.top + first.bottom) / 2) };
+      const dots = box('.slides-nav'), last = box('.slide.stage .option:last-child'), field = box('.slides-foot .mg-composer-row'), first = box('.steprail-list li');
+      return { above: dots.bottom <= box('.slide.stage').top, top: Math.round(field.top), gap: Math.round(field.top - last.bottom), level: Math.abs((dots.top + dots.bottom) / 2 - (first.top + first.bottom) / 2) };
     });
-    said(placed.above && placed.gap >= 0 && placed.gap <= 40 && placed.level < 6, `at ${width}x${height}, the dots sit at the top, level with the steps bar, and the field under the content (${JSON.stringify(placed)})`);
+    const moved = Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`]));
+    said(placed.above && placed.level < 6 && moved <= 40 && placed.gap >= 20 && placed.gap <= 32, `at ${width}x${height}, the dots sit at the top, level with the steps bar, and the field stays where the front screen had it (${moved} px from it), a notch under the last choice (${JSON.stringify(placed)})`);
   }
+  said((await page.locator(`${shown} .slide.stage .past-q`).count()) === 0, 'home shows the open question alone, no earlier answers above it');
   await page.setViewportSize({ width: 1360, height: 860 });
   // Loaded again (a hard reload) on a question: the keyboard is in the answer's field, never on the menu button.
   await page.reload();
@@ -411,6 +422,37 @@ try {
   // The rest of the questions: the first two where several may be chosen; otherwise digits choose and Enter answers.
   for (let asked = 2; asked <= 5; asked++) {
     await page.waitForSelector(`.card[aria-labelledby="q-q${asked}"]`);
+    if (asked === 2) {
+      // Twelve choices: compact tiles in columns, wider than the column, the field still where the front screen had it.
+      for (const [width, height] of [[1110, 928], [1920, 1080]]) {
+        await page.setViewportSize({ width, height });
+        await settled(page);
+        const laid = await page.evaluate(() => {
+          const at = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`);
+          const grid = at('.slide.stage .options');
+          const body = at('.slides-body');
+          return {
+            columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+            wide: Math.round(grid.getBoundingClientRect().width),
+            top: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().top),
+            scrolls: body.scrollHeight > body.clientHeight || document.scrollingElement.scrollHeight > document.scrollingElement.clientHeight,
+            keys: [...document.querySelectorAll('.pane:not([hidden]) .slide.stage .option')].map((one) => one.querySelector('.option-key')?.textContent ?? '').join(','),
+          };
+        });
+        const moved = Math.round(Math.abs(laid.top - frontTop[`${width}x${height}`]));
+        said(laid.columns > 1 && laid.wide > 720 && moved <= 40 && !laid.scrolls, `at ${width}x${height}, twelve choices stand in ${laid.columns} columns ${laid.wide} px wide, the field ${moved} px from the front screen's, nothing scrolling`);
+        said(laid.keys === '1,2,3,4,5,6,7,8,9,0,,', `their keys are 1 to 9 and 0, none past the tenth (${laid.keys})`);
+      }
+      await page.setViewportSize({ width: 1360, height: 860 });
+      await page.focus('.card .option >> nth=0');
+      await page.keyboard.press('0');
+      said((await page.locator('.card .option >> nth=9').getAttribute('aria-checked')) === 'true', '0 chooses the tenth');
+      await page.keyboard.press('0');
+      await page.keyboard.press('ArrowDown');
+      said(await page.evaluate(() => document.activeElement === document.querySelectorAll('.pane:not([hidden]) .slide.stage .option')[3]), '↓ moves a row down the grid of three');
+      await page.keyboard.press('ArrowRight');
+      said(await page.evaluate(() => document.activeElement === document.querySelectorAll('.pane:not([hidden]) .slide.stage .option')[4]) && (await inView(`${shown} .slide.stage`)), '→ moves along it, the slide staying');
+    }
     if ((await page.locator('.card .option[role=checkbox]').count()) > 0) {
       await page.click('.card .option >> nth=0');
       await page.click('.card .option >> nth=1');

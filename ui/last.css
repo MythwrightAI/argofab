@@ -487,9 +487,8 @@
   overflow-x: auto;
 }
 
-/* An objective's slide, and the current one's answers on home: the spec's type. */
-.slide-inner,
-.slide-earlier {
+/* An objective's slide: the spec's type. */
+.slide-inner {
   font-size: 15px;
   line-height: 1.6;
 }

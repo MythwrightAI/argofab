@@ -50,12 +50,13 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
 - `cli/` and `./argofab`: the agent's command line, and the person's `serve`.
 - `ui/`: the panel, on moon glass (read only, `../moonglass`), bundled by `./build` into `dist/`. `theme.css` is
   its dark theme (colours, type, the one motion; every text pair WCAG AA, written at its top), `panel.css` its
-  stylesheet: `wizard.css`, `views.css` and `doc.css` the layout, `last.css` what overrides it. The front screen is `front.tsx`; the session's views and their segmented control
+  stylesheet: `wizard.css`, `views.css` and `doc.css` the layout, `last.css` what overrides it, `slides.css` the interview's slides. The front screen is `front.tsx`; the interview,
+  as slides, `interview.tsx` with each slide in `history.tsx` (decision 0024); the session's views and their segmented control
   `session.tsx`; the objectives bar `steprail.tsx` and the Objectives table
   `stepstable.tsx` (decision 0018; each session's `steps.toml` by `server/stepsfile.ts`); every key and the `?` sheet `keys.tsx` (decision 0016: every action
   has a key, and the browser check fails on a palette command with none).
 - `AGENT-INSTRUCTIONS.md`: everything the person's agent is told, printed by `connect` and `instructions` with its
-  version at the top (the person pastes only three lines, decision 0022). It is the heart of the interview: change how
+  version at the top (the person pastes only four lines, decision 0023, the last to keep a wait running). It is the heart of the interview: change how
   the agent is asked to behave there, not in code.
 - From the plan on, the build is made with Mythwright (decisions 0020, 0021): `server/mythwright.ts` is a small client
   of its HTTP API and event stream, as the person (`ARGOFAB_MW_URL` or `factory_url` in `<data>/settings.toml`, else

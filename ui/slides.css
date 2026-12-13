@@ -31,15 +31,29 @@
   margin-top: 18px;
 }
 
-/* The slide in view and the field under it, one group set high as on the front screen. The column grows with a tall
-   slide; only past the window's height does it scroll, as a page would. */
+/* The slide in view and the field under it. The field is held where the front screen's field stands (its top a
+   little below the middle of the space under the header, the front screen's line centred with it): the room above it
+   is at least that tall, and the slide sits at its foot, a notch above the field. A taller slide grows the room, and
+   the field goes down as far as it needs; past the window's height the column scrolls, as a page would. */
 .slides-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  padding: clamp(12px, 11vh, 150px) 0 24px;
+  padding: 0 0 24px;
+}
+
+.slides-upper {
+  flex: none;
+  min-height: calc(50% - 39px + 1vh);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-top: 12px;
+  /* A notch above the field: with the agent's line over it, about 28 px from the slide to the field. */
+  padding-bottom: 8px;
+  transition: min-height calc(var(--mg-motion-enter, 180ms) * 1.8) ease;
 }
 
 /* Clipped, not hidden: nothing (a focus, a find in the page) can scroll the slides out of where the view says. As tall
@@ -83,7 +97,6 @@
 
 /* One alignment: everything in the column centred, as the question and the front screen are. */
 .slide-inner,
-.slide-earlier,
 .slides .remark {
   text-align: center;
 }
@@ -95,7 +108,6 @@
 
 .slide-inner .past-head,
 .slide-inner .past-answer,
-.slide-earlier .past-answer,
 .past-was {
   justify-content: center;
 }
@@ -127,28 +139,6 @@
   text-align: center;
   color: var(--w-dim);
   font-size: 13px;
-}
-
-/* The current objective's answers on home: a compact, quiet list above the question open now, each question small
-   and dim, its answer beneath. */
-.slide-earlier {
-  margin: 0 0 10px;
-  padding: 0;
-  font-size: 14px;
-}
-
-.slide-earlier .past-q {
-  margin: 0 0 8px;
-}
-
-.slide-earlier .past-question {
-  margin: 0;
-  font-size: 12px;
-  color: var(--w-faint);
-}
-
-.slide-earlier .past-chosen {
-  font-weight: 500;
 }
 
 .slides-dot {
@@ -204,11 +194,11 @@
   cursor: default;
 }
 
-/* The field directly under the slide, in the column the front screen's field is as wide as. */
+/* The field under the slide, in the column the front screen's field is as wide as. */
 .slides-foot {
   flex: none;
   width: min(720px, calc(100% - 2 * clamp(18px, 3vw, 40px)));
-  margin: 28px auto 0;
+  margin: 0 auto;
 }
 
 .slides-foot .glass,
@@ -270,7 +260,59 @@
     margin-top: 0;
   }
 
-  .slides-body {
+  .slides-upper {
+    min-height: 0;
     padding-top: 12px;
+  }
+}
+
+/* A long list of choices: compact tiles in a grid, wider than the 720 px column (up to 1080 px, never past the slide),
+   centred under the question; the question and the field keep the column. Two columns from five choices, three from
+   nine, fewer where the room is narrow. */
+.slides-track > .slide {
+  container-type: inline-size;
+}
+
+.options.cols-2,
+.options.cols-3 {
+  --options-wide: min(1080px, 100cqw - 2 * clamp(18px, 3vw, 40px));
+  width: var(--options-wide);
+  margin-left: calc((100% - var(--options-wide)) / 2);
+  gap: 6px 8px;
+}
+
+.options.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.options.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.options.cols-2 .option,
+.options.cols-3 .option {
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.option-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+@container (max-width: 760px) {
+  .options.cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 480px) {
+  .options.cols-2,
+  .options.cols-3 {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
