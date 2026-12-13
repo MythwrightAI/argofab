@@ -17,7 +17,7 @@ import type { Meta, Told } from './live.ts';
 import { follow, isLost, isStale, listen, meta as readMeta, now, send, useFollowing, useTold } from './live.ts';
 import { Sheet, wireKeys } from './keys.tsx';
 import { Interviews } from './sessions.tsx';
-import { chosenTier, Hamburger, SideNav } from './sidenav.tsx';
+import { chosenTier, Hamburger, MENU, SideNav } from './sidenav.tsx';
 import { Bubbles } from './bubbles.tsx';
 import { animationsOff, listenAnimations } from './motion.ts';
 import { StepsTable } from './stepstable.tsx';
@@ -174,7 +174,7 @@ heardConnect.add(() => {
 const disconnect = () => {
   if (confirm('Disconnect your agent? Its credential stops working; you can connect it again.')) send('/api/disconnect').catch((failed: Error) => alert(failed.message));
 };
-wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect, reconnect, menu: () => setMenu(!menuOpen) });
+wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect, reconnect });
 
 // The layout follows the stage; a new spec comes forward, as does a prototype made for changes the person asked for.
 // The first prototype joins as a segment marked new, leaving the spec in front to be read first.
@@ -211,28 +211,16 @@ listen(() => {
 });
 
 
-/** Whether the menu is open: the hamburger, its key (Alt+M) and Esc share it. */
-let menuOpen = false;
-const heardMenu = new Set<() => void>();
-const setMenu = (open: boolean) => {
-  menuOpen = open;
-  heardMenu.forEach((one) => one());
-};
+// The menu is moon glass's drawer, registered with its key (Alt+M): its command and the hamburger share it.
+app.drawers.add(MENU);
 
 function Bar() {
   const told = useTold();
   const agent = told?.agent;
-  useFollowing(
-    (heard) => {
-      heardMenu.add(heard);
-      return () => heardMenu.delete(heard);
-    },
-    () => menuOpen,
-  );
   return (
     <header class="bar">
       <div class="bar-brand">
-        <Hamburger open={menuOpen} toggle={() => setMenu(!menuOpen)} />
+        <Hamburger drawers={app.drawers} />
       </div>
       <div class="bar-end">
         {isLost() && <span class="tag warn">The server is not answering; trying again</span>}
@@ -243,9 +231,7 @@ function Bar() {
         )}
       </div>
       <SideNav
-        open={menuOpen}
-        close={() => setMenu(false)}
-        retier={retier}
+        drawers={app.drawers}
         items={[
           { label: 'New interview', keys: 'Alt+N', run: fresh },
           { label: 'Interviews', keys: 'Alt+I', run: () => app.run('interviews.show') },

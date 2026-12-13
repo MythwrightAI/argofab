@@ -42,6 +42,10 @@
   --mg-font: var(--w-font);
   --mg-mono: var(--w-mono);
   --mg-glow: none;
+  /* The menu (moon glass's drawer): frosted glass at full, lighter frost at reduced, solid at flat. */
+  --look-drawer: rgba(27, 28, 31, 0.62);
+  --look-drawer-filter: blur(18px) saturate(1.5);
+  --look-drawer-reduced: rgba(27, 28, 31, 0.92);
   background: var(--w-page);
   color: var(--w-ink);
   font-family: var(--w-font);

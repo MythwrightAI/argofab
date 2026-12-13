@@ -94,13 +94,13 @@ try {
   // Turn off animations, the menu's one setting: every motion instant and no bubbles at all; kept across a reload;
   // Alt+A flips it back, and the bubbles return.
   await page.click('.bar .hamburger');
-  await page.waitForSelector('#sidenav .sidenav-switch');
-  said((await page.getAttribute('#sidenav .sidenav-switch', 'aria-checked')) === 'false' && (await page.locator('#sidenav .sidenav-settings h2').textContent()) === 'Settings', 'the menu ends with Settings: Turn off animations, off while the system asks for motion');
-  await page.click('#sidenav .sidenav-switch');
-  said((await page.getAttribute('#sidenav .sidenav-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm', 'flipped on, the root\'s motion is calm');
+  await page.waitForSelector('#mg-drawer-menu .sidenav-switch');
+  said((await page.getAttribute('#mg-drawer-menu .sidenav-switch', 'aria-checked')) === 'false' && (await page.locator('#mg-drawer-menu .sidenav-settings h2').textContent()) === 'Settings', 'the menu ends with Settings: Turn off animations, off while the system asks for motion');
+  await page.click('#mg-drawer-menu .sidenav-switch');
+  said((await page.getAttribute('#mg-drawer-menu .sidenav-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm', 'flipped on, the root\'s motion is calm');
   said(await page.waitForSelector('.mg-backdrop-layer', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'and the bubbles are gone, not slowed');
   await page.keyboard.press('Escape');
-  said((await page.locator('#sidenav').count()) === 0, 'presence has no transition: the menu is gone the moment it closes');
+  said((await page.locator('#mg-drawer-menu').count()) === 0, 'presence has no transition: the menu is gone the moment it closes');
   await page.reload();
   await page.waitForSelector('.front-line');
   said((await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm' && (await page.locator('.mg-backdrop-layer').count()) === 0, 'it is kept across a reload');
@@ -182,27 +182,28 @@ try {
   said(calmIn === 'gone → shown' && calmOut === 'shown → gone', `with reduced motion they come and go at once (${calmIn}; ${calmOut})`);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-  // The menu: the hamburger opens it, frosted where the browser blurs; it holds what the header held. It closes by
-  // Esc, a click outside, the hamburger and choosing an item, sliding out first each time.
+  // The menu, moon glass's drawer: the hamburger opens it, frosted where the browser blurs; it holds what the header
+  // held. It closes by Esc, a click outside (which goes no further), the hamburger and choosing an item, sliding out
+  // first each time.
   // Open: shown (entered). Closing: moon glass's presence marks it leaving in the very render that closes it, and it
   // leaves the page once its slide is over.
-  const menu = '#sidenav.is-shown';
+  const menu = '#mg-drawer-menu.is-shown';
   const watchLeaving = () =>
     page.evaluate(() => {
       window.leavingSeen = false;
-      const element = document.querySelector('#sidenav');
+      const element = document.querySelector('#mg-drawer-menu');
       new MutationObserver(() => element.classList.contains('is-leaving') && (window.leavingSeen = true)).observe(element, { attributes: true, attributeFilter: ['class'] });
     });
   const closed = async (how) => {
-    await page.waitForSelector('#sidenav', { state: 'detached' });
+    await page.waitForSelector('#mg-drawer-menu', { state: 'detached' });
     return said(await page.evaluate(() => window.leavingSeen), `${how} closes the menu, sliding it out before it leaves`);
   };
   await page.click('.bar .hamburger');
   await page.waitForSelector(menu);
   const items = await page.locator(`${menu} .sidenav-item`).allTextContents();
-  said(['New interview', 'Interviews', 'Connect your agent', 'Keyboard shortcuts'].every((one) => items.some((item) => item.startsWith(one))) && (await page.locator(`${menu} .sidenav-settings .sidenav-switch`).count()) === 1, 'the hamburger opens the menu: New interview, Interviews, Connect your agent and the shortcuts, and Settings at its foot');
-  said(await page.evaluate(() => document.activeElement?.closest('.sidenav') !== null), 'the keyboard goes into it');
-  const glass = await page.evaluate(() => getComputedStyle(document.querySelector('.sidenav')).backdropFilter);
+  said(['New interview', 'Interviews', 'Connect your agent', 'Keyboard shortcuts'].every((one) => items.some((item) => item.startsWith(one))) && (await page.locator(`${menu} .mg-drawer-foot .sidenav-settings .sidenav-switch`).count()) === 1, 'the hamburger opens the menu: New interview, Interviews, Connect your agent and the shortcuts, and Settings at its foot');
+  said(await page.evaluate(() => document.activeElement?.closest('#mg-drawer-menu') !== null), 'the keyboard goes into it');
+  const glass = await page.evaluate(() => getComputedStyle(document.querySelector('#mg-drawer-menu')).backdropFilter);
   said(glass.includes('blur'), `it is frosted glass where the browser blurs what is behind (${glass})`);
   await page.screenshot({ path: join(shots, '0-menu.png') });
   await watchLeaving();
@@ -212,8 +213,12 @@ try {
   await page.keyboard.press('Alt+m');
   await page.waitForSelector(menu);
   await watchLeaving();
-  await page.mouse.click(900, 600);
+  // Over the front screen's field: the scrim takes the whole click, so nothing beneath is clicked or focused.
+  const beneath = await page.locator('.front .mg-composer-row').boundingBox();
+  await page.evaluate(() => (window.fieldClicked = false, document.querySelector('.front .mg-composer-row').addEventListener('click', () => (window.fieldClicked = true), { once: true })));
+  await page.mouse.click(beneath.x + beneath.width / 2, beneath.y + beneath.height / 2);
   await closed('A click outside');
+  said(!(await page.evaluate(() => window.fieldClicked)) && !(await page.evaluate(() => document.activeElement?.matches('.front .mg-composer-field'))), 'and the click goes no further than the scrim: the field beneath is not clicked');
   await page.click('.bar .hamburger');
   await page.waitForSelector(menu);
   await watchLeaving();

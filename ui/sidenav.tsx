@@ -1,14 +1,13 @@
-// The menu: a hamburger at the header's left toggles a side panel that slides in over the page from the left (the page
-// does not move), frosted glass where the browser can blur what is behind it. It holds what the header held (New
-// interview, Interviews, Connect your agent or Disconnect, the keyboard shortcuts) and, at its foot, the panel's settings
-// (so far, Turn off animations: motion.ts). Esc, a click outside or the hamburger closes it; focus goes in as it opens and back to the hamburger as
-// it closes. During an interview the objectives bar stays where it is, beside the interview.
-// It comes and goes by moon glass's presence (`slide-right`), which keeps it in the page while it leaves.
+// The menu: moon glass's drawer (decision 0011 of moon glass), registered as `menu` with its key (Alt+M), sliding in
+// over the page from the left by presence, frosted glass where the browser can blur what is behind it, instant with
+// Turn off animations. It holds what the header held (New interview, Interviews, Connect your agent or Disconnect,
+// the keyboard shortcuts) and, at its foot, the panel's settings (so far, Turn off animations: motion.ts). Esc, a
+// click outside (which goes no further than the scrim) or the hamburger closes it; the keyboard goes in as it opens
+// and back to the hamburger as it closes, never on load.
 
-import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { Tier } from '../../moonglass/src/core/tiers.ts';
-import { mac, usePresence } from '../../moonglass/src/preact/index.ts';
-import { useAsked } from './keys.tsx';
+import type { Drawers } from '../../moonglass/src/core/drawer.ts';
+import { AppDrawer, drawerToggle, mac, useHeard } from '../../moonglass/src/preact/index.ts';
 import { useFollowing } from './live.ts';
 import { animationsOff, listenAnimations, toggleAnimations } from './motion.ts';
 
@@ -20,30 +19,20 @@ export function chosenTier(): Tier | null {
   return null;
 }
 
-
 export interface MenuItem {
   label: string;
   keys?: string;
   run: () => void;
 }
 
-export function Hamburger({ open, toggle }: { open: boolean; toggle: () => void }) {
+/** The menu's drawer, as registered: its title and key, and the side it comes from. */
+export const MENU = { id: 'menu', title: 'Menu', key: 'alt+m', size: 'min(300px, 86vw)' };
+
+export function Hamburger({ drawers }: { drawers: Drawers }) {
+  useHeard((heard) => drawers.listen(heard));
+  const open = drawers.isOpen(MENU.id);
   return (
-    <button
-      class={`hamburger ${open ? 'is-open' : ''}`}
-      aria-label="Menu"
-      aria-expanded={open}
-      aria-controls="sidenav"
-      title={`Menu (${mac ? '⌥' : 'Alt+'}M)`}
-      onClick={toggle}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) {
-          event.preventDefault();
-          event.stopPropagation();
-          toggle();
-        }
-      }}
-    >
+    <button class={`hamburger ${open ? 'is-open' : ''}`} aria-label="Menu" title={`Menu (${mac ? '⌥' : 'Alt+'}M)`} {...drawerToggle(drawers, MENU.id)}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M4 7h16M4 12h16M4 17h16" />
       </svg>
@@ -67,60 +56,24 @@ function Settings() {
   );
 }
 
-export function SideNav({ open, close, items }: { open: boolean; close: () => void; items: MenuItem[]; retier?: () => void }) {
-  const panel = useRef<HTMLElement>(null);
-  // However it closes, it slides out before it leaves the page: moon glass's presence keeps it, leaving, in the very
-  // render that closes it, for as long as its slide lasts; reduced motion and the flat tier close it at once, and the
-  // reduced tier makes the slide a short fade.
-  const shown = usePresence(open, { kind: 'slide-right' });
-  // Focus goes in as it opens, and back to the hamburger as it closes: before the page is painted, not a moment after.
-  // Only a menu that was open gives focus back: as the page loads, the screen's own field has it, never the hamburger.
-  const wasOpen = useRef(false);
-  useLayoutEffect(() => {
-    const active = document.activeElement;
-    if (open) panel.current?.querySelector<HTMLElement>('button, select')?.focus();
-    else if (wasOpen.current && (!active || active === document.body || panel.current?.contains(active))) document.querySelector<HTMLElement>('.hamburger')?.focus();
-    wasOpen.current = open;
-  }, [open]);
-  useAsked('menu-close', () => open && close());
+export function SideNav({ drawers, items }: { drawers: Drawers; items: MenuItem[] }) {
   return (
-    <>
-      {open && <div class="sidenav-outside" onPointerDown={close} aria-hidden="true" />}
-      {shown.rendered && (
-      <aside
-        id="sidenav"
-        class={`sidenav ${shown.class}`}
-        style={shown.style}
-        data-presence={shown.phase}
-        ref={panel}
-        aria-label="Menu"
-        inert={shown.inert}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            close();
-          }
-        }}
-      >
-        <nav class="sidenav-items" aria-label="The panel">
-          {items.map((one) => (
-            <button
-              key={one.label}
-              class="sidenav-item"
-              onClick={() => {
-                close();
-                one.run();
-              }}
-            >
-              <span>{one.label}</span>
-              {one.keys && <kbd>{one.keys}</kbd>}
-            </button>
-          ))}
-        </nav>
-        <Settings />
-      </aside>
-      )}
-    </>
+    <AppDrawer drawers={drawers} id={MENU.id} class="sidenav" closer={false} footer={<Settings />}>
+      <nav class="sidenav-items" aria-label="The panel">
+        {items.map((one) => (
+          <button
+            key={one.label}
+            class="mg-drawer-item sidenav-item"
+            onClick={() => {
+              drawers.hide(MENU.id);
+              one.run();
+            }}
+          >
+            <span>{one.label}</span>
+            {one.keys && <kbd>{one.keys}</kbd>}
+          </button>
+        ))}
+      </nav>
+    </AppDrawer>
   );
 }

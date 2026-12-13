@@ -350,46 +350,14 @@
   outline: 2px solid var(--w-focus);
 }
 
-.sidenav-outside {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
+/* The menu is moon glass's drawer (its colours are the theme's --look-drawer tokens): its first item clear of the
+   hamburger, which stays above it so the same button closes it. */
+.hamburger {
+  z-index: 62;
 }
 
-.sidenav {
-  position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  z-index: 41;
-  width: min(300px, 86vw);
-  overflow: auto;
-  display: grid;
-  align-content: start;
-  gap: 18px;
-  padding: 62px 12px 16px;
-  background: var(--w-panel);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
-}
-
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .sidenav {
-    background: rgba(27, 28, 31, 0.62);
-    -webkit-backdrop-filter: blur(18px) saturate(1.5);
-    backdrop-filter: blur(18px) saturate(1.5);
-  }
-
-  :root[data-tier='reduced'] .sidenav {
-    background: rgba(27, 28, 31, 0.78);
-    -webkit-backdrop-filter: blur(6px) saturate(1.2);
-    backdrop-filter: blur(6px) saturate(1.2);
-  }
-}
-
-:root[data-tier='flat'] .sidenav {
-  background: var(--w-panel);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+.sidenav .mg-drawer-body {
+  padding-top: 56px;
 }
 
 .sidenav-items {
@@ -397,46 +365,9 @@
   gap: 2px;
 }
 
-.sidenav-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 12px;
-  border: 0;
-  border-radius: var(--w-radius);
-  background: transparent;
-  color: var(--w-ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.sidenav-item:hover,
-.sidenav-item:focus-visible {
-  background: rgba(255, 255, 255, 0.08);
-  outline: none;
-}
-
-.sidenav-item kbd {
-  color: var(--w-faint);
-  font-size: 12px;
-}
-
 .sidenav-settings {
   display: grid;
   gap: 8px;
-  padding: 0 12px;
-}
-
-/* At the menu's foot. */
-.sidenav {
-  display: flex;
-  flex-direction: column;
-}
-
-.sidenav > .sidenav-settings {
-  margin-top: auto;
 }
 
 /* Turn off animations: moon glass's switch, its label, key and knob on one line. */
