@@ -13,7 +13,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import { brand, CLI, env, ROOT } from '../shared/brand.ts';
 import { writePlan } from '../shared/plan.ts';
 import type { Asked, Entry } from '../shared/session.ts';
-import { begun, briefOf, FIGURE_NAME, Refused } from '../shared/session.ts';
+import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused } from '../shared/session.ts';
 import { Doors } from './auth.ts';
 import type { BuildTold } from './building.ts';
 import { BuildRefused, Building } from './building.ts';
@@ -35,7 +35,7 @@ export interface Options {
 
 /** What the page is told, whole, each time anything changes. */
 export interface Told {
-  agent: { name: string; joined: string } | null;
+  agent: { name: string; joined: string; model: string } | null;
   /** Which build of the page the server serves: a page built before reloads itself when it sees another. */
   build: string;
   /** The agent is waiting on the person (a `wait` is held open). */
@@ -79,7 +79,7 @@ export function message(url: string, code: string, version: string): string {
   return [
     `Interview me through ${brand.name} about an application I want made, and do not build any of it.`,
     `Connect with the command below (its invitation works once, within an hour); it prints your full instructions, version ${version}, and \`${CLI} instructions\` prints them again.`,
-    `printf '%s' '${code}' | ${CLI} connect --url ${url} --name "<your name, as the panel should show it>"`,
+    `printf '%s' '${code}' | ${CLI} connect --url ${url} --name "<your name>" --model "<the model you run on, as you name it>"`,
   ].join('\n');
 }
 
@@ -134,22 +134,26 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (!doors.holds(credentialOf(request))) throw new Answer(401, 'This credential lets nobody in: the person disconnected you, or another agent joined since. Ask them for a new invitation from the panel and run connect again.');
   };
 
+  /** The held waits' ways to end early, as the server stops. */
+  const ending = new Set<() => void>();
+
   /** Holds a `wait` until the person says something the agent has not read, or the time runs out. */
   const wait = (request: IncomingMessage, response: ServerResponse, seconds: number) => {
     const session = openSession();
-    const deliver = (entries: Entry[], from: Session) => {
+    const deliver = (entries: Entry[], from: Session, stopping = false) => {
       if (entries.length) store.setCursor(from, entries[entries.length - 1]!.seq);
-      send(response, 200, { session: from.id, entries, state: from.state });
+      send(response, 200, { session: from.id, entries, state: from.state, ...(stopping ? { stopping: true } : {}) });
     };
     const now = store.unread(session);
     if (now.length || seconds <= 0) return deliver(now, session);
     let done = false;
-    const finish = (entries: Entry[], from: Session) => {
+    const finish = (entries: Entry[], from: Session, stopping = false) => {
       if (done) return;
       done = true;
+      ending.delete(early);
       clearTimeout(timer);
       waiters.delete(check);
-      deliver(entries, from);
+      deliver(entries, from, stopping);
       changed();
     };
     const check = () => {
@@ -158,6 +162,10 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       if (unread.length) finish(unread, open);
     };
     const timer = setTimeout(() => finish([], openSession()), seconds * 1000);
+    // As the server stops, a held `wait` is answered as nothing yet and marked `stopping`, rather than cut: the
+    // command line asks again once the server is back, so the agent's `wait` goes on through a restart.
+    const early = () => finish([], openSession(), true);
+    ending.add(early);
     request.on('close', () => {
       if (done || response.writableEnded) return;
       done = true;
@@ -239,7 +247,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // The agent's door.
     if (path === '/api/agent/join') {
       const body = await json(request);
-      const credential = doors.join(String(body.invitation ?? ''), String(body.name ?? ''));
+      const credential = doors.join(String(body.invitation ?? ''), String(body.name ?? ''), String(body.model ?? ''));
       if (!credential) throw new Answer(401, 'That invitation lets nobody in: it is mistyped, used already or more than an hour old. Ask the person for a new one from the panel.');
       const session = openSession();
       // An agent joining has nothing to hear of the interview having been started: what the person wrote first, and
@@ -307,6 +315,13 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         });
         return send(response, 200, { help: said });
       }
+      if (what === 'model') {
+        // The model it runs on, as the agent says it: the panel shows it beside its name.
+        const body = await json(request);
+        const agent = doors.setModel(String(body.model ?? ''));
+        changed();
+        return send(response, 200, { agent });
+      }
       if (what === 'leave') {
         doors.leave();
         changed();
@@ -347,9 +362,13 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (path === '/api/begin') {
       // What the person wants to build, from the front screen: the first thing in a fresh interview, or in a new one.
       const open = store.open();
-      const session = open && !begun(open.state) ? open : store.create('person');
+      // The purpose may be being asked already (an agent connected first and asked it): it is answered here too.
+      const session = open && (!begun(open.state) || purposeAsked(open.state)) ? open : store.create('person');
       try {
-        const entry = store.add(session, { kind: 'brief', text: String(body.text ?? ''), files: filesFor(session, body.files) });
+        const files = filesFor(session, body.files);
+        const asked = purposeAsked(session.state) ? session.state.open : null;
+        const entry = store.add(session, { kind: 'brief', text: String(body.text ?? ''), files });
+        if (asked) store.add(session, { kind: 'answer', question: asked.id, text: entry.kind === 'brief' ? entry.text : '', files });
         changed();
         return send(response, 200, { entry, session: session.id });
       } catch (error) {
@@ -462,9 +481,13 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     close: () =>
       new Promise((done) => {
         building.stop();
+        for (const early of [...ending]) early();
         for (const stream of streams) stream.end();
-        server.closeAllConnections();
-        server.close(() => done());
+        // What the waits were answered has a moment to go out before the connections are let go.
+        setTimeout(() => {
+          server.closeAllConnections();
+          server.close(() => done());
+        }, 0);
       }),
   };
 }

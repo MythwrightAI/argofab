@@ -45,27 +45,28 @@ test('what is added is written to the transcript and its renderings, and read ba
   const dir = scratch();
   const store = new Store(dir, clock().now);
   const session = store.create('system');
+  store.add(session, { kind: 'brief', text: 'An editor' });
   store.add(session, { kind: 'ask', question: 'What is it for?', options: ['Levels', 'Dashboards'] });
   store.add(session, { kind: 'answer', question: 'q1', chosen: ['Levels'], text: 'for a platformer' });
   store.add(session, { kind: 'note', text: 'A level editor for a platformer' });
   store.add(session, { kind: 'spec', text: '# Tile Forge\n\n## What it is\n\nAn editor.' });
   const folder = join(dir, 'sessions', session.id);
   const lines = readFileSync(join(folder, 'transcript.jsonl'), 'utf8').trim().split('\n');
-  assert.equal(lines.length, 6, 'begun, its steps, and four entries');
+  assert.equal(lines.length, 7, 'begun, its steps, the brief and four entries');
   assert.deepEqual(
     lines.map((line) => JSON.parse(line).seq),
-    [1, 2, 3, 4, 5, 6],
+    [1, 2, 3, 4, 5, 6, 7],
   );
   assert.equal(readFileSync(join(folder, 'spec.md'), 'utf8'), '# Tile Forge\n\n## What it is\n\nAn editor.\n');
   assert.match(readFileSync(join(folder, 'brief.md'), 'utf8'), /## Not under an objective\n\n- A level editor for a platformer/);
   const summary = JSON.parse(readFileSync(join(folder, 'session.json'), 'utf8'));
-  assert.equal(summary.title, 'A level editor for a platformer');
+  assert.equal(summary.title, 'An editor');
   assert.equal(summary.phase, 'spec');
   assert.equal(JSON.parse(readFileSync(join(folder, 'answers.json'), 'utf8'))[0].answer.text, 'for a platformer');
 
   const again = new Store(dir).open()!;
   assert.deepEqual(again.state, session.state);
-  assert.equal(again.entries.length, 6);
+  assert.equal(again.entries.length, 7);
 });
 
 test('a refused entry writes nothing', () => {
@@ -79,12 +80,13 @@ test('a refused entry writes nothing', () => {
 test('the agent reads what the person said once: the cursor moves past it', () => {
   const store = new Store(scratch(), clock().now);
   const session = store.create('system');
+  store.add(session, { kind: 'brief', text: 'An editor' });
   store.add(session, { kind: 'ask', question: 'Who?' });
   store.add(session, { kind: 'message', text: 'Can it run offline?' });
   store.add(session, { kind: 'answer', question: 'q1', text: 'Just me' });
   assert.deepEqual(
     store.unread(session).map((one) => one.kind),
-    ['message', 'answer'],
+    ['brief', 'message', 'answer'],
   );
   store.setCursor(session, store.unread(session).at(-1)!.seq);
   assert.deepEqual(store.unread(session), []);

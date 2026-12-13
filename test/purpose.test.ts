@@ -1,0 +1,66 @@
+// The purpose is the person's to open: an agent that connected first is refused any question or step until the
+// person writes on the front screen. And the model an agent says it runs on, shown beside its name.
+
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { serve } from '../server/serve.ts';
+import { ROOT } from '../shared/brand.ts';
+
+test('an agent cannot ask before the person\'s first message, and asks once it is there; its model is shown', { timeout: 30_000 }, async () => {
+  mkdirSync(join(ROOT, 'target'), { recursive: true });
+  const scratch = mkdtempSync(join(ROOT, 'target', 'purpose-'));
+  const served = await serve({ port: 0, data: join(scratch, 'data') });
+  const url = `http://127.0.0.1:${served.port}`;
+  const post = async (path: string, body: unknown = {}, credential?: string) => {
+    const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: `Bearer ${credential}` } : {}) }, body: JSON.stringify(body) });
+    return { status: response.status, body: (await response.json()) as any };
+  };
+  const state = async () => (await (await fetch(`${url}/api/state`)).json()) as any;
+  try {
+    const { code } = (await post('/api/invitation')).body;
+    const joined = await post('/api/agent/join', { invitation: code, name: 'Claude', model: 'Fable 5.2' });
+    const credential = joined.body.credential;
+    assert.deepEqual([(await state()).agent.name, (await state()).agent.model], ['Claude', 'Fable 5.2']);
+    // Without a model said, the name alone; and the agent may say it later.
+    assert.equal((await post('/api/agent/model', { model: '  Fable   5.3 ' }, credential)).body.agent.model, 'Fable 5.3');
+
+    // The agent cannot ask anything before the person's first message: the front screen opens the interview.
+    const early = await post('/api/agent/ask', { question: 'What kind of editor do you need?' }, credential);
+    assert.equal(early.status, 409, JSON.stringify(early.body));
+    assert.equal(early.body.error, "The person opens the interview on the panel's front screen; wait for it with `argofab wait`.");
+    assert.equal((await post('/api/agent/step', { text: 'Asking what it is for' }, credential)).status, 409);
+    assert.equal((await state()).session?.state.questions.length ?? 0, 0, 'nothing is posted');
+    const begun = await post('/api/begin', { text: 'A photo editor' });
+    assert.equal(begun.status, 200, JSON.stringify(begun.body));
+    // After it, the agent asks as it likes.
+    assert.equal((await post('/api/agent/ask', { question: 'Which photos?' }, credential)).status, 200);
+    const after = await state();
+    assert.equal(after.session.state.brief, 'A photo editor');
+    assert.equal(after.session.state.questions[0].question, 'Which photos?');
+    const waited = await (await fetch(`${url}/api/agent/wait?timeout=0`, { headers: { authorization: `Bearer ${credential}` } })).json();
+    assert.deepEqual(waited.entries.map((one: { kind: string }) => one.kind), ['brief']);
+  } finally {
+    await served.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('a wait held as the server stops is answered as nothing yet, not cut', { timeout: 30_000 }, async () => {
+  mkdirSync(join(ROOT, 'target'), { recursive: true });
+  const scratch = mkdtempSync(join(ROOT, 'target', 'purpose-'));
+  const served = await serve({ port: 0, data: join(scratch, 'data') });
+  const url = `http://127.0.0.1:${served.port}`;
+  try {
+    const invite = await (await fetch(`${url}/api/invitation`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
+    const { credential } = await (await fetch(`${url}/api/agent/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invitation: invite.code, name: 'A' }) })).json();
+    const held = fetch(`${url}/api/agent/wait?timeout=60`, { headers: { authorization: `Bearer ${credential}` } }).then((answer) => answer.json());
+    await new Promise((done) => setTimeout(done, 200));
+    await served.close();
+    const answered = (await held) as { entries: unknown[]; stopping?: boolean };
+    assert.deepEqual([answered.entries, answered.stopping], [[], true]);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});

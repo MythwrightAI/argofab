@@ -14,7 +14,11 @@ const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 export interface Agent {
   name: string;
   joined: string;
+  /** The model it runs on, as the agent said it (never guessed); empty where it said none. */
+  model: string;
 }
+
+const modelOf = (said: string) => said.replace(/\s+/g, ' ').trim().slice(0, 80);
 
 const hash = (secret: string) => createHash('sha256').update(secret).digest();
 
@@ -56,11 +60,11 @@ export class Doors {
    * Trades an invitation for a credential, once; any agent joined before is let go. The credential, or null for every
    * kind of wrong invitation alike (unknown, used, expired).
    */
-  join(invitation: string, name: string): string | null {
+  join(invitation: string, name: string, model = ''): string | null {
     const kept = this.read<{ hash: string; expires: string }>('invitation.json');
     if (!kept || !same(invitation.trim(), kept.hash) || new Date(kept.expires) <= this.now()) return null;
     const credential = randomBytes(32).toString('base64url');
-    const agent = { name: name.trim().slice(0, 60) || 'Your agent', joined: this.now().toISOString(), credential: hash(credential).toString('hex') };
+    const agent = { name: name.trim().slice(0, 60) || 'Your agent', model: modelOf(model), joined: this.now().toISOString(), credential: hash(credential).toString('hex') };
     writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify(agent)}\n`);
     rmSync(join(this.dir, 'invitation.json'), { force: true });
     return credential;
@@ -69,7 +73,15 @@ export class Doors {
   /** The agent joined, or none. */
   agent(): Agent | null {
     const kept = this.read<Agent & { credential: string }>('agent.json');
-    return kept ? { name: kept.name, joined: kept.joined } : null;
+    return kept ? { name: kept.name, joined: kept.joined, model: kept.model ?? '' } : null;
+  }
+
+  /** The model the joined agent runs on, as it says it now (empty: none said). */
+  setModel(model: string): Agent | null {
+    const kept = this.read<Agent & { credential: string }>('agent.json');
+    if (!kept) return null;
+    writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify({ ...kept, model: modelOf(model) })}\n`);
+    return this.agent();
   }
 
   /** Whether a credential is the joined agent's. */

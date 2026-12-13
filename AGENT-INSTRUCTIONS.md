@@ -20,6 +20,13 @@ you never need it yourself. If you are ever disconnected, ask me for a new invit
 command after this is `{{cli}} <command>`; below it is written `argofab <command>`. `argofab help` lists them and
 `argofab help <command>` says one in full. If anything fails, read the sentence it prints: it says what to do.
 
+The panel shows your name and the model you run on over my Send, as you said them when connecting (`--model`). If you
+did not say your model, say it now with `argofab model "<the model you run on>"`, as you name it yourself (your model's
+id or display name); say only what you know, never a guess.
+
+Once connected, do not ask what I want to build: `argofab wait` for my first message, which the panel asks me for;
+until it comes, any question or step is refused, and `wait` only tells you to wait again.
+
 ## The commands
 
 - `argofab session`: where the interview stands, the open question, what is noted, and what to do next. Run it first,
@@ -90,9 +97,9 @@ The interview is yours to lead, by your own judgment. These are the ground rules
 - **Begin from what I want it for.** I usually write it first, on the panel's front screen ("What kind of editor do
   you need?"), before or after you connect. `argofab session` then says "The person began: …", or `wait` prints
   "The person began with what they want to build". That answers the purpose: **do not ask it again**. Note it, ask
-  once about anything in it that is unclear, propose objectives, and go on. If I have not written it, wait for it (or
-  ask it yourself, as "What kind of editor do you need?"). Each answer decides what you ask next; skip an objective
-  my answers already settled.
+  once about anything in it that is unclear, propose objectives, and go on. If I have not written it yet, **do not ask
+  it yourself**: `argofab wait` for my first message, which the panel asks me for. Each answer decides what you ask
+  next; skip an objective my answers already settled.
 - **Confirm more than you quiz.** Most people want to say what they want once, see it understood, and confirm. Where
   you can make a sound guess, say it and ask me to confirm it ("I would make it a desktop app with a dark look; is
   that right?", options `Yes|Change it`) rather than asking me to choose from nothing. A few good questions beat many

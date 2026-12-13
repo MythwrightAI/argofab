@@ -389,6 +389,11 @@ export function admit(state: Folded, asked: Asked): Said {
   const stopped = () => {
     if (state.phase === 'approved') throw new Refused('The person approved the spec: the interview is over and nothing more is asked of it. What comes next is the build plan, on the Mythwright board (plan write).');
   };
+  // The person opens the interview on the panel's front screen: until their first message has come, the agent asks,
+  // notes and moves nothing (an interview from before this, whose agent asked the purpose itself, goes on as it was).
+  const opened = state.brief !== null || state.questions.length > 0 || state.spec !== null;
+  const agentWaits = asked.kind === 'ask' || asked.kind === 'reword' || asked.kind === 'note' || asked.kind === 'step' || asked.kind === 'spec' || asked.kind === 'prototype' || (asked.kind === 'steps' && asked.by === 'agent');
+  if (agentWaits && !opened) throw new Refused('The person opens the interview on the panel\'s front screen; wait for it with `argofab wait`.');
   switch (asked.kind) {
     case 'ask': {
       stopped();
@@ -441,7 +446,7 @@ export function admit(state: Folded, asked: Asked): Said {
       return { kind: 'answer', from: 'person', question: open.id, chosen: skipped ? [] : chosen, text: skipped ? '' : text, skipped, ...(files && !skipped ? { files } : {}) };
     }
     case 'brief':
-      if (!begun(state)) {
+      if (!begun(state) || purposeAsked(state)) {
         const files = attachments(asked.files);
         return { kind: 'brief', from: 'person', text: files && !String(asked.text ?? '').trim() ? '(see what is attached)' : words(asked.text, 'What you want to build'), ...(files ? { files } : {}) };
       }
@@ -637,6 +642,14 @@ function attachments(files: Attached[] | undefined): Attached[] | undefined {
 /** Every file the person attached in a session, with the entry it came with. */
 export function filesOf(entries: readonly Entry[]): (Attached & { seq: number; with: string })[] {
   return entries.flatMap((one) => ('files' in one && one.files ? one.files.map((file) => ({ ...file, seq: one.seq, with: one.kind === 'answer' ? one.question : one.kind })) : []));
+}
+
+/**
+ * Whether what is being asked is still the purpose: no brief, nothing answered, and at most the one question open (an
+ * agent that connected first and asked it). The panel draws it as its front screen, and the brief answers it.
+ */
+export function purposeAsked(state: Folded): boolean {
+  return state.brief === null && !state.questions.some((one) => one.answer) && state.spec === null && (state.questions.length === 0 || (state.questions.length === 1 && state.open !== null));
 }
 
 /** Whether an interview has begun: the person wrote what they want to build, or the agent has asked something. */

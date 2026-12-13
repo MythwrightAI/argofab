@@ -78,7 +78,11 @@ async function invitationIn(): Promise<string> {
 
 function printWaited(answer: { entries: Entry[]; state: Folded }, seconds: number): void {
   if (!answer.entries.length) {
-    console.log(`Nothing yet after ${seconds} s: the person has not said anything. Run ${NAME} wait again.`);
+    // Before the person's first message there is nothing for the agent to do but wait: it says so plainly, so the
+    // agent does not fill the silence with a question of its own (which the server would refuse anyway).
+    if (answer.state && answer.state.brief === null) {
+      console.log(`The person has not written what they want to build yet; the panel's front screen asks them. Run ${NAME} wait again now; do not ask anything yourself.`);
+    } else console.log(`Nothing yet after ${seconds} s: the person has not said anything. Run ${NAME} wait again.`);
     return;
   }
   for (const entry of answer.entries) console.log(describe(entry, answer.state, NAME));
@@ -87,7 +91,24 @@ function printWaited(answer: { entries: Entry[]; state: Folded }, seconds: numbe
 }
 
 async function waitFor(url: string, seconds: number): Promise<void> {
-  printWaited(await call(url, 'GET', `/api/agent/wait?timeout=${seconds}`), seconds);
+  // The panel's server may be starting again (a new version of the panel): a wait goes on through it, asking again
+  // for half a minute at most, a second apart, before it says nothing answers.
+  const until = Date.now() + seconds * 1000;
+  for (let tries = 0; ; tries++) {
+    try {
+      const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      const answer = await call(url, 'GET', `/api/agent/wait?timeout=${left}`);
+      // The server stopped while it held the wait: ask again once it is back, within the same time.
+      if (answer.stopping && left > 0 && tries < 30) {
+        await new Promise((done) => setTimeout(done, 1_000));
+        continue;
+      }
+      return printWaited(answer, seconds);
+    } catch (error) {
+      if (!(error instanceof Said) || !error.message.startsWith('Nothing answers at') || tries >= 30) throw error;
+      await new Promise((done) => setTimeout(done, 1_000));
+    }
+  }
 }
 
 async function run(argv: string[]): Promise<void> {
@@ -101,7 +122,7 @@ async function run(argv: string[]): Promise<void> {
     case 'connect': {
       const invitation = await invitationIn();
       if (!invitation) throw new Said(`Hand the invitation on standard input: printf '%s' '<invitation>' | ${NAME} connect`);
-      const answer = await call(url, 'POST', '/api/agent/join', { invitation, name: typeof flags.name === 'string' ? flags.name : '' }, false);
+      const answer = await call(url, 'POST', '/api/agent/join', { invitation, name: typeof flags.name === 'string' ? flags.name : '', model: typeof flags.model === 'string' ? flags.model : '' }, false);
       mkdirSync(configDir(), { recursive: true, mode: 0o700 });
       const file = credentialFile(url);
       writeFileSync(file, `${answer.credential}\n`, { mode: 0o600 });
@@ -112,6 +133,11 @@ async function run(argv: string[]): Promise<void> {
       const told = await call(url, 'GET', '/api/agent/instructions');
       console.log(`\n${told.text}\n`);
       console.log(`Next: follow the instructions above: ${NAME} session to see where it stands, then begin the interview.`);
+      return;
+    }
+    case 'model': {
+      const answer = await call(url, 'POST', '/api/agent/model', { model: words });
+      console.log(`The panel shows you as ${answer.agent?.name}${answer.agent?.model ? ` ${answer.agent.model}` : ''}.`);
       return;
     }
     case 'instructions': {

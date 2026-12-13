@@ -17,13 +17,19 @@ export interface Command {
 
 export const COMMANDS: Record<string, Command> = {
   connect: {
-    flags: { name: 'string' },
+    flags: { name: 'string', model: 'string' },
     words: 'none',
     line: 'connect with the invitation the panel shows, handed on standard input',
-    usage: `connect [--name "<what you are called>"] [--url <address>]   (the invitation on standard input)
+    usage: `connect [--name "<what you are called>"] [--model "<the model you run on>"] [--url <address>]   (the invitation on standard input)
 
 Joins the panel as the person's agent. The invitation works once, within an hour; the credential it is traded for
 is kept in a file only the person can read, and never printed. Run it again with a new invitation to connect again.`,
+  },
+  model: {
+    flags: {},
+    words: 'needed',
+    line: 'model "<the model you run on>": say it, as you name it; the panel shows it beside your name',
+    usage: 'model "<the model you run on>"\n\nSays the model you run on, as you name it yourself (its id or its display name), shown beside your name over the person\'s Send. Say only what you know; never guess.',
   },
   instructions: {
     flags: {},

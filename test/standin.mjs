@@ -182,7 +182,7 @@ function answerOf(printed) {
   return [chose, own].filter(Boolean).join('; ');
 }
 
-run(['connect', '--name', 'Stand-in agent'], readFileSync(0, 'utf8'));
+run(['connect', '--name', 'Stand-in agent', '--model', 'Stand-in 1.0'], readFileSync(0, 'utf8'));
 // The person may have begun on the front screen already, or may begin now: what they wrote answers the purpose.
 let began = run(['session']).match(/The person began: "(.*)" \(the purpose/)?.[1];
 for (let round = 0; !began && round < 200; round++) {

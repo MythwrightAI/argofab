@@ -9,17 +9,27 @@ import type { Asked, Entry } from '../shared/session.ts';
 import { admit, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
 import { missingSections, SPEC_SECTIONS, stepOf } from '../shared/steps.ts';
 
-/** Entries from what was asked, each admitted against what came before, as the store adds them. */
-function play(...asked: Asked[]): Entry[] {
+/** Entries from what was asked, each admitted against what came before, as the store adds them: from a fresh session. */
+function bare(...asked: Asked[]): Entry[] {
   const entries: Entry[] = [{ kind: 'started', from: 'system', seq: 1, at: 't' }];
   for (const one of asked) entries.push({ ...admit(fold(entries), one), seq: entries.length + 1, at: 't' } as Entry);
+  return entries;
+}
+
+/** The same from a session the person has opened with their first message, as the agent works in it. */
+function play(...asked: Asked[]): Entry[] {
+  const entries: Entry[] = [
+    { kind: 'started', from: 'system', seq: 0, at: 't' },
+    { kind: 'brief', from: 'person', text: 'An editor', seq: 1, at: 't' },
+  ];
+  for (const one of asked) entries.push({ ...admit(fold(entries), one), seq: entries.length, at: 't' } as Entry);
   return entries;
 }
 
 const refused = (entries: Entry[], asked: Asked, says: RegExp) => assert.throws(() => admit(fold(entries), asked), (error: unknown) => error instanceof Refused && says.test(error.message));
 
 test('a new session begins at the purpose, interviewing, with nothing known', () => {
-  const state = fold(play());
+  const state = fold(bare());
   assert.equal(state.step, 'purpose');
   assert.equal(state.phase, 'interview');
   assert.equal(state.open, null);
@@ -74,7 +84,7 @@ test('notes go under the step the interview is at, or the one named, and one may
       ['n3', 'users', 'Just me'],
     ],
   );
-  assert.equal(titleOf(state), 'A level editor for a platformer');
+  assert.equal(titleOf(state), 'An editor', 'a title from what the person began with');
   assert.match(briefOf(state), /## Purpose\n\n- A level editor for a platformer\n\n## Users\n\n- Just me\n\n## Look and feel\n\n- Dark/);
   refused(entries, { kind: 'note', text: 'x', replaces: 'n1' }, /no note n1/);
   refused(entries, { kind: 'note', text: 'x', step: 'nowhere' }, /not an objective/);
@@ -152,11 +162,18 @@ test('the spec has a Keys and gestures section, and the instructions require it,
 });
 
 test('a session may begin with what the person wants to build, which answers the purpose, once', () => {
-  const entries = play({ kind: 'brief', text: 'A level editor' });
+  const entries = bare({ kind: 'brief', text: 'A level editor' });
   const state = fold(entries);
   assert.equal(state.brief, 'A level editor');
   refused(entries, { kind: 'brief', text: 'Again' }, /begun already/);
-  refused(play({ kind: 'ask', question: 'What is it for?' }), { kind: 'brief', text: 'Late' }, /begun already/);
+  // The agent asks nothing before the person's first message; an interview from before this whose agent asked the
+  // purpose itself takes the first message as its answer, and one with an answer given has begun.
+  refused(bare(), { kind: 'ask', question: 'What kind of editor do you need?' }, /The person opens the interview on the panel's front screen; wait for it with `argofab wait`\./);
+  refused(bare(), { kind: 'step', step: 'purpose' }, /opens the interview/);
+  refused(bare(), { kind: 'steps', by: 'agent', steps: [{ name: 'Purpose' }] }, /opens the interview/);
+  const asked = bare({ kind: 'brief', text: 'A level editor' }, { kind: 'ask', question: 'Who uses it?' });
+  assert.equal(fold(asked).questions.length, 1, 'after the first message, the agent asks');
+  refused(asked, { kind: 'brief', text: 'Late' }, /begun already/);
 });
 
 test('the person adds, renames, reorders and removes steps; ids stay with renamed steps and the agent is told what changed', () => {
