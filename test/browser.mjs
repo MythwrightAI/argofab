@@ -91,11 +91,11 @@ try {
   await page.waitForFunction(() => document.activeElement?.matches('.front .mg-composer-field'));
   said(await page.evaluate(() => !document.querySelector('.hamburger')?.matches(':focus')), 'and the menu button does not: no ring on it as the page loads');
   said(true, 'its field (moon glass\'s composer) has the keyboard as the page opens');
-  // With the keyboard, the example holds; without it, another is written out every few seconds.
+  // With the keyboard in the field or not, another example is written out every few seconds; with it, no drawn caret.
   const example = () => page.evaluate(() => (document.querySelector('.front .mg-composer-field')?.getAttribute('placeholder') ?? '').replace('▏', ''));
   const held = await example();
-  await page.waitForTimeout(4_000);
-  said((await example()) === held, `with the keyboard in the field, its example holds (${held})`);
+  const inField = await page.waitForFunction((was) => { const field = document.querySelector('.front .mg-composer-field'); const now = field?.getAttribute('placeholder') ?? ''; if (now.includes('▏')) window.__caretDrawn = true; return document.activeElement === field && now.endsWith('…') && now !== was; }, held, { polling: 'raf', timeout: 12_000 }).then(() => true, () => false);
+  said(inField && !(await page.evaluate(() => window.__caretDrawn)), `with the keyboard in the field, another example comes in turn, with no caret drawn (${held} → ${await example()})`);
   await page.locator('.front-line').click();
   const turned = await page.waitForFunction((was) => { const now = (document.querySelector('.front .mg-composer-field')?.getAttribute('placeholder') ?? '').replace('▏', ''); return now.endsWith('…') && now !== was; }, held, { timeout: 12_000 }).then(() => true, () => false);
   said(turned, `without it, another example comes in turn (${await example()})`);

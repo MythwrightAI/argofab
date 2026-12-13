@@ -26,8 +26,9 @@ function shuffled<T>(list: readonly T[]): T[] {
 
 /**
  * A placeholder that writes out an example every 3.5 seconds, in a shuffled order with no repeat until every one has
- * shown, then a new order. It writes only while the field is empty and does not have the keyboard: given the keyboard,
- * it holds the one it shows; with animations off, each comes whole.
+ * shown, then a new order. It writes while the field is empty, with the keyboard or not, and stops the moment the person
+ * types (the owner, 2026-12-13: the examples held while the field had the keyboard, which it has from the start). With
+ * the keyboard in the field it draws no caret of its own (the field's is there); with animations off, each comes whole.
  */
 function useTypewriter(empty: boolean, focused: boolean, examples: readonly string[]): string {
   const order = useRef(shuffled(examples));
@@ -38,7 +39,7 @@ function useTypewriter(empty: boolean, focused: boolean, examples: readonly stri
     at.current = 0;
   }
   const [shown, setShown] = useState(order.current[0] ?? '');
-  const running = empty && !focused;
+  const running = empty;
   useEffect(() => {
     if (!running) return;
     let letters = 0;
@@ -68,7 +69,7 @@ function useTypewriter(empty: boolean, focused: boolean, examples: readonly stri
     write();
     return () => window.clearTimeout(timer);
   }, [running]);
-  return empty ? shown.replace('▏', running ? '▏' : '') : '';
+  return empty ? shown.replace('▏', focused ? '' : '▏') : '';
 }
 
 /** The line written out a letter at a time as the front screen opens, then kept; at once with animations off. */
