@@ -1,35 +1,21 @@
-// The interview's slides beside the question open now (interview.tsx): what the person asked for, then each objective
-// with the questions asked under it and their answers (choices and own words), what the person wrote to the agent and
-// its replies, and the agent's notes. Every answer has Edit, what the person began with too: the change goes to the
-// agent as an entry of its own, and what it said before stays beside it, struck through ("changed", or the agent's
-// reason where it asked again). Quiet: the spec's type, space between sections.
+// The interview's slides beside the question open now (interview.tsx), each drawn as its screen looked when it was
+// asked: the initial instructions as the front screen had them, each past question as its question screen (the
+// question, its choices with the chosen ones selected, the person's own words in the glass field, its visual), and an
+// objective with no question yet as its name and what it is to learn. Read only, with one quiet Edit that makes it live
+// in place: the change goes to the agent as an entry of its own, and what it said before stays beneath it, struck
+// through ("changed", or the agent's reason where it asked again). The agent's notes are its own, not shown here.
 
 import { useState } from 'preact/hooks';
-import type { Entry, Folded, Question } from '../shared/session.ts';
+import type { Folded, Question } from '../shared/session.ts';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Told } from './live.ts';
 import { send, upload } from './live.ts';
-import { Card } from './interview.tsx';
+import { Card, Visuals } from './interview.tsx';
 
-
-/** Whether something asked or noted under `id` (an id its objective may have had before) belongs to `objective`. */
-function under(state: Folded, objective: { id: string; name: string }, id: string): boolean {
+/** Whether something asked under `id` (an id its objective may have had before) belongs to `objective`. */
+export function under(state: Folded, objective: { id: string; name: string }, id: string): boolean {
   return id === objective.id || (state.aliases?.[id] ?? '') === objective.name.toLowerCase();
-}
-
-/** What was said in turn while each objective was current: the person's messages and the agent's replies. */
-function talkUnder(state: Folded, entries: readonly Entry[]): Map<string, Entry[]> {
-  const by = new Map<string, Entry[]>();
-  let current = '';
-  for (const entry of entries) {
-    if (entry.kind === 'step') current = entry.step;
-    else if (entry.kind === 'steps' && !entry.steps.some((one) => one.id === current)) current = entry.steps[0]?.id ?? '';
-    else if ((entry.kind === 'message' || entry.kind === 'say') && !(entry.kind === 'say' && state.unsaid.includes(state.says.find((one) => one.seq === entry.seq)?.id ?? ''))) {
-      by.set(current, [...(by.get(current) ?? []), entry]);
-    }
-  }
-  return by;
 }
 
 /** An answer as it reads in a line: its choices and words, or that it was skipped. */
@@ -58,7 +44,7 @@ function Earlier({ before }: { before: NonNullable<Question['before']> }) {
   );
 }
 
-/** Edit and its key's way in: Esc leaves an edit as it was, without leaving the interview so far. */
+/** Edit and its key's way in: Esc leaves an edit as it was, without leaving the slide. */
 const cancelling = (cancel: () => void) => (event: KeyboardEvent) => {
   if (event.key !== 'Escape') return;
   event.preventDefault();
@@ -66,7 +52,19 @@ const cancelling = (cancel: () => void) => (event: KeyboardEvent) => {
   cancel();
 };
 
-function Answered({ question }: { question: Question }) {
+/** The person's words as the glass field showed them, read only. */
+function Field({ text, empty }: { text: string; empty: string }) {
+  return (
+    <div class="glass past-field">
+      <div class="mg-composer-row">
+        <span class={`past-field-text ${text ? '' : 'is-empty'}`}>{text || empty}</span>
+      </div>
+    </div>
+  );
+}
+
+/** A past question, as its question screen looked, read only; Edit makes it live in place. */
+function PastQuestion({ question }: { question: Question }) {
   const [changing, setChanging] = useState(false);
   const answer = question.answer;
   if (changing && answer) {
@@ -79,29 +77,53 @@ function Answered({ question }: { question: Question }) {
       </div>
     );
   }
-  return (
-    <div class="past-q" data-question={question.id}>
-      <p class="past-question">{question.question}</p>
-      {answer ? (
-        <div class="past-answer">
-          {said(answer)}
-          <button class="link past-change" onClick={() => setChanging(true)} title="Edit this answer (E)">
-            Edit
-          </button>
+  const chosen = answer?.chosen ?? [];
+  const shows = question.shows ?? [];
+  const all = [...new Set([question.show, ...shows].filter((one): one is string => Boolean(one)))];
+  const showing = chosen.map((one) => shows[question.options.indexOf(one)]).filter(Boolean).at(-1) ?? question.show ?? null;
+  const columns = question.options.length <= 4 ? 1 : question.options.length <= 8 ? 2 : 3;
+  const options = question.options.length > 0 && (
+    <div class={`options cols-${columns} is-past`} role="list" aria-label="Its choices">
+      {question.options.map((option, at) => (
+        <div key={option} class="option" role="listitem" aria-checked={chosen.includes(option)} data-chosen={chosen.includes(option) ? 'true' : undefined}>
+          <span class="option-key" aria-hidden="true">
+            {chosen.includes(option) ? '✓' : at < 9 ? at + 1 : at === 9 ? '0' : ''}
+          </span>
+          <span class="option-text">{option}</span>
         </div>
+      ))}
+    </div>
+  );
+  return (
+    <div class="card-choices past-card" data-question={question.id}>
+      <h2 class="card-question">{question.question}</h2>
+      {question.why && <p class="card-why">{question.why}</p>}
+      {all.length > 0 ? (
+        <div class="q-shows">
+          <Visuals showing={showing} all={all} />
+          {options}
+        </div>
+      ) : (
+        options
+      )}
+      {answer ? (
+        <Field text={answer.skipped ? '' : answer.text} empty={answer.skipped ? 'Skipped' : chosen.length ? 'No words of your own' : ''} />
       ) : question.dropped ? (
         <p class="past-open">Dropped: {question.dropped}</p>
-      ) : question.reasked ? (
-        <p class="past-open">Asked again: {question.reasked}. It comes up in its turn.</p>
       ) : (
-        <p class="past-open">Not answered yet.</p>
+        <p class="past-open">Asked again: {question.reasked}. It comes up in its turn.</p>
+      )}
+      {answer && (
+        <button type="button" class="past-change" onClick={() => setChanging(true)} data-tip="Edit this answer" data-tip-key="E">
+          Edit
+        </button>
       )}
       <Earlier before={question.before ?? []} />
     </div>
   );
 }
 
-/** What the person began with, its Edit opening it in the same glass composer, and what it said before each change. */
+/** The initial instructions, as the front screen had them: its line and the glass field with what was written. */
 function Began({ state }: { state: Folded }) {
   const [changing, setChanging] = useState(false);
   const [error, setError] = useState('');
@@ -120,7 +142,8 @@ function Began({ state }: { state: Folded }) {
   };
   const before = state.briefBefore ?? [];
   return (
-    <div class="past-began" data-question="brief">
+    <div class="card-choices past-card past-began" data-question="brief">
+      <h2 class="card-question">What kind of editor do you need?</h2>
       {changing ? (
         <div class="past-editing glass" onKeyDown={cancelling(() => setChanging(false))}>
           <Composer label="What you want to build" initial={state.brief} rows={10} onSend={change} />
@@ -130,12 +153,12 @@ function Began({ state }: { state: Folded }) {
           </button>
         </div>
       ) : (
-        <div class="past-answer">
-          <p class="past-brief">{state.brief}</p>
-          <button class="link past-change" onClick={() => setChanging(true)} title="Edit this answer (E)">
+        <>
+          <Field text={state.brief} empty="" />
+          <button type="button" class="past-change" onClick={() => setChanging(true)} data-tip="Edit this answer" data-tip-key="E">
             Edit
           </button>
-        </div>
+        </>
       )}
       {before.length > 0 && (
         <ul class="past-before" aria-label="What it said before">
@@ -152,64 +175,25 @@ function Began({ state }: { state: Folded }) {
 }
 
 /**
- * One slide of the interview: "Initial instructions" (`start`), or an objective with the questions asked under it and
- * their answers (each with Edit), what was said while it was current, and the agent's notes. One not reached yet shows
- * its name, what it is to learn and To do. Home (interview.tsx) shows the question open now alone.
+ * One slide: the initial instructions (`start`), a past question (`q-<id>`), or an objective with no question asked
+ * under it (its name, what it is to learn, To do or Done). Home (interview.tsx) shows the question open now.
  */
 export function SlideOf({ told, id }: { told: Told; id: string }) {
-  const session = told.session!;
-  const state = session.state;
-  const agent = told.agent?.name ?? 'Your agent';
-  const talk = talkUnder(state, session.entries);
-  const talked = (entries: Entry[] | undefined) =>
-    (entries ?? []).map((one) =>
-      one.kind === 'say' ? (
-        <p key={one.seq} class="past-talk agent">
-          <span class="remark-who">{agent}</span>
-          {one.text}
-        </p>
-      ) : one.kind === 'message' ? (
-        <p key={one.seq} class="past-talk person">
-          <span class="remark-who">You wrote</span>
-          {one.text}
-        </p>
-      ) : null,
-    );
-  if (id === 'start') {
-    return (
-      <div class="past">
-        <h2 class="past-name">Initial instructions</h2>
-        <Began state={state} />
-        {talked(talk.get(''))}
-      </div>
-    );
+  const state = told.session!.state;
+  if (id === 'start') return <Began state={state} />;
+  if (id.startsWith('q-')) {
+    const question = state.questions.find((one) => one.id === id.slice(2));
+    return question ? <PastQuestion question={question} /> : null;
   }
-  // `was-<objective>`: what was answered so far under the objective the interview is at, the slide before home.
-  const step = id.startsWith('was-') ? id.slice('was-'.length) : id;
-  const objective = (state.steps ?? []).find((one) => one.id === step);
+  const objective = (state.steps ?? []).find((one) => one.id === id);
   if (!objective) return null;
-  const questions = state.questions.filter((one) => under(state, objective, one.step) && one.id !== state.open?.id && !state.queue.includes(one.id));
-  const notes = state.notes.filter((one) => under(state, objective, one.step));
   const reopened = (state.reopened ?? []).includes(objective.id) && state.phase !== 'approved';
   const where = reopened ? 'Reopened' : objective.id === state.step && state.phase !== 'approved' ? 'Current' : state.phase === 'approved' || (state.done ?? []).includes(objective.id) ? 'Done' : 'To do';
   return (
-    <div class="past" data-objective={objective.id}>
-      <div class="past-head">
-        <h2 class="past-name">{objective.name}</h2>
-        <span class={`past-where is-${where.replace(' ', '-').toLowerCase()}`}>{where}</span>
-      </div>
-      {objective.learn && <p class="past-learn">{objective.learn}</p>}
-      {questions.map((one) => (
-        <Answered key={one.id} question={one} />
-      ))}
-      {talked(talk.get(objective.id))}
-      {notes.length > 0 && (
-        <ul class="past-notes" aria-label={`What ${agent} noted`}>
-          {notes.map((one) => (
-            <li key={one.id}>{one.text}</li>
-          ))}
-        </ul>
-      )}
+    <div class="past past-objective" data-objective={objective.id}>
+      <h2 class="card-question">{objective.name}</h2>
+      {objective.learn && <p class="card-why">{objective.learn}</p>}
+      <p class={`past-where is-${where.replace(' ', '-').toLowerCase()}`}>{where}</p>
     </div>
   );
 }

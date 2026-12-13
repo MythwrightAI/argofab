@@ -9,7 +9,7 @@ import type { Program } from '../shared/team.ts';
 import { agentName, missingFrom, mythwrightTeam, routing } from '../shared/team.ts';
 import { argv } from '../shared/setup.ts';
 import type { Entry } from '../shared/session.ts';
-import { drafting, planning, Refused, specTitle, titleOf } from '../shared/session.ts';
+import { drafting, planning, Refused, specTitle } from '../shared/session.ts';
 import type { Factory } from './factory.ts';
 import { FactoryRefused } from './factory.ts';
 import type { Session, Store } from './store.ts';
@@ -125,7 +125,7 @@ export class Building {
       drafting(session.state);
       await this.factory.answers();
       // Named after the application: as the agent named it with the plan, else by the spec's title, else the brief.
-      const title = session.state.naming?.title || specTitle(session.state) || titleOf(session.state).replace(/…$/, '').trim() || 'A new application';
+      const title = session.state.naming?.title || session.state.title?.text || specTitle(session.state) || 'A new application';
       const id = session.state.naming?.name || slugOf(title);
       const project = await this.factory.project(id, title);
       this.store.add(session, { kind: 'project', project, name: title });

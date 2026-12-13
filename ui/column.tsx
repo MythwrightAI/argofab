@@ -1,24 +1,34 @@
 // The left column's head and foot, around the steps bar (steprail.tsx): Load projects and New project as quiet line
-// items, their keys shown on hover, then the project's name, a quiet heading the person may rename (a double click,
-// or F2); at the foot, Turn off animations as a small switch, and ? for the keyboard shortcuts. On the front screen,
-// before there is a project, the column holds Load projects alone (where there are projects) and the foot.
+// items with their icons, then the project's name, a quiet heading the person may rename (a double click, or F2); at
+// the foot, Help and settings (help.tsx). On the front screen, before there is a project, the column holds Load
+// projects alone (where there are projects) and the foot.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Folded } from '../shared/session.ts';
-import { titleOf } from '../shared/session.ts';
+import { titleOf, UNTITLED } from '../shared/session.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { ask } from './keys.tsx';
-import { send, useFollowing } from './live.ts';
-import { animationsOff, listenAnimations, toggleAnimations } from './motion.ts';
+import { send } from './live.ts';
 import { readProjects } from './sessions.tsx';
 
 const alt = (key: string) => (mac ? `⌥${key}` : `Alt+${key}`);
 
-/** A quiet line item of the column, in the steps bar's type, its key shown on hover or focus. */
-function Item({ label, keys, run, name }: { label: string; keys: string; run: () => void; name: string }) {
+/** The column's line icons: 16 px, a 1.5 stroke in the text's colour, as the composer's + and Send are drawn. */
+const ICONS: Record<string, string> = {
+  load: 'M2 4.5h4.2l1.5 1.5H14v6.5H2z',
+  new: 'M8 3v10M3 8h10',
+  help: 'M8 2.2a5.8 5.8 0 1 0 0 11.6A5.8 5.8 0 0 0 8 2.2zM6.4 6.3a1.7 1.7 0 0 1 3.3.5c0 1.1-1.7 1.4-1.7 2.5M8 11.2v.1',
+};
+
+/** A quiet line item of the column, in the steps bar's type: its icon, its label on the column's left edge, its key
+ *  in the glass tooltip (tips.tsx) and shown on hover or focus. */
+function Item({ label, keys, run, name, aria }: { label: string; keys: string; run: () => void; name: string; aria: string }) {
   return (
-    <button type="button" class={`column-item column-${name}`} onClick={run} title={`${label} (${keys})`}>
-      <span>{label}</span>
+    <button type="button" class={`column-item column-${name}`} onClick={run} data-tip={label} data-tip-key={keys} aria-keyshortcuts={aria}>
+      <svg class="column-icon" viewBox="0 0 16 16" aria-hidden="true">
+        <path d={ICONS[name]} />
+      </svg>
+      <span class="column-label">{label}</span>
       <kbd>{keys}</kbd>
     </button>
   );
@@ -48,7 +58,8 @@ function Name({ state }: { state: Folded }) {
         ref={field}
         class="field column-name-field"
         aria-label="The project's name"
-        defaultValue={name}
+        defaultValue={name === UNTITLED ? '' : name}
+        placeholder={UNTITLED}
         onKeyDown={(event) => {
           if (event.key === 'Enter') save((event.target as HTMLInputElement).value);
           else if (event.key === 'Escape') {
@@ -64,9 +75,10 @@ function Name({ state }: { state: Folded }) {
   return (
     <>
       <h2
-        class="column-name"
+        class={`column-name ${name === UNTITLED ? 'is-untitled' : ''}`}
         tabIndex={0}
-        title="The project's name: double-click or F2 to rename it"
+        data-tip="The project's name: double-click or F2 to rename it"
+        data-tip-key="F2"
         onDblClick={() => setEditing(true)}
         onKeyDown={(event) => {
           if (event.key === 'F2') {
@@ -86,26 +98,18 @@ function Name({ state }: { state: Folded }) {
 export function ProjectHead({ state }: { state: Folded }) {
   return (
     <div class="column-head">
-      <Item name="load" label="Load projects" keys={alt('I')} run={() => ask('interviews')} />
-      <Item name="new" label="New project" keys={alt('N')} run={() => ask('new')} />
+      <Item name="load" label="Load projects" keys={alt('I')} aria="Alt+I" run={() => ask('interviews')} />
+      <Item name="new" label="New project" keys={alt('N')} aria="Alt+N" run={() => ask('new')} />
       <Name state={state} />
     </div>
   );
 }
 
-/** The column's foot: Turn off animations, a small switch, and ? for the keyboard shortcuts. */
+/** The column's foot: Help and settings (F1), where the panel's settings, its keys, its guides and its About are. */
 export function ColumnFoot() {
-  useFollowing(listenAnimations, animationsOff);
-  const off = animationsOff();
   return (
     <div class="column-foot">
-      <button type="button" class="mg-switch column-switch" role="switch" aria-checked={off} onClick={toggleAnimations} title={`Turn off animations (${alt('A')})`}>
-        <span class="mg-knob" aria-hidden="true" />
-        <span>Turn off animations</span>
-      </button>
-      <button type="button" class="column-keys" onClick={() => ask('keys')} aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)">
-        ?
-      </button>
+      <Item name="help" label="Help and settings" keys="F1" aria="F1" run={() => ask('help')} />
     </div>
   );
 }
@@ -121,7 +125,7 @@ export function FrontColumn() {
   }, []);
   return (
     <nav class="front-column" aria-label="Projects">
-      <div class="column-head">{any && <Item name="load" label="Load projects" keys={alt('I')} run={() => ask('interviews')} />}</div>
+      <div class="column-head">{any && <Item name="load" label="Load projects" keys={alt('I')} aria="Alt+I" run={() => ask('interviews')} />}</div>
       <ColumnFoot />
     </nav>
   );

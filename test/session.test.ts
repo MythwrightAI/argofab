@@ -34,7 +34,7 @@ test('a new session begins at the purpose, interviewing, with nothing known', ()
   assert.equal(state.phase, 'interview');
   assert.equal(state.open, null);
   assert.deepEqual(state.notes, []);
-  assert.equal(titleOf(state), 'A new application');
+  assert.equal(titleOf(state), 'Untitled project');
 });
 
 test('a question asked is open until it is answered, and numbered in order', () => {
@@ -84,7 +84,7 @@ test('notes go under the step the interview is at, or the one named, and one may
       ['n3', 'users', 'Just me'],
     ],
   );
-  assert.equal(titleOf(state), 'An editor', 'a title from what the person began with');
+  assert.equal(titleOf(state), 'Untitled project', 'never a title made of what the person began with');
   assert.match(briefOf(state), /## Purpose\n\n- A level editor for a platformer\n\n## Users\n\n- Just me\n\n## Look and feel\n\n- Dark/);
   refused(entries, { kind: 'note', text: 'x', replaces: 'n1' }, /no note n1/);
   refused(entries, { kind: 'note', text: 'x', step: 'nowhere' }, /not an objective/);
@@ -311,4 +311,20 @@ test('the plan is drafted with the spec, in the project made for it, and comment
   assert.deepEqual(state.pins[0]!.thread.map((one) => one.who), ['person', 'agent']);
   // Everything else stays stopped after approval: no comment on the prototype, no new question.
   refused(planned, { kind: 'ask', question: 'More?' }, /approved the spec/);
+});
+
+test('the project is named by the agent in a few words, and a name the person gives wins and is never overwritten', () => {
+  let entries = play();
+  const add = (asked: Parameters<typeof admit>[1]) => {
+    const said = admit(fold(entries), asked);
+    entries = [...entries, { ...said, seq: entries.length, at: 'now' } as never];
+  };
+  assert.equal(titleOf(fold(entries)), 'Untitled project');
+  assert.throws(() => add({ kind: 'title', text: 'I want to make a video editor for my clips', by: 'agent' }), Refused, 'a title, not a sentence');
+  add({ kind: 'title', text: 'Video Editor', by: 'agent' });
+  assert.deepEqual(fold(entries).title, { text: 'Video Editor', by: 'agent' });
+  add({ kind: 'title', text: 'Clip Studio' });
+  assert.deepEqual(fold(entries).title, { text: 'Clip Studio', by: 'person' });
+  assert.throws(() => add({ kind: 'title', text: 'Video Editor', by: 'agent' }), (error: Error) => error instanceof Refused && /their name stands/.test(error.message));
+  assert.equal(titleOf(fold(entries)), 'Clip Studio');
 });

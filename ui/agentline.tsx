@@ -50,9 +50,9 @@ export function AgentLine() {
   const listening = Boolean(told?.listening);
   const said = listening ? 'Your agent is listening' : agent.lastListening ? `Inactive, last listening ${ago(agent.lastListening, Date.now())}` : 'Inactive: not listening yet';
   return (
-    <div class={`agent-line ${listening ? 'is-listening' : ''}`} title={said} ref={holder}>
-      <span class="dot" role="img" aria-label={said} title={said} />
-      <button type="button" class="agent-line-name" aria-expanded={open} aria-haspopup="menu" title={`${agent.name}: disconnect`} onClick={() => setOpen(!open)}>
+    <div class={`agent-line ${listening ? 'is-listening' : ''}`} ref={holder}>
+      <span class="dot" role="img" aria-label={said} data-tip={said} />
+      <button type="button" class="agent-line-name" aria-expanded={open} aria-haspopup="menu" data-tip={`${agent.name}: disconnect`} onClick={() => setOpen(!open)}>
         {agent.name}
       </button>
       {agent.model && (

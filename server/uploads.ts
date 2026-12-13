@@ -42,6 +42,19 @@ export function settings(data: string): Settings {
   return { maxFileMb: found ? Number(found[1]) : 20, factoryUrl: factory?.[1]?.trim() ?? '', nudgeAfterMs: (nudge && durationMs(nudge[1]!)) ?? NUDGE_AFTER_MS };
 }
 
+/** How long what the person sent may sit unread before the nudge, set from the panel's Help and settings: the line in
+ *  `<data>/settings.toml` written in place (or added), the rest of the file as it was. */
+export function setNudgeAfter(data: string, said: string): number {
+  const ms = durationMs(said);
+  if (ms === null || ms < 1000 || ms > 3_600_000) throw new Error(`"${said}" is not a wait the nudge can have: say it as 45s, 2m or 90s, between a second and an hour.`);
+  settings(data);
+  const file = join(data, 'settings.toml');
+  const text = readFileSync(file, 'utf8');
+  const line = `nudge_after = "${said.trim()}"`;
+  writeWhole(file, /^\s*nudge_after\s*=.*$/m.test(text) ? text.replace(/^\s*nudge_after\s*=.*$/m, line) : `${text.replace(/\n*$/, '\n')}\n${line}\n`);
+  return ms;
+}
+
 /** Pictures the panel shows as thumbnails, and the types they are served as; anything else is a download. */
 export const PICTURES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.bmp': 'image/bmp' };
 

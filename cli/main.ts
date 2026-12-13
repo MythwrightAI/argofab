@@ -271,6 +271,11 @@ async function run(argv: string[]): Promise<void> {
       console.log(`Reworded ${id} in place${show || shows.some(Boolean) ? ', with what it shows' : ''}; the person's half-written answer stays. Next: ${NAME} wait for the answer.`);
       return;
     }
+    case 'title': {
+      const answer = await call(url, 'POST', '/api/agent/title', { text: words });
+      console.log(`The project is called "${(answer.entry as { text: string }).text}" in the panel. Next: ${NAME} wait, or ask the first question.`);
+      return;
+    }
     case 'reask': {
       const id = words.trim();
       if (!/^q\d+$/.test(id) || typeof flags.why !== 'string') throw new Said(`Name the question and say why it no longer fits: ${NAME} reask q3 --why "they now want video, not photos"`);

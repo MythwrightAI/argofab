@@ -60,7 +60,7 @@ test('what is added is written to the transcript and its renderings, and read ba
   assert.equal(readFileSync(join(folder, 'spec.md'), 'utf8'), '# Tile Forge\n\n## What it is\n\nAn editor.\n');
   assert.match(readFileSync(join(folder, 'brief.md'), 'utf8'), /## Not under an objective\n\n- A level editor for a platformer/);
   const summary = JSON.parse(readFileSync(join(folder, 'session.json'), 'utf8'));
-  assert.equal(summary.title, 'An editor');
+  assert.equal(summary.title, 'Untitled project', 'never named after the first message as typed');
   assert.equal(summary.phase, 'spec');
   assert.equal(JSON.parse(readFileSync(join(folder, 'answers.json'), 'utf8'))[0].answer.text, 'for a platformer');
 

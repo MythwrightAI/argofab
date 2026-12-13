@@ -61,6 +61,16 @@ Rewords the open question in place: it keeps its number, and whatever the person
 --show adds what it shows beside its choices (a file, or prototype#anchor), and a choice its own after :: as ask
 takes them: the way to show the person what they ask to see.`,
   },
+  title: {
+    flags: {},
+    words: 'needed',
+    line: 'title "Video editor": name the project in one to three words',
+    usage: `title "<one to three words>"
+
+Names the project, as the panel's left column shows it: what is being made, in title case, with no "I want", no
+typing carried over from the first message and no punctuation. Set it right after reading the first message; change
+it if a changed first message changes what is being made. A name the person gave stands: yours is refused then.`,
+  },
   reask: {
     flags: { why: 'string', question: 'string', options: 'string', show: 'string' },
     words: 'needed',

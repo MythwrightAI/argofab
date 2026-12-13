@@ -50,21 +50,51 @@
 .slides-view {
   flex: none;
   overflow: clip;
-  transition: height calc(var(--mg-motion-enter, 180ms) * 1.8) var(--mg-motion-ease-enter, cubic-bezier(0.2, 0.7, 0.2, 1));
+  transition: height var(--slide-ms, 560ms) var(--slide-ease, ease);
+}
+
+/* The slides stand one over another; going to one is a crossfade and a short drift, slow and soft (about 560 ms,
+   eased in and out), never a full-width slide: the one leaving fades out drifting towards the side it now lies on,
+   the one coming fades in from its side. A jump of several moves the two alone, as one move; a press while it moves
+   carries on from where it is (a transition retargets). The local timing stands in for a slow motion token moon glass
+   does not have yet. */
+.slides {
+  --slide-ms: 560ms;
+  --slide-ease: cubic-bezier(0.65, 0, 0.35, 1);
+  --slide-drift: 48px;
 }
 
 .slides-track {
-  display: flex;
-  align-items: flex-start;
-  transition: transform calc(var(--mg-motion-enter, 180ms) * 1.8) var(--mg-motion-ease-enter, cubic-bezier(0.2, 0.7, 0.2, 1));
-  will-change: transform;
+  display: grid;
+  align-items: start;
 }
 
 .slides-track > .slide {
-  flex: 0 0 100%;
+  grid-area: 1 / 1;
   min-width: 0;
+  /* Its own height, never the tallest slide's (the stage's min-height would take the shared row's). */
+  min-height: 0;
   display: flex;
   background: none;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--slide-ms) var(--slide-ease),
+    transform var(--slide-ms) var(--slide-ease);
+}
+
+.slides-track > .slide.is-before {
+  transform: translateX(calc(-1 * var(--slide-drift)));
+}
+
+.slides-track > .slide.is-after {
+  transform: translateX(var(--slide-drift));
+}
+
+.slides-track > .slide.is-here {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
 }
 
 .slides-track > .slide > .stage-inner {
@@ -73,13 +103,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slides-track,
+  .slides-track > .slide,
   .slides-view {
     transition: none;
   }
 }
 
-:root[data-tier='flat'] .slides-track,
+:root[data-tier='flat'] .slides-track > .slide,
 :root[data-tier='flat'] .slides-view {
   transition: none;
 }
@@ -250,8 +280,10 @@
   }
 }
 
-/* ‹ and ›: just outside the slide's content, centred on it, quiet until pointed at or focused, a large target; on a
-   narrow window they tuck inside its edge. None before the first slide or after the last. */
+/* ‹ and ›: round glass buttons just outside the slide's content, centred on it (the round menu button's glass: a
+   light edge and a faint gradient, plain at flat); hovered, the pane brightens; reached by the keyboard, an accent
+   ring. A 44 px target round each. On a narrow window they tuck inside the content's edge. None before the first
+   slide or after the last. */
 .slides-frame {
   position: relative;
 }
@@ -260,20 +292,31 @@
   position: absolute;
   top: 50%;
   z-index: 2;
-  width: 40px;
-  height: 64px;
-  margin-top: -32px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
   padding: 0;
-  border: 0;
-  border-radius: var(--w-radius);
-  background: none;
-  color: var(--w-faint);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.012) 55%, rgba(255, 255, 255, 0.03));
+  -webkit-backdrop-filter: blur(8px) saturate(1.4);
+  backdrop-filter: blur(8px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.22);
+  color: var(--w-dim);
   font: inherit;
-  font-size: 28px;
+  font-size: 22px;
   line-height: 1;
-  opacity: 0.55;
   cursor: pointer;
-  transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+/* The target is larger than the drawing. */
+.slides-step::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
 }
 
 .slides-step.is-before {
@@ -284,11 +327,72 @@
   right: max(4px, calc(50% - var(--slides-wide, 720px) / 2 - 52px));
 }
 
-.slides-step:hover,
-.slides-step:focus-visible {
-  opacity: 1;
+:root .slides-step:hover,
+:root .slides-step:focus-visible {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.03) 55%, rgba(255, 255, 255, 0.05));
   color: var(--w-ink);
-  background: color-mix(in srgb, var(--w-raised) 70%, transparent);
+}
+
+:root .slides-step:focus-visible {
+  outline: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 1.5px var(--w-focus);
+}
+
+:root[data-tier='flat'] .slides-step {
+  background: var(--w-panel);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* A past question, drawn as its question screen looked: its choices shown, the chosen ones selected, not pressable;
+   the person's words in the glass field, read only; one quiet Edit beneath. */
+.options.is-past .option {
+  cursor: default;
+}
+
+.past-field .mg-composer-row {
+  min-height: 52px;
+  align-items: center;
+  padding: 10px 16px;
+}
+
+.past-field-text {
+  position: relative;
+  font-size: 17px;
+  white-space: pre-wrap;
+  color: var(--w-ink);
+  text-align: left;
+}
+
+.past-field-text.is-empty {
+  color: var(--w-faint);
+}
+
+.past-card .past-change {
+  justify-self: center;
+  padding: 4px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--w-dim);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.past-card .past-change:hover,
+.past-card .past-change:focus-visible {
+  border-color: rgba(255, 255, 255, 0.13);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015) 55%, rgba(255, 255, 255, 0.03));
+  color: var(--w-ink);
+}
+
+.past-objective {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
 }
 
 /* What a question shows: beside its choices where the slide is wide enough (the visual left, the choices right),

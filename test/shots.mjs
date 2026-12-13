@@ -1,4 +1,4 @@
-// Screenshots of the panel at 1920×1080, in a 1275×800 window and at a phone's width: the front screen, and an
+// Screenshots of the panel at 1920×1080, in 1275×800 and 808×559 windows and at a phone's width: the front screen, and an
 // interview under way (a question open, an answer from the agent above it). They go to docs/shots/<place>-<size>.jpg, to be looked at and
 // kept with a change to how the panel looks.
 //
@@ -16,6 +16,7 @@ mkdirSync(out, { recursive: true });
 const SIZES = [
   ['desktop', { width: 1920, height: 1080 }, 1],
   ['window', { width: 1275, height: 800 }, 1],
+  ['small', { width: 808, height: 559 }, 1],
   ['phone', { width: 390, height: 844 }, 2],
 ];
 const { url, browser, standin, post, end } = await rig();

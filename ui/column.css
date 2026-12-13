@@ -4,6 +4,8 @@
 .steprail {
   display: flex;
   flex-direction: column;
+  /* Nothing in it scrolls it sideways (pointing at an item scrolls it into view, which would shift the column). */
+  overflow-x: hidden;
 }
 
 .column-head {
@@ -16,8 +18,8 @@
 .column-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 10px;
   width: 100%;
   min-height: 30px;
   padding: 4px 10px;
@@ -37,6 +39,7 @@
 }
 
 .column-item kbd {
+  margin-left: auto;
   color: var(--w-faint);
   font-size: 11px;
   opacity: 0;
@@ -67,55 +70,11 @@
   font-weight: 600;
 }
 
-/* The foot: Turn off animations, a small switch, and ? for the keys, at the very bottom. */
+/* The foot: Help and settings, at the very bottom. */
 .column-foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: grid;
   margin-top: auto;
-  padding: 14px 4px 0;
-}
-
-.column-switch {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: var(--w-radius);
-  background: transparent;
-  color: var(--w-faint);
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-}
-
-.column-switch:hover {
-  color: var(--w-ink);
-}
-
-.column-switch .mg-knob {
-  flex: none;
-  transform: scale(0.85);
-}
-
-.column-keys {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--w-rule-strong);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--w-faint);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.column-keys:hover {
-  color: var(--w-ink);
+  padding-top: 14px;
 }
 
 /* On the front screen, before there is a project: the column at the left, over nothing. */
@@ -240,4 +199,339 @@
   gap: 8px;
   justify-content: flex-end;
   margin-top: 6px;
+}
+
+.column-name.is-untitled {
+  color: var(--w-faint);
+  font-weight: 500;
+}
+
+/* The column's icons: 16 px line drawings in the text's colour, in a 22 px column so every label starts on the steps'
+   left edge. */
+.column-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0 3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Quiet buttons in glass: hovered, a soft pane fades in behind (the composer's faint light edge and gradient, at low
+   strength) and the text brightens; reached by the keyboard, a thin accent ring on that pane; never a box on a click.
+   Calm motion makes it instant. */
+.column-item,
+.column-name,
+.steprail-list button,
+.steprail-start,
+.steprail-edit {
+  border: 1px solid transparent;
+  outline: none;
+  box-shadow: none;
+  transition:
+    background-color calc(var(--mg-motion-enter, 180ms)) ease,
+    border-color calc(var(--mg-motion-enter, 180ms)) ease,
+    color calc(var(--mg-motion-enter, 180ms)) ease,
+    box-shadow calc(var(--mg-motion-enter, 180ms)) ease;
+}
+
+:is(.column-item, .steprail-list button, .steprail-start, .steprail-edit):hover,
+:is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):focus-visible {
+  border-color: rgba(255, 255, 255, 0.13);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015) 55%, rgba(255, 255, 255, 0.03));
+  color: var(--w-ink);
+  opacity: 1;
+}
+
+:root :is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1.5px var(--w-focus);
+}
+
+:root :is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+:root[data-tier='flat'] :is(.column-item, .steprail-list button, .steprail-start, .steprail-edit):hover {
+  background: var(--w-raised);
+}
+
+/* The tooltip: a small pane of glass beside a column item, or under anything else, its key as a chip. */
+.tip {
+  position: fixed;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(27, 28, 31, 0.84);
+  -webkit-backdrop-filter: blur(10px) saturate(1.4);
+  backdrop-filter: blur(10px) saturate(1.4);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  color: var(--w-ink);
+  font-size: 12px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.tip.is-right {
+  translate: 0 -50%;
+}
+
+.tip.is-below {
+  translate: -50% 0;
+}
+
+.tip.is-left {
+  translate: -100% -50%;
+}
+
+.tip kbd {
+  padding: 0 5px;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: 4px;
+  color: var(--w-dim);
+  font-size: 11px;
+}
+
+:root[data-tier='flat'] .tip {
+  background: var(--w-panel);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Help and settings: its sections down the left, the one chosen beside them; only its body scrolls. */
+.projects-modal.help-modal {
+  top: 10vh;
+  width: min(820px, calc(100vw - 32px));
+  height: min(600px, 80vh);
+  max-height: none;
+  margin-left: calc(min(820px, calc(100vw - 32px)) / -2);
+}
+
+.help {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+}
+
+.help-tabs {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 14px 8px;
+  border-right: 1px solid var(--w-rule);
+}
+
+.help-tab {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: transparent;
+  color: var(--w-dim);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.help-tab:hover,
+.help-tab[aria-selected='true'] {
+  color: var(--w-ink);
+  background: color-mix(in srgb, var(--w-raised) 70%, transparent);
+}
+
+.help-panel {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 22px 22px;
+}
+
+.help-panel h2 {
+  margin: 0 0 14px;
+  font-size: 16px;
+}
+
+.help-settings,
+.help-guides {
+  display: grid;
+  gap: 18px;
+}
+
+.help-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--w-ink);
+  font: inherit;
+  text-align: left;
+}
+
+.help-switch kbd,
+.help-guide kbd {
+  margin-left: auto;
+  color: var(--w-faint);
+  font-size: 11px;
+}
+
+.help-field {
+  display: grid;
+  gap: 6px;
+}
+
+.help-field > span {
+  color: var(--w-dim);
+  font-size: 13px;
+}
+
+.help-nudge {
+  width: 120px;
+}
+
+.help-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.help-path code {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.help-guide-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-guide {
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: transparent;
+  color: var(--w-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.help-guide:hover,
+.help-guide.is-open {
+  background: color-mix(in srgb, var(--w-raised) 70%, transparent);
+}
+
+.help-told {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: var(--w-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--w-dim);
+}
+
+.help-about {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+}
+
+.help-about dt {
+  color: var(--w-dim);
+}
+
+.help-about dd {
+  margin: 0;
+}
+
+.help-panel .sheet-groups {
+  padding: 0;
+}
+
+.column-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The views' pill: centred at the top, level with the header, in glass (the composer's edge and gradient); the chosen
+   segment a soft raised pane; one not ready yet dim, its tooltip saying when it comes. Plain at the flat tier. */
+.session-head,
+.session-head.beside-rail {
+  position: fixed;
+  top: 9px;
+  left: 50%;
+  z-index: 30;
+  padding: 0;
+  background: none;
+  translate: -50% 0;
+}
+
+.session-head .segments {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.012) 55%, rgba(255, 255, 255, 0.03));
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.session-head .segment {
+  min-height: 28px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--w-dim);
+  transition: background-color 0.2s ease, color 0.2s ease, opacity 0.3s ease;
+}
+
+.session-head .segment:hover:not(.is-dim) {
+  color: var(--w-ink);
+}
+
+.session-head .segment[aria-selected='true'] {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--w-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.session-head .segment.is-dim {
+  opacity: 0.42;
+  cursor: default;
+}
+
+:root .session-head .segment:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1.5px var(--w-focus);
+}
+
+:root[data-tier='flat'] .session-head .segments {
+  background: var(--w-panel);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+@media (max-width: 760px) {
+  .session-head .segment {
+    padding: 0 8px;
+  }
 }

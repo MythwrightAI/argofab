@@ -5,7 +5,7 @@
 // cannot reach it by a name that resolves here. The person's routes take JSON alone, which a page of another origin
 // cannot send without asking first, and nothing here answers that asking. The agent's routes take its credential.
 
-import { existsSync, mkdirSync, readFileSync, statSync, watch, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, watch, writeFileSync } from 'node:fs';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
@@ -18,7 +18,8 @@ import { Doors } from './auth.ts';
 import type { BuildTold } from './building.ts';
 import { BuildRefused, Building } from './building.ts';
 import { Factory } from './factory.ts';
-import { isPicture, keep, kept, PICTURES, settings } from './uploads.ts';
+import { isPicture, keep, kept, PICTURES, setNudgeAfter, settings } from './uploads.ts';
+import { spawnSync } from 'node:child_process';
 import type { Session } from './store.ts';
 import { Store } from './store.ts';
 
@@ -291,9 +292,10 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       return response.end(readFileSync(where));
     }
     if (method === 'GET' && !path.startsWith('/api/')) return file(response, dist, path);
-    if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir });
+    if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir, commit: COMMIT, moonglass: MOONGLASS, nudgeAfter: settings(store.dir).nudgeAfterMs });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
     if (method === 'GET' && path === '/api/instructions') return send(response, 200, instructions(`http://127.0.0.1:${port}`));
+    if (method === 'GET' && path === '/api/guides') return send(response, 200, { guides: guides() });
     if (method === 'GET' && path === '/api/sessions') return send(response, 200, { sessions: store.summaries(), open: store.open()?.id ?? null });
     const commented = method === 'GET' && path.match(/^\/api\/comments\/([A-Za-z0-9][A-Za-z0-9_-]{0,79})$/);
     if (commented) {
@@ -407,7 +409,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         return send(response, 200, { left: true });
       }
       const body = await json(request);
-      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', reask: 'reask', drop: 'drop', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan', team: 'team', setup: 'setup' };
+      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', reask: 'reask', drop: 'drop', title: 'title', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan', team: 'team', setup: 'setup' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
       if (kind === 'ask' || kind === 'reword' || kind === 'reask') {
@@ -421,7 +423,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
           throw new Answer(409, `There is no prototype to show yet; write one first (${CLI} prototype write <file.html>).`);
         }
       }
-      const entry = add({ ...body, kind, ...(kind === 'steps' || kind === 'pin-reply' || kind === 'plan' || kind === 'team' || kind === 'setup' ? { by: 'agent' } : {}) } as Asked);
+      const entry = add({ ...body, kind, ...(kind === 'steps' || kind === 'pin-reply' || kind === 'plan' || kind === 'team' || kind === 'setup' || kind === 'title' ? { by: 'agent' } : {}) } as Asked);
       changed();
       return send(response, 200, { entry, state: openSession().state });
     }
@@ -439,6 +441,16 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // The person's door: JSON alone.
     if (!(request.headers['content-type'] ?? '').startsWith('application/json')) throw new Answer(415, 'Send JSON.');
     const body = await json(request);
+    if (path === '/api/settings') {
+      // The panel's Help and settings: the nudge's wait, written to <data>/settings.toml.
+      try {
+        const ms = setNudgeAfter(store.dir, String(body.nudge_after ?? ''));
+        changed();
+        return send(response, 200, { nudgeAfterMs: ms });
+      } catch (error) {
+        throw new Answer(409, (error as Error).message);
+      }
+    }
     if (path === '/api/invitation') {
       const code = doors.invite();
       const full = instructions(`http://127.0.0.1:${port}`);
@@ -603,6 +615,34 @@ function slim(session: Session): Session {
  * its scripts and nothing more, and held to what it carries itself. It cannot fetch anything, reach the panel or its
  * API, or be framed by another page; opened alone in a tab, it is held the same.
  */
+/** The short guides Help and settings shows: each Markdown page of docs/guides, in order, its first heading its title. */
+function guides(): { id: string; title: string; text: string }[] {
+  const folder = join(ROOT, 'docs', 'guides');
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter((one) => one.endsWith('.md'))
+    .sort()
+    .map((one) => {
+      const text = readFileSync(join(folder, one), 'utf8');
+      const title = text.match(/^#\s+(.+)$/m)?.[1]?.trim() ?? one;
+      return { id: one.replace(/^\d+-|\.md$/g, ''), title, text: text.replace(/^#\s+.+\n+/, '') };
+    });
+}
+
+/** The commit the server runs, for Help and settings' About; empty where this is no git checkout. */
+const COMMIT = (() => {
+  const said = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
+  return said.status === 0 ? said.stdout.trim() : '';
+})();
+/** The moon glass everything here was last checked with (checked-with.toml). */
+const MOONGLASS = (() => {
+  try {
+    return readFileSync(join(ROOT, 'checked-with.toml'), 'utf8').match(/^moonglass\s*=\s*"([^"]+)"/m)?.[1] ?? '';
+  } catch {
+    return '';
+  }
+})();
+
 /** What a visual is served as. */
 const VISUAL_TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
 

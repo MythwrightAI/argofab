@@ -73,6 +73,11 @@ test('the instructions hold the interview\'s stance on scope in one short sectio
   assert.ok(!text.includes('too large to finish') && !text.includes('what can wait'), 'and nothing elsewhere asks the agent to cut the first version');
 });
 
+test('the instructions have the agent name the project at once, in a few words, and never over the person\'s name', () => {
+  const { text } = instructions('http://127.0.0.1:1');
+  for (const rule of ['argofab title "Video Editor"', 'one to three words naming what is being made, in title case', 'no "I want…", no typing carried over and no punctuation', 'never once I have named it myself']) assert.ok(text.includes(rule), rule);
+});
+
 test('the instructions hold a short rule to show, not describe: an early prototype, visuals beside questions, short questions', () => {
   const { text } = instructions('http://127.0.0.1:1');
   const section = text.slice(text.indexOf("## Show, don't describe"), text.indexOf('## How to run the interview'));

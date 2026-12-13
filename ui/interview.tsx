@@ -13,7 +13,7 @@ import { AgentLine } from './agentline.tsx';
 import { NudgeCopy, Unheard } from './unheard.tsx';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { StepRail } from './steprail.tsx';
-import { SlideOf } from './history.tsx';
+import { SlideOf, under } from './history.tsx';
 import { useAsked } from './keys.tsx';
 import { ColumnFoot, ProjectHead } from './column.tsx';
 import { refreshClear } from './bubbles.tsx';
@@ -111,7 +111,7 @@ export type Answering = ReturnType<typeof useAnswer>;
  * What a question shows beside its choices (decision 0026): the visual the agent sent, or its prototype at an anchor,
  * each in its own sandboxed frame, loaded once and shown as it is pointed at. A picture is drawn as one.
  */
-function Visuals({ showing, all }: { showing: string | null; all: string[] }) {
+export function Visuals({ showing, all }: { showing: string | null; all: string[] }) {
   const told = useTold();
   const session = told?.session;
   if (!session) return null;
@@ -325,19 +325,19 @@ function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, bac
         <div class="slides-upper">
         <div class="slides-frame" style={{ '--slides-wide': `${wide}px` }}>
         {at > 0 && (
-          <button type="button" class="slides-step is-before" onClick={() => go(ids[at - 1]!)} aria-label={`The slide before: ${names[ids[at - 1]!]} (←)`} title={`${names[ids[at - 1]!]} (←)`}>
+          <button type="button" class="slides-step is-before" onClick={() => go(ids[at - 1]!)} aria-label={`The slide before: ${names[ids[at - 1]!]}`} aria-keyshortcuts="ArrowLeft" data-tip={names[ids[at - 1]!]} data-tip-key="←">
             ‹
           </button>
         )}
         {at < ids.length - 1 && (
-          <button type="button" class="slides-step is-after" onClick={() => go(ids[at + 1]!)} aria-label={`The slide after: ${names[ids[at + 1]!]} (→)`} title={`${names[ids[at + 1]!]} (→)`}>
+          <button type="button" class="slides-step is-after" onClick={() => go(ids[at + 1]!)} aria-label={`The slide after: ${names[ids[at + 1]!]}`} aria-keyshortcuts="ArrowRight" data-tip={names[ids[at + 1]!]} data-tip-key="→">
             ›
           </button>
         )}
         <div class="slides-view" style={tall === null ? undefined : { height: `${tall}px` }}>
-          <div class="slides-track" ref={track} style={{ transform: `translateX(${-at * 100}%)` }} onTransitionEnd={refreshClear}>
-            {ids.map((id) => (
-              <section key={id} class={`slide ${id === homeId ? 'stage' : ''}`} id={id === 'now' ? undefined : `obj-${id}`} data-slide={id} aria-hidden={id !== here} inert={id !== here} aria-live={id === homeId ? 'polite' : undefined}>
+          <div class="slides-track" ref={track} onTransitionEnd={(event) => event.propertyName === 'opacity' && refreshClear()}>
+            {ids.map((id, index) => (
+              <section key={id} class={`slide ${id === homeId ? 'stage' : ''} ${index === at ? 'is-here' : index < at ? 'is-before' : 'is-after'}`} id={id === 'now' ? undefined : `obj-${id}`} data-slide={id} aria-hidden={id !== here} inert={id !== here} aria-live={id === homeId ? 'polite' : undefined}>
                 {id === homeId ? home : <div class="stage-inner slide-inner">{slide(id)}</div>}
               </section>
             ))}
@@ -419,20 +419,22 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     if (!session || !root.current?.offsetParent) return;
     const state = session.state;
     const last = state.questions.filter((one) => one.answer).sort((x, y) => y.answer!.seq - x.answer!.seq)[0];
-    const under = last && state.steps.some((one) => one.id === last.step) ? last.step : null;
-    const target = last ? (under === state.step ? `was-${under}` : under) : state.brief !== null ? 'start' : null;
+    const target = last ? `q-${last.id}` : state.brief !== null ? 'start' : null;
     if (target) setVisit({ slide: target, during });
-    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-slide="${target}"] ${last ? `[data-question="${last.id}"]` : '[data-question="brief"]'} .past-change`)?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-slide="${target}"] .past-change`)?.focus({ preventScroll: true }));
   });
   if (!session) return <div class="interview" ref={root} />;
   const state = session.state;
   const steps = state.steps ?? [];
   const open = state.open;
-  // Home: the objective the interview is at, or a slide of its own while there are no objectives yet. Home shows the
-  // question open now alone; what was answered under its objective so far is the slide before it (`was-…`).
+  // The slides in order: the initial instructions, then each objective's past questions (a slide each, `q-<id>`, as
+  // their screens looked), home where the interview is (the objective it is at, or a slide of its own while there are
+  // no objectives), and an objective with no question asked under it as a slide of its own.
   const homeId = steps.some((one) => one.id === state.step) ? state.step : 'now';
-  const answeredHere = homeId !== 'now' && state.questions.some((one) => one.answer && one.step === homeId && one.id !== open?.id);
-  const ids = [...(state.brief !== null ? ['start'] : []), ...steps.flatMap((one) => (one.id === homeId && answeredHere ? [`was-${one.id}`, one.id] : [one.id])), ...(homeId === 'now' ? ['now'] : [])];
+  const pastUnder = (step: { id: string; name: string }) => state.questions.filter((one) => under(state, step, one.step) && one.id !== open?.id && !state.queue.includes(one.id) && (one.answer || one.dropped)).map((one) => `q-${one.id}`);
+  const ids = [...(state.brief !== null ? ['start'] : []), ...steps.flatMap((one) => [...pastUnder(one), ...(one.id === homeId || !pastUnder(one).length ? [one.id] : [])]), ...(homeId === 'now' ? ['now'] : [])];
+  // The objective a slide belongs to, which the steps bar marks.
+  const objectiveOf = (id: string) => (id.startsWith('q-') ? steps.find((step) => under(state, step, state.questions.find((one) => `q-${one.id}` === id)?.step ?? ''))?.id ?? null : id);
   const viewing = visit?.during === during && ids.includes(visit.slide) ? visit.slide : homeId;
   const at = ids.indexOf(viewing);
   const go = (id: string) => setVisit(id === homeId ? null : { slide: id, during });
@@ -442,7 +444,8 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     if (step === 'start') return go('start');
     const objective = steps.find((one) => one.id === step);
     if (objective && /approve( the)? spec/i.test(objective.name) && state.spec) return openSpec();
-    go(step);
+    // An objective's first slide: its first past question, else its own.
+    go(objective ? (pastUnder(objective)[0] ?? step) : step);
   };
   const unsaid = new Set(state.says.filter((one) => state.unsaid.includes(one.id)).map((one) => one.seq));
   const lately = sinceLast(session.entries).filter((one) => !unsaid.has(one.seq));
@@ -464,7 +467,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const frame = (main: ComponentChildren, foot: ComponentChildren, question: Question | null) => (
     <Carousel
       ids={ids}
-      names={Object.fromEntries(ids.map((id) => [id, id === 'start' ? 'Initial instructions' : id.startsWith('was-') ? `${steps.find((one) => `was-${one.id}` === id)?.name}: answered so far` : (steps.find((one) => one.id === id)?.name ?? 'Where the interview stands')]))}
+      names={Object.fromEntries(ids.map((id) => [id, id === 'start' ? 'Initial instructions' : id.startsWith('q-') ? (state.questions.find((one) => `q-${one.id}` === id)?.question ?? id) : id === homeId ? 'The question open now' : (steps.find((one) => one.id === id)?.name ?? 'Where the interview stands')]))}
       at={at}
       homeId={homeId}
       go={go}
@@ -515,7 +518,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   );
   return (
     <div class="with-rail">
-      <StepRail state={state} viewing={viewing === homeId ? null : viewing} jump={jump} label="Steps of the interview" start head={<ProjectHead state={state} />} foot={<ColumnFoot />} />
+      <StepRail state={state} viewing={viewing === homeId ? null : viewing === 'start' ? 'start' : objectiveOf(viewing)} jump={jump} label="Steps of the interview" start head={<ProjectHead state={state} />} foot={<ColumnFoot />} />
       <div class="interview is-slides" ref={root}>
         {open ? <Asking key={open.id} question={open} frame={frame} /> : frame(status, state.phase !== 'approved' && told.agent ? <Talk name={told.agent.name} /> : null, null)}
       </div>

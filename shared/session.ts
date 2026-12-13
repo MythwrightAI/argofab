@@ -109,8 +109,8 @@ export type Said =
   | { kind: 'project'; from: 'system'; project: string; name: string }
   /** The project's id and title as the agent names the application, with the plan: `photo-editor`, "Photo editor". */
   | { kind: 'naming'; from: 'agent'; name: string; title: string }
-  /** What the person calls the project, written over the panel's own name for it (its heading, F2). */
-  | { kind: 'title'; from: 'person'; text: string }
+  /** The project's name: the agent's short title, or the person's (its heading, F2), which the agent never overwrites. */
+  | { kind: 'title'; from: 'person' | 'agent'; text: string }
   /** The project given its new id in Mythwright (the old answering as an alias): the session follows it. */
   | { kind: 'renamed'; from: 'system'; was: string; project: string }
   /** The draft project taken out of the factory by the person (into its Trash): its plan with it. */
@@ -201,8 +201,8 @@ export interface Folded {
   project: string | null;
   /** What the agent names the project, or none said. */
   naming: { name: string; title: string } | null;
-  /** What the person named the project, or none: then the agent's working title, else what they began with. */
-  title?: string | null;
+  /** The project's name and who set it: the agent's short title, or the person's, which wins; none until one is set. */
+  title?: { text: string; by: 'person' | 'agent' } | null;
   /** The last change of the build plan, or none yet: its cards are on the project's board. */
   plan: { version: number; seq: number; from: 'person' | 'agent'; change: string } | null;
   /** The build team as it stands, or none yet. */
@@ -369,7 +369,7 @@ export function fold(entries: readonly Entry[]): Folded {
         state.naming = { name: entry.name, title: entry.title };
         break;
       case 'title':
-        state.title = entry.text;
+        state.title = { text: entry.text, by: entry.from };
         break;
       case 'renamed':
         state.project = entry.project;
@@ -438,7 +438,7 @@ export type Asked =
   | { kind: 'prototype'; html: string }
   | { kind: 'project'; project: string; name: string }
   | { kind: 'naming'; name: string; title?: string }
-  | { kind: 'title'; text: string }
+  | { kind: 'title'; text: string; by?: 'person' | 'agent' }
   | { kind: 'renamed'; was: string; project: string }
   | { kind: 'forgotten' }
   | { kind: 'plan'; change: string; cards: string[]; by?: 'person' | 'agent' }
@@ -696,8 +696,15 @@ export function admit(state: Folded, asked: Asked): Said {
       drafting(state);
       if (state.project) throw new Refused(`The spec is built in Mythwright project ${state.project} already.`);
       return { kind: 'project', from: 'system', project: words(asked.project, 'The project', 80), name: words(asked.name, "The project's name", 120) };
-    case 'title':
-      return { kind: 'title', from: 'person', text: words(asked.text, "The project's name", 80) };
+    case 'title': {
+      const text = words(asked.text, "The project's name", 80);
+      if (asked.by === 'agent') {
+        if (state.title?.by === 'person') throw new Refused(`The person named the project "${state.title.text}" themselves; their name stands, so leave it as it is.`);
+        if (text.split(/\s+/).length > 4) throw new Refused(`"${text}" is long for a title: name what is being made in one to three words, as "Video editor".`);
+        return { kind: 'title', from: 'agent', text };
+      }
+      return { kind: 'title', from: 'person', text };
+    }
     case 'naming': {
       drafting(state);
       const name = String(asked.name ?? '').trim().toLowerCase();
@@ -826,11 +833,11 @@ export function specTitle(state: Folded): string | null {
 }
 
 /** A short title for a session: the first note on its purpose, cut short. */
+/** What a project is called until it is named: never the raw first message. */
+export const UNTITLED = 'Untitled project';
+
 export function titleOf(state: Folded): string {
-  // What the person named it, else the agent's working title, else the gist of what they began with.
-  if (state.title) return state.title;
-  if (state.naming?.title) return state.naming.title;
-  const first = state.brief?.split('\n')[0] ?? state.notes.find((one) => one.step === 'purpose')?.text ?? state.notes[0]?.text;
-  if (!first) return 'A new application';
-  return first.length > 60 ? `${first.slice(0, 57).trimEnd()}…` : first;
+  // The name set (the person's, else the agent's), else the name the agent gave its Mythwright project; never the raw
+  // first message, which may carry a person's typing as it came.
+  return state.title?.text ?? state.naming?.title ?? UNTITLED;
 }

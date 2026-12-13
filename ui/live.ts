@@ -12,6 +12,11 @@ export interface Meta {
   cli: string;
   url: string;
   data: string;
+  /** The commit the server runs, and the moon glass it was checked with (Help and settings' About). */
+  commit?: string;
+  moonglass?: string;
+  /** How long what was sent may sit unread before the nudge, in milliseconds. */
+  nudgeAfter?: number;
 }
 
 type Heard = () => void;

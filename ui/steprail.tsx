@@ -42,10 +42,9 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
     event.preventDefault();
     focusAt(Math.max(0, Math.min(buttons.length - 1, to)));
   };
-  // In the interview, the bar says which slide is in view: an objective's, "Initial instructions" above them (`start`),
-  // or what was answered so far under the current one (`was-<objective>`, marked on that objective).
-  const sofar = viewing?.startsWith('was-') ? viewing.slice('was-'.length) : null;
-  const seen = sofar ?? viewing;
+  // In the interview, the bar says which slide is in view: the objective it belongs to, or "Initial instructions" above
+  // them (`start`).
+  const seen = viewing;
   // One stop in the Tab order: the step being viewed, else the one the interview is at.
   const stop = Math.max(0, seen && seen !== 'start' ? stepIndex(seen, steps) : at);
   return (
@@ -69,7 +68,6 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
                 </span>
                 <span class="steprail-name">{step.name}</span>
                 {reopened && <span class="steprail-reopened">reopened</span>}
-                {sofar === step.id && <span class="steprail-sofar">answered so far</span>}
                 {done && <span class="visually-hidden">, done</span>}
                 {index === at && !finished && <span class="visually-hidden">, where the interview is</span>}
               </button>
@@ -77,7 +75,7 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
           );
         })}
       </ol>
-      <button type="button" class="steprail-edit mg-button quiet" onClick={() => ask('steps')} title="Edit the objectives (T)">
+      <button type="button" class="steprail-edit mg-button quiet" onClick={() => ask('steps')} data-tip="Edit the objectives" data-tip-key="T" aria-keyshortcuts="T">
         Edit objectives
       </button>
       <label class="steprail-compact">

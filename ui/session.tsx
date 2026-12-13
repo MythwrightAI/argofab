@@ -1,8 +1,10 @@
-// A session's views behind one segmented control: the Interview, the Spec, the Prototype and, once the spec is
-// approved, the Plan. Three views of one
-// session, not documents: chosen, never closed or moved. It shows only once there is a spec or a prototype to switch to. Each segment has its icon, its name, the version where there is one and a dot where something arrived that
-// the person has not looked at. It is a tablist: Ctrl/Cmd+1 to 4 (Alt in a browser that keeps Ctrl+number for its
-// own tabs) choose a view, and the arrow keys move along it when it has the keyboard.
+// A session's views behind one segmented pill at the top centre, level with the header: Instructions (the interview's
+// slides), Design (the spec as it builds up) and Prototype, always there from the first message on, and, once the
+// spec is approved, the Plan, the Setup and the Team. Views of one session, not documents: chosen, never closed or
+// moved. One not ready yet is dim, says when it will come in its tooltip, and cannot be chosen; it comes alive the
+// moment it exists. Each segment has its icon, its name, the version where there is one and a dot where something
+// arrived that the person has not looked at. It is a tablist: Ctrl/Cmd+1 to 6 (Alt in a browser that keeps
+// Ctrl+number for its own tabs) choose a view, and the arrow keys move along it when it has the keyboard.
 
 import type { ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
@@ -20,7 +22,16 @@ const ICONS: Record<ViewId, string> = {
   team: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 11a2.5 2.5 0 1 0 0-5M18 14c2 .5 3 2 3 5',
 };
 
-export const VIEW_NAMES: Record<ViewId, string> = { interview: 'Interview', spec: 'Spec', prototype: 'Prototype', plan: 'Plan', setup: 'Setup', team: 'Team' };
+export const VIEW_NAMES: Record<ViewId, string> = { interview: 'Instructions', spec: 'Design', prototype: 'Prototype', plan: 'Plan', setup: 'Setup', team: 'Team' };
+
+/** What a view not ready yet waits for, said in its tooltip. */
+const NOT_YET: Partial<Record<ViewId, string>> = {
+  spec: 'The design appears once your agent writes the spec',
+  prototype: 'The prototype appears once your agent starts one',
+};
+
+/** Each view's key, as the ? sheet shows them. */
+const VIEW_KEYS: Record<ViewId, string> = { interview: 'Alt+1', spec: 'Alt+2', prototype: 'Alt+3', plan: 'Alt+4', setup: 'Alt+5', team: 'Alt+6' };
 
 function Icon({ view }: { view: ViewId }) {
   return (
@@ -57,14 +68,16 @@ export function Segments({ told, views }: { told: Told; views: ViewId[] }) {
           <button
             key={view}
             id={`seg-${view}`}
-            class="segment"
             role="tab"
             aria-selected={selected}
             aria-controls={`pane-${view}`}
+            class={`segment ${available(view) ? '' : 'is-dim'}`}
             tabIndex={selected ? 0 : -1}
-            disabled={!available(view)}
-            title={available(view) ? undefined : `No ${VIEW_NAMES[view].toLowerCase()} yet`}
-            onClick={() => choose(view)}
+            aria-disabled={available(view) ? undefined : 'true'}
+            data-tip={available(view) ? VIEW_NAMES[view] : NOT_YET[view] ?? `No ${VIEW_NAMES[view].toLowerCase()} yet`}
+            data-tip-key={available(view) ? VIEW_KEYS[view] : undefined}
+            aria-keyshortcuts={VIEW_KEYS[view]}
+            onClick={() => available(view) && choose(view)}
           >
             <Icon view={view} />
             <span class="segment-name">{VIEW_NAMES[view]}</span>
@@ -94,13 +107,13 @@ export function Pane({ view, children }: { view: ViewId; children: ComponentChil
  */
 export function SessionHead({ told, views }: { told: Told; views: ViewId[] }) {
   useFollowing(listenViews, chosenView);
-  // During the interview, with nothing to switch to, there is no control at all; it comes (gently) with the first
-  // spec or prototype, and holds only the views there are.
+  // From the first message on: Instructions, Design and Prototype always (dim until there is one), and the Plan, the
+  // Setup and the Team once they are there.
   const state = told.session?.state;
-  const there = views.filter((view) => view === 'interview' || (view === 'spec' && state?.spec) || (view === 'prototype' && state?.prototype) || (view === 'plan' && told.making) || (view === 'team' && (state?.plan || state?.team)) || (view === 'setup' && (state?.phase === 'approved' || state?.setup)));
-  if (there.length < 2) return null;
+  if (!state || state.brief === null) return null;
+  const there = views.filter((view) => view === 'interview' || view === 'spec' || view === 'prototype' || (view === 'plan' && told.making) || (view === 'team' && (state.plan || state.team)) || (view === 'setup' && (state.phase === 'approved' || state.setup)));
   return (
-    <div class={`session-head arrive ${chosenView() === 'prototype' || chosenView() === 'plan' || chosenView() === 'team' || chosenView() === 'setup' ? '' : 'beside-rail'}`}>
+    <div class="session-head">
       <Segments told={told} views={there} />
     </div>
   );

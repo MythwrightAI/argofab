@@ -132,7 +132,10 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   controls. Ask the first question.
 - **Begin from what I want it for.** I usually write it first, on the panel's front screen ("What kind of editor do
   you need?"), before or after you connect. `argofab session` then says "The person began: …", or `wait` prints
-  "The person began with what they want to build". That answers the purpose: **do not ask it again**. Note it, ask
+  "The person began with what they want to build". That answers the purpose: **do not ask it again**. Name the
+  project at once: `argofab title "Video Editor"`, one to three words naming what is being made, in title case, with
+  no "I want…", no typing carried over and no punctuation; change it if I change what I began with and that changes
+  what is being made, but never once I have named it myself. Note it, ask
   once about anything in it that is unclear, propose objectives, and go on. If I have not written it yet, **do not ask
   it yourself**: `argofab wait` for my first message, which the panel asks me for. Each answer decides what you ask
   next; skip an objective my answers already settled.

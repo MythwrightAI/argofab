@@ -4,9 +4,9 @@
 // first, where this one has anything in it: it is kept, and Load projects opens it again. Both come and go by moon
 // glass's presence; Esc or a click outside closes them, and the keyboard goes back where it was.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { ComponentChildren } from 'preact';
-import { keepFocus, mac, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
+import { useEffect, useState } from 'preact/hooks';
+import { mac } from '../../moonglass/src/preact/index.ts';
+import { Modal } from './modal.tsx';
 import { ago } from './agentline.tsx';
 import { useAsked } from './keys.tsx';
 import { send } from './live.ts';
@@ -26,50 +26,6 @@ interface Summary {
 /** The sessions the server keeps, and which is open: read when asked, never followed. */
 export async function readProjects(): Promise<{ sessions: Summary[]; open: string | null }> {
   return (await fetch('/api/sessions')).json() as Promise<{ sessions: Summary[]; open: string | null }>;
-}
-
-/** A dialog over the page: a scrim and a sheet that appear and leave by presence, the keyboard in and back. */
-function Modal({ open, close, label, children, class: own = '' }: { open: boolean; close: () => void; label: string; children: ComponentChildren; class?: string }) {
-  const sheet = usePresence(open, { kind: 'pop', origin: 'center' });
-  const scrim = usePresence(open, { kind: 'fade' });
-  const holder = useRef<HTMLDivElement>(null);
-  const before = useRef<Element | null>(null);
-  const was = useRef(false);
-  // Before the page is painted, so Esc pressed the moment it shows already closes it.
-  useLayoutEffect(() => {
-    if (open && !was.current) {
-      before.current = document.activeElement;
-      (holder.current?.querySelector<HTMLElement>('[data-autofocus]') ?? holder.current)?.focus();
-    } else if (!open && was.current) (before.current as HTMLElement | null)?.focus?.();
-    was.current = open;
-    if (!open) return;
-    // Esc closes it wherever the keyboard is, even pressed before the keyboard has come in.
-    const away = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-    };
-    window.addEventListener('keydown', away, true);
-    return () => window.removeEventListener('keydown', away, true);
-  }, [open]);
-  return (
-    <>
-      {scrim.rendered && <div {...presenceProps(scrim, 'mg-scrim')} onMouseDown={keepFocus} onClick={(event) => event.target === event.currentTarget && close()} />}
-      {sheet.rendered && (
-        <div
-          {...presenceProps(sheet, `sheet projects-modal ${own}`)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={label}
-          tabIndex={-1}
-          ref={holder}
-        >
-          {children}
-        </div>
-      )}
-    </>
-  );
 }
 
 /** Load projects: the others, to open one again. */

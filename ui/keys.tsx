@@ -15,7 +15,7 @@ import { choose, chosenView } from './views.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new';
+export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -127,6 +127,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     later(() => document.querySelector<HTMLElement>('.pane:not([hidden]) .slides-foot .mg-composer-field')?.focus());
   });
   add('motion.toggle', 'Turn off animations (or on again)', () => toggleAnimations());
+  add('help.open', 'Help and settings', () => ask('help'));
   add(
     'answers.edit',
     'Edit an earlier answer',
@@ -150,8 +151,8 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     if (actions.connecting()) return false;
     later(() => document.querySelector<HTMLElement>('.pane:not([hidden]) .steprail-list button[tabindex="0"]')?.focus());
   });
-  add('view.interview', 'Show the interview', view('interview', switching), switching);
-  add('view.spec', 'Show the spec', view('spec', () => Boolean(state()?.spec)), () => switching() && Boolean(state()?.spec));
+  add('view.interview', 'Show the instructions', view('interview', switching), switching);
+  add('view.spec', 'Show the design', view('spec', () => Boolean(state()?.spec)), () => switching() && Boolean(state()?.spec));
   add('view.prototype', 'Show the prototype', view('prototype', () => Boolean(state()?.prototype)), () => switching() && Boolean(state()?.prototype));
   const planning = () => !actions.connecting() && Boolean(now()?.making);
   const inPlan = () => planning() && chosenView() === 'plan';
@@ -218,6 +219,8 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         t: 'steps.edit',
         e: 'answers.edit',
         'alt+a': 'motion.toggle',
+        f1: 'help.open',
+        'alt+,': 'help.open',
         'mod+1': 'view.interview',
         'mod+2': 'view.spec',
         'mod+3': 'view.prototype',
@@ -255,6 +258,55 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   });
 }
 
+/** Every command with its keys, and the keys of each place: the ? sheet's groups, and Help and settings' Keyboard
+ *  shortcuts. */
+export function shortcutGroups(app: MoonGlass): [string, [string, string][]][] {
+  const bindings = app.bindings();
+  const anywhere = app.commands
+    .list()
+    .filter((one) => one.shown?.() !== false)
+    .map((one) => [keysOf(bindings, one.id, mac).join('  or  '), one.name] as [string, string])
+    .filter(([keys]) => keys);
+  const switching = Boolean(now()?.session?.state.spec || now()?.session?.state.prototype);
+  const views: [string, [string, string][]][] = switching
+    ? [
+        [
+          'The views (Instructions, Design, Prototype)',
+          [
+            ['← →', 'Move along them'],
+            ['Home End', 'The first or the last'],
+          ],
+        ],
+      ]
+    : [];
+  return [['Anywhere', byArrows(anywhere)], ...IN_PLACE.slice(0, 1), ...views, ...IN_PLACE.slice(1)];
+}
+
+/** The groups as the sheet draws them. */
+export function ShortcutGroups({ groups }: { groups: [string, [string, string][]][] }) {
+  return (
+    <div class="sheet-groups">
+      {groups.map(([title, rows]) => (
+        <section key={title} class="sheet-group">
+          <h3>{title}</h3>
+          <dl>
+            {rows.map(([keys, what]) => (
+              <div key={what} class="sheet-row">
+                <dt>
+                  {keys.split('  or  ').map((one) => (
+                    <kbd key={one}>{one}</kbd>
+                  ))}
+                </dt>
+                <dd>{what}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /** The shortcuts sheet: every command with its keys, and the keys of each place. Esc or a click outside closes it. */
 export function Sheet({ app }: { app: MoonGlass }) {
   const [open, setOpen] = useState(false);
@@ -281,25 +333,7 @@ export function Sheet({ app }: { app: MoonGlass }) {
     return () => window.removeEventListener('keydown', away);
   }, [open]);
   if (!open) return null;
-  const bindings = app.bindings();
-  const anywhere = app.commands
-    .list()
-    .filter((one) => one.shown?.() !== false)
-    .map((one) => [keysOf(bindings, one.id, mac).join('  or  '), one.name] as [string, string])
-    .filter(([keys]) => keys);
-  const switching = Boolean(now()?.session?.state.spec || now()?.session?.state.prototype);
-  const views: [string, [string, string][]][] = switching
-    ? [
-        [
-          'The views (Interview, Spec, Prototype)',
-          [
-            ['← →', 'Move along them'],
-            ['Home End', 'The first or the last'],
-          ],
-        ],
-      ]
-    : [];
-  const groups: [string, [string, string][]][] = [['Anywhere', byArrows(anywhere)], ...IN_PLACE.slice(0, 1), ...views, ...IN_PLACE.slice(1)];
+  const groups = shortcutGroups(app);
   return (
     <div class="mg-scrim" onPointerDown={(event) => event.target === event.currentTarget && shut()}>
       <div
@@ -323,25 +357,7 @@ export function Sheet({ app }: { app: MoonGlass }) {
             Esc
           </button>
         </div>
-        <div class="sheet-groups">
-          {groups.map(([title, rows]) => (
-            <section key={title} class="sheet-group">
-              <h3>{title}</h3>
-              <dl>
-                {rows.map(([keys, what]) => (
-                  <div key={what} class="sheet-row">
-                    <dt>
-                      {keys.split('  or  ').map((one) => (
-                        <kbd key={one}>{one}</kbd>
-                      ))}
-                    </dt>
-                    <dd>{what}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </div>
+        <ShortcutGroups groups={groups} />
       </div>
     </div>
   );

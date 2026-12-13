@@ -198,6 +198,8 @@ for (let round = 0; !began && round < 200; round++) {
   began = said.match(/began with what they want to build:\n  > (.*)/)?.[1];
 }
 run(['note', `For: ${began}`]);
+// A short title naming what is being made, never the first message as typed.
+run(['title', 'Level Editor']);
 // Right after the first answer, a few objectives fitted to it.
 run(['objectives', 'set'], [
   'Purpose | What it is for, in a sentence',

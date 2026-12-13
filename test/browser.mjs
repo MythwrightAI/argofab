@@ -35,20 +35,18 @@ try {
   await page.goto(url);
   const shown = '.pane:not([hidden])';
   const look = (selector) => page.locator(selector).first();
-  // A slide is in view when it stands where the slides' view does (the track slid to it), give or take a pixel.
-  const inView = (selector) =>
-    page.evaluate((selector) => {
-      const slide = document.querySelector(selector)?.closest('.slide') ?? document.querySelector(selector);
-      const view = document.querySelector('.pane:not([hidden]) .slides-view');
-      if (!slide || !view) return false;
-      return Math.abs(slide.getBoundingClientRect().left - view.getBoundingClientRect().left) < 2;
-    }, selector);
+  // A slide is in view when it is the one shown (the others stand under it, faded out) and has come to rest there:
+  // whole, in its place.
+  const settledIn = (selector) => {
+    const slide = document.querySelector(selector)?.closest('.slide') ?? document.querySelector(selector);
+    const view = document.querySelector('.pane:not([hidden]) .slides-view');
+    if (!slide || !view || !slide.classList.contains('is-here')) return false;
+    const style = getComputedStyle(slide);
+    return Number(style.opacity) > 0.99 && (style.transform === 'none' || style.transform === 'matrix(1, 0, 0, 1, 0, 0)') && Math.abs(slide.getBoundingClientRect().left - view.getBoundingClientRect().left) < 2;
+  };
+  const inView = (selector) => page.evaluate(`(${settledIn})(${JSON.stringify(selector)})`);
   const slidTo = async (selector, line) => {
-    const ok = await page.waitForFunction((selector) => {
-      const slide = document.querySelector(selector)?.closest('.slide') ?? document.querySelector(selector);
-      const view = document.querySelector('.pane:not([hidden]) .slides-view');
-      return Boolean(slide && view && Math.abs(slide.getBoundingClientRect().left - view.getBoundingClientRect().left) < 2);
-    }, selector, { timeout: 5_000 }).then(() => true, () => false);
+    const ok = await page.waitForFunction(`(${settledIn})(${JSON.stringify(selector)})`, null, { timeout: 5_000 }).then(() => true, () => false);
     said(ok, line);
   };
   // At rest, nothing scrolls: neither the document nor the screen's own container, at the owner's size and a small one.
@@ -109,12 +107,38 @@ try {
   said((await layer()) !== 'visible', `and none at the flat tier (${await layer()})`);
   await page.evaluate((tier) => (document.documentElement.dataset.tier = tier), tierWas);
 
-  // Turn off animations, a small switch at the foot of the left column: every motion instant and no bubbles at all;
-  // kept across a reload; Alt+A flips it back, and the bubbles return.
-  said((await page.getAttribute('.front-column .column-switch', 'aria-checked')) === 'false', 'Turn off animations sits at the foot of the column, off while the system asks for motion');
-  await page.click('.front-column .column-switch');
-  said((await page.getAttribute('.front-column .column-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm', 'flipped on, the root\'s motion is calm');
+  // Help and settings, the column's foot (F1): its sections down the left, each reached by the keyboard; Settings'
+  // Turn off animations makes every motion instant and takes the bubbles away, kept across a reload; Alt+A flips it
+  // back, and the bubbles return. Esc closes it and gives the keyboard back.
+  said((await page.locator('.front-column .column-help').count()) === 1 && (await page.locator('.front-column .column-help[title], .front-column [title]').count()) === 0, 'Help and settings is the column\'s foot, with no native tooltip');
+  await page.hover('.front-column .column-help');
+  await page.waitForSelector('.tip:has-text("Help and settings")', { timeout: 3_000 }).catch(() => {});
+  said((await page.locator('.tip kbd').textContent().catch(() => '')) === 'F1', 'pointed at, a glass tooltip says its name and its key');
+  await page.screenshot({ path: join(shots, '0-tooltip.png') });
+  await page.click('.front-column .column-help');
+  await page.waitForSelector('.help-modal .help-tab[aria-selected="true"]');
+  const tabs = [];
+  for (let at = 0; at < 4; at++) {
+    tabs.push(`${await page.locator('.help-tab[aria-selected="true"]').textContent()}: ${(await page.locator('.help-panel').textContent()).slice(0, 40)}`);
+    await page.keyboard.press('ArrowDown');
+  }
+  said(['Settings', 'Keyboard shortcuts', 'Guides', 'About'].every((one, at) => tabs[at]?.startsWith(`${one}: ${one}`)) && tabs[1].includes('Anywhere'), `every section is reached by the keyboard, the shortcuts inline (${tabs.map((one) => one.split(':')[0]).join(', ')})`);
+  said((await page.locator('.help-about').textContent()).includes('commit'), 'About says the commit');
+  await page.keyboard.press('ArrowUp');
+  await page.waitForSelector('.help-guide:has-text("works")');
+  await page.click('.help-guide:has-text("works")');
+  said((await page.locator('.help-guide-text').textContent()).includes('The interview'), 'a guide opens in place');
+  await page.click('.help-tab:has-text("Settings")');
+  said((await page.getAttribute('.help-switch', 'aria-checked')) === 'false', 'Settings has Turn off animations, off while the system asks for motion');
+  await page.click('.help-switch');
+  said((await page.getAttribute('.help-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm', 'flipped on, the root\'s motion is calm');
   said(await page.waitForSelector('.mg-backdrop-layer', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'and the bubbles are gone, not slowed');
+  await page.keyboard.press('Escape');
+  said(await page.waitForSelector('.help-modal', { state: 'detached', timeout: 5_000 }).then(() => true, () => false) && (await page.evaluate(() => document.activeElement?.matches('.column-help'))), 'Esc closes it and gives the keyboard back to Help and settings');
+  await page.keyboard.press('F1');
+  said(await page.waitForSelector('.help-modal', { timeout: 5_000 }).then(() => true, () => false), 'F1 opens it too');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.help-modal', { state: 'detached' });
   await page.reload();
   await page.waitForSelector('.front-line');
   said((await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm' && (await page.locator('.mg-backdrop-layer').count()) === 0, 'it is kept across a reload');
@@ -197,13 +221,9 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   // No menu: the left column holds what it held. Before any project there is nothing to load, so the front screen's
-  // column holds its foot alone: Turn off animations and ? for the keys.
+  // column holds its foot alone: Help and settings.
   said((await page.locator('.hamburger, .mg-drawer').count()) === 0, 'there is no menu button and no drawer');
-  said((await page.locator('.front-column .column-load').count()) === 0 && (await page.locator('.front-column .column-switch').count()) === 1 && (await page.locator('.front-column .column-keys').count()) === 1, 'before any project, the column holds Turn off animations and ? alone');
-  await page.click('.front-column .column-keys');
-  said(await page.waitForSelector('.sheet:has-text("Keyboard shortcuts")', { timeout: 5_000 }).then(() => true, () => false), 'its ? opens the keyboard shortcuts');
-  await page.keyboard.press('Escape');
-  await page.waitForSelector('.sheet', { state: 'detached' });
+  said((await page.locator('.front-column .column-load').count()) === 0 && (await page.locator('.front-column .column-help').count()) === 1, 'before any project, the column holds Help and settings alone');
   await scrollsNowhere('the front screen with its column', '.front');
 
   // Connecting first, before anything is written: Connect your agent (Alt+Shift+C), the few lines to paste.
@@ -238,13 +258,25 @@ try {
   await page.keyboard.press('Enter');
 
   // The interview goes on from the purpose: the first question is about the users.
-  await page.waitForSelector(`${shown} .card .card-question`);
-  said((await look(`${shown} .card-question`).textContent()) === 'Who will use it?', 'the agent does not ask the purpose again: its first question is the next');
-  said((await page.locator(`${shown} .card .option`).count()) === 5, 'with its five choices');
+  await page.waitForSelector(`${shown} .slide.stage .card-question`);
+  said((await look(`${shown} .slide.stage .card-question`).textContent()) === 'Who will use it?', 'the agent does not ask the purpose again: its first question is the next');
+  said((await page.locator(`${shown} .card button.option`).count()) === 5, 'with its five choices');
   said((await page.locator(`${shown} .card .agent-line`).textContent()).includes('Stand-in 1.0'), 'the agent and its model sit over the answer\'s field too');
   said((await look(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === 'Users', 'the steps bar beside the interview marks Users');
   said((await page.locator('.mg-group, .known').count()) === 1, 'the session takes the whole width: no side panel');
-  said((await page.locator('.segments').count()) === 0, 'during the interview, with nothing to switch to, there is no views control');
+  // The views' pill at the top centre, from the first message on: Instructions, Design and Prototype, the two not ready
+  // yet dim, unclickable, their tooltips saying when they come.
+  const pill = await page.evaluate(() => {
+    const box = document.querySelector('.session-head .segments').getBoundingClientRect();
+    return { names: [...document.querySelectorAll('.session-head .segment')].map((one) => `${one.querySelector('.segment-name').textContent}${one.classList.contains('is-dim') ? ' (dim)' : ''}`), centre: Math.round(box.left + box.width / 2 - innerWidth / 2), bottom: Math.round(box.bottom), title: document.querySelectorAll('.session-head [title]').length };
+  });
+  said(pill.names.join(', ') === 'Instructions, Design (dim), Prototype (dim)' && Math.abs(pill.centre) <= 2 && pill.bottom <= 49 && pill.title === 0, `a pill at the top centre, level with the header: ${pill.names.join(', ')}`);
+  await page.hover('#seg-prototype');
+  await page.waitForSelector('.tip:has-text("The prototype appears once your agent starts one")', { timeout: 3_000 }).catch(() => {});
+  said((await page.locator('.tip').textContent().catch(() => '')).includes('The prototype appears once your agent starts one'), 'a dim one says in its tooltip when it comes');
+  await page.click('#seg-prototype', { force: true });
+  said((await page.getAttribute('#seg-interview', 'aria-selected')) === 'true', 'and cannot be chosen yet');
+  await page.mouse.move(700, 500);
   await scrollsNowhere('the question screen', `${shown} .interview`);
   said((await layer()) === 'visible', 'the bubbles drift behind the questions too');
   await discsClear('a question');
@@ -253,7 +285,7 @@ try {
   await discsClear('a question in a 938×543 window');
   await page.screenshot({ path: join(shots, '2-question-938.png') });
   await page.setViewportSize({ width: 1360, height: 860 });
-  const cardGlass = await glassOf(`${shown} .card .mg-composer-row`);
+  const cardGlass = await glassOf(`${shown} .slides-foot .mg-composer-row`);
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot, ${shown} .slides-nav`).count()) === 0, 'the interview is slides side by side, the current question\'s (home) in view, and no dots: the steps bar says where');
   // The field where it stood on the front screen, the five choices ending a notch above it; ‹ (and › where there is a
@@ -273,16 +305,22 @@ try {
 
   // The left column, top to bottom: Load projects, New project, the project's name, Initial instructions and the
   // objectives; at its foot, Turn off animations and ?.
-  const order = await page.evaluate(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail .column-load, .pane:not([hidden]) .steprail .column-new, .pane:not([hidden]) .steprail .column-name, .pane:not([hidden]) .steprail .steprail-start, .pane:not([hidden]) .steprail .steprail-list, .pane:not([hidden]) .steprail .column-switch')].map((one) => one.className.split(' ').find((name) => /^(column-(load|new|name|switch)|steprail-(start|list))$/.test(name))));
-  said(order.join(',') === 'column-load,column-new,column-name,steprail-start,steprail-list,column-switch', `the left column holds Load projects, New project, the name, Initial instructions, the objectives, and at its foot the switch (${order.join(', ')})`);
+  const order = await page.evaluate(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail .column-load, .pane:not([hidden]) .steprail .column-new, .pane:not([hidden]) .steprail .column-name, .pane:not([hidden]) .steprail .steprail-start, .pane:not([hidden]) .steprail .steprail-list, .pane:not([hidden]) .steprail .column-help')].map((one) => one.className.split(' ').find((name) => /^(column-(load|new|name|help)|steprail-(start|list))$/.test(name))));
+  said(order.join(',') === 'column-load,column-new,column-name,steprail-start,steprail-list,column-help', `the left column holds Load projects, New project, the name, Initial instructions, the objectives, and at its foot Help and settings (${order.join(', ')})`);
+  said((await page.locator(`${shown} .steprail [title]`).count()) === 0 && (await page.locator(`${shown} .column-load svg[aria-hidden="true"]`).count()) === 1 && (await page.locator(`${shown} .column-new svg[aria-hidden="true"]`).count()) === 1, 'its items have their icons, and none a native tooltip');
+  await page.hover(`${shown} .column-new`);
+  await page.waitForSelector('.tip:has-text("New project")', { timeout: 3_000 }).catch(() => {});
+  said((await page.locator('.tip kbd').textContent().catch(() => '')).includes('N'), 'pointed at, New project\'s tooltip shows its key');
+  await page.screenshot({ path: join(shots, '2-column-hover.png') });
+  await page.mouse.move(700, 500);
   const projectWas = (await (await fetch(`${url}/api/state`)).json()).session.id;
   await page.click(`${shown} .column-new`);
   await page.waitForSelector('.projects-modal.confirm button:has-text("Start new project")');
   said((await page.locator('.projects-modal.confirm').textContent()).includes('This one is kept; you can come back to it from Load projects'), 'New project asks first: this one is kept, and Load projects opens it again');
   await page.click('.projects-modal.confirm button:has-text("Cancel")');
   await page.waitForSelector('.projects-modal', { state: 'detached' });
-  said((await (await fetch(`${url}/api/state`)).json()).session.id === projectWas && (await page.locator(`${shown} .card .card-question`).count()) === 1, 'Cancel keeps the project as it was, its question open');
-  await page.locator(`${shown} .card-question`).click();
+  said((await (await fetch(`${url}/api/state`)).json()).session.id === projectWas && (await page.locator(`${shown} .slide.stage .card-question`).count()) === 1, 'Cancel keeps the project as it was, its question open');
+  await page.locator(`${shown} .slide.stage .card-question`).click();
   await page.keyboard.press('Alt+n');
   await page.waitForSelector('.projects-modal.confirm');
   await page.keyboard.press('Escape');
@@ -297,7 +335,7 @@ try {
   await page.fill(`${shown} .column-name-field`, 'Tile Forge');
   await page.keyboard.press('Enter');
   await page.waitForSelector(`${shown} .column-name:has-text("Tile Forge")`);
-  said((await (await fetch(`${url}/api/state`)).json()).session.state.title === 'Tile Forge', 'F2 renames the project, the name kept');
+  said((await (await fetch(`${url}/api/state`)).json()).session.state.title?.text === 'Tile Forge' && (await (await fetch(`${url}/api/state`)).json()).session.state.title?.by === 'person', 'F2 renames the project, the name kept as the person\'s');
   await page.click(`${shown} .slides-foot .agent-line-name`);
   await page.waitForSelector('.agent-pop .agent-pop-item');
   said((await page.locator('.agent-pop .agent-pop-item').textContent()).includes('Disconnect your agent'), 'the agent\'s name opens a popover with Disconnect');
@@ -305,20 +343,20 @@ try {
   said(await page.waitForSelector('.agent-pop', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'and Esc puts it away');
   await scrollsNowhere('the question screen with its column', `${shown} .interview`);
   await page.keyboard.press('Alt+a');
-  const instant = await page.evaluate(() => getComputedStyle(document.querySelector('.pane:not([hidden]) .slides-track')).transitionDuration);
+  const instant = await page.evaluate(() => getComputedStyle(document.querySelector('.pane:not([hidden]) .slides-track > .slide')).transitionDuration);
   said(instant.split(',').every((one) => parseFloat(one) === 0), `with animations off, the slides move at once (${instant})`);
   await page.keyboard.press('Alt+a');
   said((await page.evaluate(() => document.documentElement.dataset.motion)) === 'eased', 'and on again');
   await page.setViewportSize({ width: 1360, height: 860 });
   // Loaded again (a hard reload) on a question: the keyboard is in the answer's field, never on the menu button.
   await page.reload();
-  await page.waitForSelector(`${shown} .card .card-question`);
+  await page.waitForSelector(`${shown} .slide.stage .card-question`);
   await page.waitForFunction(() => document.activeElement?.matches('.pane:not([hidden]) .card .mg-composer-field'), null, { timeout: 10_000 }).catch(() => {});
   said(await page.evaluate(() => document.activeElement?.matches('.pane:not([hidden]) .card .mg-composer-field') && !document.querySelector('.hamburger')?.matches(':focus')), `loaded again on a question, the answer's field has the keyboard, not the menu button (${await page.evaluate(() => document.activeElement?.className)})`);
   await page.screenshot({ path: join(shots, '2-question.png') });
 
   // The keys: ? shows them all; / goes to the ask-anything line.
-  await page.locator('.card-question').click();
+  await page.locator('.pane:not([hidden]) .slide.stage .card-question').click();
   await page.keyboard.press('?');
   await page.waitForSelector('.sheet');
   const sheet = await page.locator('.sheet').textContent();
@@ -385,7 +423,7 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail-list .steprail-name')].some((one) => one.textContent === 'Platform'));
   said((await page.locator('.card-keys, .card kbd').count()) === 0, 'no key hints are drawn inline: the keys are in the ? sheet');
   said((await page.locator('.composer').count()) === 0, 'there is no second box at the bottom: the answer box is the one place to answer');
-  await page.locator('.card-question').click();
+  await page.locator('.pane:not([hidden]) .slide.stage .card-question').click();
   await page.keyboard.press('/');
   await page.waitForFunction(() => document.activeElement?.matches('.pane:not([hidden]) .card .mg-composer-field'));
   said((await page.locator('.say').count()) === 0, '/ brings the keyboard to the question\'s own composer, with no box of its own');
@@ -395,13 +433,13 @@ try {
   await page.setInputFiles(`${shown} .card .mg-composer input[type=file]`, { name: 'mockup.png', mimeType: 'image/png', buffer: Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(300, 1)]) });
   await page.waitForSelector(`${shown} .card .mg-composer-chip img`);
   said(true, 'a picture attached shows as a thumbnail chip');
-  await page.click(`${shown} .card .option >> nth=0`);
-  said((await page.locator(`${shown} .card .option[aria-checked="true"] .option-key`).textContent()) === '✓', 'a click only selects the choice, filled with a check');
-  await page.click(`${shown} .card .option >> nth=1`);
-  said((await page.locator(`${shown} .card .option[aria-checked="true"]`).count()) === 1, 'a click on another changes it');
-  await page.click(`${shown} .card .option >> nth=1`);
-  said((await page.locator(`${shown} .card .option[aria-checked="true"]`).count()) === 0, 'and a second click clears it');
-  await page.click(`${shown} .card .option >> nth=0`);
+  await page.click(`${shown} .card button.option >> nth=0`);
+  said((await page.locator(`${shown} .card button.option[aria-checked="true"] .option-key`).textContent()) === '✓', 'a click only selects the choice, filled with a check');
+  await page.click(`${shown} .card button.option >> nth=1`);
+  said((await page.locator(`${shown} .card button.option[aria-checked="true"]`).count()) === 1, 'a click on another changes it');
+  await page.click(`${shown} .card button.option >> nth=1`);
+  said((await page.locator(`${shown} .card button.option[aria-checked="true"]`).count()) === 0, 'and a second click clears it');
+  await page.click(`${shown} .card button.option >> nth=0`);
   said((await (await fetch(`${url}/api/state`)).json()).session.state.questions[0].answer === null, 'nothing is sent until the person sends');
   // From the send until the agent's next question, its name and a loader stand where the question was.
   await page.evaluate(() => {
@@ -421,21 +459,32 @@ try {
   said(first.text === 'and later my team' && first.chosen.length === 1, 'the answer went back with its choice and its words');
   said((await page.locator('.log, .log-rows, .row').count()) === 0, 'no history below the question: only the question, its choices and the composer');
 
-  // A done objective in the steps bar slides to its own slide: its question, the answer with its words; the field
-  // gives way to Back to the current question. ← → (nothing focused) and ‹ › slide, the steps bar following; Esc comes
-  // home.
+  // A done objective in the steps bar slides to its first past question, drawn as its question screen looked: the
+  // question, its choices with the chosen one selected, the person's words in the glass field, and no agent's notes;
+  // the field gives way to Back to the current question. ← → (nothing focused) and ‹ › slide, the steps bar
+  // following; Esc comes home.
   await page.click(`${shown} .steprail-list button[data-step="users"]`);
-  await slidTo(`${shown} #obj-users`, 'an objective in the steps bar slides to its slide');
-  const users = await page.locator(`${shown} #obj-users`).textContent();
-  said(users.includes('Who will use it?') && users.includes('and later my team') && users.includes('Done'), 'a done objective\'s slide shows its question and the answer, with its words');
+  await slidTo(`${shown} [data-slide="q-q1"]`, 'an objective in the steps bar slides to its first past question');
+  const past = await page.evaluate(() => {
+    const slide = document.querySelector('.pane:not([hidden]) [data-slide="q-q1"]');
+    return { question: slide.querySelector('.card-question')?.textContent, chosen: [...slide.querySelectorAll('.option[aria-checked="true"]')].map((one) => one.textContent), options: slide.querySelectorAll('.option').length, words: slide.querySelector('.past-field .past-field-text')?.textContent, notes: slide.querySelectorAll('.past-notes, .past-talk').length };
+  });
+  said(past.question === 'Who will use it?' && past.options === 5 && past.chosen.length === 1 && past.chosen[0].includes('Just me') && past.words === 'and later my team' && past.notes === 0, `a past question as its screen looked: the question, its choices with the chosen one selected, the words in the field, no notes (${JSON.stringify(past)})`);
   said((await page.locator(`${shown} .slides-foot .slides-back`).textContent()) === 'Back to the current question' && (await page.locator(`${shown} .slides-foot .mg-composer`).count()) === 0, 'away from home, the field gives way to Back to the current question');
   said((await page.locator(`${shown} .steprail-list .is-viewing button[data-step="users"]`).count()) === 1, 'and the steps bar marks the objective in view');
   await scrollsNowhere('a past objective\'s slide', `${shown} .interview`);
-  await page.locator(`${shown} #obj-users .past-name`).click();
+  await page.locator(`${shown} [data-slide="q-q1"] .card-question`).click();
+  // The move is slow and soft: a crossfade and a short drift, still under way at 250 ms and at rest by 700 ms.
+  const sample = () => page.evaluate(() => { const slide = document.querySelector('.pane:not([hidden]) [data-slide="must-haves"]'); const style = getComputedStyle(slide); return { opacity: Number(style.opacity), moved: style.transform !== 'none' && style.transform !== 'matrix(1, 0, 0, 1, 0, 0)' }; });
   await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(250);
+  const midway = await sample();
+  await page.waitForTimeout(450);
+  const after = await sample();
+  said(midway.opacity > 0.02 && midway.opacity < 0.98 && midway.moved && after.opacity > 0.99 && !after.moved, `the slide comes in as a crossfade and a drift: under way at 250 ms (${midway.opacity.toFixed(2)}), at rest by 700 ms (${after.opacity.toFixed(2)})`);
   await slidTo(`${shown} [data-slide="must-haves"]`, '→ slides to the objective after');
   await page.keyboard.press('ArrowLeft');
-  await slidTo(`${shown} #obj-users`, '← back to the one before');
+  await slidTo(`${shown} [data-slide="q-q1"]`, '← back to the one before');
   said((await page.locator(`${shown} .steprail-list .is-viewing button[data-step="users"]`).count()) === 1, 'the steps bar follows the arrows');
   await page.click(`${shown} .slides-step.is-before`);
   await slidTo(`${shown} [data-slide="purpose"]`, '‹ slides to the one before');
@@ -453,24 +502,24 @@ try {
 
   // Changing an earlier answer: q1 from the steps bar, in the same glass composer, its choice and words in place.
   await page.click(`${shown} .steprail-list button[data-step="users"]`);
-  await slidTo(`${shown} #obj-users`, 'to change an answer, its objective in the steps bar');
-  await page.click(`${shown} #obj-users [data-question="q1"] .past-change`);
-  await page.waitForSelector(`${shown} #obj-users .card .option`);
-  said((await page.locator(`${shown} #obj-users .card .option[aria-checked="true"]`).textContent()).includes('Just me') && (await page.inputValue(`${shown} #obj-users .card .mg-composer-field`)) === 'and later my team', 'Edit opens its choices and its words as they were');
-  said(JSON.stringify(await glassOf(`${shown} #obj-users .card .mg-composer-row`)) === JSON.stringify(frontGlass), 'in the same glass composer');
-  await page.click(`${shown} #obj-users .card .option >> nth=2`);
-  await page.click(`${shown} #obj-users .card .mg-composer-send`);
-  await page.waitForSelector(`${shown} #obj-users [data-question="q1"] .past-chosen:has-text("Customers")`);
-  const was = await page.locator(`${shown} #obj-users [data-question="q1"] .past-was`).textContent();
-  said(was.includes('Just me') && was.includes('changed') && (await page.locator(`${shown} #obj-users [data-question="q1"] .past-was s`).count()) === 1, 'the new answer stands, the old one kept beneath it, struck through, changed');
+  await slidTo(`${shown} [data-slide="q-q1"]`, 'to change an answer, its objective in the steps bar');
+  await page.click(`${shown} [data-slide="q-q1"] .past-change`);
+  await page.waitForSelector(`${shown} [data-slide="q-q1"] .card button.option`);
+  said((await page.locator(`${shown} [data-slide="q-q1"] .card button.option[aria-checked="true"]`).textContent()).includes('Just me') && (await page.inputValue(`${shown} [data-slide="q-q1"] .card .mg-composer-field`)) === 'and later my team', 'Edit makes it live in place: its choices pressable and its words in the field, as they were');
+  said(JSON.stringify(await glassOf(`${shown} [data-slide="q-q1"] .card .mg-composer-row`)) === JSON.stringify(frontGlass), 'in the same glass composer');
+  await page.click(`${shown} [data-slide="q-q1"] .card button.option >> nth=2`);
+  await page.click(`${shown} [data-slide="q-q1"] .card .mg-composer-send`);
+  await page.waitForSelector(`${shown} [data-slide="q-q1"] .past-card .option[aria-checked="true"]:has-text("Customers")`);
+  const was = await page.locator(`${shown} [data-slide="q-q1"] .past-was`).textContent();
+  said(was.includes('Just me') && was.includes('changed') && (await page.locator(`${shown} [data-slide="q-q1"] .past-was s`).count()) === 1, 'the new answer stands, the old one kept beneath it, struck through, changed');
   said((await (await fetch(`${url}/api/state`)).json()).session.state.open?.id === 'q2', 'and the question open stays open');
   // E goes to the last answer given, its Edit with the keyboard; Initial instructions, from its slide.
   await page.keyboard.press('Escape');
   await slidTo(`${shown} .slide.stage`, 'Esc home again');
-  await page.locator(`${shown} .card-question`).click();
+  await page.locator(`${shown} .slide.stage .card-question`).click();
   await page.keyboard.press('e');
-  await page.waitForFunction(() => document.activeElement?.matches('.pane:not([hidden]) #obj-users [data-question="q1"] .past-change'), null, { timeout: 5_000 }).catch(() => {});
-  said(await page.evaluate(() => document.activeElement?.matches('.pane:not([hidden]) #obj-users [data-question="q1"] .past-change')), 'E goes to the last answer given, its Edit with the keyboard');
+  await page.waitForFunction(() => document.activeElement?.matches('.pane:not([hidden]) [data-slide="q-q1"] .past-change'), null, { timeout: 5_000 }).catch(() => {});
+  said(await page.evaluate(() => document.activeElement?.matches('.pane:not([hidden]) [data-slide="q-q1"] .past-change')), 'E goes to the last answer given, its Edit with the keyboard');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await slidTo(`${shown} [data-slide="start"]`, 'and ← to Initial instructions');
@@ -478,7 +527,7 @@ try {
   await page.waitForFunction(() => document.querySelector('.pane:not([hidden]) [data-slide="start"] .mg-composer-field')?.value.startsWith('A level editor'));
   await page.fill(`${shown} [data-slide="start"] .mg-composer-field`, 'A level editor for a 2D platformer, with a minimap');
   await page.keyboard.press('Enter');
-  await page.waitForSelector(`${shown} [data-slide="start"] .past-brief:has-text("with a minimap")`);
+  await page.waitForSelector(`${shown} [data-slide="start"] .past-field-text:has-text("with a minimap")`);
   const began = await page.locator(`${shown} [data-slide="start"] .past-was`).textContent();
   said(began.includes('for a 2D platformer') && began.includes('changed') && (await (await fetch(`${url}/api/state`)).json()).session.state.briefBefore.length === 1, 'the first message changed: the new one stands, the old one kept beneath it, struck through');
   await page.keyboard.press('Escape');
@@ -509,19 +558,19 @@ try {
         said(laid.keys === '1,2,3,4,5,6,7,8,9,0,,', `their keys are 1 to 9 and 0, none past the tenth (${laid.keys})`);
       }
       await page.setViewportSize({ width: 1360, height: 860 });
-      await page.focus('.card .option >> nth=0');
+      await page.focus('.card button.option >> nth=0');
       await page.keyboard.press('0');
-      said((await page.locator('.card .option >> nth=9').getAttribute('aria-checked')) === 'true', '0 chooses the tenth');
+      said((await page.locator('.card button.option >> nth=9').getAttribute('aria-checked')) === 'true', '0 chooses the tenth');
       await page.keyboard.press('0');
       await page.keyboard.press('ArrowDown');
       said(await page.evaluate(() => document.activeElement === document.querySelectorAll('.pane:not([hidden]) .slide.stage .option')[3]), '↓ moves a row down the grid of three');
       await page.keyboard.press('ArrowRight');
       said(await page.evaluate(() => document.activeElement === document.querySelectorAll('.pane:not([hidden]) .slide.stage .option')[4]) && (await inView(`${shown} .slide.stage`)), '→ moves along it, the slide staying');
     }
-    if ((await page.locator('.card .option[role=checkbox]').count()) > 0) {
+    if ((await page.locator('.card button.option[role=checkbox]').count()) > 0) {
       // The must-haves: the person picks every one, and the next is the next question, not a question about scope.
-      const many = asked === 2 ? await page.locator('.card .option').count() : 2;
-      for (let at = 0; at < many; at++) await page.click(`.card .option >> nth=${at}`);
+      const many = asked === 2 ? await page.locator('.card button.option').count() : 2;
+      for (let at = 0; at < many; at++) await page.click(`.card button.option >> nth=${at}`);
       said(await page.locator('.card .mg-composer-send').isEnabled(), 'with choices selected and nothing written, send is enabled');
       await page.click('.card .mg-composer-send');
       continue;
@@ -532,7 +581,7 @@ try {
       await page.waitForSelector(`${shown} .slide.stage .q-visual iframe`);
       said((await visible()).endsWith('look.html'), `the question shows its visual in a frame beside its choices (${await visible()})`);
       said((await page.getAttribute(`${shown} .slide.stage .q-visual iframe:not([hidden])`, 'sandbox')) === 'allow-scripts', 'sandboxed, as the prototype is');
-      await page.hover('.card .option >> nth=1');
+      await page.hover('.card button.option >> nth=1');
       said((await visible()).endsWith('other.html'), `pointing at a choice shows its own (${await visible()})`);
       await page.mouse.move(5, 5);
       for (const [width, height] of [[1000, 605], [1920, 1080]]) {
@@ -541,10 +590,11 @@ try {
         const placed = await page.evaluate(() => {
           const at = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`);
           const body = at('.slides-body');
-          return { top: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().top), scrolls: body.scrollHeight > body.clientHeight, beside: at('.q-visual').getBoundingClientRect().right <= at('.slide.stage .options').getBoundingClientRect().left + 1 };
+          const tall = (selector) => Math.round(at(selector)?.getBoundingClientRect().height ?? -1);
+          return { top: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().top), scrolls: body.scrollHeight > body.clientHeight, beside: at('.q-visual').getBoundingClientRect().right <= at('.slide.stage .options').getBoundingClientRect().left + 1, view: tall('.slides-view'), here: tall('.slide.is-here'), q: tall('.slide.stage .card-question'), shows: tall('.slide.stage .q-shows'), said: tall('.slide.stage .remark') };
         });
         const moved = Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`]));
-        said(moved <= 40 && !placed.scrolls && placed.beside, `at ${width}x${height}, the visual beside the choices, nothing scrolling, the field ${moved} px from the front screen's`);
+        said(moved <= 40 && !placed.scrolls && placed.beside, `at ${width}x${height}, the visual beside the choices, nothing scrolling, the field ${moved} px from the front screen's (${JSON.stringify(placed)})`);
       }
       await page.setViewportSize({ width: 1144, height: 739 });
       await settled(page);
@@ -557,7 +607,7 @@ try {
       const shownNow = await page.waitForSelector(`${shown} .slide.stage .q-visual iframe[data-visual="visual:look.html"]`, { timeout: 15_000 }).then(() => true, () => false);
       said(shownNow && (await page.locator('.card[aria-labelledby="q-q4"]').count()) === 1, 'asked to see it, the agent rewords the open question with a visual beside its choices, the same question open');
     }
-    await page.focus('.card .option >> nth=0');
+    await page.focus('.card button.option >> nth=0');
     await page.keyboard.press('1');
     await page.keyboard.press('Enter');
     if (asked === 3) {
@@ -580,24 +630,23 @@ try {
   said(true, 'a figure opens full size, and Esc closes it');
   said(await page.evaluate(() => { const rail = document.querySelector('.pane:not([hidden]) .steprail'); const box = rail?.getBoundingClientRect(); return Boolean(box && box.left >= 0 && box.width > 150); }), 'the objectives bar beside the spec stands whole, not cut at the edge');
   said((await page.locator(`${shown} .spec-page h3`).count()) === 12, 'with its twelve sections, Keys and gestures and Extensions among them');
-  said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Spec') && (await page.locator('#seg-spec').textContent()).includes('v1'), 'the Spec segment is chosen and says v1');
+  said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Design') && (await page.locator('#seg-spec').textContent()).includes('v1') && !(await page.locator('#seg-spec').getAttribute('class')).includes('is-dim'), 'the Design segment comes alive, chosen, and says v1');
   said((await look(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === 'Approve the spec', 'its objectives bar marks Approve the spec');
   // With the spec out, the Interview reads the whole interview from the top: every objective with its questions and
   // answers; and an answer may be changed from there, reaching the agent as a changed answer.
   await page.keyboard.press('Control+1');
   await page.waitForSelector('#seg-interview[aria-selected="true"]');
   await slidTo(`${shown} .slide.stage`, 'with the spec out, the Interview is home where it stands');
-  const sections = await page.locator(`${shown} .slide[data-slide]`).count();
-  const objectives = (await (await fetch(`${url}/api/state`)).json()).session.state.steps.length;
-  said(sections === objectives + 1 && (await page.locator(`${shown} .past-q`).count()) === 5, `with the spec out, a slide for each objective and Initial instructions (${sections}), with the questions and answers`);
+  const pastCards = await page.locator(`${shown} .past-card[data-question^="q"]`).count();
+  said(pastCards === 5 && (await page.locator(`${shown} .past-notes`).count()) === 0, `with the spec out, a slide for each past question (${pastCards}), as its screen looked, and no notes`);
   await page.click(`${shown} .steprail-list button[data-step="users"]`);
-  await slidTo(`${shown} #obj-users`, 'its objective in the steps bar');
-  await page.click(`${shown} .past-q[data-question="q1"] .past-change`);
-  await page.waitForSelector(`${shown} .slide .card .option`);
-  await page.click(`${shown} .slide .card .option >> nth=1`);
+  await slidTo(`${shown} [data-slide="q-q1"]`, 'its objective in the steps bar');
+  await page.click(`${shown} [data-slide="q-q1"] .past-change`);
+  await page.waitForSelector(`${shown} .slide .card button.option`);
+  await page.click(`${shown} .slide .card button.option >> nth=1`);
   await page.click(`${shown} .slide .card .mg-composer-send`);
   await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.state.questions[0].answer.chosen[0] === 'My team');
-  await page.waitForSelector(`${shown} .past-q[data-question="q1"] .past-chosen:has-text("My team")`);
+  await page.waitForSelector(`${shown} [data-slide="q-q1"] .past-card .option[aria-checked="true"]:has-text("My team")`);
   said(true, 'Change this answer sends a changed answer, and the section shows it');
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
@@ -625,7 +674,7 @@ try {
   await page.locator(`${shown} .talk .mg-composer-field`).fill('One more thing');
   await page.keyboard.press('Enter');
   await page.waitForSelector(`${shown} .agent-line:has-text("(inactive)")`, { timeout: 20_000 });
-  const inactive = await page.getAttribute(`${shown} .agent-line .dot`, 'title');
+  const inactive = await page.getAttribute(`${shown} .agent-line .dot`, 'data-tip');
   said(inactive.startsWith('Inactive, last listening'), `not listening, the line says (inactive), its dot grey, and when it last listened (${inactive})`);
   said((await page.locator(`${shown} .unheard`).count()) === 0, 'what it picked up before it stopped listening is not marked');
   // The nudge waits for what was sent to sit unread a while: a second here (45 to start), read from the settings.

@@ -18,6 +18,8 @@ import { follow, isLost, isStale, listen, meta as readMeta, now, send, useFollow
 import { ask, Sheet, wireKeys } from './keys.tsx';
 import { Interviews, NewProject } from './sessions.tsx';
 import { FrontColumn } from './column.tsx';
+import { Help } from './help.tsx';
+import { Tips } from './tips.tsx';
 import { disconnectAgent } from './agentline.tsx';
 import { Bubbles } from './bubbles.tsx';
 import { animationsOff, chosenTier, listenAnimations } from './motion.ts';
@@ -289,6 +291,8 @@ function Shell() {
         <Sheet app={app} />
         <Interviews />
         <NewProject start={() => void startNew()} />
+        <Help app={app} meta={meta} />
+        <Tips />
           {told && <StepsTable told={told} />}
       </Guard>
     </div>

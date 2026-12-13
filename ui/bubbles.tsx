@@ -39,6 +39,7 @@ const CONTENT = [
   '.agent-line',
   '.glass .mg-composer-row',
   '.front-line',
+  '.session-head .segments',
 ].join(', ');
 const content = () => document.querySelectorAll<HTMLElement>(CONTENT);
 
