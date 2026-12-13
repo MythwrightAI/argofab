@@ -11,6 +11,7 @@ import { renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { readToml } from '../shared/toml.ts';
 import { channelRoutes } from './standin-channels.mjs';
+import { partRoutes } from './standin-parts.mjs';
 
 const KINDS = [
   { title: 'Feature', colour: 'purple', description: 'A new capability or request' },
@@ -99,9 +100,10 @@ export async function standinFactory({ file, token }) {
   state.templates = {};
   state.pages = [];
   const channels = channelRoutes({ state, emit: (topic, data) => emit(topic, data), Refused, projectOf, idOf });
+  const parts = partRoutes({ state, emit: (topic, data) => emit(topic, data), Refused, projectOf, idOf });
   const route = async (method, path, query, body, who) => {
     let found;
-    const said = channels(method, path, query, body, who);
+    const said = channels(method, path, query, body, who) ?? parts(method, path, query, body, who);
     if (said !== undefined) return said;
     if (method === 'GET' && path === '/api/me') return { actor: who, account: { id: who.split(':')[1], name: 'Stand-in', role: 'owner' } };
     if (method === 'GET' && path === '/api/meta') return { project_starts: [{ name: 'board', on: true }, { name: 'fleet', on: true }, { name: 'docs', on: true }, { name: 'ab', on: false }] };
@@ -266,12 +268,6 @@ export async function standinFactory({ file, token }) {
       }
       if (!state.templates[name]) throw new Refused(404, `there is no template \`${name}\``, 'not_found');
       return { template: { name, text: state.templates[name] } };
-    }
-    if (method === 'POST' && path === '/api/pages') {
-      if (!body.title) throw new Refused(400, 'a page is called something: say its `title`');
-      const page = { id: `page_${state.pages.length + 1}`, title: body.title, body: body.body ?? '', project: body.project ?? null };
-      state.pages.push(page);
-      return { page };
     }
     if ((found = path.match(/^\/api\/channels\/([^/]+)\/members$/)) && method === 'POST') return { ok: true, actor: body.actor };
     if (method === 'GET' && path === '/api/processes') {

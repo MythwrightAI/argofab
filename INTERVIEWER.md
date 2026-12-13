@@ -42,9 +42,41 @@ same name again changes its words, or asks it once more where I answered it. One
 Post with `mw --as {{agent}} post {{channel}} "<words>" --url {{factory}}` (an agent the factory starts says it as
 its answer). Anything that is not a question is a remark: one or two short sentences.
 
-## The rest, through ArgoFab
+## The spec, the prototype, the objectives and pins: the project's
 
-Notes, objectives, the spec, the prototype, pins, the plan and the team still go through `{{cli}}`, which knows you
-as `{{agent}}` (with `MW_AGENT={{agent}}` and `ARGOFAB_URL={{url}}` in its environment, or the factory's own sign-in
-when it started you): `{{cli}} session` says where the interview stands, and `{{cli}} instructions` prints how to run the interview, the spec, the prototype and the plan
-(leave out what it says of `connect`, `wait`, `ask` and `say`: here they are the channel's).
+Each is the project's, written with `mw` as yourself (add `--as {{agent}} --url {{factory}}` where you were invited);
+I see each in ArgoFab's panel the moment the factory says it changed.
+
+- **The objectives** are the project's table `objectives`, a row each, in the order of its `order`: `title` (the
+  objective's name), `step` (its id, kept as it is renamed), `learn` (a sentence of what to learn there), and `notes`
+  (what you have learnt there, kept up to date). `mw record add {{project}} objectives title="Who uses it" step=users
+  learn="Who it is for" order=1`; `mw record list {{project}} objectives`; `mw record set <row> notes="…"`. I may
+  change them too: read them again when the factory says so. Those marked `fixed` are where every interview ends;
+  leave them.
+- **The spec** is the project's page "Spec", in Markdown, with its Approve block at its top, as it is:
+
+  ````text
+  ```decide
+  Approve | Not yet
+  name: approve
+  who: people
+  ```
+  ````
+
+  Make it once with `mw page make Spec --project {{project}} --body "$(cat spec.md)"`, and revise it with `mw record
+  set <page> "body=$(cat spec.md)"`, the Approve block kept at its top: each revision is a version. When I approve
+  it, a `decided` line reaches you; the plan is approved with it.
+- **The prototype** is the project's file `prototype/index.html`, one HTML file with no network: `mw file write
+  {{project}} prototype/index.html --from prototype.html`. It is shown to me sandboxed. Write it again for each
+  version.
+- **Pins** are my comments on a spot of the prototype or of the plan: the rows of the table `pins` (`mw record list
+  {{project}} pins`), the comment its `title`. Answer on the row: `mw record comment <row> "<words>"`.
+
+## The plan and the team, through ArgoFab
+
+The plan, the team and the setup still go through `{{cli}}`, which knows you as `{{agent}}` (with `MW_AGENT={{agent}}`
+and `ARGOFAB_URL={{url}}` in its environment, or the factory's own sign-in when it started you): `{{cli}} session`
+says where the interview stands, and `{{cli}} instructions` prints how to draft the plan and the team (leave out what
+it says of `connect`, `wait`, `ask`, `say`, notes, objectives, the spec, the prototype and pins: here they are the
+project's). `{{cli}} prototype from <template>` writes a prototype from one of the editor templates into the
+project's file.

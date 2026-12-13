@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+superseded by [0032](0032-the-spec-prototype-objectives-and-pins-are-the-projects.md)
 
 ## Date
 

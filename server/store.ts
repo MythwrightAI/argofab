@@ -38,6 +38,7 @@ function stageOf(state: Folded): string {
 }
 import type { Step } from '../shared/steps.ts';
 import { writeWhole } from './files.ts';
+import type { Parts } from './projected.ts';
 import { writeSteps } from './stepsfile.ts';
 import { writeBrief } from './brieffile.ts';
 import { writeTeam } from '../shared/team.ts';
@@ -73,6 +74,8 @@ export interface Channelled {
   /** The person's first message, held until an agent is in the channel to hear it (decision 0031): their own words
    *  give it its turn. Null once said there. */
   held?: { text: string; files: Attached[]; at: string } | null;
+  /** The project's spec, prototype, objectives and pins (A4), as last read from it. */
+  parts?: Parts;
 }
 
 export { writeWhole };

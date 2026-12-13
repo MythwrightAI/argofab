@@ -12,6 +12,8 @@ import { serve } from '../server/serve.ts';
 import { reach } from '../server/mythwright.ts';
 import { settings } from '../server/uploads.ts';
 import { questionBody } from '../shared/fromchannel.ts';
+import { APPROVE_BLOCK } from '../server/projected.ts';
+import { HOLDS, templateText } from '../server/channelled.ts';
 import { mythwrightAgent } from '../cli/asagent.ts';
 
 /** The credential `mw agent join` kept for an agent, read as `argofab --as` reads it. */
@@ -71,11 +73,15 @@ export async function channelled(factory: string, scratch: string, program: stri
 
     // The agent, brought in from the panel: the template written, the instructions page made, the agent invited; it
     // joins with mw as itself, and listens with connect --wait.
+    // A template an earlier panel wrote (before the prototype was the project's file) is written again as it is now.
+    const earlier = await as(person, 'PUT', '/api/agent/templates/argofab-interviewer', { text: templateText(HOLDS.filter((one) => one !== 'projects:write')) });
+    assert.equal(earlier.status, 200, JSON.stringify(earlier.body));
     const invited = await post('/api/invitation', {});
     assert.equal(invited.status, 200, JSON.stringify(invited.body));
     const name = invited.body.agent as string;
     const template = (await as(person, 'GET', `/api/agent/templates/argofab-interviewer`)).body.template;
     assert.ok(template, 'the template is the factory’s');
+    assert.match(String(template.text), /"projects:write"/, 'the earlier panel’s template is written again with what the prototype needs');
     const env = { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: process.env.HOME ?? '' };
     const run = (args: string[], input?: string) =>
       new Promise<{ code: number; out: string; err: string }>((done) => {
@@ -108,7 +114,7 @@ export async function channelled(factory: string, scratch: string, program: stri
     said('the agent connecting with mw agent connect --wait is what says the brief, which it hears as its first line');
     assert.equal((await post('/api/message', { text: 'Are you there?' })).status, 200);
     // The panel's own door knows it by its Mythwright credential.
-    const noted = await fetch(`${url}/api/agent/note`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Mythwright ${agent}` }, body: JSON.stringify({ text: 'One person, a tile map.' }) });
+    const noted = await fetch(`${url}/api/agent/title`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Mythwright ${agent}` }, body: JSON.stringify({ text: 'Tile maps' }) });
     assert.equal(noted.status, 200, await noted.text());
     const asked = await as(agent, 'POST', `/api/channels/${channel}/messages`, { body: questionBody('Who will use it most?', ['Me alone', 'A small team', 'Anyone'], { name: 'q1', why: 'So the sign-in fits.' }) });
     assert.equal(asked.status, 200, JSON.stringify(asked.body));
@@ -133,6 +139,40 @@ export async function channelled(factory: string, scratch: string, program: stri
     await as(agent, 'POST', `/api/channels/${channel}/messages`, { body: 'Painting first, then.' });
     await until('the remark', (one) => one.session.state.says.some((each: any) => each.text === 'Painting first, then.'));
     said('a question of more choices is answered in its thread, and a remark is heard, each as the factory says it');
+
+    // A4: the objectives, the spec, the prototype and the pins are the project's, written by the agent with mw.
+    const mwAs = async (args: string[], input?: string) => {
+      const done = await run(['--as', name, ...args, '--url', factory], input);
+      assert.equal(done.code, 0, `mw ${args.join(' ')}: ${done.err}`);
+      return done.out;
+    };
+    await mwAs(['record', 'add', project, 'objectives', 'title=Who uses it', 'step=users', 'learn=Who it is for', 'order=1', 'notes=Two people, offline.']);
+    await until('the objectives', (one) => one.session.state.steps.map((step: any) => step.id).join() === 'users' && one.session.state.notes.some((note: any) => note.text === 'Two people, offline.'));
+    assert.equal((await post('/api/steps', { steps: [{ id: 'users', name: 'Who uses it', learn: 'Who it is for and where' }] })).status, 200);
+    const objective = (await as(person, 'GET', `/api/collections/${project}/objectives/records`)).body.records[0];
+    assert.deepEqual([objective.data.learn, objective.edited_by], ['Who it is for and where', me], 'the person’s change is said in the table as them');
+    said('the objectives are the project’s table, written by the agent with mw record and by the person from the panel');
+    const body = (words: string) => `${APPROVE_BLOCK}\n\n# Tile Forge\n\n${words}`;
+    const made = JSON.parse(await mwAs(['page', 'make', 'Spec', '--project', project, '--body', body('Version one.'), '--json']));
+    const specPage = String(made.id ?? made.page?.id);
+    await until('the spec', (one) => one.session.state.spec?.version === 1);
+    await mwAs(['record', 'set', specPage, `body=${body('Version two.')}`]);
+    await until('the spec revised', (one) => one.session.state.spec?.version === 2);
+    said('the spec is the project’s page Spec, made with mw page make and revised with mw record set, each revision a version');
+    await mwAs(['file', 'write', project, 'prototype/index.html'], '<p>one</p>');
+    await until('the prototype', (one) => one.session.state.prototype?.version === 1);
+    said('the prototype is the project’s file, written with mw file write');
+    assert.equal((await post('/api/pin', { target: 'prototype', x: 0.5, y: 0.5, view: 'main', text: 'Bigger' })).status, 200);
+    const pin = (await as(person, 'GET', `/api/collections/${project}/pins/records`)).body.records[0];
+    await mwAs(['record', 'comment', pin.id, 'Made it bigger.']);
+    await until('the reply on the pin', (one) => one.session.state.pins[0]?.thread.length === 2);
+    said('a pin is a row the person puts in the project’s table pins, answered by the agent with mw record comment');
+    const refusedApprove = await as(agent, 'POST', `/api/pages/${specPage}/decide`, { block: 'approve', choice: 'Approve' });
+    assert.equal(refusedApprove.status, 403, 'an agent never approves for the person');
+    const approved = await post('/api/approve', { version: 2, prototype: 1 });
+    assert.equal(approved.status, 200, JSON.stringify(approved.body));
+    await until('the approval', (one) => one.session.state.phase === 'approved' && one.session.state.approved === 2);
+    said('Approve is the Spec page’s decide block, pressed as the person, and read back as the approval of version 2');
 
     // Or the factory starts it, on its built-in assistant (no agent's real program): a slot of the project, in its
     // channel, from the template, asked to begin by the press.

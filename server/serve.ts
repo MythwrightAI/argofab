@@ -70,6 +70,14 @@ const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.j
 const MOST_BODY = 1 << 20;
 const FIGURE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const MOST_WAIT_S = 280;
+/** In an interview held in a channel, where each of the panel's old verbs is now the project's (A4), for the agent. */
+const PROJECTS: Record<'note' | 'spec' | 'prototype' | 'steps' | 'pin-reply', (project: string) => string> = {
+  note: (project) => `Here the objectives' notes are the project's: mw record set <objective> notes="…" on the table objectives of ${project} (mw record list ${project} objectives).`,
+  steps: (project) => `Here the objectives are the project's table objectives: mw record add|set ${project} objectives … (the instructions page says which columns).`,
+  spec: (project) => `Here the spec is the project's page "Spec": mw page make Spec --project ${project} --body "$(cat spec.md)", then mw record set <page> "body=$(cat spec.md)", its Approve block kept at its top.`,
+  prototype: (project) => `Here the prototype is the project's file: mw file write ${project} prototype/index.html --from <file.html> (or ${CLI} prototype from <template>).`,
+  'pin-reply': (project) => `Here a pin is a row of the project's table pins: answer on it with mw record comment <pin> "<words>" (mw record list ${project} pins).`,
+};
 
 class Answer extends Error {
   readonly status: number;
@@ -453,6 +461,15 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       if (held && (kind === 'ask' || kind === 'reword' || kind === 'reask' || kind === 'say' || kind === 'unsay')) {
         throw new Answer(409, `This interview is held in the Mythwright channel ${held.channel} of project ${held.project} (decision 0030): ask and say things there, as yourself, with a question's choices in a \`decide\` block (two to four of them; more in a \`choices\` block, answered in its thread). ${CLI} instructions says how.`);
       }
+      if (held && kind === 'prototype' && typeof body.template === 'string' && typeof body.html === 'string') {
+        // From an editor template (prototype from): the project's file, written as the agent with its own credential.
+        await built(() => channelled.prototypeFrom(openSession(), String(request.headers.authorization ?? '').replace(/^Mythwright\s+/i, ''), String(body.html), String(body.template)));
+        changed();
+        return send(response, 200, { entry: null, state: openSession().state });
+      }
+      if (held && (kind === 'note' || kind === 'spec' || kind === 'prototype' || kind === 'steps' || kind === 'pin-reply')) {
+        throw new Answer(409, PROJECTS[kind](held.project));
+      }
       if (kind === 'ask' || kind === 'reword' || kind === 'reask') {
         // A question shows only what was sent before it: each visual it names is there.
         const folder = join(store.dir, 'sessions', openSession().id, 'visuals');
@@ -597,6 +614,14 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     const kind = kinds[path.slice('/api/'.length)];
     if (!kind) throw new Answer(404, `There is nothing at ${path}.`);
     const files = body.files === undefined ? undefined : filesFor(openSession(), body.files);
+    if (store.channelOf(openSession()) && (kind === 'steps' || kind === 'pin' || kind === 'pin-reply' || kind === 'pin-resolve' || kind === 'approved')) {
+      // What is the project's (A4): said there as the person, and read back from it.
+      const session = openSession();
+      await built(() => channelled.press(session, { ...body, kind, by: 'person' } as Extract<Asked, { kind: 'steps' | 'pin' | 'pin-reply' | 'pin-resolve' | 'approved' }>));
+      changed();
+      if (kind === 'approved') void building.project(session).catch(() => undefined);
+      return send(response, 200, { entry: session.entries.at(-1) ?? null });
+    }
     if (store.channelOf(openSession()) && (kind === 'answer' || kind === 'revise' || kind === 'message')) {
       // Held in a channel: said there as the person, and read back from it.
       const session = openSession();

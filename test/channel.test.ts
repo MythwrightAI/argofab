@@ -141,12 +141,12 @@ test('an interview held in a channel: the brief, the questions and the answers a
     const refused = await post('/api/agent/ask', { question: 'Anything else?', options: ['Yes', 'No'] }, credential);
     assert.equal(refused.status, 409);
     assert.match(refused.body.error, /held in the Mythwright channel/);
-    // What is not yet the project's (A4) still goes through it, among the channel's in the order said.
-    const noted = await post('/api/agent/note', { text: 'A small team, offline first.' }, credential);
-    assert.equal(noted.status, 200, JSON.stringify(noted.body));
-    now = await until('the note', (one) => one.session.state.notes.length === 1);
+    // What is not the project's (its name, the plan, the team) still goes through it, among the channel's in the order said.
+    const named = await post('/api/agent/title', { text: 'Photo desk' }, credential);
+    assert.equal(named.status, 200, JSON.stringify(named.body));
+    now = await until('the name', (one) => one.session.state.title?.text === 'Photo desk');
     const kinds = now.session.entries.map((one: any) => one.kind);
-    assert.ok(kinds.indexOf('note') > kinds.lastIndexOf('say'), 'the note comes after what was said before it');
+    assert.ok(kinds.indexOf('title') > kinds.lastIndexOf('say'), 'the name comes after what was said before it');
     assert.deepEqual(now.session.entries.map((one: any) => one.seq), kinds.map((_: unknown, at: number) => at + 1), 'numbered as one');
 
     // The panel keeps a copy of what the channel said: the interview reads whole with the factory out of reach.
@@ -156,7 +156,7 @@ test('an interview held in a channel: the brief, the questions and the answers a
     const again = new Store(data).get(id)!;
     assert.equal(again.state.brief, 'A photo editor for my shop');
     assert.equal(again.state.questions.length, 2);
-    assert.equal(again.state.notes.length, 1);
+    assert.equal(again.state.title?.text, 'Photo desk');
   } finally {
     await reader.cancel().catch(() => undefined);
     await served.close().catch(() => undefined);
@@ -224,8 +224,8 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     assert.match(invited.body.instructions, /agent connect --wait 110/);
     assert.ok(!invited.body.instructions.includes('standin-token'), 'the person’s credential is in no line');
     const template = mw().templates['argofab-interviewer'];
-    assert.match(template, /holds = \["projects:read", "channels:read", "channels:write", "board:read", "board:write", "records:read", "records:write", "inbox:read", "inbox:write"\]/);
-    assert.doesNotMatch(template, /admin|secrets|agents:write|settings/);
+    assert.match(template, /holds = \["projects:read", "projects:write", "channels:read", "channels:write", "board:read", "board:write", "records:read", "records:write", "inbox:read", "inbox:write"\]/);
+    assert.doesNotMatch(template, /admin|secrets|agents:write|settings|blueprints|columns/);
     const page = mw().pages[0];
     assert.deepEqual([page.title, page.project], ['Interviewer instructions', project]);
     assert.ok(page.body.includes(`mw --as ${name} read ${channel}`), 'its blanks filled');
@@ -244,10 +244,10 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     await until('the brief said once it connected', (one) => one.channel.held === false);
     assert.equal(mw().messages[0].body, 'A level editor');
     // The panel's own door knows it by its Mythwright credential, and nobody else by one.
-    const noted = await post('/api/agent/note', { text: 'A level editor for one person.' }, `Mythwright ${token}`);
+    const noted = await post('/api/agent/title', { text: 'Level editor' }, `Mythwright ${token}`);
     assert.equal(noted.status, 200, JSON.stringify(noted.body));
-    assert.equal((await post('/api/agent/note', { text: 'x' }, 'Mythwright standin-token')).status, 401, 'the person’s own credential is no agent’s');
-    assert.equal((await post('/api/agent/note', { text: 'x' }, 'Mythwright nonsense')).status, 401);
+    assert.equal((await post('/api/agent/title', { text: 'x' }, 'Mythwright standin-token')).status, 401, 'the person’s own credential is no agent’s');
+    assert.equal((await post('/api/agent/title', { text: 'x' }, 'Mythwright nonsense')).status, 401);
     // The command line sends it as the factory gave it: the file of an agent it starts, or the one mw agent join kept.
     const config = join(scratch, 'config');
     mkdirSync(join(config, 'mythwright', 'agents', name), { recursive: true });

@@ -78,4 +78,5 @@ that exists, and this index to every entry with its status and date.
 | [0028](0028-the-prototype-fitted-to-the-first-version.md) | The prototype is fitted to the first version, and the person hears nothing of the tools behind it | accepted | 2026-12-13 |
 | [0029](0029-every-interview-ends-with-the-fleet.md) | Every interview ends with the agent fleet, the plan, the workspace's setup and the start | accepted | 2026-12-13 |
 | [0030](0030-a-factory-from-the-first-message.md) | A factory from the first message: the interview is the project's channel | accepted | 2026-12-13 |
-| [0031](0031-the-agents-door-is-the-factorys.md) | In a channel's interview the agent's door is the factory's | accepted | 2026-12-13 |
+| [0031](0031-the-agents-door-is-the-factorys.md) | In a channel's interview the agent's door is the factory's | superseded by [0032](0032-the-spec-prototype-objectives-and-pins-are-the-projects.md) | 2026-12-13 |
+| [0032](0032-the-spec-prototype-objectives-and-pins-are-the-projects.md) | The spec, the prototype, the objectives and the pins are the project's | accepted | 2026-12-13 |

@@ -91,9 +91,12 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   message with a `decide` block, or a `choices` block answered in its thread past four choices), put among the
   transcript's own by `Store` (`heard.json` the copy kept). The agent's door there is the factory's (decision 0031):
   the panel starts it on a package Mythwright finds on the path, or invites the person's own, from the template
-  `argofab-interviewer` it writes once, and writes `INTERVIEWER.md` as the project's page of what the agent is told;
+  `argofab-interviewer` it writes once (again where an earlier panel's is unchanged), and writes `INTERVIEWER.md` as the project's page of what the agent is told;
   `argofab` sends the agent's Mythwright credential (`cli/asagent.ts`), which the server asks the factory about.
-  `test/standin-channels.mjs` is the stand-in factory's channels, driven by `test/channel.test.ts`;
+  The spec, the prototype, the objectives and the pins are the project's there (decision 0032): `server/projected.ts`
+  reads its page "Spec", its file `prototype/index.html` and its tables `objectives` and `pins` back as entries, and
+  says the person's presses there as them. `test/standin-channels.mjs` and `test/standin-parts.mjs` are the stand-in
+  factory's channels and parts, driven by `test/channel.test.ts` and `test/channel-parts.test.ts`;
   `test/factory-channel.ts` plays the same against a real factory of its own.
 - `test/standin.mjs`: a stand-in agent. Never start a real agent's program in a check. `test/standin-factory.mjs`: a
   stand-in factory over HTTP, and `test/standin-mw.mjs` a stand-in `mw` for what is left; `node test/factory.ts` runs the same door against a real factory of its own on a free port, never
