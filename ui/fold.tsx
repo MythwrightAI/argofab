@@ -40,7 +40,7 @@ export function Folded({ badge, label, children }: { badge?: string; label: stri
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" class="rail-button" aria-label={label} aria-expanded={open} aria-controls="mg-drawer-column" data-tip={label} onClick={() => setOpen(!open)}>
+      <button type="button" class="rail-button" data-no-drag aria-label={label} aria-expanded={open} aria-controls="mg-drawer-column" data-tip={label} onClick={() => setOpen(!open)}>
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />
         </svg>

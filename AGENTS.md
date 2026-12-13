@@ -59,7 +59,11 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   instructions page); and the look and feel, `<data>/look.toml` (`shared/look.ts`: every key, its unit, its
   default and its CSS variable, written once commented out; in a channel's interview the project's `argofab/look.toml`
   over it), which `ui/look.ts` puts on the page's root as it changes (decision 0033).
-- `cli/` and `./argofab`: the agent's command line, and the person's `serve`.
+- `cli/` and `./argofab`: the agent's command line, and the person's `serve`; `serve --window` opens the panel in
+  moon glass's `moonglass-window` (`cli/window.ts`: where the program is found, and the icon `ui/icon.png`, drawn by
+  `ui/icon.mjs`). In the window the header is the window's top (moon glass's `DesktopChrome` at its right end, its
+  empty parts `data-drag-region`, a strip `.window-top` under them); `node test/window.mjs` checks the real program
+  with `--probe` where it is built, and `test/browser-window.mjs` the chrome with the window stood in for.
 - `ui/`: the panel, on moon glass (read only, `../moonglass`), bundled by `./build` into `dist/`. `theme.css` is
   its dark theme (colours, type, the one motion; every text pair WCAG AA, written at its top), `panel.css` its
   stylesheet: `wizard.css`, `views.css` and `doc.css` the layout, `last.css` what overrides it, `slides.css` the interview's slides. The front screen is `front.tsx`; the interview,

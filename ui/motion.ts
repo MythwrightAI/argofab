@@ -3,11 +3,19 @@
 // the bubbles are gone, not slowed: no layer, no frames, no device kept. Until the person flips it, it follows the
 // system's reduced-motion setting. A flip is kept in this browser as what it says, on or off, and wins over the
 // system from then on: a system that asks for reduced motion (Windows' "Animation effects" off) never takes back an
-// "on" the person chose. Only "Follow the system" in Help and settings forgets the choice.
+// "on" the person chose. Only "Follow the system" in Help and settings forgets the choice. What is kept is handed to
+// moon glass as `app.setMotion` (main.tsx; its decision 0048), which every part of it follows.
 
 const KEY = 'panel.animations';
 const system = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 const heard = new Set<() => void>();
+
+/** What the person said of motion, as moon glass's `app.setMotion` takes it (its decision 0048): `on` or `off` where
+ *  they chose, `system` until then. main.tsx hands it to the app, which every part of moon glass follows. */
+export function motionChoice(): 'system' | 'on' | 'off' {
+  const kept = localStorage.getItem(KEY);
+  return kept === 'off' || kept === 'on' ? kept : 'system';
+}
 
 /** Whether animations are off: the person's choice where they made one, else the system's reduced motion. */
 export function animationsOff(): boolean {

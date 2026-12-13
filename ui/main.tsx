@@ -8,7 +8,8 @@ import { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Dock } from '../../moonglass/src/core/dock.ts';
 import { dock, group } from '../../moonglass/src/core/dock.ts';
 import { applyTier, chooseTier } from '../../moonglass/src/core/tiers.ts';
-import { AppDialogs, hearKeys, Palette, Tips, Workbench } from '../../moonglass/src/preact/index.ts';
+import { AppDialogs, DesktopChrome, hearKeys, Palette, Tips, Workbench } from '../../moonglass/src/preact/index.ts';
+import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 import { Connect } from './connect.tsx';
 import { Front } from './front.tsx';
 import { begun, purposeAsked } from '../shared/session.ts';
@@ -21,7 +22,7 @@ import { FrontColumn } from './column.tsx';
 import { Help } from './help.tsx';
 import { disconnectAgent, TookOver } from './agentline.tsx';
 import { Bubbles } from './bubbles.tsx';
-import { animationsOff, chosenTier, listenAnimations } from './motion.ts';
+import { animationsOff, chosenTier, listenAnimations, motionChoice } from './motion.ts';
 import { followLook } from './look.ts';
 import { StepsTable } from './stepstable.tsx';
 import { Pane, SessionHead } from './session.tsx';
@@ -75,13 +76,22 @@ if (new URLSearchParams(location.search).has('look')) {
 const meta: Meta = await readMeta();
 document.title = meta.name;
 
-// The tier the person chose in the menu's settings wins; else what the machine and their settings allow. Motion is
-// calm while animations are off (the menu's setting, else the system's reduced motion).
-const retier = () => applyTier(document.documentElement, chosenTier() ?? chooseTier({ path: 'webgpu', reducedMotion: animationsOff() }), animationsOff());
+const app = new MoonGlass(layoutFor('loading'));
+// moon glass's places (addresses, walking back and forth, workspaces; its 0.29.0) are not the panel's: one session's
+// views behind a pill, in one workspace. Their commands are taken away, so the palette offers nothing that does
+// nothing, and Alt+Shift+W stays the agent's switch.
+for (const id of ['place.back', 'place.forward', 'place.up', 'workspace.next']) app.commands.remove(id);
+app.keymaps.remove('moonglass.places');
+
+// Motion is what the person said (Help and settings, Alt+A), handed to moon glass, which every part of it follows
+// (presence, the glide, the slide stage, the backdrop, `data-motion` on the root); `system` until they choose. The tier
+// the person chose wins; else what the machine and their settings allow.
+const retier = () => {
+  app.setMotion(motionChoice());
+  applyTier(document.documentElement, chosenTier() ?? chooseTier({ path: 'webgpu', reducedMotion: animationsOff() }), animationsOff());
+};
 listenAnimations(retier);
 retier();
-
-const app = new MoonGlass(layoutFor('loading'));
 const openSpec = () => choose('spec');
 const openPrototype = () => choose('prototype');
 
@@ -225,13 +235,22 @@ function Bar() {
         <TookOver />
         {isLost() && <span class="tag warn">The server is not answering; trying again</span>}
         {isStale() && (
-          <button class="mg-button quiet" onClick={() => location.reload()}>
+          <button class="mg-button quiet" onClick={() => location.reload()} data-no-drag>
             The panel was updated: reload
           </button>
         )}
+        {/* In moonglass-window (serve --window), the window's three buttons at the header's right end; in a browser,
+            nothing (moon glass's DesktopChrome, its decision 0049). */}
+        <DesktopChrome />
       </div>
     </header>
   );
+}
+
+/** In the window only: the header's empty parts (the left column's top row and the views' pill's row) move the window,
+ *  a strip under everything pressed there; in a browser it is not drawn. */
+function WindowTop() {
+  return isDesktop() ? <div class="window-top" data-drag-region aria-hidden="true" /> : null;
 }
 
 /**
@@ -275,6 +294,7 @@ function Shell() {
   return (
     <div class="shell">
       <Bubbles stage={stage} frames={app.frames} />
+      <WindowTop />
       {stage !== 'loading' && <Bar />}
       {stage === 'front' && (
         <Guard>

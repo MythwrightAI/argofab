@@ -6,6 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve as resolvePath } from 'node:path';
 import { createInterface } from 'node:readline';
+import { openWindow } from './window.ts';
 import { brand, CLI, configDir, dataDir, env, keepWaiting, PORT, ROOT } from '../shared/brand.ts';
 import type { Entry, Folded } from '../shared/session.ts';
 import { FIGURE_NAME } from '../shared/session.ts';
@@ -576,9 +577,18 @@ async function serveCommand(flags: Asked['flags']): Promise<void> {
     process.kill(pid, 'SIGTERM');
     return console.log(`Stopped the server (process ${pid}).`);
   }
+  // The window, once the server answers at `url`: the command it ran, or what to do where there is none.
+  const windowed = (url: string) => {
+    if (!flags.window) return;
+    const opened = openWindow(url);
+    console.log('ran' in opened ? `Opened the panel in its window: ${opened.ran}` : opened.missing);
+  };
   if (flags.background) {
     const was = running();
-    if (was) return console.log(`Already serving (process ${was}); ${NAME} serve --stop stops it.`);
+    if (was) {
+      console.log(`Already serving (process ${was}); ${NAME} serve --stop stops it.`);
+      return windowed(`http://127.0.0.1:${port}`);
+    }
     const log = openSync(join(ROOT, '.serve.log'), 'a');
     const args = [CLI, 'serve', '--port', String(port), ...(typeof flags.data === 'string' ? ['--data', flags.data] : []), ...(flags['no-build'] ? ['--no-build'] : [])];
     const child = spawn(process.execPath, args, { detached: true, stdio: ['ignore', log, log, 'ipc'] });
@@ -589,7 +599,8 @@ async function serveCommand(flags: Asked['flags']): Promise<void> {
     writeFileSync(PID_FILE, `${child.pid}\n`);
     child.disconnect();
     child.unref();
-    return console.log(`${ready} (process ${child.pid}); ${NAME} serve --stop stops it.`);
+    console.log(`${ready} (process ${child.pid}); ${NAME} serve --stop stops it.`);
+    return windowed(ready.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0] ?? `http://127.0.0.1:${port}`);
   }
   if (!flags['no-build']) {
     const built = spawnSync(join(ROOT, 'build'), { stdio: 'inherit' });
@@ -604,6 +615,7 @@ async function serveCommand(flags: Asked['flags']): Promise<void> {
   const said = `Serving the panel on http://127.0.0.1:${served.port}`;
   console.log(`${said}, its sessions kept in ${data}.`);
   if (process.send) process.send(said);
+  windowed(`http://127.0.0.1:${served.port}`);
   const stop = () => served.close().then(() => process.exit(0));
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);

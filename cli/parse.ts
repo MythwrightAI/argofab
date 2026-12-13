@@ -279,13 +279,15 @@ building runs those kept, as them, before the team takes a card. A setup only ma
   },
   leave: { flags: {}, words: 'none', line: 'disconnect: the credential stops working and its file is removed', usage: 'leave\n\nDisconnects you from the panel and removes your credential.' },
   serve: {
-    flags: { port: 'string', data: 'string', 'no-build': 'boolean', background: 'boolean', stop: 'boolean' },
+    flags: { port: 'string', data: 'string', 'no-build': 'boolean', background: 'boolean', stop: 'boolean', window: 'boolean' },
     words: 'none',
     line: "(the person's) start the panel's server",
-    usage: `serve [--port 7794] [--data <folder>] [--no-build] [--background | --stop]
+    usage: `serve [--port 7794] [--data <folder>] [--no-build] [--background | --stop] [--window]
 
 Builds the panel and serves it on 127.0.0.1. --background starts it apart, its process id in .serve.pid and what
-it says in .serve.log; --stop stops the one started so.`,
+it says in .serve.log; --stop stops the one started so. --window opens the panel in a window of its own (moon glass's
+moonglass-window, found on the PATH, built beside this repository, named in ARGOFAB_WINDOW, or from WSL the
+Windows program), and says the command it ran.`,
   },
   help: { flags: {}, words: 'optional', line: 'every command, or one in full', usage: 'help [<command>]' },
 };

@@ -25,7 +25,7 @@ const ICONS: Record<string, string> = {
  *  shown on hover or focus; no tooltip, since the label and key are there already. */
 function Item({ label, keys, run, name, aria }: { label: string; keys: string; run: () => void; name: string; aria: string }) {
   return (
-    <button type="button" class={`column-item column-${name}`} onClick={run} aria-keyshortcuts={aria}>
+    <button type="button" class={`column-item column-${name}`} onClick={run} aria-keyshortcuts={aria} data-no-drag>
       <svg class="column-icon" viewBox="0 0 16 16" aria-hidden="true">
         <path d={ICONS[name]} />
       </svg>

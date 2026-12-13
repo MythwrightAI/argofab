@@ -23,6 +23,7 @@ import { statusCentred } from './browser-slides.mjs';
 import { lookLive } from './browser-look.mjs';
 import { groupsAtApproval, groupsFold } from './browser-groups.mjs';
 import { profileKept } from './browser-profile.mjs';
+import { inWindow } from './browser-window.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -179,6 +180,7 @@ try {
   said((await page.evaluate(() => document.documentElement.dataset.motion)) === 'eased' && (await layer()) === 'visible', 'Alt+A turns animations on again: motion eased, the bubbles back');
   await motionKept({ browser, url, said });
   await profileKept({ browser, url, data, said, shots });
+  await inWindow({ browser, url, said });
   // The person's field as it is on the front screen: the same glass on every screen after it.
   const glassOf = (row) =>
     page.evaluate((row) => {
@@ -243,6 +245,10 @@ try {
     said(left === 'shown → leaving → gone', `${how} puts them away softly, leaving before they are gone (${left})`);
   }
   said((await field()) === fieldBefore, 'and the field has not moved as they left');
+  // The system asks for reduced motion, and the panel follows it (Follow the system: animations were turned on above).
+  await page.evaluate(() => localStorage.removeItem('panel.animations'));
+  await page.reload();
+  await page.waitForSelector('.front .front-connect');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await watchLines();
   await page.click('.front .front-connect');

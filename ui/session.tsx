@@ -71,6 +71,7 @@ export function Segments({ told, views }: { told: Told; views: ViewId[] }) {
             key={view}
             id={`seg-${view}`}
             role="tab"
+            data-no-drag
             aria-selected={selected}
             aria-controls={`pane-${view}`}
             class={`segment ${available(view) ? '' : 'is-dim'}`}
@@ -115,7 +116,7 @@ export function SessionHead({ told, views }: { told: Told; views: ViewId[] }) {
   if (!state || state.brief === null) return null;
   const there = views.filter((view) => view === 'interview' || view === 'spec' || view === 'prototype' || (view === 'plan' && told.making) || (view === 'team' && (state.plan || state.team)) || (view === 'setup' && (state.phase === 'approved' || state.setup)));
   return (
-    <div class="session-head">
+    <div class="session-head" data-drag-region>
       <Segments told={told} views={there} />
     </div>
   );

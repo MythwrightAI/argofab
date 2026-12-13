@@ -699,6 +699,34 @@
   pointer-events: auto;
 }
 
+/* In moonglass-window only (the root says data-desktop-chrome): the header's empty parts move the window, a strip
+   under the column, the pill and the header's end, which stand over it; the window's three buttons flush with the top
+   right corner, the header's other things where they stood. */
+.window-top {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 44px;
+}
+
+:root[data-desktop-chrome] .bar {
+  padding: 0;
+}
+
+:root[data-desktop-chrome] .bar-end {
+  align-items: flex-start;
+}
+
+:root[data-desktop-chrome] .bar-end > :not(.mg-window-slot) {
+  margin-top: 9px;
+}
+
+:root[data-desktop-chrome] .bar .mg-window-slot {
+  margin-right: 0;
+}
+
 /* The column's first item level with the views' pill, one top row (the browser check holds their words' middles). */
 .steprail,
 .interview-rail > .steprail {
