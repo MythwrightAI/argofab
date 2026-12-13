@@ -15,10 +15,11 @@ interface Summary {
   id: string;
   title: string;
   phase: string;
-  stage: string;
+  /** From a server before projects said them, these are missing. */
+  stage?: string;
   created: string;
-  touched: string;
-  agent: string;
+  touched?: string;
+  agent?: string;
   begun: boolean;
 }
 
@@ -126,7 +127,7 @@ export function Interviews() {
               >
                 <span class="interviews-title">{one.begun ? one.title : 'A new project'}</span>
                 <span class="dim">
-                  {one.id === list.open ? 'open now' : one.stage} · {ago(one.touched, Date.now())}
+                  {one.id === list.open ? 'open now' : (one.stage ?? one.phase)} · {ago(one.touched ?? one.created, Date.now())}
                   {one.agent ? ` · ${one.agent}` : ''}
                 </span>
               </button>
