@@ -84,8 +84,10 @@ export async function fromTemplate({ page, said, shown, url, shots, standin }) {
   await page.locator(`${shown} .slides-foot .mg-composer-field`).fill('and show me the beats');
   await page.keyboard.press('Enter');
   await page.waitForSelector(`${shown} .slide.stage .card-question:has-text("Anything else")`, { timeout: 15_000 });
-  // The agent's long remark above it: two lines and "more", which opens it whole.
-  const remark = page.locator(`${shown} .slide.stage .remark.is-long`).first();
+  // The agent's long remark, under the field: two lines and "more", which opens it whole.
+  const remark = page.locator(`${shown} .slides-foot .remark.is-long`).first();
+  const below = await page.evaluate((shown) => { const pane = document.querySelector(shown); const field = pane.querySelector('.slides-foot .mg-composer-row').getBoundingClientRect(); const said = pane.querySelector('.slides-foot .remark').getBoundingClientRect(); return { field: Math.round(field.bottom), remark: Math.round(said.top) }; }, shown);
+  said(below.remark >= below.field, `the agent's remark stands under the field (its top ${below.remark}, the field's foot ${below.field})`);
   const clamped = await remark.evaluate((one) => { const text = one.querySelector('.remark-text'); const style = getComputedStyle(text); const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.25; return { lines: Math.round(text.getBoundingClientRect().height / line), more: Boolean(one.querySelector('.remark-more')) }; }).catch(() => null);
   await remark.click().catch(() => {});
   const opened = await remark.evaluate((one) => one.classList.contains('is-open') && !one.querySelector('.remark-more')).catch(() => false);

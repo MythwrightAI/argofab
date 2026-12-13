@@ -1,5 +1,5 @@
 // The interview. The question open now is the page's headline, on the stage, with its choices and room for the
-// person's own words; what the agent said since the person last spoke sits above it. Above the stage, scrolled out of
+// person's own words; what the agent said since the person last spoke sits under the field. Above the stage, scrolled out of
 // the way while a question is open, the whole interview so far, by objective (history.tsx); once the spec is out, it
 // reads from the top.
 
@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Entry, Folded, Question } from '../shared/session.ts';
 import type { Told } from './live.ts';
 import { send, upload, useTold } from './live.ts';
-import { Composer } from '../../moonglass/src/preact/index.ts';
+import { Composer, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
 import { NudgeCopy, Unheard } from './unheard.tsx';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
@@ -338,7 +338,7 @@ function Talk({ name }: { name: string }) {
  * The view is as tall as the slide in view (measured); a slide taller than the room above moves the field down only
  * as far as it needs, smoothly, and a short one leaves it where it is.
  */
-function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, back, heading }: { ids: string[]; names: Record<string, string>; at: number; homeId: string; home: ComponentChildren; slide: (id: string) => ComponentChildren; foot: ComponentChildren; go: (id: string) => void; question: Question | null; back: string; heading: (id: string) => string | null }) {
+function Carousel({ ids, names, at, homeId, home, slide, foot, under, go, question, back, heading }: { ids: string[]; names: Record<string, string>; at: number; homeId: string; home: ComponentChildren; slide: (id: string) => ComponentChildren; foot: ComponentChildren; under?: ComponentChildren; go: (id: string) => void; question: Question | null; back: string; heading: (id: string) => string | null }) {
   const here = ids[at];
   const track = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -443,6 +443,9 @@ function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, bac
               {back}
             </button>
           )}
+          {/* What the agent said, and what the person asked it, under the field (the owner, 2026-12-13): the
+              question and the field keep their places, and a remark that comes as the person types moves nothing. */}
+          {here === homeId && under}
         </div>
       </div>
     </div>
@@ -450,12 +453,13 @@ function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, bac
 }
 
 /**
- * What was said since the person last answered, above the question. Where the window is short (slides.css), it
- * stands as one line ("Claude: All twelve together is a lot… ▸") that opens in place on a click, so the question,
- * its choices and the field still fit.
+ * What was said since the person last answered, under the field: a quiet, compact block that comes in by presence. A
+ * long one, or any where the window is short (slides.css), stands clamped ("Claude: All twelve together is a lot… ▸")
+ * and opens in place on a click.
  */
 function Remark({ who, text, kind }: { who: string; text: string; kind: 'agent' | 'person' }) {
   const [open, setOpen] = useState(false);
+  const shown = usePresence(true, { kind: 'slide-down' });
   // Only where the window is short (slides.css) is it a button that opens; a button to the backdrop too, so a click on
   // it is never taken for a bubble passing behind (moon glass's inspector, which leaves a press on a button be).
   const [short, setShort] = useState(() => matchMedia(SHORT).matches);
@@ -470,7 +474,7 @@ function Remark({ who, text, kind }: { who: string; text: string; kind: 'agent' 
   const opens = short || long;
   return (
     <p
-      class={`remark said ${kind} ${open ? 'is-open' : ''} ${long ? 'is-long' : ''}`}
+      {...presenceProps(shown, `remark said ${kind} ${open ? 'is-open' : ''} ${long ? 'is-long' : ''}`)}
       role={opens ? 'button' : undefined}
       tabIndex={opens ? 0 : undefined}
       onClick={() => opens && setOpen(!open)}
@@ -603,10 +607,10 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
       slide={(id) => <SlideOf told={told} id={id} />}
       heading={heading}
       foot={foot}
+      under={said.some(Boolean) ? <div class="remarks">{said}</div> : null}
       home={
         <div class="stage-inner arrive" key={stageKey}>
           {heading(homeId) && <p class="slide-objective">{heading(homeId)}</p>}
-          {said}
           {main}
         </div>
       }

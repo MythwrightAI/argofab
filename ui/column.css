@@ -72,21 +72,17 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
   cursor: text;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  position: relative;
 }
 
-.column-name-text {
-  min-width: 0;
-}
-
-/* A faint pencil at the name's right, on hover or focus: it may be renamed by a click. */
+/* A faint pencil in the icon column beside the name, where the items have their icons, on hover or focus: it may be
+   renamed by a click. It takes no room from the name. */
 .column-name-pencil {
-  flex: none;
+  position: absolute;
+  left: 15px;
+  top: calc(50% - 6.5px);
   width: 13px;
   height: 13px;
-  margin-left: auto;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.4;

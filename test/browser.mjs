@@ -655,21 +655,21 @@ try {
         said(laid.columns > 1 && laid.wide > 720 && moved <= 40 && !laid.scrolls, `at ${width}x${height}, twelve choices stand in ${laid.columns} columns ${laid.wide} px wide, the field ${moved} px from the front screen's, nothing scrolling`);
         said(laid.keys === '1,2,3,4,5,6,7,8,9,0,,', `their keys are 1 to 9 and 0, none past the tenth (${laid.keys})`);
       }
-      // In a short window, with something said above the question: what was said stands as one line, opening on a
-      // click, and the tiles are more compact; nothing scrolls, and the field is within the window.
+      // In a short window, with something said: what was said stands under the field as one line, opening on a click,
+      // and the tiles are more compact; nothing scrolls, and the field is within the window.
       await fetch(`${url}/api/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: 'Can every one of these be done at once?' }) });
-      await page.waitForSelector(`${shown} .slide.stage .remark.agent`, { timeout: 15_000 });
+      await page.waitForSelector(`${shown} .slides-foot .remark.agent`, { timeout: 15_000 });
       await page.setViewportSize({ width: 808, height: 559 });
       await settled(page);
       const short = await page.evaluate(() => {
         const at = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`);
         const body = at('.slides-body');
-        const remark = at('.slide.stage .remark.agent');
-        return { scrolls: body.scrollHeight > body.clientHeight || document.scrollingElement.scrollHeight > document.scrollingElement.clientHeight, field: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().bottom), line: Math.round(remark.getBoundingClientRect().height) };
+        const remark = at('.slides-foot .remark.agent');
+        return { scrolls: body.scrollHeight > body.clientHeight || document.scrollingElement.scrollHeight > document.scrollingElement.clientHeight, field: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().bottom), under: Math.round(remark.getBoundingClientRect().top), line: Math.round(remark.getBoundingClientRect().height) };
       });
-      said(!short.scrolls && short.field <= 559 && short.line <= 30, `at 808×559, twelve choices with a remark above fit: nothing scrolls, the field within the window, the remark one line (${JSON.stringify(short)})`);
-      await page.click(`${shown} .slide.stage .remark.agent`);
-      said((await page.getAttribute(`${shown} .slide.stage .remark.agent`, 'aria-expanded')) === 'true', 'and the remark opens in place on a click');
+      said(!short.scrolls && short.field <= 559 && short.line <= 30 && short.under >= short.field, `at 808×559, twelve choices with a remark fit: nothing scrolls, the field within the window, the remark one line under the field (${JSON.stringify(short)})`);
+      await page.click(`${shown} .slides-foot .remark.agent`);
+      said((await page.getAttribute(`${shown} .slides-foot .remark.agent`, 'aria-expanded')) === 'true', 'and the remark opens in place on a click');
       await page.setViewportSize({ width: 1920, height: 1080 });
       await page.focus('.card button.option >> nth=0');
       await page.keyboard.press('0');

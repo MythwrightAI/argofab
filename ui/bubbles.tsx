@@ -32,7 +32,7 @@ const CONTENT = [
   '.slide:not([aria-hidden="true"]) .card-hint',
   '.slide:not([aria-hidden="true"]) .options',
   '.slide:not([aria-hidden="true"]) .q-visual',
-  '.slide:not([aria-hidden="true"]) .remark',
+  '.slides-foot .remark',
   '.slide:not([aria-hidden="true"]) .stage-title',
   '.slide:not([aria-hidden="true"]) .stage-sub',
   '.slide:not([aria-hidden="true"]) .past',

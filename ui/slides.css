@@ -612,3 +612,23 @@
     display: none;
   }
 }
+
+/* What was said, under the field (the owner, 2026-12-13): a quiet, compact block centred to the column, square-cornered;
+   the question and the field keep their places above it. */
+.slides-foot .remarks {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.slides-foot .remark {
+  max-width: 100%;
+  padding: 6px 10px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.slides-foot .remark.person {
+  padding: 0;
+}
