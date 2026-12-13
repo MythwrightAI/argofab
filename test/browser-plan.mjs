@@ -1,0 +1,219 @@
+// The browser check's second half (test/browser.mjs drives the first and calls this): from the approved spec on, the
+// plan on the board (columns, the graph, levels, a card's details, pins), what Mythwright sets up, and the team, the
+// build started; then what the agent was told of it all.
+
+import { join } from 'node:path';
+import { settled } from './rig.mjs';
+
+export async function planAndTeam({ page, said, shown, url, shots, agent, agentEnded }) {
+  // The agent writes the plan twice (all of it, then one card changed): its second write done, the board is whole.
+  await page.waitForFunction(async () => ((await (await fetch('/api/state')).json()).session.state.plan?.version ?? 0) >= 2, null, { timeout: 60_000 });
+  await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .plan-card').length >= 9);
+  const columns = await page.locator(`${shown} .plan-column-head`).allTextContents();
+  said(columns[0].startsWith('Backlog') && columns.length === 5, `the Plan comes forward as a board of Mythwright's columns, Backlog first (${columns.map((one) => one.split(' ')[0]).join(', ')})`);
+  // The board drawn is the one read after that write: what each card waits on is set once all of them are there.
+  const marked = await page
+    .waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .plan-card .plan-ready').length === 2, null, { timeout: 10_000 })
+    .then(() => true, () => false);
+  said(marked, `the two cards that wait on nothing are marked as able to start${marked ? '' : ` (${await page.locator(`${shown} .plan-card .plan-ready`).count()} are)`}`);
+  // The card has the keyboard before the key is pressed: the board may be drawn again under it as the plan arrives.
+  await page.locator(`${shown} .plan-card`).filter({ has: page.locator('.plan-card-title', { hasText: 'Tile canvas' }) }).focus();
+  await page.waitForFunction(() => document.activeElement?.matches('.plan-card') && document.activeElement.textContent.includes('Tile canvas'), null, { timeout: 10_000 });
+  await page.keyboard.press('Alt+ArrowRight');
+  await page.waitForSelector(`${shown} .plan-column:nth-child(2) .plan-card-title:has-text("Tile canvas")`, { timeout: 15_000 }).catch(async (error) => {
+    const seen = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 100));
+    throw new Error(`${error.message}; ${seen} had the keyboard, and the plan said ${await page.locator(`${shown} .plan-error`).textContent().catch(() => 'nothing')}`);
+  });
+  said(true, 'Alt+→ moves a card to the next column, in Mythwright, and it comes back drawn there');
+  await page.locator(`${shown} .plan-group select`).selectOption('lane');
+  said((await page.locator(`${shown} .plan-column:first-child .plan-group-head`).allTextContents()).includes('panels'), 'the cards group by workstream');
+  await page.locator(`${shown} .plan-group select`).selectOption('epic');
+  said((await page.locator(`${shown} .plan-column:first-child .plan-group-head`).allTextContents()).includes('Editing levels'), 'and by epic');
+  said((await page.locator(`${shown} .plan-card.is-epic .plan-parts-count`).textContent()) === '0 of 3 parts done', 'an epic shows how many of its parts are done');
+  await page.locator(`${shown} .plan-group select`).selectOption('none');
+  await page.screenshot({ path: join(shots, '6-plan-board.png') });
+
+  // The graph: G, from start to finish, every card worked in its lane, the epic as a halo around its parts.
+  await page.locator(`${shown} .spec-title`).click();
+  await page.keyboard.press('g');
+  await page.waitForSelector(`${shown} .plan-graph .plan-node`);
+  await page.waitForTimeout(100);
+  said((await page.locator(`${shown} .plan-node`).count()) === 9 && (await page.locator(`${shown} .plan-edge.is-strong`).count()) >= 2, 'G shows the graph: every card worked, with the longest chain drawn strong');
+  said((await page.locator(`${shown} .plan-epic:has-text("Editing levels")`).count()) === 1, 'and the epic as a halo around its parts');
+  await page.screenshot({ path: join(shots, '7-plan-graph.png') });
+
+  // The plan in levels: L shows the top level (the epic and what stands alone).
+  await page.locator(`${shown} .spec-title`).click();
+  await page.keyboard.press('l');
+  const level = `${shown} .plan-level.is-current`;
+  await page.waitForSelector(`${level} .plan-node`);
+  await page.waitForTimeout(100);
+  said((await page.locator(`${level} .plan-node`).count()) === 7 && (await page.locator(`${level} .plan-node-face.is-epic:has-text("Editing levels")`).textContent()).includes('0 of 3 parts'), 'L shows the plan in levels, the top first: the epic, with how many of its parts are done, and the cards of no epic');
+  said((await page.locator(`${level} .plan-edge`).count()) >= 2, 'drawn by what waits on what');
+  await page.screenshot({ path: join(shots, '7-plan-levels.png') });
+
+  // Into the epic: Enter on it; the level passes by as its parts come in; Backspace comes back up.
+  await page.locator(`${level} .plan-node-face.is-epic`).focus();
+  await page.keyboard.press('Enter');
+  const passed = await page.waitForSelector(`${shown} .plan-level.is-passing`, { timeout: 2_000 }).then(() => true, () => false);
+  await page.waitForSelector(`${shown} .plan-crumb.is-here:has-text("Editing levels")`);
+  await page.waitForSelector(`${shown} .plan-level.is-passing`, { state: 'detached' });
+  said(passed && (await page.locator(`${level} .plan-node`).count()) === 3, 'Enter goes into the epic: the level passes by, and its three parts come in, with a crumb for each level');
+  await page.screenshot({ path: join(shots, '7-plan-level.png') });
+  await page.keyboard.press('ArrowRight');
+  said(await page.evaluate(() => Boolean(document.activeElement?.closest('.plan-level.is-current [data-card]'))), 'the arrows go from card to card of the level');
+  await page.keyboard.press('Backspace');
+  await page.waitForSelector(`${shown} .plan-crumb.is-here:has-text("Plan")`);
+  await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .plan-level.is-current .plan-node').length === 7);
+  await page.waitForSelector(`${shown} .plan-level.is-passing`, { state: 'detached' });
+  said(true, 'Backspace goes back up to the top level');
+
+  const centre = async (title) => {
+    const at = await page.locator(`${level} .plan-node:has-text("${title}")`).boundingBox();
+    return { x: at.x + at.width / 2, y: at.y + at.height / 2 };
+  };
+  // The cards glide to where the last change put them (which may come a moment after the server has it): aimed at
+  // once they stand still, two looks a tenth of a second apart finding them where they were.
+  const still = async () => {
+    let was = '';
+    for (let tries = 0; tries < 50; tries++) {
+      await settled(page);
+      const now = await page.evaluate(() => JSON.stringify([...document.querySelectorAll('.pane:not([hidden]) .plan-level.is-current .plan-node')].map((one) => [one.textContent, Math.round(one.getBoundingClientRect().x), Math.round(one.getBoundingClientRect().y)])));
+      if (now === was) return;
+      was = now;
+      await page.waitForTimeout(100);
+    }
+  };
+  const drag = async (from, to, shift = false) => {
+    await still();
+    const a = await centre(from);
+    const b = await centre(to);
+    if (shift) await page.keyboard.down('Shift');
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
+    await page.mouse.move(b.x, b.y, { steps: 4 });
+    await page.mouse.up();
+    if (shift) await page.keyboard.up('Shift');
+  };
+  await drag('Save levels', 'Tile canvas');
+  await page.waitForSelector(`${shown} .plan-error:has-text("cannot wait on")`);
+  said(true, 'a card dragged onto one it waits on is refused with a sentence: they would wait on each other in a circle');
+  await drag('Keys for every', 'Minimap');
+  await page.waitForFunction(async () => {
+    const board = (await (await fetch('/api/state')).json()).making.board;
+    const card = (title) => board.cards.find((one) => one.title.startsWith(title));
+    return card('Minimap').after.includes(card('Keys for every').id);
+  });
+  said(true, 'a card dragged onto another makes that one wait on it, written to Mythwright');
+  // Shift and a drag: the card becomes a part of the other, and moves into it (the plan recomposed, not redrawn).
+  await drag('Zoom jumps', 'Editing levels', true);
+  await page.waitForFunction(async () => {
+    const board = (await (await fetch('/api/state')).json()).making.board;
+    const card = (title) => board.cards.find((one) => one.title.startsWith(title));
+    return card('Zoom jumps').partOf === card('Editing levels').id;
+  }, null, { timeout: 15_000 }).catch(async (error) => {
+    const board = (await (await fetch(`${url}/api/state`)).json()).making.board;
+    const card = (title) => board.cards.find((one) => one.title.startsWith(title));
+    throw new Error(`${error.message}; Zoom jumps is part of "${card('Zoom jumps').partOf}", and Editing levels waits on ${JSON.stringify(card('Editing levels').after)}; the plan said ${await page.locator(`${shown} .plan-error`).textContent().catch(() => 'nothing')}`);
+  });
+  await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .plan-level.is-current .plan-node').length === 6);
+  said(true, 'Shift and a drag onto a card makes it one of that card\'s parts, written to Mythwright, and it leaves the level');
+
+  // A card added by N, with what it waits on chosen in the editor.
+  await page.keyboard.press('n');
+  await page.waitForFunction(() => document.activeElement?.matches('.plan-editor input'));
+  await page.keyboard.type('Tile palette');
+  await page.locator('.plan-after-one:has-text("Tile canvas") input').check();
+  await page.keyboard.press('Control+Enter');
+  await page.waitForSelector(`${level} .plan-node:has-text("Tile palette")`, { timeout: 10_000 }).catch(async (error) => {
+    throw new Error(`${error.message}; the plan said: ${await page.locator(`${shown} .plan-error`).textContent().catch(() => 'nothing')}`);
+  });
+  said(true, 'N adds a card, with what it waits on, and it is drawn where it belongs');
+
+  // A click opens a card's details: what the board knows of it, a comment that lands on the card in Mythwright, and
+  // a checkpoint marked.
+  await still();
+  const minimap = await centre('Minimap');
+  await page.mouse.click(minimap.x, minimap.y);
+  await page.waitForSelector('.plan-details .plan-details-title:has-text("Minimap")');
+  said((await page.locator('.plan-details').textContent()).includes('Waits on Tile canvas with pan and zoom, Keys for every command'), 'a click opens the card\'s details: what it waits on, and the rest the board knows');
+  await page.fill('.plan-details textarea', 'Make it a corner overlay');
+  await page.click('.plan-details button:has-text("Comment")');
+  await page.waitForSelector('.plan-details-comments li:has-text("Make it a corner overlay")');
+  said(true, 'a comment on the card lands on it in Mythwright, and shows there');
+  await page.click('.plan-details button:has-text("Mark as a checkpoint")');
+  await page.waitForSelector(`${level} .plan-node:has-text("Minimap") .plan-checkpoint`);
+  said(true, 'the card is marked a checkpoint, and the graph shows it');
+  await page.screenshot({ path: join(shots, '7-plan-details.png') });
+  await page.click('.plan-details button[aria-label="Close the card\'s details"]');
+
+  // A comment pinned on a card of the graph, answered by the agent in its thread.
+  await page.locator(`${shown} .spec-title`).click();
+  await page.keyboard.press('m');
+  await page.waitForSelector(`${shown} .plan-graph.is-commenting`);
+  const pinOn = await page.locator(`${level} .plan-node:has-text("Layers panel"), ${level} .plan-node:has-text("Save levels")`).first().locator('.mg-pins-layer').boundingBox();
+  await page.mouse.click(pinOn.x + pinOn.width / 2, pinOn.y + pinOn.height / 2);
+  await page.waitForSelector(`${shown} .mg-pin-dialog .mg-composer-field`);
+  await page.fill(`${shown} .mg-pin-dialog .mg-composer-field`, 'Split undo from redo');
+  await page.keyboard.press('Enter');
+  // The pin's own marker, by its id once the server has it (not the draft drawn while it is being posted).
+  const planPin = await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.state.pins.find((one) => one.target === 'plan')?.id, null, { timeout: 15_000 }).then((found) => found.jsonValue());
+  await page.click(`${level} .plan-node .mg-pin[data-pin="${planPin}"]`);
+  await page.waitForSelector(`${shown} .mg-pin-thread li.is-other:has-text("split it into two cards")`);
+  said(true, 'a comment pinned on a card of the plan is answered by the agent in its thread');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('m');
+
+  // What Mythwright sets up for the application, as the agent proposed it: one left out, saved.
+  await page.locator(`${shown} .spec-title`).click();
+  await page.waitForFunction(async () => Boolean((await (await fetch('/api/state')).json()).session.state.setup), null, { timeout: 30_000 });
+  await page.keyboard.press('Control+5');
+  await page.waitForSelector('#seg-setup[aria-selected="true"]');
+  await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .setup-item').length === 4);
+  said((await page.locator(`${shown} .setup-item .setup-command input`).first().inputValue()) === 'project environment {project} dev add', 'Ctrl+5 shows what Mythwright sets up, each with the mw command that does it');
+  const design = await page.evaluate(() => [...document.querySelectorAll('.pane:not([hidden]) .setup-item .setup-name')].findIndex((one) => one.value === 'Design library'));
+  await page.locator(`${shown} .setup-item`).nth(design).locator('input[type="checkbox"]').uncheck();
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.state.setup.find((one) => one.name === 'Design library')?.keep === false);
+  said(true, 'one is left out, and Ctrl+S saves the setup');
+  await page.screenshot({ path: join(shots, '8-setup.png') });
+
+  // The team the agent proposed, as a table: an agent brought by the person added, saved, and the build started.
+  await page.locator(`${shown} .spec-title`).click();
+  await page.keyboard.press('Control+6');
+  await page.waitForSelector('#seg-team[aria-selected="true"]');
+  await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .team-table tbody tr').length === 5);
+  said(true, 'Ctrl+6 shows the team the agent proposed, as a table');
+  said((await page.locator(`${shown} .team-worth`).textContent()).includes("files's cards are reviewed by the program that wrote them"), 'it says what is worth saying: a card reviewed by the program that wrote it');
+  await page.click(`${shown} button:has-text("Bring one")`);
+  await page.waitForFunction(() => document.activeElement?.matches('.team-table tbody tr:last-child input'), null, { timeout: 10_000 }).catch(async (error) => {
+    const seen = await page.evaluate(() => ({ rows: document.querySelectorAll('.pane:not([hidden]) .team-table tbody tr').length, focused: document.activeElement?.outerHTML.slice(0, 120) }));
+    throw new Error(`${error.message}; the team shows ${seen.rows} rows, and ${seen.focused} has the keyboard`);
+  });
+  await page.keyboard.type('gemini');
+  await page.keyboard.press('Control+s');
+  await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.state.team.members.length === 6);
+  said(true, 'Bring one adds an agent of the person\'s own, and Ctrl+S saves the team');
+  await page.screenshot({ path: join(shots, '9-team.png') });
+  await page.locator(`${shown} .spec-title`).click();
+  await page.keyboard.press('Alt+b');
+  await page.waitForSelector('.team-start');
+  const starting = await page.locator('.team-start').textContent();
+  said(starting.includes('1 card') && starting.includes('Keys for every command') && starting.includes('stay in Backlog'), 'Start building says how many cards start at once, who takes them, and that the rest stay in Backlog');
+  said(starting.includes('First Mythwright sets up what you kept for the application: dev, Build times, How it is built.'), 'and what Mythwright sets up first');
+  await settled(page);
+  await page.screenshot({ path: join(shots, '10-start.png') });
+  await page.keyboard.press('Control+Enter');
+  await page.waitForSelector(`${shown} .team-invites pre:has-text("enrol_standin")`);
+  said(true, 'the team is made, the first card goes to Ready, and the brought agent\'s invitation is shown once');
+  said((await agentEnded) === 0, 'the stand-in ended once the build started');
+  const kept = (await (await fetch(`${url}/api/state`)).json()).session.state.notes;
+  said(kept.length === 6 && kept[0].text.startsWith('For: A level editor'), 'the agent\'s notes are still kept with the session, though the panel shows none');
+  const toldOf = agent.printed.split('\n').filter((line) => line.includes('changed their answer') || line.includes('changed what they want')).join(' / ');
+  said(toldOf.includes('changed their answer to q1 (Who will use it?): they chose Customers, wrote "and later my team", where before they chose Just me') && toldOf.includes('they chose My team, wrote "and later my team", where before they chose Customers') && toldOf.includes('changed what they want to build'), `the agent was told of each changed answer and of the changed beginning, with what each said before (${toldOf})`);
+  said(/commented at pin p1 on the prototype \(version 1; [^)]*at: [^)]*path [^)]*aside/.test(agent.printed), 'the agent was told the spot, the view and what is there');
+  said(agent.printed.includes('mockup.png') && agent.printed.includes('argofab files → What the person attached'), 'the agent was told of the mockup, with its path, and listed the files');
+  said(agent.printed.includes('The person changed the plan on the board: moved "Tile canvas with pan and zoom" to ready'), 'the agent was told of the person\'s changes to the plan');
+  said(agent.printed.includes('commented on "Minimap"') && agent.printed.includes('Make it a corner overlay'), 'and of the comment on the card');
+}
