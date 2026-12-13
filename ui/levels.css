@@ -509,3 +509,37 @@
 .hamburger.is-open::before {
   display: none;
 }
+
+/* The agent over the person's Send: small and quiet, right-aligned over the field, with its dot (blue while it
+   waits on the person). */
+.agent-line {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 0 6px 6px;
+  color: var(--w-dim);
+  font-size: 12px;
+}
+
+.agent-line .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--w-dim);
+}
+
+.agent-line.is-waiting .dot {
+  background: var(--w-accent);
+}
+
+.agent-line-model {
+  color: var(--w-faint);
+}
+
+/* On the front screen it floats over the field, so nothing there moves as an agent connects. */
+.front-composer .agent-line {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+}

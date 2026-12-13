@@ -30,6 +30,22 @@ try {
   await page.goto(url);
   const shown = '.pane:not([hidden])';
   const look = (selector) => page.locator(selector).first();
+  // At rest, nothing scrolls: neither the document nor the screen's own container, at the owner's size and a small one.
+  const scrollsNowhere = async (where, container) => {
+    const before = page.viewportSize();
+    const over = [];
+    for (const [width, height] of [[1908, 948], [1280, 720]]) {
+      await page.setViewportSize({ width, height });
+      await settled(page);
+      const measured = await page.evaluate((container) => {
+        const found = [document.scrollingElement, document.querySelector(container)].filter(Boolean);
+        return found.map((one) => [one.className || one.tagName, one.scrollHeight, one.clientHeight]);
+      }, container);
+      for (const [name, scroll, client] of measured) if (scroll > client) over.push(`${name} ${scroll} > ${client} at ${width}x${height}`);
+    }
+    await page.setViewportSize(before);
+    said(over.length === 0, `${where}, at rest, scrolls nowhere${over.length ? ` (${over.join('; ')})` : ''}`);
+  };
 
   // The front screen: the line, the field focused, and nothing else.
   await page.waitForSelector('.front-line');
@@ -38,11 +54,13 @@ try {
   said(true, 'its field types out a kind of editor while empty');
   said((await page.getAttribute('.front .mg-composer-field', 'aria-label'))?.startsWith('What kind of editor do you need?'), 'a screen reader hears a steady label, not the typing');
   await page.waitForFunction(() => document.activeElement?.matches('.front .mg-composer-field'));
+  said(await page.evaluate(() => !document.querySelector('.hamburger')?.matches(':focus')), 'and the menu button does not: no ring on it as the page loads');
   said(true, 'its field (moon glass\'s composer) has the keyboard as the page opens');
   said((await page.locator('.front .mg-composer-button[aria-label="Attach"]').count()) === 1 && (await page.locator('.front .front-connect').count()) === 1, 'with + to attach at its start and, until an agent is connected, Connect agent at its end');
   said((await page.locator('.mg-group, .segments, .steprail').count()) === 0 && (await page.locator('.bar .hamburger').count()) === 1 && (await page.locator('.bar-name').count()) === 0, 'and nothing else but the header is drawn, the menu at its left: no panels, views or objectives');
   said((await page.locator('.front .front-connect').textContent()).trim() === 'Connect agent' && (await page.locator('.front .mg-composer-send').count()) === 0 , 'Connect agent stands where Send is until an agent is connected');
   await page.screenshot({ path: join(shots, '0-front.png') });
+  await scrollsNowhere('the front screen', '.front');
 
   // Connect agent: the lines to paste pop from the field's top right (moon glass's presence) over the page, moving
   // nothing, and leave softly however they are put away (Esc, a click outside, Connect agent again), kept in the page
@@ -158,9 +176,12 @@ try {
   const agentEnded = agent.ended;
 
   // The agent joined: back to the front screen, the line about connecting gone; then what is wanted is written.
-  await page.waitForSelector('.bar-agent');
+  await page.waitForSelector('.front .agent-line');
   await page.waitForSelector('.front-line');
+  said((await page.locator('.front .agent-line').textContent()).replace(/\s+/g, ' ').trim() === 'Stand-in agent Stand-in 1.0' && (await page.locator('.bar .bar-agent, .bar .agent-line').count()) === 0, 'the agent and the model it said it runs on sit over Send, and no longer in the header');
+  said((await page.locator('.front .front-composer .mg-composer').count()) === 1 && (await page.locator('.card').count()) === 0, 'and the first question keeps the front screen\'s look: the large line and its field, never a plain question card');
   said((await page.locator('.front .front-connect').count()) === 0 && (await page.locator('.front .mg-composer-send').count()) === 1, 'once the agent has connected, the front screen comes back with Send where Connect agent was');
+  await scrollsNowhere('the front screen with an agent connected', '.front');
   await page.locator('.front .mg-composer-field').focus();
   await page.keyboard.type('A level editor');
   await page.keyboard.press('Shift+Enter');
@@ -172,9 +193,17 @@ try {
   await page.waitForSelector(`${shown} .card .card-question`);
   said((await look(`${shown} .card-question`).textContent()) === 'Who will use it?', 'the agent does not ask the purpose again: its first question is the next');
   said((await page.locator(`${shown} .card .option`).count()) === 3, 'with its three choices');
+  said((await page.locator(`${shown} .card .agent-line`).textContent()).includes('Stand-in 1.0'), 'the agent and its model sit over the answer\'s field too');
   said((await look(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === 'Users', 'the steps bar beside the interview marks Users');
   said((await page.locator('.mg-group, .known').count()) === 1, 'the session takes the whole width: no side panel');
   said((await page.locator('.segments').count()) === 0, 'during the interview, with nothing to switch to, there is no views control');
+  await scrollsNowhere('the question screen', `${shown} .interview`);
+  said((await page.locator(`${shown} .whole`).count()) === 0, 'the interview so far is not drawn above the question until the person goes to it');
+  // Loaded again (a hard reload) on a question: the keyboard is in the answer's field, never on the menu button.
+  await page.reload();
+  await page.waitForSelector(`${shown} .card .card-question`);
+  await page.waitForFunction(() => document.activeElement?.matches('.pane:not([hidden]) .card .mg-composer-field'), null, { timeout: 10_000 }).catch(() => {});
+  said(await page.evaluate(() => document.activeElement?.matches('.pane:not([hidden]) .card .mg-composer-field') && !document.querySelector('.hamburger')?.matches(':focus')), `loaded again on a question, the answer's field has the keyboard, not the menu button (${await page.evaluate(() => document.activeElement?.className)})`);
   await page.screenshot({ path: join(shots, '2-question.png') });
 
   // The keys: ? shows them all; / goes to the ask-anything line.
@@ -183,8 +212,11 @@ try {
   await page.waitForSelector('.sheet');
   const sheet = await page.locator('.sheet').textContent();
   said(['Approve the spec', 'Ask for changes', 'Start a new interview', 'Write to your agent', 'Skip the question', 'Select a choice'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
+  const sheetHolds = await page.waitForFunction(() => document.activeElement?.matches('.sheet'), null, { timeout: 5_000 }).then(() => '', async () => ` (${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))} has it)`);
+  said(sheetHolds === '', `the sheet has the keyboard${sheetHolds}`);
   await page.keyboard.press('Escape');
-  said((await page.locator('.sheet').count()) === 0, 'Esc closes it');
+  // It leaves softly (moon glass's presence), then is gone.
+  said(await page.waitForSelector('.sheet', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'Esc closes it');
   // The steps are a table the person edits in place: T opens it; End reaches the New row, Enter edits its first cell,
   // Tab goes on to the next, Enter adds it; the New row is chosen again, ↑ the one added and Alt+↑ moves it up; a cell
   // is edited where it is (typing begins it, Enter keeps it); Esc closes.

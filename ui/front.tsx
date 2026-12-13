@@ -7,6 +7,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Composer, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
+import { AgentLine } from './agentline.tsx';
 import type { Presented, Sent } from '../../moonglass/src/preact/index.ts';
 import { send, upload } from './live.ts';
 import { Everything } from './connect.tsx';
@@ -111,6 +112,7 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
           What kind of editor do you need?
         </h1>
         <div class="front-composer">
+          <AgentLine />
           <Composer
             label="What kind of editor do you need? Enter to start, Shift and Enter for a new line"
             placeholder={placeholder}

@@ -56,10 +56,13 @@ export function SideNav({ open, close, items }: { open: boolean; close: () => vo
   // reduced tier makes the slide a short fade.
   const shown = usePresence(open, { kind: 'slide-right' });
   // Focus goes in as it opens, and back to the hamburger as it closes: before the page is painted, not a moment after.
+  // Only a menu that was open gives focus back: as the page loads, the screen's own field has it, never the hamburger.
+  const wasOpen = useRef(false);
   useLayoutEffect(() => {
     const active = document.activeElement;
     if (open) panel.current?.querySelector<HTMLElement>('button, select')?.focus();
-    else if (!active || active === document.body || panel.current?.contains(active)) document.querySelector<HTMLElement>('.hamburger')?.focus();
+    else if (wasOpen.current && (!active || active === document.body || panel.current?.contains(active))) document.querySelector<HTMLElement>('.hamburger')?.focus();
+    wasOpen.current = open;
   }, [open]);
   useAsked('menu-close', () => open && close());
   return (

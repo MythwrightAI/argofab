@@ -8,6 +8,7 @@ import type { Entry, Folded, Question } from '../shared/session.ts';
 import type { Told } from './live.ts';
 import { send, upload } from './live.ts';
 import { Composer } from '../../moonglass/src/preact/index.ts';
+import { AgentLine } from './agentline.tsx';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { StepRail } from './steprail.tsx';
 import { History } from './history.tsx';
@@ -24,10 +25,13 @@ export function Card({ question, revising }: { question: Question; revising?: { 
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
-  // A new question takes the keyboard only where the person was not typing elsewhere (the / field).
+  // A new question takes the keyboard only where the person was not typing elsewhere (the / field): its first choice
+  // after an answer, so digits go on choosing; as the page loads, with nothing focused yet, the composer's field.
   useEffect(() => {
     const at = document.activeElement;
-    if (revising || !at || at === document.body || holder.current?.closest('.stage')?.contains(at)) holder.current?.querySelector<HTMLElement>('.option, textarea')?.focus({ preventScroll: true });
+    const field = holder.current?.querySelector<HTMLElement>('textarea');
+    if (!revising && (!at || at === document.body) && field) field.focus({ preventScroll: true });
+    else if (revising || !at || at === document.body || holder.current?.closest('.stage')?.contains(at)) holder.current?.querySelector<HTMLElement>('.option, textarea')?.focus({ preventScroll: true });
   }, [question.id]);
 
   // Reworded with other choices, a choice no longer offered is let go; what was typed stays.
@@ -97,6 +101,7 @@ export function Card({ question, revising }: { question: Question; revising?: { 
         </div>
       )}
       {question.multi && <div class="card-hint">Choose any that apply.</div>}
+      <AgentLine />
       <Composer
         key={question.id}
         initial={revising?.text ?? ''}
@@ -172,6 +177,7 @@ function Talk({ name }: { name: string }) {
   };
   return (
     <div class="talk">
+      <AgentLine />
       <Composer label={`Write to ${name}`} placeholder={`Write to ${name}: a question, a thought, a change of mind`} onSend={say} />
       {error && <p class="error">{error}</p>}
     </div>
@@ -191,13 +197,23 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     const timer = window.setTimeout(() => again((n) => n + 1), left + 500);
     return () => window.clearTimeout(timer);
   }, [pending?.since]);
-  // Where the interview stands is the stage, at the foot of the whole interview: a question open (or the agent at
-  // work) keeps it in view, the earlier sections above, scrolled out of the way; once the spec is out and nothing is
-  // asked, the whole interview reads from the top.
+  // Where the interview stands is the stage. While a question is open (or the agent at work) it is the whole view
+  // and nothing scrolls: the earlier sections are drawn only once the person goes to one from the steps bar, above
+  // the stage, until Esc or the next question. Once the spec is out and nothing is asked, the whole interview reads
+  // from the top.
   const stage = useRef<HTMLElement>(null);
   const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
-  const toStage = (behavior: ScrollBehavior = 'auto') => stage.current?.scrollIntoView({ block: 'start', inline: 'nearest', behavior });
   const asking = Boolean(session?.state.open) || session?.state.phase === 'interview' || session?.state.phase === 'changes';
+  // The section gone to, for the question open then: a new question puts the history away again.
+  const [visit, setVisit] = useState<{ step: string; during: string } | null>(null);
+  const during = session ? `${session.id}:${session.state.open?.id ?? session.state.phase}` : '';
+  const visiting = asking && visit?.during === during ? visit.step : null;
+  const leaving = useRef(() => {});
+  const toStage = (behavior: ScrollBehavior = 'auto') => {
+    setVisit(null);
+    stage.current?.scrollIntoView({ block: 'start', inline: 'nearest', behavior });
+  };
+  leaving.current = () => toStage();
   const placed = useRef(asking);
   placed.current = asking;
   const place = () => {
@@ -205,6 +221,10 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     else scroller.current?.scrollTo({ top: 0 });
   };
   useLayoutEffect(place, [session?.state.open?.id, asking, session?.id]);
+  useLayoutEffect(() => {
+    if (visiting) scroller.current?.querySelector<HTMLElement>(`#obj-${CSS.escape(visiting)}`)?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: smooth() });
+    else place();
+  }, [visiting, visit]);
   // A view hidden behind another has no size to scroll; it is placed again the moment it is shown.
   useEffect(() => {
     const at = scroller.current;
@@ -224,7 +244,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
       if (event.key !== 'Escape' || event.defaultPrevented || !scroller.current?.offsetParent) return;
       const at = document.activeElement;
       if (at instanceof HTMLTextAreaElement || at instanceof HTMLInputElement) return;
-      toStage(smooth());
+      leaving.current();
     };
     window.addEventListener('keydown', back);
     return () => window.removeEventListener('keydown', back);
@@ -234,7 +254,8 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const jump = (step: string) => {
     const objective = session.state.steps.find((one) => one.id === step);
     if (objective && /approve( the)? spec/i.test(objective.name) && session.state.spec) return openSpec();
-    if (step === session.state.step && asking) return toStage(smooth());
+    if (step === session.state.step && asking) return toStage();
+    if (asking) return setVisit({ step, during });
     scroller.current?.querySelector<HTMLElement>(`#obj-${CSS.escape(step)}`)?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: smooth() });
   };
   const state = session.state;
@@ -247,7 +268,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     <div class="with-rail">
       <StepRail state={state} jump={jump} label="Steps of the interview" />
     <div class="interview" ref={scroller}>
-      <History told={told} />
+      {(!asking || visiting) && <History told={told} />}
       <section class="stage" aria-live="polite" ref={stage}>
         <div class="stage-inner arrive" key={stageKey}>
           {lately.map((entry) =>

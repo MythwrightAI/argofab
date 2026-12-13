@@ -11,7 +11,7 @@ import { applyTier, chooseTier } from '../../moonglass/src/core/tiers.ts';
 import { hearKeys, Palette, Workbench } from '../../moonglass/src/preact/index.ts';
 import { Connect } from './connect.tsx';
 import { Front } from './front.tsx';
-import { begun } from '../shared/session.ts';
+import { begun, purposeAsked } from '../shared/session.ts';
 import { Interview } from './interview.tsx';
 import type { Meta, Told } from './live.ts';
 import { follow, isLost, isStale, listen, meta as readMeta, now, send, useFollowing, useTold } from './live.ts';
@@ -45,7 +45,9 @@ const askConnect = (on: boolean) => {
 const stageOf = (told: Told | null): Stage => {
   if (!told) return 'loading';
   // Connect your agent may come first, before anything is written: once it has joined, the front screen again.
-  if (!told.session || !begun(told.session.state)) return connectAsked && !told.agent ? 'connect' : 'front';
+  // The purpose still being asked (nothing written yet, even where an agent connected first and asked it) is the front
+  // screen, whatever asked it: one look for the first question.
+  if (!told.session || !begun(told.session.state) || purposeAsked(told.session.state)) return connectAsked && !told.agent ? 'connect' : 'front';
   if (told.agent) return 'session';
   if (connectAsked) return 'connect';
   // An interview an agent has worked in (it joined it, or said or asked something there) stays in view.
@@ -236,12 +238,6 @@ function Bar() {
           <button class="mg-button quiet" onClick={() => location.reload()}>
             The panel was updated: reload
           </button>
-        )}
-        {agent && (
-          <span class={`bar-agent ${told?.waiting ? 'is-waiting' : ''}`} title={`Connected ${new Date(agent.joined).toLocaleString()}`}>
-            <span class="dot" aria-hidden="true" />
-            {agent.name}
-          </span>
         )}
       </div>
       <SideNav
