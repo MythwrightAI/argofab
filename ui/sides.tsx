@@ -49,7 +49,7 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   };
   return (
     <div class="with-rail">
-      <StepRail state={session.state} viewing={viewing} jump={jump} label="Steps, and the sections of the spec they fed" head={<ProjectHead state={session.state} />} foot={<ColumnFoot />} />
+      <StepRail state={session.state} session={session.id} viewing={viewing} jump={jump} label="Steps, and the sections of the spec they fed" head={<ProjectHead state={session.state} />} foot={<ColumnFoot />} />
       <div class="spec" ref={scroller} onScroll={spy}>
         <Verdict told={told} meta={meta} what="spec" commenting={commenting} setCommenting={(spec.figures ?? []).length ? setCommenting : undefined} />
         <div class="spec-page">

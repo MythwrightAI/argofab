@@ -456,7 +456,7 @@ export type Asked =
   | { kind: 'rebrief'; text: string; files?: Attached[] }
   | { kind: 'reask'; question: string; why: string; text?: string; options?: string[]; show?: string; shows?: (string | null)[] }
   | { kind: 'drop'; question: string; why: string }
-  | { kind: 'steps'; steps: { id?: string; name: string; learn?: string }[]; by?: 'person' | 'agent'; clear?: boolean }
+  | { kind: 'steps'; steps: { id?: string; name: string; learn?: string; group?: string }[]; by?: 'person' | 'agent'; clear?: boolean }
   | { kind: 'message'; text: string; files?: Attached[] }
   | { kind: 'say'; text: string }
   | { kind: 'unsay'; id: string }
@@ -649,7 +649,8 @@ export function admit(state: Folded, asked: Asked): Said {
         const free = (id: string) => !steps.some((other) => other.id === id);
         const byId = one.id ? state.steps.find((old) => old.id === one.id && free(old.id)) : undefined;
         const byName = byId ?? state.steps.find((old) => old.name.toLowerCase() === name.toLowerCase() && free(old.id));
-        steps.push({ id: byName ? byName.id : newStepId(name, [...state.steps, ...steps]), name, learn: learn || (byName?.learn ?? ''), ...(isFixed(byName?.id) ? { fixed: true } : {}) });
+        const group = String(one.group ?? '').trim().slice(0, 40) || byName?.group;
+        steps.push({ id: byName ? byName.id : newStepId(name, [...state.steps, ...steps]), name, learn: learn || (byName?.learn ?? ''), ...(isFixed(byName?.id) ? { fixed: true } : {}), ...(group ? { group } : {}) });
       }
       // The objectives every interview ends with stay after the agent's own, whatever it writes (one it names among
       // its own is the same one); the person may take one away, and it stays away.

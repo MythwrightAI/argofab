@@ -42,7 +42,7 @@ many round trips under the views' pill, the stage holding still (`-template`, `-
 and top row (`-column`), bubbles that go round new content without jitter (`-jitter`), the glass field's letters on its
 middle (`-field`), the pill's gliding pane (`-glide`) and animations and the background kept as the person chose them
 over a system that asks for reduced motion (`-motion`), and Help and settings' Profile, reached by the keyboard and kept
-in `profile.toml` (`-profile`), and look.toml taken up by an open page with no reload (`-look`).
+in `profile.toml` (`-profile`), look.toml taken up by an open page with no reload (`-look`), and the column's groups folding by click and keys, kept per session and folded once at approval (`-groups`).
 
 ## The wizard
 
@@ -64,7 +64,7 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   its dark theme (colours, type, the one motion; every text pair WCAG AA, written at its top), `panel.css` its
   stylesheet: `wizard.css`, `views.css` and `doc.css` the layout, `last.css` what overrides it, `slides.css` the interview's slides. The front screen is `front.tsx`; the interview,
   as slides, `interview.tsx` with each slide in `history.tsx` (decision 0024); the session's views and their segmented control
-  `session.tsx`; the objectives bar `steprail.tsx` and the Objectives table
+  `session.tsx`; the objectives bar `steprail.tsx`, in groups that fold (`shared/groups.ts`: Initial setup, Build setup, and any an objective's `group` names), and the Objectives table
   `stepstable.tsx` (decision 0018; each session's `steps.toml` by `server/stepsfile.ts`); every key and the `?` sheet `keys.tsx` (decision 0016: every action
   has a key, and the browser check fails on a palette command with none). The slides are a fixed stage
   (`carousel.tsx`, on moon glass's `SlideStage`); `square.css` keeps the panel's own corners square. What any editor would want is moon glass's

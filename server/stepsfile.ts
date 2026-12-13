@@ -21,14 +21,15 @@ export const quote = (text: string) => `"${text.replace(/\\/g, '\\\\').replace(/
 export function writeSteps(steps: readonly Step[]): string {
   const lines = [
     "# The interview's objectives, as the panel's Objectives table holds them. Each [[step]] is a row; `order` puts them",
-    '# in order, `id` stays as one is renamed, `learn` is what to learn or do there.',
+    '# in order, `id` stays as one is renamed, `learn` is what to learn or do there, and `group` (where set) the left',
+    "# column's group it stands in (by default Initial setup, or Build setup for those every interview ends with).",
     '',
     '[table]',
     'name = "steps"',
     ...FIELDS.map((field) => `field.${field.id} = ${quote(field.kind)}`),
     '',
   ];
-  steps.forEach((step, at) => lines.push('[[step]]', `order = ${at + 1}`, `id = ${quote(step.id)}`, `name = ${quote(step.name)}`, `learn = ${quote(step.learn)}`, ''));
+  steps.forEach((step, at) => lines.push('[[step]]', `order = ${at + 1}`, `id = ${quote(step.id)}`, `name = ${quote(step.name)}`, `learn = ${quote(step.learn)}`, ...(step.group ? [`group = ${quote(step.group)}`] : []), ''));
   return lines.join('\n');
 }
 
@@ -66,7 +67,8 @@ export function readSteps(text: string, file = 'steps.toml'): Step[] {
       if (!name) throw new Error(`${file}: step ${at + 1} has no name`);
       const id = String(row.id ?? '').trim() || newStepId(name, steps);
       if (steps.some((one) => one.id === id)) throw new Error(`${file}: two steps have the id "${id}"`);
-      steps.push({ id, name, learn: String(row.learn ?? '').trim() });
+      const group = String(row.group ?? '').trim();
+      steps.push({ id, name, learn: String(row.learn ?? '').trim(), ...(group ? { group } : {}) });
     });
   if (!steps.length) throw new Error(`${file}: holds no [[step]]`);
   return steps;

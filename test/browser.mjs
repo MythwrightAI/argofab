@@ -21,6 +21,7 @@ import { fieldCentred } from './browser-field.mjs';
 import { motionKept } from './browser-motion.mjs';
 import { statusCentred } from './browser-slides.mjs';
 import { lookLive } from './browser-look.mjs';
+import { groupsAtApproval, groupsFold } from './browser-groups.mjs';
 import { profileKept } from './browser-profile.mjs';
 
 const failed = [];
@@ -342,10 +343,15 @@ try {
   await settled(page);
   said((await page.locator(`${shown} .slide.stage .past-q`).count()) === 0, 'home shows the open question alone, no earlier answers above it');
 
-  // The left column, top to bottom: Load project, New project, the project's name, Initial instructions and the
-  // objectives; at its foot, Turn off animations and ?.
-  const order = await page.evaluate(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail .column-load, .pane:not([hidden]) .steprail .column-new, .pane:not([hidden]) .steprail .column-name, .pane:not([hidden]) .steprail .steprail-start, .pane:not([hidden]) .steprail .steprail-list, .pane:not([hidden]) .steprail .column-help')].map((one) => one.className.split(' ').find((name) => /^(column-(load|new|name|help)|steprail-(start|list))$/.test(name))));
-  said(order.join(',') === 'column-load,column-new,column-name,steprail-start,steprail-list,column-help', `the left column holds Load project, New project, the name, Initial instructions, the objectives, and at its foot Help and settings (${order.join(', ')})`);
+  // The left column, top to bottom: Load project, New project, the project's name; Initial setup (Initial
+  // instructions, the agent's objectives, Edit objectives) and Build setup, each a group under its heading; at its
+  // foot, Help and settings.
+  const columnOrder = (scope) =>
+    page.evaluate((scope) => [...document.querySelectorAll(`${scope} :is(.column-load, .column-new, .column-name, .steprail-group-head, .steprail-start, .steprail-list button[data-step]:not(.steprail-start), .steprail-edit, .column-help)`)].map((one) => (one.matches('.steprail-group-head') ? one.querySelector('.steprail-group-name').textContent : one.matches('.steprail-start, .steprail-edit') ? one.className.split(' ')[0] : one.dataset.step ? 'objective' : one.className.split(' ').find((name) => name.startsWith('column-') && name !== 'column-item'))).filter((one, at, all) => one !== 'objective' || all[at - 1] !== 'objective'), scope);
+  const order = await columnOrder('.pane:not([hidden]) .steprail');
+  const grouped = 'column-load,column-new,column-name,Initial setup,steprail-start,objective,steprail-edit,Build setup,objective,column-help';
+  said(order.join(',') === grouped, `the left column holds Load project, New project, the name, Initial setup (Initial instructions, the objectives, Edit objectives), Build setup, and at its foot Help and settings (${order.join(', ')})`);
+  await groupsFold({ page, said, shown });
   const firstTop = await page.evaluate(() => Math.round(document.querySelector('.pane:not([hidden]) .steprail .column-load').getBoundingClientRect().top));
   said(firstTop >= 8 && firstTop <= 26, `its first item starts level with the pill, near the top (${firstTop} px)`);
   said((await page.locator(`${shown} .steprail [title]`).count()) === 0 && (await page.locator(`${shown} .column-load svg[aria-hidden="true"]`).count()) === 1 && (await page.locator(`${shown} .column-new svg[aria-hidden="true"]`).count()) === 1, 'its items have their icons, and none a native tooltip');
@@ -421,8 +427,8 @@ try {
     if (!inline) {
       await page.click('.rail-button');
       await page.waitForSelector('#mg-drawer-column.is-shown .column-help');
-      const items = await page.evaluate(() => [...document.querySelectorAll('#mg-drawer-column .column-load, #mg-drawer-column .column-new, #mg-drawer-column .column-name, #mg-drawer-column .steprail-start, #mg-drawer-column .steprail-list, #mg-drawer-column .steprail-edit, #mg-drawer-column .column-help')].map((one) => one.className.split(' ').find((name) => /^(column-(load|new|name|help)|steprail-(start|list|edit))$/.test(name))));
-      said(items.join(',') === 'column-load,column-new,column-name,steprail-start,steprail-list,steprail-edit,column-help', `its drawer holds the column's items in order (${items.join(', ')})`);
+      const items = await columnOrder('#mg-drawer-column');
+      said(items.join(',') === grouped, `its drawer holds the column's items in order (${items.join(', ')})`);
       await oneEdge(page, said, '#mg-drawer-column', `in a session's drawer at ${width}x${height}`, ['column-label', 'column-name', 'steprail-start', 'steprail-name', 'steprail-edit']);
       if (width === 390) said((await page.getAttribute('#mg-drawer-column', 'data-side')) === 'bottom', 'on a phone it comes from the bottom');
       await page.keyboard.press('Escape');
@@ -496,7 +502,7 @@ try {
   said((await page.locator(`${shown} .steprail-list li`).allTextContents()).some((one) => one.includes('Budget')), 'the objectives bar shows the one added');
   // The agent revises the objectives mid-interview: one added appears in place, one taken away leaves, without a
   // reload, and what was current stays current. (Put back after, so the stand-in can go on.)
-  const railNames = () => page.locator(`${shown} .steprail-list .steprail-name`).allTextContents();
+  const railNames = () => page.locator(`${shown} .steprail-list li:not(.steprail-start-line) .steprail-name`).allTextContents();
   const before = await railNames();
   const current = await page.locator(`${shown} .steprail-list .is-now .steprail-name`).textContent();
   const revised = before.filter((one) => one !== 'Platform' && one !== 'Budget');
@@ -901,7 +907,8 @@ try {
   await page.waitForSelector('#seg-plan[aria-selected="true"]');
   await page.waitForSelector('#pane-spec .approved', { state: 'attached' });
   said((await page.locator('#pane-spec .approved').textContent()).includes('the build is made with Mythwright'), 'Ctrl+Enter approves the three together, brings the Plan forward, and the spec says the build is made with Mythwright');
-  said((await page.locator('#pane-spec .steprail-list .is-done').count()) === (await page.locator('#pane-spec .steprail-list li:not(.is-fixed)').count()) && (await page.locator('#pane-spec .steprail-list li.is-fixed.is-now [data-step="fleet"]').count()) === 1, 'the interview\'s own objectives are marked done, and the agent fleet, the first of those it ends with, is lit');
+  await groupsAtApproval({ page, said, shown });
+  said((await page.locator('#pane-spec .steprail-list .is-done').count()) === (await page.locator('#pane-spec .steprail-list li:not(.is-fixed):not(.steprail-edit-line)').count()) && (await page.locator('#pane-spec .steprail-list li.is-fixed.is-now [data-step="fleet"]').count()) === 1, 'the interview\'s own objectives are marked done, and the agent fleet, the first of those it ends with, is lit');
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
   await page.screenshot({ path: join(shots, '4-approved.png') });

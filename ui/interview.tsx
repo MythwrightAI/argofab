@@ -528,6 +528,8 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
       }}
       label="Steps of the interview"
       start
+      session={session.id}
+      held={Boolean(told.channel?.held)}
       head={<ProjectHead state={state} />}
       foot={<ColumnFoot />}
     />

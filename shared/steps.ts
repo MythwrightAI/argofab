@@ -11,6 +11,8 @@ export interface Step {
   learn: string;
   /** One of the objectives every interview ends with, after approval (FIXED_STEPS): the agent may not remove it. */
   fixed?: boolean;
+  /** The left column's group it stands in (shared/groups.ts), by name; none: Initial setup, or Build setup if fixed. */
+  group?: string;
 }
 
 /**

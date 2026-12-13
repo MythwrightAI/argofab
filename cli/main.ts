@@ -272,7 +272,9 @@ async function run(argv: string[]): Promise<void> {
           .filter(Boolean)
           .map((line) => {
             const [name, ...learn] = line.split('|');
-            return { name: name!.trim(), learn: learn.join('|').trim() };
+            // A last part "group: <name>" puts it in the left column's group of that name (shared/groups.ts).
+            const group = learn.length > 1 ? learn.at(-1)!.match(/^\s*group:\s*(.+?)\s*$/i)?.[1] : undefined;
+            return { name: name!.trim(), learn: (group ? learn.slice(0, -1) : learn).join('|').trim(), ...(group ? { group } : {}) };
           });
         const answer = await call(url, 'POST', '/api/agent/objectives', { steps });
         console.log(`The objectives are shown to the person: ${(answer.entry as Extract<Entry, { kind: 'steps' }>).change}.`);

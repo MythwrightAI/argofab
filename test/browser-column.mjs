@@ -1,5 +1,5 @@
 // One left edge for every text in the left column (the owner, 2026-12-12): the items' labels, the project's name,
-// "Initial instructions", the steps' names and Edit objectives, on the front screen and in a session, inline and in
+// the groups' headings, "Initial instructions", the steps' names and Edit objectives, on the front screen and in a session, inline and in
 // the folded drawer. Each text's left edge is measured where its letters start, not where its box does.
 
 /** The left edge of each text in the column under `scope`, by what it is, rounded to a tenth of a pixel. */
@@ -7,7 +7,7 @@ export function textEdges(page, scope) {
   return page.evaluate((scope) => {
     const where = document.querySelector(scope);
     if (!where) return [];
-    const kinds = ['.column-label', '.column-name', '.steprail-start', '.steprail-name', '.steprail-edit'];
+    const kinds = ['.column-label', '.column-name', '.steprail-group-name', '.steprail-start .steprail-name', '.steprail-name', '.steprail-edit'];
     const edges = [];
     for (const one of where.querySelectorAll(kinds.join(','))) {
       if (!one.getClientRects().length) continue;

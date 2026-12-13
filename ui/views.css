@@ -530,6 +530,7 @@
     border-bottom: 1px solid var(--w-rule);
   }
 
+  .steprail-groups,
   .steprail-list,
   .steprail-edit {
     display: none;

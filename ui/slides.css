@@ -478,32 +478,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* The steps bar as where the slides stand: "Initial instructions" above the objectives, small and dim; the objective in
-   view marked, and "answered so far" beside the current one while its earlier answers are in view. */
-.steprail-start {
-  display: block;
-  width: 100%;
-  margin: 0 0 4px;
-  padding: 4px 10px 4px 42px;
-  border: 0;
-  border-radius: var(--w-radius);
-  background: transparent;
-  color: var(--w-faint);
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.steprail-start:hover {
-  color: var(--w-ink);
-}
-
-.steprail-start.is-viewing {
-  color: var(--w-ink);
-  background: var(--w-raised);
-}
-
+/* The steps bar as where the slides stand: "answered so far" beside the current objective while its earlier answers
+   are in view. */
 .steprail-sofar {
   margin-left: 6px;
   color: var(--w-faint);

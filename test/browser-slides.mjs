@@ -170,7 +170,7 @@ export async function slidesHold({ page, said, shown }) {
     };
     await open();
     const column = folded ? '#mg-drawer-column' : `${shown} .interview-rail > .steprail`;
-    const steps = await page.locator(`${column} :is(.steprail-start, .steprail-list button)`).evaluateAll((all) => all.map((one) => one.dataset.step));
+    const steps = await page.locator(`${column} .steprail-list button[data-step]`).evaluateAll((all) => all.map((one) => one.dataset.step));
     const first = {};
     const moved = [];
     for (let round = 0; round < 20; round += 1) {
@@ -189,7 +189,7 @@ export async function slidesHold({ page, said, shown }) {
     // What looks chosen: a fill or the straight accent bar; the keyboard's focus ring alone is not.
     const lit = () =>
       page.evaluate((column) =>
-        [...document.querySelectorAll(`${column} :is(.steprail-list button, .steprail-start, .column-item, .column-name)`)]
+        [...document.querySelectorAll(`${column} :is(.steprail-list button[data-step], .column-item, .column-name)`)]
           .filter((one) => {
             const style = getComputedStyle(one);
             return style.backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|transparent/.test(style.backgroundColor) || /inset/.test(style.boxShadow);
