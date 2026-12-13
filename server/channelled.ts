@@ -12,6 +12,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { brand, CLI, ROOT } from '../shared/brand.ts';
+import type { Profile } from '../shared/profile.ts';
+import { NO_PROFILE, profileSaid, saysAnything } from '../shared/profile.ts';
 import type { ChannelMessage, FromChannel } from '../shared/fromchannel.ts';
 import { askedIn, entriesFromChannel, SKIPPED } from '../shared/fromchannel.ts';
 import type { Asked, Attached } from '../shared/session.ts';
@@ -57,9 +59,12 @@ export function templateText(holds: readonly string[] = HOLDS): string {
 }
 
 /** The instructions page's words: INTERVIEWER.md, its opening comment left out and its blanks filled. */
-export function interviewerPage(blanks: { url: string; factory: string; project: string; channel: string; agents: readonly string[] }): string {
+export function interviewerPage(blanks: { url: string; factory: string; project: string; channel: string; agents: readonly string[]; profile?: Profile }): string {
   const text = readFileSync(join(ROOT, 'INTERVIEWER.md'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '');
-  return text.replaceAll('{{cli}}', CLI).replaceAll('{{url}}', blanks.url).replaceAll('{{factory}}', blanks.factory).replaceAll('{{project}}', blanks.project).replaceAll('{{channel}}', blanks.channel).replaceAll('{{agents}}', agentsSaid(blanks.agents));
+  // The person's profile, as they wrote it in the panel for every interview: a section of the page, never their words
+  // in the channel.
+  const about = blanks.profile && saysAnything(blanks.profile) ? `\n## About the person\n\n${profileSaid(blanks.profile)}\n` : '';
+  return `${text.replace(/\n*$/, '\n')}${about}`.replaceAll('{{cli}}', CLI).replaceAll('{{url}}', blanks.url).replaceAll('{{factory}}', blanks.factory).replaceAll('{{project}}', blanks.project).replaceAll('{{channel}}', blanks.channel).replaceAll('{{agents}}', agentsSaid(blanks.agents));
 }
 
 /** The agents of an interview as its instructions page names them. */
@@ -100,7 +105,11 @@ export class ChannelInterview {
   /** The spec, the prototype, the objectives and the pins, as the project's (A4). */
   readonly parts: ProjectParts;
 
-  constructor(store: Store, factory: Factory, changed: () => void) {
+  /** The person's profile as it is now, said on the instructions page as it is first written. */
+  private readonly profile: () => Profile;
+
+  constructor(store: Store, factory: Factory, changed: () => void, profile: () => Profile = () => NO_PROFILE) {
+    this.profile = profile;
     this.store = store;
     this.factory = factory;
     this.changed = changed;
@@ -363,7 +372,7 @@ export class ChannelInterview {
       if (line && line[2] !== agentsSaid(agents)) await this.factory.api.patch(`/api/pages/${at(where.page)}`, { fields: { body: now.replace(AGENTS_LINE, `$1${agentsSaid(agents)}$3`) }, base: { body: now } });
       return where.page;
     }
-    const body = interviewerPage({ url: panel, factory: this.factory.where(), project: where.project, channel: where.channel, agents });
+    const body = interviewerPage({ url: panel, factory: this.factory.where(), project: where.project, channel: where.channel, agents, profile: this.profile() });
     const made = await this.factory.api.post('/api/pages', { title: PAGE_TITLE, body, project: where.project });
     const page = String(made.page?.id ?? made.id);
     this.store.setChannel(session, { ...this.store.channelOf(session)!, page });

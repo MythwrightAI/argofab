@@ -191,6 +191,10 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   once about anything in it that is unclear, propose objectives, and go on. If I have not written it yet, **do not ask
   it yourself**: `argofab wait` for my first message, which the panel asks me for. Each answer decides what you ask
   next; skip an objective my answers already settled.
+- **Use my profile.** Where I wrote one in the panel (Help and settings, Profile), `wait` prints "The person's profile"
+  with what I began with, and `argofab session` says it again: my name, and a few words about me (my role, what I
+  know well). Address me by that name, and do not ask what the profile already answers (whether I am new to the
+  field, who I am); confirm anything in it that is particular to this project, as a guess to confirm.
 - **Confirm more than you quiz.** Most people want to say what they want once, see it understood, and confirm. Where
   you can make a sound guess, say it and ask me to confirm it ("I would make it a desktop app with a dark look; is
   that right?", options `Yes|Change it`) rather than asking me to choose from nothing. A few good questions beat many

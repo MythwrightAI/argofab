@@ -211,6 +211,10 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
   const mw = () => factory.state as any;
   let stream: AbortController | null = null;
   try {
+    // The person's profile, written before they begin: said at the end of the instructions page, never in the channel
+    // as their words; the account the panel acts as, read only.
+    assert.equal((await post('/api/profile', { name: 'Ada', about: 'Solo creator, new to video editing' })).status, 200);
+    assert.deepEqual((await (await fetch(`${url}/api/account`)).json()).account, { name: 'Stand-in', factory: factory.url });
     assert.equal((await post('/api/begin', { text: 'A level editor' })).status, 200);
     const { project, channel } = (await told()).channel;
 
@@ -230,6 +234,8 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     assert.deepEqual([page.title, page.project], ['Interviewer instructions', project]);
     assert.ok(page.body.includes(`mw --as <you> read ${channel}`), 'its blanks filled');
     assert.ok(page.body.includes(`The interview's agents: \`${name}\`.`), 'the agent named');
+    assert.match(page.body, /## About the person\n\nThe person's profile \(written in the panel for every interview, not for this one\): Their name: Ada\. About them, in their words: Solo creator, new to video editing/, 'the profile ends the page');
+    assert.ok(!JSON.stringify(mw().messages ?? mw().channels ?? '').includes('Solo creator'), 'and is said in no message');
     mw().templates['argofab-interviewer'] = template.replace('Interviews', 'Kindly interviews');
     assert.equal((await post('/api/invitation')).status, 200);
     assert.match(mw().templates['argofab-interviewer'], /Kindly/, 'a template the person changed is left as it is');

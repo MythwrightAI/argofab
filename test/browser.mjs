@@ -19,6 +19,7 @@ import { oneEdge, oneTopRow } from './browser-column.mjs';
 import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
 import { motionKept } from './browser-motion.mjs';
+import { profileKept } from './browser-profile.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -139,11 +140,11 @@ try {
   await page.click('.front-column .column-help');
   await page.waitForSelector('.mg-dialog .mg-dialog-section[aria-selected="true"]');
   const tabs = [];
-  for (let at = 0; at < 4; at++) {
+  for (let at = 0; at < 5; at++) {
     tabs.push(`${await page.locator('.mg-dialog-section[aria-selected="true"]').textContent()}: ${(await page.locator('.mg-dialog-body').textContent()).slice(0, 40)}`);
     await page.keyboard.press('ArrowDown');
   }
-  said(['Settings', 'Keyboard shortcuts', 'Guides', 'About'].every((one, at) => tabs[at]?.startsWith(`${one}: ${one}`)) && tabs[1].includes('Anywhere'), `every section is reached by the keyboard, the shortcuts inline (${tabs.map((one) => one.split(':')[0]).join(', ')})`);
+  said(['Profile', 'Settings', 'Keyboard shortcuts', 'Guides', 'About'].every((one, at) => tabs[at]?.startsWith(`${one}: ${one}`)) && tabs[2].includes('Anywhere'), `every section is reached by the keyboard, the shortcuts inline (${tabs.map((one) => one.split(':')[0]).join(', ')})`);
   said((await page.locator('.help-about').textContent()).includes('commit'), 'About says the commit');
   await page.keyboard.press('ArrowUp');
   await page.waitForSelector('.help-guide:has-text("works")');
@@ -174,6 +175,7 @@ try {
   await page.waitForSelector('.mg-backdrop-layer', { timeout: 5_000 }).catch(() => {});
   said((await page.evaluate(() => document.documentElement.dataset.motion)) === 'eased' && (await layer()) === 'visible', 'Alt+A turns animations on again: motion eased, the bubbles back');
   await motionKept({ browser, url, said });
+  await profileKept({ browser, url, data, said, shots });
   // The person's field as it is on the front screen: the same glass on every screen after it.
   const glassOf = (row) =>
     page.evaluate((row) => {

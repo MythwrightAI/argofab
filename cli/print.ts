@@ -8,6 +8,7 @@ import { criticalPath, doneColumn, readyNow } from '../shared/plan.ts';
 import type { Program } from '../shared/team.ts';
 import { warnings } from '../shared/team.ts';
 import { line } from '../shared/setup.ts';
+import { profileSaid } from '../shared/profile.ts';
 
 const quoted = (text: string) => text.split('\n').map((line) => `  > ${line}`).join('\n');
 
@@ -82,7 +83,7 @@ export function describe(entry: Entry, state: Folded, name: string): string {
     case 'rebrief':
       return `The person changed what they want to build. Before:\n${quoted(entry.was)}\nNow:\n${quoted(entry.text)}${attachedOf(entry.files)}\nThis may reshape the whole interview: say so in a line (${name} say "..."), ${state.title?.by === 'person' ? '' : `name the project again if what is being made changed (${name} title "..."), `}then ${reconsider(state, name, 0).replace(/^Reconsider/, 'reconsider')}`;
     case 'brief':
-      return `The person began with what they want to build:\n${quoted(entry.text)}${attachedOf(entry.files)}\nThat answers the purpose question: do not ask it again. Note it (${name} note "..."), propose a few objectives fitted to it (${name} objectives set < lines), and go on.`;
+      return `${entry.profile ? `${profileSaid(entry.profile)}\n` : ''}The person began with what they want to build:\n${quoted(entry.text)}${attachedOf(entry.files)}\nThat answers the purpose question: do not ask it again. Note it (${name} note "..."), propose a few objectives fitted to it (${name} objectives set < lines), and go on.`;
     case 'title':
       return `The person named the project "${entry.text}" themselves. Call it that from now on, and never rename it.${state.brief === null ? ` They have not written what they want to build yet: ask nothing, and keep \`${name} wait --forever\` running for their first message.` : ''}`;
     case 'steps':
@@ -145,6 +146,8 @@ export function standing(seen: Seen, name: string): string {
       ? `Objectives: ${steps.map((one) => (one.id === state.step ? `[${one.id}]` : one.id)).join(' → ')}  (${name} objectives says what to learn or do at each)`
       : `Objectives: none yet. Right after the person's first answer, propose a few with ${name} objectives set.`,
   );
+  const profiled = entries.find((one) => one.kind === 'brief' && one.profile);
+  if (profiled?.kind === 'brief' && profiled.profile) lines.push(profileSaid(profiled.profile).replace('\n', ' '));
   if (state.brief) lines.push(`The person began: "${state.brief.length > 200 ? `${state.brief.slice(0, 197)}…` : state.brief}" (the purpose question is answered; do not ask it again).`);
   const answered = state.questions.filter((one) => one.answer).length;
   lines.push(`Questions: ${state.questions.length} asked, ${answered} answered.`);

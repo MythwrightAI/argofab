@@ -23,6 +23,10 @@ import { isPicture, keep, kept, PICTURES, setNudgeAfter, settings } from './uplo
 import { spawnSync } from 'node:child_process';
 import type { Session } from './store.ts';
 import { Store } from './store.ts';
+import { Watched } from './watched.ts';
+import type { Profile } from '../shared/profile.ts';
+import { checkedProfile, NO_PROFILE, profileToml, readProfile, saysAnything } from '../shared/profile.ts';
+import { writeWhole } from './files.ts';
 
 export interface Options {
   port: number;
@@ -64,6 +68,8 @@ export interface Told {
   interview: 'files' | 'channel';
   /** `held`: the person's first message waits for an agent to be in the channel (decision 0031). */
   channel: { project: string; channel: string; held: boolean } | null;
+  /** The person's profile (`<data>/profile.toml`, followed as it changes), and why the file is not what is in use. */
+  profile: Profile & { problem: string };
 }
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.svg': 'image/svg+xml' };
@@ -147,8 +153,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     url: () => options.mwUrl ?? env('MW_URL') ?? settings(store.dir).factoryUrl,
     settingsFile: join(store.dir, 'settings.toml'),
   });
+  // The person's profile, followed as its file changes: Help and settings writes it, and so may anything else.
+  const profile = new Watched(join(store.dir, 'profile.toml'), readProfile, NO_PROFILE, () => changed());
+  const profileTold = () => ({ ...profile.value, problem: profile.problem });
   const building = new Building(store, factory, () => changed());
-  const channelled = new ChannelInterview(store, factory, () => changed());
+  const channelled = new ChannelInterview(store, factory, () => changed(), () => profile.value);
   // The page is told when the panel is built again with the server running (a change to the page alone): it reloads
   // itself at once rather than at the next thing that happens. The system says so; nothing looks.
   let served = buildOf(dist);
@@ -178,8 +187,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.adapter ?? '', lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) } };
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.adapter ?? '', lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold() };
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null, profile: profileTold() };
   };
 
   const changed = () => {
@@ -330,8 +339,14 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (method === 'GET' && path === '/api/instructions') {
       // Held in a channel: what the agent is told is the project's page, as it was first written here.
       const held = store.open() && store.channelOf(store.open()!);
-      if (held) return send(response, 200, { version: held.page ? `page ${held.page}` : 'not yet written', text: interviewerPage({ url: `http://127.0.0.1:${port}`, factory: factory.where(), project: held.project, channel: held.channel, agents: held.agents.length ? held.agents.map((one) => one.name) : [`${held.project}-interviewer`] }) });
+      if (held) return send(response, 200, { version: held.page ? `page ${held.page}` : 'not yet written', text: interviewerPage({ url: `http://127.0.0.1:${port}`, factory: factory.where(), project: held.project, channel: held.channel, agents: held.agents.length ? held.agents.map((one) => one.name) : [`${held.project}-interviewer`], profile: profile.value }) });
       return send(response, 200, instructions(`http://127.0.0.1:${port}`));
+    }
+    if (method === 'GET' && path === '/api/account') {
+      // Held in a channel, the Mythwright account the panel acts as, for Help and settings' Profile: read only.
+      if (settings(store.dir).interview !== 'channel' && !(store.open() && store.channelOf(store.open()!))) return send(response, 200, { account: null });
+      const name = await factory.answers().catch((error: Error) => { throw new Answer(502, error.message); });
+      return send(response, 200, { account: { name, factory: factory.where() } });
     }
     if (method === 'GET' && path === '/api/guides') return send(response, 200, { guides: guides() });
     if (method === 'GET' && path === '/api/sessions') return send(response, 200, { sessions: store.summaries(), open: store.open()?.id ?? null });
@@ -499,6 +514,18 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // The person's door: JSON alone.
     if (!(request.headers['content-type'] ?? '').startsWith('application/json')) throw new Answer(415, 'Send JSON.');
     const body = await json(request);
+    if (path === '/api/profile') {
+      // Help and settings' Profile: <data>/profile.toml written whole, and in use at once.
+      try {
+        const asked = checkedProfile(body);
+        writeWhole(join(store.dir, 'profile.toml'), profileToml(asked));
+        profile.load();
+        changed();
+        return send(response, 200, { profile: profileTold() });
+      } catch (error) {
+        throw new Answer(409, (error as Error).message);
+      }
+    }
     if (path === '/api/settings') {
       // The panel's Help and settings: the nudge's wait, written to <data>/settings.toml.
       try {
@@ -549,7 +576,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       try {
         const files = filesFor(session, body.files);
         const asked = purposeAsked(session.state) ? session.state.open : null;
-        const entry = store.add(session, { kind: 'brief', text: String(body.text ?? ''), files });
+        const entry = store.add(session, { kind: 'brief', text: String(body.text ?? ''), files, ...(saysAnything(profile.value) ? { profile: profile.value } : {}) });
         if (asked) store.add(session, { kind: 'answer', question: asked.id, text: entry.kind === 'brief' ? entry.text : '', files });
         changed();
         return send(response, 200, { entry, session: session.id });
@@ -681,6 +708,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         building.stop();
         channelled.stop();
         rebuilt?.close();
+        profile.stop();
         clearTimeout(settle);
         // Listening as it stops (a wait held, or within the grace): kept as when it last listened, as it stops.
         const listened = waiters.size > 0 || Date.now() - lastWaited < listenMs;

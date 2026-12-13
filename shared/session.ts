@@ -10,6 +10,8 @@ import type { SetupItem } from './setup.ts';
 import { checkSetup, setupChange, SetupRefused } from './setup.ts';
 import type { Layout } from './layout.ts';
 import { layoutChange, readLayout } from './layout.ts';
+import type { Profile } from './profile.ts';
+import { checkedProfile, saysAnything } from './profile.ts';
 
 /** A file the person attached: kept in the session's files/ folder, where the agent reads it (it runs as them). */
 export interface Attached {
@@ -63,7 +65,7 @@ export type Said =
   | { kind: 'started'; from: 'person' | 'system' }
   | { kind: 'connected'; from: 'system'; agent: string }
   /** What the person wants to build, written on the front screen: the purpose question, answered before it is asked. */
-  | { kind: 'brief'; from: 'person'; text: string; files?: Attached[] }
+  | { kind: 'brief'; from: 'person'; text: string; files?: Attached[]; profile?: Profile }
   /** What the person began with, changed later from the interview so far; `was` is what it said before. */
   | { kind: 'rebrief'; from: 'person'; text: string; files?: Attached[]; was: string }
   /**
@@ -450,7 +452,7 @@ export type Asked =
   | { kind: 'reword'; question: string; text: string; options?: string[]; why?: string; show?: string; shows?: (string | null)[] }
   | { kind: 'answer'; question: string; chosen?: string[]; text?: string; skipped?: boolean; files?: Attached[] }
   | { kind: 'revise'; question: string; chosen?: string[]; text?: string; files?: Attached[] }
-  | { kind: 'brief'; text: string; files?: Attached[] }
+  | { kind: 'brief'; text: string; files?: Attached[]; profile?: { name?: unknown; about?: unknown } }
   | { kind: 'rebrief'; text: string; files?: Attached[] }
   | { kind: 'reask'; question: string; why: string; text?: string; options?: string[]; show?: string; shows?: (string | null)[] }
   | { kind: 'drop'; question: string; why: string }
@@ -626,7 +628,9 @@ export function admit(state: Folded, asked: Asked): Said {
     case 'brief':
       if (!begun(state) || purposeAsked(state)) {
         const files = attachments(asked.files);
-        return { kind: 'brief', from: 'person', text: files && !String(asked.text ?? '').trim() ? '(see what is attached)' : words(asked.text, 'What you want to build'), ...(files ? { files } : {}) };
+        // The person's profile as it was when they began: what the agent reads first, kept with what they wrote.
+        const profile = asked.profile ? checkedProfile(asked.profile) : null;
+        return { kind: 'brief', from: 'person', text: files && !String(asked.text ?? '').trim() ? '(see what is attached)' : words(asked.text, 'What you want to build'), ...(files ? { files } : {}), ...(profile && saysAnything(profile) ? { profile } : {}) };
       }
       throw new Refused('This interview has begun already; start a new one to begin again.');
     case 'steps': {

@@ -1,6 +1,7 @@
 // Help and settings (F1, Alt+,, the column's foot): moon glass's dialog (`app.dialogs`), its sections listed down the
 // left and registered by name, so an editor made later can take the same shell with sections of its own. The panel's are
-// Settings (Turn off animations, the nudge's wait, the data folder), Keyboard shortcuts (the ? sheet's, inline),
+// Profile (the person's name and about them, profile.toml), Settings (Turn off animations, the nudge's wait, the data
+// folder), Keyboard shortcuts (the ? sheet's, inline),
 // Guides (docs/guides, and everything the agent is told) and About (the commit, the moon glass checked with, the
 // repositories and licences, as text: nothing is fetched).
 
@@ -9,7 +10,7 @@ import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { ShortcutGroups, shortcutGroups, useAsked } from './keys.tsx';
 import type { Meta } from './live.ts';
-import { send, useFollowing } from './live.ts';
+import { send, useFollowing, useTold } from './live.ts';
 import { Markdown } from './markdown.tsx';
 import { animationsOff, followSystem, followingSystem, listenAnimations, systemReduces, toggleAnimations } from './motion.ts';
 import { background, chooseBackground, listenBackground } from './bubbles.tsx';
@@ -73,6 +74,74 @@ function Settings({ meta }: { meta: Meta }) {
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Profile: the person's name and a few words about them, kept in `<data>/profile.toml` (in use at once, and followed as
+ * the file changes) and read by their agent at the start of every new interview; held in a channel, the Mythwright
+ * account the panel acts as, read only, with a way to it.
+ */
+function ProfileSection() {
+  const told = useTold();
+  const kept = told?.profile ?? { name: '', about: '', problem: '' };
+  const [name, setName] = useState(kept.name);
+  const [about, setAbout] = useState(kept.about);
+  const [said, setSaid] = useState('');
+  const [account, setAccount] = useState<{ name: string; factory: string } | null | 'unreached'>(null);
+  // The file changed by anything else: the fields take it up, unless the person is writing in them.
+  useEffect(() => {
+    if (!document.activeElement?.closest('.help-profile')) {
+      setName(kept.name);
+      setAbout(kept.about);
+    }
+  }, [kept.name, kept.about]);
+  useEffect(() => {
+    fetch('/api/account')
+      .then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error())))
+      .then((answer: { account: { name: string; factory: string } | null }) => setAccount(answer.account), () => setAccount('unreached'));
+  }, []);
+  const save = () => {
+    if (name.trim() === kept.name && about.trim() === kept.about) return;
+    void send('/api/profile', { name, about }).then(
+      () => setSaid('Kept: your agent reads it at the start of your next interview.'),
+      (failed: Error) => setSaid(failed.message),
+    );
+  };
+  return (
+    <div class="help-settings help-profile">
+      <label class="help-field">
+        <span>Your name</span>
+        <input class="field help-name" value={name} maxLength={80} onInput={(event) => setName((event.target as HTMLInputElement).value)} onKeyDown={(event) => event.key === 'Enter' && save()} onBlur={save} />
+        <small class="dim">How the panel and your agent address you.</small>
+      </label>
+      <label class="help-field">
+        <span>About you</span>
+        <textarea class="field help-about-you" rows={3} value={about} maxLength={600} placeholder="Solo creator, new to video editing" aria-describedby="help-profile-said" onInput={(event) => setAbout((event.target as HTMLTextAreaElement).value)} onBlur={save} />
+        <small id="help-profile-said" class="dim">
+          {said || 'Your role and what you know well. Your agent reads it at the start of every new interview, and does not ask again what it says.'}
+        </small>
+      </label>
+      {kept.problem && <p class="help-problem" role="status">{kept.problem}</p>}
+      {account && (
+        <div class="help-field">
+          <span>The Mythwright account this panel acts as</span>
+          {account === 'unreached' ? (
+            <small class="dim">The factory does not answer now.</small>
+          ) : (
+            <div class="help-path">
+              <span class="help-account">
+                {account.name} <code>{account.factory}</code>
+              </span>
+              <a class="mg-button quiet" href={account.factory} target="_blank" rel="noreferrer">
+                Open in Mythwright
+              </a>
+            </div>
+          )}
+        </div>
+      )}
+      <small class="dim">Kept in the data folder's profile.toml; a change made there holds at once.</small>
     </div>
   );
 }
@@ -146,6 +215,7 @@ export function Help({ app, meta }: { app: MoonGlass; meta: Meta }) {
   useEffect(() => {
     const gone = [
       app.dialogs.add({ id: 'help', title: 'Help and settings', key: 'f1', size: 'large' }),
+      app.dialogs.addSection('help', { id: 'profile', title: 'Profile', body: () => <ProfileSection /> }),
       app.dialogs.addSection('help', { id: 'settings', title: 'Settings', body: () => <Settings meta={meta} /> }),
       app.dialogs.addSection('help', { id: 'keys', title: 'Keyboard shortcuts', body: () => <ShortcutGroups groups={shortcutGroups(app)} /> }),
       app.dialogs.addSection('help', { id: 'guides', title: 'Guides', body: () => <Guides /> }),

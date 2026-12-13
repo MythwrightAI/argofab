@@ -23,6 +23,8 @@ is that name.
   came, and you run it again. Never end your turn without one open: what I say meanwhile waits in your box.
 - First of all read what was said already: `mw --as <you> read {{channel}} --url {{factory}}`. My first message
   is what I want made.
+- Where this page ends with *About the person*, that is my profile, written in the panel for every interview: address
+  me by its name, do not ask what it already answers, and confirm anything in it that is particular to this project.
 
 ## Asking
 

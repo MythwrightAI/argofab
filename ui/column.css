@@ -351,6 +351,22 @@
   font-size: 13px;
 }
 
+.help-about-you {
+  resize: vertical;
+  min-height: 64px;
+  font: inherit;
+}
+
+.help-problem {
+  margin: 0;
+  color: var(--w-accent);
+  font-size: 13px;
+}
+
+.help-account code {
+  margin-left: 6px;
+}
+
 .help-nudge {
   width: 120px;
 }
