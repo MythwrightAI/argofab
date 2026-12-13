@@ -111,9 +111,10 @@ export class ChannelInterview {
       // An interview opened and never begun (the panel opened, nothing said) is the one begun now.
       const fresh = open && !open.heard && !open.local.some((one) => one.kind !== 'started' && one.kind !== 'steps') ? open : null;
       const session = fresh ?? this.store.create('person');
-      this.store.setChannel(session, { project, channel, person, files: {}, agents: [], page: null });
+      // The brief is held until an agent is in the channel: said then, as the person wrote it, it is what gives the
+      // agent its first turn (nothing else is said in their name).
+      this.store.setChannel(session, { project, channel, person, files: files.length ? { held: files } : {}, agents: [], page: null, held: { text, files, at: new Date().toISOString() } });
       this.store.write(session, { kind: 'project', from: 'system', project, name: named.title });
-      await this.post(session, { body: text }, files);
       await this.read(session);
       this.watch(session);
       return session;
@@ -153,10 +154,27 @@ export class ChannelInterview {
     }
   }
 
+  /** The person's first message, said in the channel now that an agent is there to hear it. */
+  async release(session: Session): Promise<void> {
+    const where = this.store.channelOf(session);
+    if (!where?.held) return;
+    const { text, files } = where.held;
+    this.store.setChannel(session, { ...where, held: null });
+    try {
+      await this.post(session, { body: text }, files);
+    } catch (error) {
+      // Not said: held again, to be said when next an agent is there.
+      this.store.setChannel(session, { ...this.store.channelOf(session)!, held: where.held });
+      throw error;
+    }
+    await this.read(session);
+  }
+
   /** Something the person says to the agent, in the channel. */
   async message(session: Session, text: string, files: Attached[]): Promise<void> {
     try {
       if (!text.trim() && !files.length) throw new Refused('Say something first.');
+      if (this.store.channelOf(session)?.held) throw new Refused('Your first message waits for your agent: connect it first, and it is said the moment your agent is in the channel.');
       await this.post(session, { body: text }, files);
       await this.read(session);
     } catch (error) {
@@ -198,6 +216,7 @@ export class ChannelInterview {
     const at = new Date(Number(event.data.left ?? event.data.since ?? Date.now())).toISOString();
     this.store.setChannel(session, { ...where, agents: where.agents.map((one) => (one.name === name ? { ...one, connected, ...(connected ? { joined: one.joined ?? at } : { left: at }) } : one)) });
     this.changed();
+    if (connected) void this.release(session).catch(() => undefined);
   }
 
   /** The agent programs the factory could start for the person: its packages for agents whose program is found on
@@ -274,8 +293,8 @@ export class ChannelInterview {
       const page = await this.page(session, panel, name);
       await this.factory.api.post('/api/agents', { name, project: where.project, adapter, channel: where.channel, template: TEMPLATE, instructions: `${TOLD} Its id: ${page}.` });
       await this.bringIn(session, name, 'started', adapter);
-      // What the person pressed, said where the agent hears it: it is asked to begin, as a turn of its own.
-      await this.post(session, { body: `@${name} Start interviewing me about what I want made (my first message, above).` }, []);
+      // The person's own first message, said now: the channel's listening agent takes it as its first turn.
+      await this.release(session);
       await this.read(session);
       return { name };
     } catch (error) {
@@ -332,7 +351,10 @@ export class ChannelInterview {
           const where = this.store.channelOf(session);
           if (!where) return;
           const messages = await this.messages(where);
-          this.store.hear(session, entriesFromChannel(messages, where.person));
+          const heard = entriesFromChannel(messages, where.person);
+          // Held until an agent is there, the brief is shown as the first thing said, waiting.
+          if (where.held) heard.unshift({ kind: 'brief', from: 'person', text: where.held.text, at: where.held.at, message: 'held' });
+          this.store.hear(session, heard);
           this.changed();
         } while (this.again.has(session.id));
       } finally {

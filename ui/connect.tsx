@@ -9,7 +9,7 @@ import type { Meta } from './live.ts';
 import { send } from './live.ts';
 import { useAsked } from './keys.tsx';
 
-export function Connect({ meta, brief, fresh, back, backTo = 'the interview' }: { meta: Meta; brief: string | null; fresh: (() => void) | null; back: (() => void) | null; backTo?: string }) {
+export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the interview' }: { meta: Meta; brief: string | null; held?: boolean; fresh: (() => void) | null; back: (() => void) | null; backTo?: string }) {
   const [text, setText] = useState('');
   const [code, setCode] = useState('');
   const [copied, setCopied] = useState(false);
@@ -58,7 +58,7 @@ export function Connect({ meta, brief, fresh, back, backTo = 'the interview' }: 
       <div class="connect-inner">
         {brief && (
           <blockquote class="connect-brief">
-            <span class="connect-brief-label">You want to build</span>
+            <span class="connect-brief-label">You want to build{held && <span class="dim"> · waiting for your agent</span>}</span>
             {brief}
           </blockquote>
         )}

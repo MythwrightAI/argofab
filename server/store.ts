@@ -70,6 +70,9 @@ export interface Channelled {
   agents: { name: string; how: 'started' | 'invited'; adapter?: string; since: string; connected: boolean; joined?: string; left?: string }[];
   /** The project's page that is everything the agent is told, once made. */
   page: string | null;
+  /** The person's first message, held until an agent is in the channel to hear it (decision 0031): their own words
+   *  give it its turn. Null once said there. */
+  held?: { text: string; files: Attached[]; at: string } | null;
 }
 
 export { writeWhole };

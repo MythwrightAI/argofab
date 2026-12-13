@@ -19,7 +19,9 @@ recommended the external agent's door, `argofab` keeping only what Mythwright ha
 of its own project; no settings, secrets, shell or `agents:write`); `mw agent connect --wait` in place of `argofab
 wait`; and by default the factory starting the agent from a package whose program a path lookup finds, the checks
 using stand-ins and never a real agent's program. This entry supersedes 0023; with `interview = "files"` everything
-0023 decided holds as it was, restated below.
+0023 decided holds as it was, restated below. Amended the same day, before anyone used it, on the coordinator's word
+for the owner: where it first had pressing Start say a message in the person's name, the brief is now held until an
+agent is in the channel.
 
 ## Decision
 
@@ -29,12 +31,17 @@ using stand-ins and never a real agent's program. This entry supersedes 0023; wi
 - **Channel**: the panel offers two ways, both the factory's.
   - **The factory starts it** (first): the agent programs Mythwright has a package for and finds on this machine's
     path (`/api/packages`, `available`) are offered; ArgoFab runs none and looks for none itself. Pressing one adds a
-    slot of the project on that package, from the template, in the channel, and says in the channel as the person
-    that they pressed it, naming the agent, which is asked as a turn.
+    slot of the project on that package, from the template, in the channel.
   - **Bring your own**: the panel invites an external agent into the project from the template and shows four lines
     to paste: interview me and build nothing; `mw agent join` with the invitation on standard input; `mw --as <name>
     page show <page>` for everything it is told; and keep `mw --as <name> agent connect --wait 110` running between
     messages. Presence is Mythwright's: connected or away, with its grace.
+  - **The brief waits for the agent.** Enter makes the project and the channel but holds the person's first message;
+    the panel shows it as the first message, "waiting for your agent", and nothing else may be said before it. It is
+    said in the channel, as the person wrote it, the moment an agent is there to hear it: once a slot is started, or
+    once an invited agent connects (or at once, where one is listening already). Their own words give the channel's
+    listening agent its first turn; nothing is ever said in the person's name that they did not write (the owner's
+    standing rule, 2026-12-13: a press is not words).
 - **The template** `argofab-interviewer` is written in the factory once, through Mythwright's own route, where the
   factory has none; one the person changed is left as it is. Its agents hold `projects:read`, `channels:read|write`,
   `board:read|write`, `records:read|write` and `inbox:read|write`, permission `edit`, and nothing of settings,
@@ -67,8 +74,8 @@ using stand-ins and never a real agent's program. This entry supersedes 0023; wi
 
 - An interview held in a channel needs a factory to connect an agent at all; with no package found, only bringing
   one's own is offered.
-- Pressing *Start* says one message as the person that they did not type; it says only that they pressed it, as 0030
-  allows.
+- Until an agent is in the channel the interview has only its held first message; a factory that does not answer
+  when the agent arrives leaves it held, to be said when next one connects.
 - The panel caches which agent a credential is, by its hash, for the server's life; an agent taken away in Mythwright
   is refused by the factory's own routes all the same.
 

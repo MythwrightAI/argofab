@@ -64,10 +64,10 @@ export async function channelled(factory: string, scratch: string, program: stri
     const { project, channel } = told.channel;
     const agents = (await as(person, 'GET', '/api/agents')).body.agents.filter((one: any) => one.project === project);
     assert.deepEqual(agents, [], 'the project has no fleet');
-    const first = (await as(person, 'GET', `/api/channels/${channel}/messages`)).body.messages;
     const me = (await as(person, 'GET', '/api/me')).body.actor;
-    assert.deepEqual(first.map((one: any) => [one.author, one.body]), [[me, 'A tile map editor for my game']]);
-    said(`the first message makes project ${project} with no fleet and its channel, and is said there as the person`);
+    const messages = async () => (await as(person, 'GET', `/api/channels/${channel}/messages`)).body.messages.map((one: any) => [one.author, one.body]);
+    assert.deepEqual(await messages(), [], 'the brief is held until an agent is there to hear it');
+    said(`the first message makes project ${project} with no fleet and its channel, and is held for the agent`);
 
     // The agent, brought in from the panel: the template written, the instructions page made, the agent invited; it
     // joins with mw as itself, and listens with connect --wait.
@@ -97,11 +97,12 @@ export async function channelled(factory: string, scratch: string, program: stri
     // Listening: connect --wait hears what the person says next, and the panel says it is connected meanwhile.
     const listening = run(['--as', name, 'agent', 'connect', '--wait', '30', '--url', factory]);
     await until('the agent connected', (one) => one.agent?.name === name && one.listening);
-    assert.equal((await post('/api/message', { text: 'Are you there?' })).status, 200);
     const heard = await listening;
     assert.equal(heard.code, 0, heard.err);
-    assert.match(heard.out, /Are you there\?/);
-    said('mw agent connect --wait hears the person, and the panel says the agent is connected while it listens');
+    assert.match(heard.out, /A tile map editor for my game/);
+    assert.deepEqual(await messages(), [[me, 'A tile map editor for my game']], 'said as the person wrote it, and nothing else in their name');
+    said('the agent connecting with mw agent connect --wait is what says the brief, which it hears as its first line');
+    assert.equal((await post('/api/message', { text: 'Are you there?' })).status, 200);
     // The panel's own door knows it by its Mythwright credential.
     const noted = await fetch(`${url}/api/agent/note`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Mythwright ${agent}` }, body: JSON.stringify({ text: 'One person, a tile map.' }) });
     assert.equal(noted.status, 200, await noted.text());
@@ -137,6 +138,8 @@ export async function channelled(factory: string, scratch: string, program: stri
     assert.equal(started.status, 200, JSON.stringify(started.body));
     const slot = (await as(person, 'GET', '/api/agents')).body.agents.find((one: any) => one.name === started.body.name);
     assert.ok(slot && slot.project === second.project, JSON.stringify(slot));
+    const opening = (await as(person, 'GET', `/api/channels/${second.channel}/messages`)).body.messages.filter((one: any) => one.author === me);
+    assert.deepEqual(opening.map((one: any) => one.body), ['A sound editor'], 'its first turn is the person’s own words');
     said('the factory starts the agent as a slot of the project, from the template, in its channel');
   } finally {
     await served.close();

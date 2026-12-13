@@ -77,9 +77,20 @@ test('an interview held in a channel: the brief, the questions and the answers a
     assert.ok(mw().projects[project], 'the project is made');
     assert.deepEqual(mw().agents.filter((one: any) => one.project === project), [], 'with no fleet: its team comes with the plan');
     assert.equal(mw().channels.find((one: any) => one.id === channel).project, project, 'the channel is the project’s');
+    // The brief waits for an agent: nothing is said in the channel until one is there to hear it.
+    assert.deepEqual(mw().messages, [], 'held');
+    assert.equal(told.channel.held, true);
+    assert.equal(told.session.state.brief, 'A photo editor for my shop', 'shown as the first message, waiting');
+    assert.equal((await post('/api/message', { text: 'Hello?' })).status, 409, 'nothing else is said before it');
+    // An agent of the person's own joins and connects: the brief is said then, as they wrote it.
+    const { code } = (await post('/api/invitation')).body;
+    const joined = (await (await fetch(`${factory.url}/api/agent/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invitation: code }) })).json()) as any;
+    const listening = new AbortController();
+    await fetch(`${factory.url}/api/events`, { headers: { authorization: `Bearer ${joined.token}` }, signal: listening.signal });
+    await until('the brief said', (one) => one.channel.held === false);
     const first = mw().messages[0];
     assert.deepEqual([first.author, first.body, first.attachments.length], ['user:standin', 'A photo editor for my shop', 1], 'said there as the person, the mockup with it');
-    assert.equal(told.session.state.brief, 'A photo editor for my shop');
+    assert.equal(mw().messages.length, 1, 'and nothing else in their name');
     assert.equal(told.session.entries.find((one: any) => one.kind === 'brief').files[0].name, 'mock.png', 'the panel keeps the file shown with it');
     assert.equal(told.session.id, mock && begun.body.session, 'the interview opened for the file is the one begun');
 
@@ -126,8 +137,6 @@ test('an interview held in a channel: the brief, the questions and the answers a
 
     // Through the panel's own door the agent asks nothing: the channel is where it asks.
     // (It is known there by its Mythwright credential: the next test says how it comes by one.)
-    const { code } = (await post('/api/invitation')).body;
-    const joined = (await (await fetch(`${factory.url}/api/agent/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invitation: code }) })).json()) as any;
     const credential = `Mythwright ${joined.token}`;
     const refused = await post('/api/agent/ask', { question: 'Anything else?', options: ['Yes', 'No'] }, credential);
     assert.equal(refused.status, 409);
@@ -232,6 +241,8 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     const events = await fetch(`${factory.url}/api/events`, { headers: { authorization: `Bearer ${token}` }, signal: stream.signal });
     assert.equal(events.status, 200);
     let now = await until('the agent connected', (one) => one.agent?.name === name && one.listening);
+    await until('the brief said once it connected', (one) => one.channel.held === false);
+    assert.equal(mw().messages[0].body, 'A level editor');
     // The panel's own door knows it by its Mythwright credential, and nobody else by one.
     const noted = await post('/api/agent/note', { text: 'A level editor for one person.' }, `Mythwright ${token}`);
     assert.equal(noted.status, 200, JSON.stringify(noted.body));
@@ -267,7 +278,8 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     const slot = mw().agents.find((one: any) => one.name === started.body.name);
     assert.deepEqual([slot.adapter, slot.project, slot.channel, slot.template], ['claude', second.project, second.channel, 'argofab-interviewer']);
     assert.match(slot.instructions, /Interviewer instructions/);
-    assert.equal(mw().messages.at(-1).body.startsWith(`@${started.body.name} `), true);
+    const said = mw().messages.filter((one: any) => one.channel === second.channel);
+    assert.deepEqual(said.map((one: any) => [one.author, one.body]), [['user:standin', 'A sound editor']], 'the person’s own words give it its first turn, and nothing else is said in their name');
     now = await told();
     assert.deepEqual([now.agent.name, now.listening], [started.body.name, true]);
   } finally {
