@@ -28,6 +28,8 @@ The panel shows your name and the model you run on over my Send, as you said the
 did not say your model, say it now with `argofab model "<the model you run on>"`, as you name it yourself (your model's
 id or display name); say only what you know, never a guess.
 
+If you take over a session, read `argofab session` first and continue from the open question; don't start again.
+
 Once connected, do not ask what I want to build: `argofab wait` for my first message, which the panel asks me for;
 until it comes, any question or step is refused, and `wait` only tells you to wait again.
 

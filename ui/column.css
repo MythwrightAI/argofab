@@ -24,7 +24,7 @@
   margin-bottom: 14px;
 }
 
-/* Load projects and New project: quiet line items in the steps bar's type, the key shown on hover or focus. */
+/* Load project and New project: quiet line items in the steps bar's type, the key shown on hover or focus. */
 .column-item {
   display: flex;
   align-items: center;
@@ -80,7 +80,7 @@
   font-weight: 600;
 }
 
-/* Help and settings: the list's last item, after Edit objectives (or Load projects and the name on the front
+/* Help and settings: the list's last item, after Edit objectives (or Load project and the name on the front
    screen), a little apart from the rest; not pinned to the window's foot. */
 .column-foot {
   display: grid;
@@ -121,17 +121,64 @@
   text-underline-offset: 2px;
 }
 
+/* The agent's menu: a small glass menu, its name and model a quiet head, one row an action, label and key chip on
+   one line; Switch agent swaps the rows for the lines to paste to a new agent. */
 .agent-pop {
   position: absolute;
   right: 0;
   bottom: calc(100% + 6px);
   z-index: 5;
-  min-width: 220px;
+  min-width: 260px;
   padding: 4px;
-  border: 1px solid var(--w-rule-strong);
-  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(27, 28, 31, 0.86);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  text-align: left;
+}
+
+.agent-pop.is-switching {
+  width: min(460px, 86vw);
+}
+
+:root[data-tier='flat'] .agent-pop {
   background: var(--w-panel);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.agent-pop-head {
+  margin: 0;
+  padding: 6px 10px 4px;
+  color: var(--w-dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.agent-pop-head span {
+  color: var(--w-faint);
+}
+
+.agent-pop-note {
+  margin: 0 10px 6px;
+  color: var(--w-dim);
+  font-size: 12px;
+}
+
+.agent-switch {
+  padding: 0 0 6px;
+}
+
+.agent-switch .front-lines-head,
+.agent-switch .front-lines-text {
+  margin: 0 10px;
+}
+
+.agent-took {
+  color: var(--w-faint);
+  white-space: nowrap;
 }
 
 .agent-pop-item {
@@ -139,6 +186,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  white-space: nowrap;
   width: 100%;
   padding: 7px 10px;
   border: 0;
@@ -160,7 +208,7 @@
   font-size: 11px;
 }
 
-/* The projects' dialogs: Load projects, and New project's confirmation. */
+/* The projects' dialogs: Load project, and New project's confirmation. */
 .projects-modal {
   position: fixed;
   top: 14vh;

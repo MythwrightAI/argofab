@@ -38,7 +38,7 @@ export interface Options {
 
 /** What the page is told, whole, each time anything changes. */
 export interface Told {
-  agent: { name: string; joined: string; model: string; lastListening: string | null } | null;
+  agent: { name: string; joined: string; model: string; lastListening: string | null; tookOver: string | null } | null;
   /** Which build of the page the server serves: a page built before reloads itself when it sees another. */
   build: string;
   /** The agent is waiting on the person (a `wait` is held open). */
@@ -119,7 +119,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     lastWaited = Date.now();
     clearTimeout(quiet);
     quiet = setTimeout(() => {
-      if (waiters.size > 0) return;
+      // A wait held again, or a new agent joined since (nothing of the one before is kept as its own): nothing to keep.
+      if (waiters.size > 0 || !Number.isFinite(lastWaited)) return changed();
       doors.setLastListening(new Date(lastWaited).toISOString());
       changed();
     }, listenMs + 20);
@@ -182,14 +183,14 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   };
 
   /** The held waits' ways to end early, as the server stops. */
-  const ending = new Set<() => void>();
+  const ending = new Set<(how: { stopping?: true; replaced?: string }) => void>();
 
   /** Holds a `wait` until the person says something the agent has not read, or the time runs out. */
   const wait = (request: IncomingMessage, response: ServerResponse, seconds: number) => {
     const session = openSession();
-    const deliver = (entries: Entry[], from: Session, stopping = false) => {
+    const deliver = (entries: Entry[], from: Session, how: { stopping?: true; replaced?: string } = {}) => {
       if (entries.length) store.setCursor(from, entries[entries.length - 1]!.seq);
-      send(response, 200, { session: from.id, entries, state: from.state, ...(stopping ? { stopping: true } : {}) });
+      send(response, 200, { session: from.id, entries, state: from.state, ...how });
     };
     const now = store.unread(session);
     if (now.length || seconds <= 0) {
@@ -198,14 +199,14 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       return changed();
     }
     let done = false;
-    const finish = (entries: Entry[], from: Session, stopping = false) => {
+    const finish = (entries: Entry[], from: Session, how: { stopping?: true; replaced?: string } = {}) => {
       if (done) return;
       done = true;
       ending.delete(early);
       clearTimeout(timer);
       waiters.delete(check);
       waitEnded();
-      deliver(entries, from, stopping);
+      deliver(entries, from, how);
       changed();
     };
     const check = () => {
@@ -215,8 +216,9 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     };
     const timer = setTimeout(() => finish([], openSession()), seconds * 1000);
     // As the server stops, a held `wait` is answered as nothing yet and marked `stopping`, rather than cut: the
-    // command line asks again once the server is back, so the agent's `wait` goes on through a restart.
-    const early = () => finish([], openSession(), true);
+    // command line asks again once the server is back, so the agent's `wait` goes on through a restart. As another
+    // agent takes over, it is answered `replaced`, with the new one's name: the agent stops there.
+    const early = (how: { stopping?: true; replaced?: string }) => finish([], openSession(), how);
     ending.add(early);
     request.on('close', () => {
       if (done || response.writableEnded) return;
@@ -316,9 +318,13 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // The agent's door.
     if (path === '/api/agent/join') {
       const body = await json(request);
-      lastWaited = -Infinity;
+      const was = doors.agent();
       const credential = doors.join(String(body.invitation ?? ''), String(body.name ?? ''), String(body.model ?? ''));
       if (!credential) throw new Answer(401, 'That invitation lets nobody in: it is mistyped, used already or more than an hour old. Ask the person for a new one from the panel.');
+      lastWaited = -Infinity;
+      // Another agent taking over (Switch agent): the one before stays until now, its credential withdrawn by the
+      // join; a wait it holds is answered that it was replaced, so it stops there.
+      if (was) for (const early of [...ending]) early({ replaced: doors.agent()!.name });
       const session = openSession();
       // An agent joining has nothing to hear of the interview having been started: what the person wrote first, and
       // anything after, it reads as usual.
@@ -587,7 +593,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         clearTimeout(settle);
         // Listening as it stops (a wait held, or within the grace): kept as when it last listened, as it stops.
         const listened = waiters.size > 0 || Date.now() - lastWaited < listenMs;
-        for (const early of [...ending]) early();
+        for (const early of [...ending]) early({ stopping: true });
         clearTimeout(quiet);
         if (listened) doors.setLastListening(new Date().toISOString());
         for (const stream of streams) stream.end();

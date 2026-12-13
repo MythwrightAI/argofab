@@ -15,7 +15,7 @@ import { choose, chosenView } from './views.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help';
+export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -198,8 +198,12 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     window.open(`/prototype/${session.id}/${session.state.prototype.version}`, '_blank', 'noopener,noreferrer');
   });
   add('session.new', 'New project', () => actions.fresh());
-  add('interviews.show', 'Load projects', () => ask('interviews'));
+  add('interviews.show', 'Load project', () => ask('interviews'));
   add('agent.reconnect', 'Connect your agent', () => (now()?.agent ? false : actions.reconnect()), () => !now()?.agent);
+  add('agent.switch', 'Switch agent', () => {
+    if (!now()?.agent) return false;
+    ask('switch');
+  });
   add('agent.disconnect', 'Disconnect your agent', () => {
     if (!now()?.agent) return false;
     actions.disconnect();
@@ -252,6 +256,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         'alt+i': 'interviews.show',
         'alt+shift+c': 'agent.reconnect',
         'alt+shift+d': 'agent.disconnect',
+        'alt+shift+w': 'agent.switch',
       }),
       ...bind('connect', { c: 'connect.copy', n: 'connect.invite' }),
     ],

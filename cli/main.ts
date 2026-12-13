@@ -128,6 +128,11 @@ async function waitFor(url: string, seconds: number, forever = false): Promise<v
     try {
       const left = forever ? MOST_WAIT_S : Math.max(0, Math.ceil((until - Date.now()) / 1000));
       const answer = await call(url, 'GET', `/api/agent/wait?timeout=${left}`);
+      // Another agent took over the session: this one stops here.
+      if (answer.replaced) {
+        console.log(`You were replaced by ${answer.replaced}; stop here.`);
+        return;
+      }
       // The server stopped while it held the wait: ask again once it is back, within the same time.
       if (answer.stopping && left > 0 && tries++ < 30) {
         await new Promise((done) => setTimeout(done, 1_000));

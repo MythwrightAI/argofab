@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import type { Asked, Entry, Folded, Said } from '../shared/session.ts';
 import { admit, begun, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
 
-/** Where a project stands, in a word or two, as Load projects lists it. */
+/** Where a project stands, in a word or two, as Load project lists it. */
 function stageOf(state: Folded): string {
   if (state.building) return 'building';
   if (state.phase === 'approved') return 'spec approved';

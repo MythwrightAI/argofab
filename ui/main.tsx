@@ -20,7 +20,7 @@ import { Interviews, NewProject } from './sessions.tsx';
 import { FrontColumn } from './column.tsx';
 import { Help } from './help.tsx';
 import { Tips } from './tips.tsx';
-import { disconnectAgent } from './agentline.tsx';
+import { disconnectAgent, TookOver } from './agentline.tsx';
 import { Bubbles } from './bubbles.tsx';
 import { animationsOff, chosenTier, listenAnimations } from './motion.ts';
 import { StepsTable } from './stepstable.tsx';
@@ -222,6 +222,7 @@ function Bar() {
     <header class="bar">
       <div class="bar-brand" />
       <div class="bar-end">
+        <TookOver />
         {isLost() && <span class="tag warn">The server is not answering; trying again</span>}
         {isStale() && (
           <button class="mg-button quiet" onClick={() => location.reload()}>

@@ -4,9 +4,10 @@
 // last listened in its title. The name opens a small popover with Disconnect. Nothing while no agent is connected
 // (Connect agent stands in Send's place then).
 
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { mac, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import { send, useTold } from './live.ts';
+import { useAsked } from './keys.tsx';
 
 /** How long ago, as a person says it: "just now", "12 min ago", "3 h ago", "2 days ago". */
 export function ago(at: string, now: number): string {
@@ -22,11 +23,67 @@ export function disconnectAgent(): void {
   if (confirm('Disconnect your agent? Its credential stops working; you can connect it again.')) send('/api/disconnect').catch((failed: Error) => alert(failed.message));
 }
 
+/**
+ * Switch agent: the few lines to paste to another agent, with a fresh invitation. The agent there now stays connected
+ * until the new one connects, then stops; the new one picks up the session. Later, agents a factory can start for the
+ * person ("Run one for me") join this list as other ways; for now the lines are the one way.
+ */
+function SwitchLines() {
+  const [text, setText] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    send<{ instructions: string }>('/api/invitation').then(
+      (made) => setText(made.instructions),
+      (failed: Error) => setError(failed.message),
+    );
+  }, []);
+  return (
+    <div class="agent-switch">
+      <p class="agent-pop-note">Paste these to the new agent. This one stays connected until it connects.</p>
+      <div class="front-lines-head">
+        <button type="button" class="front-lines-copy" onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true), () => setCopied(false))} disabled={!text}>
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+      <pre class="front-lines-text" tabIndex={0}>
+        {text || 'Making an invitation…'}
+      </pre>
+      {error && <p class="error">{error}</p>}
+    </div>
+  );
+}
+
+/** How long "took over from" is said after a switch. */
+const TOOK_MS = 10 * 60 * 1000;
+
+/** "<new> took over from <old>", quietly at the top right for a while after a switch, wherever the person is. */
+export function TookOver() {
+  const told = useTold();
+  const agent = told?.agent;
+  if (!agent?.tookOver || Date.now() - Date.parse(agent.joined) >= TOOK_MS) return null;
+  return (
+    <span class="agent-took" role="status">
+      {agent.name} took over from {agent.tookOver}
+    </span>
+  );
+}
+
 export function AgentLine() {
   const told = useTold();
   const [open, setOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
   const pop = usePresence(open, { kind: 'pop', origin: 'bottom right' });
+  // Switch agent (Alt+Shift+W, the palette): the popover opens with the lines for a new agent.
+  useAsked('switch', () => {
+    if (!holder.current?.offsetParent) return;
+    setSwitching(true);
+    setOpen(true);
+  });
+  useEffect(() => {
+    if (!open) setSwitching(false);
+  }, [open]);
   // A click anywhere else, or Esc, puts the popover away.
   useLayoutEffect(() => {
     if (!open) return;
@@ -52,7 +109,7 @@ export function AgentLine() {
   return (
     <div class={`agent-line ${listening ? 'is-listening' : ''}`} ref={holder}>
       <span class="dot" role="img" aria-label={said} data-tip={said} />
-      <button type="button" class="agent-line-name" aria-expanded={open} aria-haspopup="menu" data-tip={`${agent.name}: disconnect`} onClick={() => setOpen(!open)}>
+      <button type="button" class="agent-line-name" aria-expanded={open} aria-haspopup="menu" data-tip={`${agent.name}: switch or disconnect`} onClick={() => setOpen(!open)}>
         {agent.name}
       </button>
       {agent.model && (
@@ -68,19 +125,33 @@ export function AgentLine() {
         </>
       )}
       {pop.rendered && (
-        <div {...presenceProps(pop, 'agent-pop')} role="menu" aria-label={agent.name}>
-          <button
-            type="button"
-            role="menuitem"
-            class="agent-pop-item"
-            onClick={() => {
-              setOpen(false);
-              disconnectAgent();
-            }}
-          >
-            <span>Disconnect your agent</span>
-            <kbd>{mac ? '⌥⇧D' : 'Alt+Shift+D'}</kbd>
-          </button>
+        <div {...presenceProps(pop, `agent-pop ${switching ? 'is-switching' : ''}`)} role="menu" aria-label={agent.name}>
+          <p class="agent-pop-head">
+            {agent.name}
+            {agent.model && <span> {agent.model}</span>}
+          </p>
+          {switching ? (
+            <SwitchLines />
+          ) : (
+            <>
+              <button type="button" role="menuitem" class="agent-pop-item" onClick={() => setSwitching(true)}>
+                <span>Switch agent…</span>
+                <kbd>{mac ? '⌥⇧W' : 'Alt+Shift+W'}</kbd>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="agent-pop-item"
+                onClick={() => {
+                  setOpen(false);
+                  disconnectAgent();
+                }}
+              >
+                <span>Disconnect</span>
+                <kbd>{mac ? '⌥⇧D' : 'Alt+Shift+D'}</kbd>
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

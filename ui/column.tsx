@@ -1,4 +1,4 @@
-// The left column's head and foot, around the steps bar (steprail.tsx): Load projects and New project as quiet line
+// The left column's head and foot, around the steps bar (steprail.tsx): Load project and New project as quiet line
 // items with their icons, then the project's name, a quiet heading the person may rename (a double click, or F2); at
 // the foot, Help and settings (help.tsx). On the front screen, before there is a project, the column holds Load
 // projects alone (where there are projects) and the foot.
@@ -95,11 +95,11 @@ function Name({ state }: { state: Folded }) {
   );
 }
 
-/** Above the steps bar: Load projects, New project, the project's name. */
+/** Above the steps bar: Load project, New project, the project's name. */
 export function ProjectHead({ state }: { state: Folded }) {
   return (
     <div class="column-head">
-      <Item name="load" label="Load projects" keys={alt('I')} aria="Alt+I" run={() => ask('interviews')} />
+      <Item name="load" label="Load project" keys={alt('I')} aria="Alt+I" run={() => ask('interviews')} />
       <Item name="new" label="New project" keys={alt('N')} aria="Alt+N" run={() => ask('new')} />
       <Name state={state} />
     </div>
@@ -115,7 +115,7 @@ export function ColumnFoot() {
   );
 }
 
-/** The front screen's column, before there is a project: Load projects where there are any, and the foot. */
+/** The front screen's column, before there is a project: Load project where there are any, and the foot. */
 export function FrontColumn() {
   const [any, setAny] = useState(false);
   useEffect(() => {
@@ -130,7 +130,7 @@ export function FrontColumn() {
   const column = (
     <nav class="front-column" aria-label="Projects">
       <div class="column-head">
-        {any && <Item name="load" label="Load projects" keys={alt('I')} aria="Alt+I" run={() => ask('interviews')} />}
+        {any && <Item name="load" label="Load project" keys={alt('I')} aria="Alt+I" run={() => ask('interviews')} />}
         {/* The new project is a thing from the start: Untitled project until the agent or the person names it. */}
         <h2 class={`column-name ${name === UNTITLED ? 'is-untitled' : ''}`}>{name}</h2>
       </div>

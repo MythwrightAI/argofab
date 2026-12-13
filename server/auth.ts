@@ -18,6 +18,8 @@ export interface Agent {
   model: string;
   /** When it last listened: the moment its last `wait` ended, kept once it stopped listening; null before then. */
   lastListening: string | null;
+  /** The agent it took over from (Switch agent), or none. */
+  tookOver: string | null;
 }
 
 const modelOf = (said: string) => said.replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -66,7 +68,10 @@ export class Doors {
     const kept = this.read<{ hash: string; expires: string }>('invitation.json');
     if (!kept || !same(invitation.trim(), kept.hash) || new Date(kept.expires) <= this.now()) return null;
     const credential = randomBytes(32).toString('base64url');
-    const agent = { name: name.trim().slice(0, 60) || 'Your agent', model: modelOf(model), joined: this.now().toISOString(), credential: hash(credential).toString('hex') };
+    // One agent at a time: a join takes over from the one before, whose credential then lets nobody in.
+    const before = this.agent();
+    const called = name.trim().slice(0, 60) || 'Your agent';
+    const agent = { name: called, model: modelOf(model), joined: this.now().toISOString(), credential: hash(credential).toString('hex'), ...(before && before.name !== called ? { tookOver: before.name } : {}) };
     writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify(agent)}\n`);
     rmSync(join(this.dir, 'invitation.json'), { force: true });
     return credential;
@@ -75,7 +80,7 @@ export class Doors {
   /** The agent joined, or none. */
   agent(): Agent | null {
     const kept = this.read<Agent & { credential: string }>('agent.json');
-    return kept ? { name: kept.name, joined: kept.joined, model: kept.model ?? '', lastListening: kept.lastListening ?? null } : null;
+    return kept ? { name: kept.name, joined: kept.joined, model: kept.model ?? '', lastListening: kept.lastListening ?? null, tookOver: kept.tookOver ?? null } : null;
   }
 
   /** When the agent last listened (its last `wait` ended), kept as it stops listening, as Mythwright keeps

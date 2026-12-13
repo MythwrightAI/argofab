@@ -1,7 +1,7 @@
-// Projects: each session kept in the data folder is a project. Load projects (Alt+I) lists the others, the newest
+// Projects: each session kept in the data folder is a project. Load project (Alt+I) lists the others, the newest
 // first, with what each is called, where it stands, when it was last touched and its agent; a search narrows a long
 // list; a click or Enter opens one, and the panel and the agent work in it from then on. New project (Alt+N) asks
-// first, where this one has anything in it: it is kept, and Load projects opens it again. Both come and go by moon
+// first, where this one has anything in it: it is kept, and Load project opens it again. Both come and go by moon
 // glass's presence; Esc or a click outside closes them, and the keyboard goes back where it was.
 
 import { useEffect, useState } from 'preact/hooks';
@@ -28,7 +28,7 @@ export async function readProjects(): Promise<{ sessions: Summary[]; open: strin
   return (await fetch('/api/sessions')).json() as Promise<{ sessions: Summary[]; open: string | null }>;
 }
 
-/** Load projects: the others, to open one again. */
+/** Load project: the others, to open one again. */
 export function Interviews() {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<{ sessions: Summary[]; open: string | null } | null>(null);
@@ -61,9 +61,9 @@ export function Interviews() {
     to.focus();
   };
   return (
-    <Modal open={open} close={shut} label="Load projects">
+    <Modal open={open} close={shut} label="Load a project">
       <div class="sheet-head">
-        <h2>Projects</h2>
+        <h2>Load a project</h2>
       </div>
       {all.length > 8 && <input class="field projects-search" type="search" placeholder="Find a project" aria-label="Find a project" value={query} onInput={(event) => setQuery((event.target as HTMLInputElement).value)} data-autofocus />}
       {error && <p class="error">{error}</p>}
@@ -102,7 +102,7 @@ export function NewProject({ start }: { start: () => void }) {
   return (
     <Modal open={open} close={() => setOpen(false)} label="Start a new project" class="confirm">
       <h2>Start a new project?</h2>
-      <p class="dim">This one is kept; you can come back to it from Load projects ({mac ? '⌥I' : 'Alt+I'}).</p>
+      <p class="dim">This one is kept; you can come back to it from Load project ({mac ? '⌥I' : 'Alt+I'}).</p>
       <div class="confirm-actions">
         <button
           class="mg-button primary"

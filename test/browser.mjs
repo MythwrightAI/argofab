@@ -223,7 +223,7 @@ try {
   // No menu: the left column holds what it held. Before any project there is nothing to load, so the front screen's
   // column holds its foot alone: Help and settings.
   said((await page.locator('.hamburger, .mg-drawer').count()) === 0, 'there is no menu button and no drawer');
-  said((await page.locator('.front-column .column-load').count()) === 0 && (await page.locator('.front-column .column-help').count()) === 1 && (await page.locator('.front-column .column-new').count()) === 0, 'before any project, the column holds no Load projects and no New project, and Help and settings at its foot');
+  said((await page.locator('.front-column .column-load').count()) === 0 && (await page.locator('.front-column .column-help').count()) === 1 && (await page.locator('.front-column .column-new').count()) === 0, 'before any project, the column holds no Load project and no New project, and Help and settings at its foot');
   const untitled = await page.evaluate(() => { const name = document.querySelector('.front-column .column-name'); return { text: name?.textContent, dim: name?.classList.contains('is-untitled'), top: Math.round(name?.getBoundingClientRect().top ?? -1) }; });
   said(untitled.text === 'Untitled project' && untitled.dim && untitled.top >= 8 && untitled.top <= 26, `the new project is there from the start: Untitled project, dim, at the column's top, level with the pill (${JSON.stringify(untitled)})`);
   await scrollsNowhere('the front screen with its column', '.front');
@@ -307,10 +307,10 @@ try {
   await settled(page);
   said((await page.locator(`${shown} .slide.stage .past-q`).count()) === 0, 'home shows the open question alone, no earlier answers above it');
 
-  // The left column, top to bottom: Load projects, New project, the project's name, Initial instructions and the
+  // The left column, top to bottom: Load project, New project, the project's name, Initial instructions and the
   // objectives; at its foot, Turn off animations and ?.
   const order = await page.evaluate(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail .column-load, .pane:not([hidden]) .steprail .column-new, .pane:not([hidden]) .steprail .column-name, .pane:not([hidden]) .steprail .steprail-start, .pane:not([hidden]) .steprail .steprail-list, .pane:not([hidden]) .steprail .column-help')].map((one) => one.className.split(' ').find((name) => /^(column-(load|new|name|help)|steprail-(start|list))$/.test(name))));
-  said(order.join(',') === 'column-load,column-new,column-name,steprail-start,steprail-list,column-help', `the left column holds Load projects, New project, the name, Initial instructions, the objectives, and at its foot Help and settings (${order.join(', ')})`);
+  said(order.join(',') === 'column-load,column-new,column-name,steprail-start,steprail-list,column-help', `the left column holds Load project, New project, the name, Initial instructions, the objectives, and at its foot Help and settings (${order.join(', ')})`);
   const firstTop = await page.evaluate(() => Math.round(document.querySelector('.pane:not([hidden]) .steprail .column-load').getBoundingClientRect().top));
   said(firstTop >= 8 && firstTop <= 26, `its first item starts level with the pill, near the top (${firstTop} px)`);
   said((await page.locator(`${shown} .steprail [title]`).count()) === 0 && (await page.locator(`${shown} .column-load svg[aria-hidden="true"]`).count()) === 1 && (await page.locator(`${shown} .column-new svg[aria-hidden="true"]`).count()) === 1, 'its items have their icons, and none a native tooltip');
@@ -325,7 +325,7 @@ try {
   const projectWas = (await (await fetch(`${url}/api/state`)).json()).session.id;
   await page.click(`${shown} .column-new`);
   await page.waitForSelector('.projects-modal.confirm button:has-text("Start new project")');
-  said((await page.locator('.projects-modal.confirm').textContent()).includes('This one is kept; you can come back to it from Load projects'), 'New project asks first: this one is kept, and Load projects opens it again');
+  said((await page.locator('.projects-modal.confirm').textContent()).includes('This one is kept; you can come back to it from Load project'), 'New project asks first: this one is kept, and Load project opens it again');
   await page.click('.projects-modal.confirm button:has-text("Cancel")');
   await page.waitForSelector('.projects-modal', { state: 'detached' });
   said((await (await fetch(`${url}/api/state`)).json()).session.id === projectWas && (await page.locator(`${shown} .slide.stage .card-question`).count()) === 1, 'Cancel keeps the project as it was, its question open');
@@ -336,7 +336,7 @@ try {
   said(await page.waitForSelector('.projects-modal', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'Alt+N asks the same, and Esc keeps the project too');
   await page.click(`${shown} .column-load`);
   await page.waitForSelector('.projects-modal .interviews-one');
-  said((await page.locator('.projects-modal .interviews-one.is-open').textContent()).includes('open now'), 'Load projects lists the projects, this one marked open now');
+  said((await page.locator('.projects-modal .interviews-one.is-open').textContent()).includes('open now'), 'Load project lists the projects, this one marked open now');
   await page.keyboard.press('Escape');
   await page.waitForSelector('.projects-modal', { state: 'detached' });
   await page.locator(`${shown} .column-name`).focus();
@@ -347,7 +347,11 @@ try {
   said((await (await fetch(`${url}/api/state`)).json()).session.state.title?.text === 'Tile Forge' && (await (await fetch(`${url}/api/state`)).json()).session.state.title?.by === 'person', 'F2 renames the project, the name kept as the person\'s');
   await page.click(`${shown} .slides-foot .agent-line-name`);
   await page.waitForSelector('.agent-pop .agent-pop-item');
-  said((await page.locator('.agent-pop .agent-pop-item').textContent()).includes('Disconnect your agent'), 'the agent\'s name opens a popover with Disconnect');
+  const menu = await page.evaluate(() => [...document.querySelectorAll('.agent-pop .agent-pop-item')].map((one) => `${one.textContent}:${Math.round(one.getBoundingClientRect().height)}`));
+  said(menu.length === 2 && menu[0].startsWith('Switch agent…') && menu[1].startsWith('Disconnect') && menu.every((one) => Number(one.split(':').at(-1)) <= 36) && (await page.locator('.agent-pop-head').textContent()).includes('Stand-in agent'), `the agent's name opens a small menu, its name a quiet head, Switch agent and Disconnect a line each (${menu.join(' / ')})`);
+  await page.click('.agent-pop .agent-pop-item:has-text("Switch agent")');
+  await page.waitForFunction(() => /printf/.test(document.querySelector('.agent-pop .front-lines-text')?.textContent ?? ''));
+  said((await page.locator('.agent-pop .agent-pop-note').textContent()).includes('stays connected until it connects'), 'Switch agent shows the lines for a new agent, this one staying until it connects');
   await page.keyboard.press('Escape');
   said(await page.waitForSelector('.agent-pop', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'and Esc puts it away');
   await scrollsNowhere('the question screen with its column', `${shown} .interview`);
@@ -396,7 +400,7 @@ try {
   await page.keyboard.press('?');
   await page.waitForSelector('.sheet');
   const sheet = await page.locator('.sheet').textContent();
-  said(['Approve the spec', 'Ask for changes', 'New project', 'Load projects', 'Write to your agent', 'Skip the question', 'Select a choice', 'Turn off animations'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
+  said(['Approve the spec', 'Ask for changes', 'New project', 'Load project', 'Write to your agent', 'Skip the question', 'Select a choice', 'Turn off animations'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
   const sheetHolds = await page.waitForFunction(() => document.activeElement?.matches('.sheet'), null, { timeout: 5_000 }).then(() => '', async () => ` (${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))} has it)`);
   said(sheetHolds === '', `the sheet has the keyboard${sheetHolds}`);
   await page.keyboard.press('Escape');
@@ -839,7 +843,12 @@ try {
   await page.waitForSelector('.remark.agent:has-text("Thank you")');
   await page.screenshot({ path: join(shots, '5-interview.png') });
 
-  // The agent disconnects: the project stays as it was, with the ways on; Load projects and New project are always there.
+  // Another agent takes over (as Switch agent's lines would bring it): the panel says so, quietly, by the agent's name.
+  const invited = await (await fetch(`${url}/api/invitation`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
+  await fetch(`${url}/api/agent/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invitation: invited.code, name: 'Second agent' }) });
+  said(await page.waitForSelector('.agent-took:has-text("Second agent took over from Stand-in agent")', { timeout: 10_000 }).then(() => true, () => false), 'a new agent taking over is said as a quiet line: Second agent took over from Stand-in agent');
+
+  // The agent disconnects: the project stays as it was, with the ways on; Load project and New project are always there.
   page.on('dialog', (dialog) => void dialog.accept());
   await fetch(`${url}/api/disconnect`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   await page.waitForSelector('.away:has-text("Your agent disconnected")');
@@ -855,10 +864,10 @@ try {
   await page.waitForSelector('.front-line');
   said((await page.locator('.front-line').textContent()) === 'What kind of editor do you need?', 'New project, confirmed, goes to the front screen, with nothing of the old one');
   await page.waitForSelector('.front-column .column-load');
-  said((await page.locator('.front-column .column-load + .column-name').textContent()) === 'Untitled project' && (await page.locator('.front-column .column-new').count()) === 0, 'with Load projects in the column now that there are projects, the new one Untitled project beneath it, and no New project');
+  said((await page.locator('.front-column .column-load + .column-name').textContent()) === 'Untitled project' && (await page.locator('.front-column .column-new').count()) === 0, 'with Load project in the column now that there are projects, the new one Untitled project beneath it, and no New project');
   await page.click('.front-column .column-load');
   await page.waitForSelector('.projects-modal .interviews-one');
-  said((await page.locator('.projects-modal .interviews-one:has-text("Tile Forge")').textContent()).includes('building'), 'Load projects lists the earlier one by its name, building');
+  said((await page.locator('.projects-modal .interviews-one:has-text("Tile Forge")').textContent()).includes('building'), 'Load project lists the earlier one by its name, building');
   await page.locator('.projects-modal .interviews-one:has-text("Tile Forge")').first().click();
   await page.waitForSelector('.away');
   said(true, 'and opens it again');

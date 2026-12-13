@@ -1,6 +1,6 @@
 // A dialog over the page, one at a time: a scrim and a sheet that appear and leave by moon glass's presence, the
 // keyboard taken in as it opens (to what says data-autofocus, else the sheet) and kept in it (Tab goes round), given
-// back where it was as it closes. Esc, wherever the keyboard is, or a click on the scrim closes it. Load projects, New
+// back where it was as it closes. Esc, wherever the keyboard is, or a click on the scrim closes it. Load project, New
 // project's confirmation and Help and settings are drawn in it.
 
 import type { ComponentChildren } from 'preact';
