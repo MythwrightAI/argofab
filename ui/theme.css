@@ -48,14 +48,19 @@
   font-size: 14px;
 }
 
-/* moon glass's own look gives way on every tier. */
+/* moon glass's own look gives way on every tier. The page's ground is the root's alone (above): nothing over it is
+   opaque, so the bubbles' layer (moon glass's backdrop, behind the front screen and the interview) shows through. */
 :root[data-tier] .mg-backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: var(--w-page);
+  background: transparent;
   animation: none;
   transform: none;
+}
+
+body {
+  background: transparent;
 }
 
 /* One flush page: the dock's panel has no fill, border or corners of its own, so the header, the steps bar, the views'

@@ -1,0 +1,26 @@
+// The bubbles behind the front screen and the interview (moon glass's backdrop, its first scene): soap bubbles drifting
+// behind the page, fading behind the person's field. moon glass keeps their manners: they follow the page's tier
+// (fewer at reduced, none at flat) and calm motion, and rest while the tab is hidden or the window left. The density,
+// speed and pops are moon glass's defaults until the owner chooses calm or lively.
+
+import { Backdrop } from '../../moonglass/src/preact/index.ts';
+import { bubbles } from '../../moonglass/src/backdrop/index.ts';
+import type { FrameScheduler } from '../../moonglass/src/core/frames.ts';
+import { useFollowing } from './live.ts';
+import { chosenView, listenViews } from './views.ts';
+
+/** The person's field, where the bubbles fade: every glass composer on the page, as it stands. */
+const keepClear = () =>
+  [...document.querySelectorAll<HTMLElement>('.glass .mg-composer-row')]
+    .map((one) => one.getBoundingClientRect())
+    .filter((box) => box.width > 0 && box.height > 0)
+    .map((box) => ({ x: box.left, y: box.top, width: box.width, height: box.height }));
+
+const SCENE = bubbles({ density: 1, speed: 1, pops: 0.5, keepClear });
+
+/** Behind the front screen, and behind the interview while it is the view shown; nothing behind the others. */
+export function Bubbles({ stage, frames }: { stage: string; frames: FrameScheduler }) {
+  useFollowing(listenViews, chosenView);
+  const shown = stage === 'front' || (stage === 'session' && chosenView() === 'interview');
+  return shown ? <Backdrop scene={SCENE} frames={frames} /> : null;
+}

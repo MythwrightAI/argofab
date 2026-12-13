@@ -18,6 +18,7 @@ import { follow, isLost, isStale, listen, meta as readMeta, now, send, useFollow
 import { Sheet, wireKeys } from './keys.tsx';
 import { Interviews } from './sessions.tsx';
 import { chosenTier, Hamburger, SideNav } from './sidenav.tsx';
+import { Bubbles } from './bubbles.tsx';
 import { StepsTable } from './stepstable.tsx';
 import { Pane, SessionHead } from './session.tsx';
 import { Plan } from './plan.tsx';
@@ -296,6 +297,7 @@ function Shell() {
   return (
     <div class="shell">
       {/* One header for every stage, so the menu it holds lives on (and slides out) as the stage changes under it. */}
+      <Bubbles stage={stage} frames={app.frames} />
       {stage !== 'loading' && <Bar />}
       {stage === 'front' && (
         <Guard>

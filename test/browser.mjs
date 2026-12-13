@@ -80,6 +80,14 @@ try {
   said((await page.locator('.front .front-connect').textContent()).trim() === 'Connect agent' && (await page.locator('.front .mg-composer-send').count()) === 0 , 'Connect agent stands where Send is until an agent is connected');
   await page.screenshot({ path: join(shots, '0-front.png') });
   await scrollsNowhere('the front screen', '.front');
+  // The bubbles behind it (moon glass's backdrop): drawn at the full tier, gone at flat.
+  const layer = () => page.evaluate(() => { const found = document.querySelector('.mg-backdrop-layer'); return found ? getComputedStyle(found).visibility : 'none'; });
+  said((await layer()) === 'visible', 'bubbles drift behind the front screen at the full tier');
+  const tierWas = await page.evaluate(() => document.documentElement.dataset.tier);
+  await page.evaluate(() => (document.documentElement.dataset.tier = 'flat'));
+  await page.waitForFunction(() => { const found = document.querySelector('.mg-backdrop-layer'); return !found || getComputedStyle(found).visibility === 'hidden'; }, null, { timeout: 5_000 }).catch(() => {});
+  said((await layer()) !== 'visible', `and none at the flat tier (${await layer()})`);
+  await page.evaluate((tier) => (document.documentElement.dataset.tier = tier), tierWas);
   // The person's field as it is on the front screen: the same glass on every screen after it.
   const glassOf = (row) =>
     page.evaluate((row) => {
@@ -235,6 +243,7 @@ try {
   said((await page.locator('.mg-group, .known').count()) === 1, 'the session takes the whole width: no side panel');
   said((await page.locator('.segments').count()) === 0, 'during the interview, with nothing to switch to, there is no views control');
   await scrollsNowhere('the question screen', `${shown} .interview`);
+  said((await layer()) === 'visible', 'the bubbles drift behind the questions too');
   const cardGlass = await glassOf(`${shown} .card .mg-composer-row`);
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot.is-home.is-at`).count()) === 1, 'the interview is slides side by side, the current question\'s (home) in view, its dot marked');
@@ -454,8 +463,9 @@ try {
       said(await page.evaluate(() => document.activeElement === document.querySelectorAll('.pane:not([hidden]) .slide.stage .option')[4]) && (await inView(`${shown} .slide.stage`)), '→ moves along it, the slide staying');
     }
     if ((await page.locator('.card .option[role=checkbox]').count()) > 0) {
-      await page.click('.card .option >> nth=0');
-      await page.click('.card .option >> nth=1');
+      // The must-haves: the person picks every one, and the next is the next question, not a question about scope.
+      const many = asked === 2 ? await page.locator('.card .option').count() : 2;
+      for (let at = 0; at < many; at++) await page.click(`.card .option >> nth=${at}`);
       said(await page.locator('.card .mg-composer-send').isEnabled(), 'with choices selected and nothing written, send is enabled');
       await page.click('.card .mg-composer-send');
       continue;
@@ -504,6 +514,7 @@ try {
   said(true, 'Change this answer sends a changed answer, and the section shows it');
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
+  said(await page.waitForSelector('.mg-backdrop-layer', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'behind the spec, no bubbles: only behind the front screen and the interview');
 
   // With no question open, the same composer stays under the status: what is sent reaches the agent, and it answers.
   await page.keyboard.press('Control+1');
