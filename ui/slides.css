@@ -581,6 +581,14 @@
   font-size: calc(var(--w-q-size) * var(--look-cramped, 0.86));
 }
 
+/* The first fit level takes the grid's tiles a notch more compact too, so a long list of choices fits beside a
+   question set low. */
+.slides.is-cramped .slide.is-here :is(.options.cols-2, .options.cols-3) .option {
+  min-height: 32px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
 .slides.is-clamped:not(.is-expanded) .slide.is-here .card-question {
   display: -webkit-box;
   -webkit-line-clamp: var(--look-clamp-lines, 3);
