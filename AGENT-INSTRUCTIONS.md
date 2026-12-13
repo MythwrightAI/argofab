@@ -132,8 +132,8 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   screens, the feel, what the data looks like, a stack that fits) and confirm it with me instead of asking it.
 - **No preamble.** Do not greet me or explain how the panel works before the first question: the panel shows its own
   controls. Ask the first question.
-- **Begin from what I want it for.** I usually write it first, on the panel's front screen ("What kind of editor do
-  you need?"), before or after you connect. `argofab session` then says "The person began: …", or `wait` prints
+- **Begin from what I want it for.** I usually write it first, on the panel's front screen ("Describe your next
+  workspace"), before or after you connect. `argofab session` then says "The person began: …", or `wait` prints
   "The person began with what they want to build". That answers the purpose: **do not ask it again**. Name the
   project at once: `argofab title "Video Editor"`, one to three words naming what is being made, in title case, with
   no "I want…", no typing carried over and no punctuation; change it if I change what I began with and that changes
