@@ -384,8 +384,17 @@ as they are.
 
 <!-- What you are told about teams is this section: change it to change how teams are proposed. -->
 
-Once I approve, propose the team that builds the plan. `argofab programs` lists the programs the factory can run agents on (and
-whether each is on this machine), and agents I brought myself. Write a team.toml, an `[[agent]]` each:
+Once I approve, the interview goes on over the objectives every interview ends with, which stood dim under the
+others until now: **Agent fleet**, **Plan**, **Workspace setup** and **Start building**. You may not remove them; I
+may. Go straight to the fleet: propose the team that builds the plan, then ask me about it as you asked about
+everything else, one question at a time, each with the team drawn beside it (`argofab team diagram --out team.svg`,
+then `ask … --show team.svg`): who is on it, the roles, routing by kind, how many workers at once, review, and the
+channels it reports in. My answers change the team (`team propose` again). Then `argofab step plan` and look at the
+plan again with the fleet in mind, `argofab step workspace setup` for what Mythwright sets up (below), and `argofab
+step start building`, saying in a line what will happen when I start it.
+
+`argofab programs` lists the programs the factory can run agents on (and whether each is on this machine), and
+agents I brought myself. Write a team.toml, an `[[agent]]` each:
 
 ```toml
 [[agent]]

@@ -20,6 +20,7 @@ import { readSetup } from '../shared/setup.ts';
 import type { Board } from '../shared/plan.ts';
 import { readPlan } from '../shared/plan.ts';
 import { listTemplates, writeTemplate } from './templates.ts';
+import { teamSvg } from '../shared/teamsvg.ts';
 
 const NAME = brand.id;
 const WAIT_S = 110;
@@ -464,7 +465,17 @@ async function run(argv: string[]): Promise<void> {
         console.log(teamTable(seen.session.state, board, NAME));
         return;
       }
-      if (verb !== 'propose') throw new Said(`team takes propose, or nothing: ${NAME} team propose < team.toml`);
+      if (verb === 'diagram') {
+        // The team as a picture, for a question about it to show: ask … --show team.svg.
+        const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
+        const team = seen.session.state.team;
+        if (!team) throw new Said(`There is no team yet to draw: propose one first (${NAME} team propose < team.toml).`);
+        const out = typeof flags.out === 'string' ? flags.out : 'team.svg';
+        writeFileSync(out, teamSvg(team));
+        console.log(`The team is drawn in ${out}. Show it beside a question about the fleet: ${NAME} ask "<question>" --options "…" --show ${out}.`);
+        return;
+      }
+      if (verb !== 'propose') throw new Said(`team takes propose or diagram, or nothing: ${NAME} team propose < team.toml`);
       const path = rest.join(' ').trim();
       let text: string;
       if (path) {

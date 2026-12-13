@@ -23,9 +23,13 @@ const url = at > 0 ? process.argv[at + 1] : `http://127.0.0.1:7794`;
 const hold = process.env.STANDIN_HOLD;
 const pause = new Int32Array(new SharedArrayBuffer(4));
 
+const startedAt = Date.now();
 function run(args, input) {
   if (args[0] === 'wait' && hold) for (let looked = 0; existsSync(hold) && looked < 600; looked++) Atomics.wait(pause, 0, 0, 100);
+  const asked = Date.now();
   const done = spawnSync(process.execPath, [cli, ...args, '--url', url], { input, encoding: 'utf8' });
+  // When each command was run and how long it took, for a check that waits on the agent to say where it was.
+  if (process.env.STANDIN_TIMES) console.log(`[stand-in time] ${args[0]} at ${((asked - startedAt) / 1000).toFixed(1)}s took ${((Date.now() - asked) / 1000).toFixed(1)}s`);
   if (done.status !== 0) throw new Error(`${id} ${args[0]} failed: ${done.stderr.trim()}`);
   const said = done.stdout.trim();
   // What `wait` printed is shown whole, since one wait may bring several things; the rest by their first line.
@@ -302,20 +306,28 @@ function plan() {
 
 /** After approval: the team proposed, then the person's changes, comments and the start waited for. */
 function team() {
-  // The team that builds it, from the programs the factory has.
-  run(['programs']);
-  run(
-    ['team', 'propose'],
+  // Approved: the interview goes on at the agent fleet. The team that builds it, from the programs the factory has,
+  // drawn and shown beside a question about it, one at a time; the answer changes it.
+  const teamToml = (reviewers) =>
     [
-      '[review]\nseats = 1\nneeded = 1\n',
+      `[review]\nseats = ${reviewers}\nneeded = 1\n`,
       '[[agent]]\nname = "lead"\ndoes = "lead"\nprogram = "claude"\n',
       '[[agent]]\nname = "canvas"\ndoes = "work"\nworkstreams = ["canvas"]\nprogram = "claude"\nmay = "edit"\n',
       '[[agent]]\nname = "panels"\ndoes = "work"\nworkstreams = ["panels", "core"]\nprogram = "claude"\ncount = 2\n',
       '[[agent]]\nname = "files"\ndoes = "work"\nworkstreams = ["files", "extensions"]\nprogram = "builtin"\n',
-      '[[agent]]\nname = "review"\ndoes = "review"\nprogram = "builtin"\nmay = "read"\n',
-    ].join('\n'),
-  );
-  run(['say', 'A lead to keep the plan, a worker for each workstream that can go at once, and a reviewer on another program.']);
+      `[[agent]]\nname = "review"\ndoes = "review"\nprogram = "builtin"\nmay = "read"\ncount = ${reviewers}\n`,
+    ].join('\n');
+  run(['programs']);
+  run(['team', 'propose'], teamToml(1));
+  const picture = join(scratch, 'team.svg');
+  run(['team', 'diagram', '--out', picture]);
+  run(['ask', 'Who should review the work?', '--options', 'One reviewer|A council of two', '--show', picture]);
+  const fleet = waitForAnswer();
+  if (fleet.includes('A council of two')) run(['team', 'propose'], teamToml(2));
+  run(['note', `Fleet: reviewed by ${fleet.includes('A council of two') ? 'a council of two' : 'one reviewer'}`]);
+  run(['say', 'A lead to keep the plan, a worker for each workstream that can go at once, and reviewers on another program.']);
+  // Then the plan, drafted with the spec, looked at again with the fleet in mind; the workspace's setup; the start.
+  run(['step', 'plan']);
   // What Mythwright sets up for it, read from what Mythwright offers.
   run(['offers']);
   const contract = join(scratch, 'build-times.toml');
@@ -329,6 +341,8 @@ function team() {
       `[[item]]\nname = "Design library"\nkind = "design"\ngives = "Tokens and components the editor's panels are drawn from."\nrun = ["design", "init", "{project}"]\n`,
     ].join('\n'),
   );
+  run(['step', 'workspace setup']);
+  run(['step', 'start building']);
   for (let tries = 0; tries < 200; tries++) {
     const said = run(['wait', '--timeout', '30']);
     const pin = said.match(/commented at pin (p\d+) on card/);

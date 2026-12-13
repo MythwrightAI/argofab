@@ -6,11 +6,42 @@ import { join } from 'node:path';
 import { settled } from './rig.mjs';
 import { pillGlides } from './browser-glide.mjs';
 
+/**
+ * After approval the interview goes on at the agent fleet: the agent asks about it one question at a time, its team
+ * drawn beside the question; the person changes a role by a choice, the answer is recorded, and the plan comes next.
+ */
+async function fleetAsked({ page, said, shown, url, agent }) {
+  const last = () => (agent?.printed ?? '').trim().split('\n').filter((one) => !one.startsWith('    ')).slice(-6).map((one) => one.slice(0, 140)).join(' / ');
+  // What the server says, read here until it holds (or not, after `ms`).
+  const until = async (holds, ms) => {
+    for (const end = Date.now() + ms; Date.now() < end; await new Promise((done) => setTimeout(done, 250))) {
+      const session = (await (await fetch(`${url}/api/state`)).json()).session;
+      if (holds(session)) return true;
+    }
+    return false;
+  };
+  const lit = await until((session) => session.state.open?.question === 'Who should review the work?', 30_000);
+  await page.keyboard.press('Control+1');
+  await page.waitForSelector(`${shown} .slide.stage .card-question:has-text("Who should review the work?")`, { timeout: 15_000 });
+  const fixed = await page.evaluate((shown) => [...document.querySelectorAll(`${shown} .steprail-list li.is-fixed`)].map((one) => `${one.textContent.trim()}${one.classList.contains('is-now') ? ' (now)' : ''}`), shown);
+  const drawn = await page.locator(`${shown} .slide.stage .q-visual img[data-visual$="team.svg"], ${shown} .slide.stage .q-visual iframe[data-visual$="team.svg"]`).count();
+  said(lit && fixed.length === 4 && /^9Agent fleet.*\(now\)$/.test(fixed[0]) && drawn === 1, `approved, the agent fleet is lit and asked about, its team drawn beside the question (${fixed.join(', ')}${lit && drawn === 1 ? '' : `; asked ${lit}, drawn ${drawn}; ${last()}`})`);
+  await page.locator(`${shown} .slide.stage button.option:has-text("A council of two")`).click();
+  await page.keyboard.press('Enter');
+  const recorded = await until((session) => session.state.questions.some((one) => one.question === 'Who should review the work?' && one.answer?.chosen[0] === 'A council of two'), 10_000);
+  // The plan comes next: the agent moves on to it (and may move on again before this looks, so its step is read).
+  const next = await until((session) => session.state.team?.seats === 2 && session.entries.some((one) => one.kind === 'step' && one.step === 'plan-review'), 30_000);
+  said(recorded && next, `the person changes a role by a choice: the answer is recorded, the team changes, and the plan comes next${recorded && next ? '' : ` (recorded ${recorded}, next ${next}; ${last()})`}`);
+  await page.keyboard.press('Control+4');
+  await page.waitForSelector('#seg-plan[aria-selected="true"]');
+}
+
 export async function planAndTeam({ page, said, shown, url, shots, agent, agentEnded }) {
   // The agent writes the plan twice (all of it, then one card changed): its second write done, the board is whole.
   await page.waitForFunction(async () => ((await (await fetch('/api/state')).json()).session.state.plan?.version ?? 0) >= 2, null, { timeout: 60_000 });
   await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .plan-card').length >= 9);
   await pillGlides({ page, said });
+  await fleetAsked({ page, said, shown, url, agent });
   const columns = await page.locator(`${shown} .plan-column-head`).allTextContents();
   said(columns[0].startsWith('Backlog') && columns.length === 5, `the Plan comes forward as a board of Mythwright's columns, Backlog first (${columns.map((one) => one.split(' ')[0]).join(', ')})`);
   // The board drawn is the one read after that write: what each card waits on is set once all of them are there.
@@ -223,7 +254,7 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   said(true, 'the team is made, the first card goes to Ready, and the brought agent\'s invitation is shown once');
   said((await agentEnded) === 0, 'the stand-in ended once the build started');
   const kept = (await (await fetch(`${url}/api/state`)).json()).session.state.notes;
-  said(kept.length === 6 && kept[0].text.startsWith('For: A level editor'), 'the agent\'s notes are still kept with the session, though the panel shows none');
+  said(kept.length === 7 && kept[0].text.startsWith('For: A level editor'), 'the agent\'s notes are still kept with the session, though the panel shows none');
   const toldOf = agent.printed.split('\n').filter((line) => line.includes('changed their answer') || line.includes('changed what they want')).join(' / ');
   said(toldOf.includes('changed their answer to q1 (Who will use it?): they chose Customers, wrote "and later my team", where before they chose Just me') && toldOf.includes('they chose My team, wrote "and later my team", where before they chose Customers') && toldOf.includes('changed what they want to build'), `the agent was told of each changed answer and of the changed beginning, with what each said before (${toldOf})`);
   said(/commented at pin p1 on the prototype \(version 1; [^)]*at: [^)]*path [^)]*aside/.test(agent.printed), 'the agent was told the spot, the view and what is there');

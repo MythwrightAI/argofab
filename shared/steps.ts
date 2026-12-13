@@ -9,6 +9,35 @@ export interface Step {
   name: string;
   /** What to learn there: a sentence of guidance the agent reads. */
   learn: string;
+  /** One of the objectives every interview ends with, after approval (FIXED_STEPS): the agent may not remove it. */
+  fixed?: boolean;
+}
+
+/**
+ * The objectives every interview ends with, after the spec, the prototype and the plan are approved (the owner,
+ * 2026-12-13: "after approve spec we should set up the agent fleet configuration"): shown dim under the agent's own
+ * once it proposes them, live once the spec is approved. The agent may not remove them; the person may.
+ */
+export const FIXED_STEPS: readonly Step[] = [
+  { id: 'fleet', name: 'Agent fleet', learn: 'Which agents build it and how: who is on the team, their roles, routing by kind, how many workers at once, review, the channels.', fixed: true },
+  { id: 'plan-review', name: 'Plan', learn: 'The plan drafted with the spec, reviewed with the fleet in mind: who takes which kind of card, what may go at once.', fixed: true },
+  { id: 'workspace-setup', name: 'Workspace setup', learn: 'What Mythwright sets up for it: environments, pipelines, the knowledge base.', fixed: true },
+  { id: 'start-building', name: 'Start building', learn: 'What happens when the build starts, in a few lines, and the start.', fixed: true },
+];
+
+/** Whether an objective is one every interview ends with. */
+export function isFixed(id: string | null | undefined): boolean {
+  return FIXED_STEPS.some((one) => one.id === id);
+}
+
+/**
+ * The objectives as shown: the agent's own, then those every interview ends with (but any the person removed), once
+ * the agent has proposed its own (decision 0018: no bar before then).
+ */
+export function withFixed(own: readonly Step[], removed: readonly string[]): Step[] {
+  const mine = own.filter((one) => !isFixed(one.id));
+  if (!mine.length) return [...own];
+  return [...mine, ...FIXED_STEPS.filter((one) => !removed.includes(one.id))];
 }
 
 export const DEFAULT_STEPS: readonly Step[] = [

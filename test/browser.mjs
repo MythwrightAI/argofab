@@ -451,7 +451,7 @@ try {
   // is edited where it is (typing begins it, Enter keeps it); Esc closes.
   await page.keyboard.press('t');
   await page.waitForSelector('.steps-table .mg-row');
-  said((await page.locator('.steps-table .mg-row').count()) === 8, 'T opens the objectives table: the seven the agent proposed and a New row');
+  said((await page.locator('.steps-table .mg-row').count()) === 12, 'T opens the objectives table: the seven the agent proposed, the four every interview ends with, and a New row');
   await page.focus('.steps-table .mg-table');
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
@@ -460,10 +460,10 @@ try {
   await page.keyboard.press('Tab');
   await page.keyboard.type('How much it may cost to make and run');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.querySelectorAll('.steps-table .mg-row').length === 9);
-  said((await page.locator('.steps-table .mg-row').nth(7).textContent()).includes('Budget'), 'a new step is added at the foot');
+  await page.waitForFunction(() => document.querySelectorAll('.steps-table .mg-row').length === 13);
+  said((await page.locator('.steps-table .mg-row').nth(7).textContent()).includes('Budget'), 'a new step is added after the agent\'s own, before the four every interview ends with');
   await page.waitForFunction(() => document.activeElement?.matches('.steps-table .mg-table'));
-  await page.keyboard.press('ArrowUp');
+  for (let past = 0; past < 5; past++) await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Alt+ArrowUp');
   await page.waitForFunction(() => document.querySelectorAll('.steps-table .mg-row')[6]?.textContent.includes('Budget'));
   said(true, 'Alt+↑ moves it up');
@@ -876,7 +876,7 @@ try {
   await page.waitForSelector('#seg-plan[aria-selected="true"]');
   await page.waitForSelector('#pane-spec .approved', { state: 'attached' });
   said((await page.locator('#pane-spec .approved').textContent()).includes('the build is made with Mythwright'), 'Ctrl+Enter approves the three together, brings the Plan forward, and the spec says the build is made with Mythwright');
-  said((await page.locator('#pane-spec .steprail-list .is-done').count()) === (await page.locator('#pane-spec .steprail-list li').count()), 'every step is marked done');
+  said((await page.locator('#pane-spec .steprail-list .is-done').count()) === (await page.locator('#pane-spec .steprail-list li:not(.is-fixed)').count()) && (await page.locator('#pane-spec .steprail-list li.is-fixed.is-now [data-step="fleet"]').count()) === 1, 'the interview\'s own objectives are marked done, and the agent fleet, the first of those it ends with, is lit');
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
   await page.screenshot({ path: join(shots, '4-approved.png') });

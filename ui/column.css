@@ -744,3 +744,15 @@
   width: 6px;
   height: 6px;
 }
+
+/* The objectives every interview ends with (the agent fleet, the plan, the workspace's setup, the start): under a thin
+   rule after the interview's own, dim until the spec is approved. */
+.steprail-list li.is-ruled {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--w-rule);
+}
+
+.steprail-list li.is-later button {
+  opacity: 0.55;
+}

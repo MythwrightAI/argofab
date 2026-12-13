@@ -90,7 +90,7 @@ export function describe(entry: Entry, state: Folded, name: string): string {
     case 'message':
       return `The person wrote to you:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer them with ${name} say "...", then go on.`;
     case 'approved':
-      return `The person approved version ${entry.version} of the spec${entry.prototype ? ` and version ${entry.prototype} of the prototype` : ''}. The interview is over; the build is made with Mythwright.${state.plan ? '' : ` First write the plan to the project's board (${name} plan write < plan.toml; ${name} help plan).`} Next: propose the team that builds it (${name} programs, then ${name} team propose < team.toml), then ${name} wait.`;
+      return `The person approved version ${entry.version} of the spec${entry.prototype ? ` and version ${entry.prototype} of the prototype` : ''}. The build is made with Mythwright, and the interview goes on at the agent fleet.${state.plan ? '' : ` First write the plan to the project's board (${name} plan write < plan.toml; ${name} help plan).`} Next: propose the team that builds it (${name} programs, then ${name} team propose < team.toml), draw it (${name} team diagram --out team.svg), and ask about it one question at a time with --show team.svg; then the plan, the workspace's setup and the start, each its objective.`;
     case 'plan':
       return `The person changed the plan on the board: ${entry.change}.\nRun ${name} plan to see it as it is now; take it into account in what you plan next.`;
     case 'team':

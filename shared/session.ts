@@ -3,7 +3,7 @@
 // the panel share it, and its cases are tested with no files and no server.
 
 import type { Step } from './steps.ts';
-import { DEFAULT_STEPS, newStepId, stepName, stepOf, stepsChange } from './steps.ts';
+import { DEFAULT_STEPS, FIXED_STEPS, isFixed, newStepId, stepName, stepOf, stepsChange, withFixed } from './steps.ts';
 import type { Team } from './team.ts';
 import { checkTeam, teamChange, TeamRefused } from './team.ts';
 import type { SetupItem } from './setup.ts';
@@ -197,6 +197,8 @@ export interface Folded {
   /** The objectives with a question asked again and not yet answered: reopened, not done. */
   reopened: string[];
   prototype: { version: number; html: string; seq: number; template?: string } | null;
+  /** The objectives every interview ends with that the person took away. */
+  removedFixed: string[];
   /** The prototype's layout as the person last left it, where it is a template's. */
   layout: { version: number; template: string; layout: Layout; change: string; seq: number } | null;
   approved: number | null;
@@ -238,7 +240,7 @@ function nextAsked(state: Folded): Question | null {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, briefBefore: [], queue: [], reopened: [], prototype: null, layout: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, briefBefore: [], queue: [], reopened: [], prototype: null, removedFixed: [], layout: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
   // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
   const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
   const left: string[] = [];
@@ -337,6 +339,8 @@ export function fold(entries: readonly Entry[]): Folded {
         break;
       }
       case 'steps':
+        // The person taking one of the objectives every interview ends with away: it stays away.
+        if (entry.from === 'person' && entry.steps.some((one) => !one.fixed)) state.removedFixed = FIXED_STEPS.filter((one) => !entry.steps.some((kept) => kept.id === one.id)).map((one) => one.id);
         state.steps = entry.steps;
         // An objective taken away while the interview was at it leaves it at the first of those left (none: none).
         // Where the current one's id is gone but its name is still there (an id a revision changed), it stays current.
@@ -405,11 +409,18 @@ export function fold(entries: readonly Entry[]): Folded {
       case 'building':
         state.building = { seq: entry.seq, at: entry.at, agents: entry.agents, cards: entry.cards };
         break;
-      case 'approved':
+      case 'approved': {
         state.approved = entry.version;
         state.approvedPrototype = entry.prototype ?? null;
         state.phase = 'approved';
+        // The interview moves on to the first of the objectives it ends with: the agent fleet.
+        const next = state.steps.find((one) => one.fixed);
+        if (next) {
+          if (state.step && !left.includes(state.step)) left.push(state.step);
+          state.step = next.id;
+        }
         break;
+      }
       default:
         break;
     }
@@ -509,6 +520,11 @@ export function admit(state: Folded, asked: Asked): Said {
   const stopped = () => {
     if (state.phase === 'approved') throw new Refused('The person approved the spec: the interview is over and nothing more is asked of it. What comes next is the build plan, on the Mythwright board (plan write).');
   };
+  // After approval the interview goes on over the objectives every interview ends with (the agent fleet, the plan, the
+  // workspace's setup, the start): questions, notes and steps are taken there, and nowhere else.
+  const asking = () => {
+    if (state.phase === 'approved' && !isFixed(state.step)) stopped();
+  };
   // The person opens the interview on the panel's front screen: until their first message has come, the agent asks,
   // notes and moves nothing (an interview from before this, whose agent asked the purpose itself, goes on as it was).
   const opened = state.brief !== null || state.questions.length > 0 || state.spec !== null;
@@ -516,7 +532,7 @@ export function admit(state: Folded, asked: Asked): Said {
   if (agentWaits && !opened) throw new Refused('The person opens the interview on the panel\'s front screen; wait for it with `argofab wait`.');
   switch (asked.kind) {
     case 'ask': {
-      stopped();
+      asking();
       if (state.open) throw new Refused(`Question ${state.open.id} is still open; run wait for the person's answer before asking another.`);
       const question = words(asked.question, 'The question');
       const options = (asked.options ?? []).map((one) => one.trim()).filter(Boolean);
@@ -529,7 +545,7 @@ export function admit(state: Folded, asked: Asked): Said {
       return { kind: 'ask', from: 'agent', id: `q${state.questions.length + 1}`, question, options, why: (asked.why ?? '').trim(), multi: Boolean(asked.multi), ...(show ? { show } : {}), ...(shows && shows.some(Boolean) ? { shows } : {}) };
     }
     case 'reword': {
-      stopped();
+      asking();
       const open = state.open;
       if (!open || open.id !== String(asked.question ?? '').trim()) throw new Refused(`Only the open question can be reworded${open ? `, which is ${open.id}` : '; none is open'}.`);
       const text = words(asked.text, 'The question');
@@ -540,9 +556,10 @@ export function admit(state: Folded, asked: Asked): Said {
       return { kind: 'reword', from: 'agent', question: open.id, text, options, why: asked.why === undefined ? null : asked.why.trim(), ...visuals };
     }
     case 'revise': {
-      stopped();
       const given = asked;
       const question = state.questions.find((one) => one.id === String(given.question ?? '').trim());
+      // After approval, only an answer given under the objectives it ends with may change.
+      if (state.phase === 'approved' && !isFixed(question?.step)) stopped();
       if (!question?.answer) throw new Refused('Only an answered question can have its answer changed; answer the open one as usual.');
       const chosen = given.chosen ?? [];
       const unknown = chosen.find((one) => !question.options.includes(one));
@@ -563,7 +580,7 @@ export function admit(state: Folded, asked: Asked): Said {
       return { kind: 'rebrief', from: 'person', text, ...(files ? { files } : {}), was: state.brief };
     }
     case 'reask': {
-      stopped();
+      asking();
       const given = asked;
       const question = state.questions.find((one) => one.id === String(given.question ?? '').trim());
       if (!question) throw new Refused(`There is no question ${String(given.question ?? '')}; ${state.questions.length ? `they are q1 to q${state.questions.length}` : 'none has been asked'}.`);
@@ -580,7 +597,7 @@ export function admit(state: Folded, asked: Asked): Said {
       return { kind: 'reask', from: 'agent', question: question.id, why, text, options, was, ...visuals };
     }
     case 'drop': {
-      stopped();
+      asking();
       const id = String(asked.question ?? '').trim();
       if (state.open?.id !== id && !state.queue.includes(id)) throw new Refused(`Only the open question${state.queue.length ? ' or one waiting to be asked again' : ''} can be dropped${state.open ? `; the open one is ${state.open.id}` : '; none is open'}.`);
       return { kind: 'drop', from: 'agent', question: id, why: words(asked.why, 'Why it is dropped (--why)', 300) };
@@ -621,9 +638,13 @@ export function admit(state: Folded, asked: Asked): Said {
         const free = (id: string) => !steps.some((other) => other.id === id);
         const byId = one.id ? state.steps.find((old) => old.id === one.id && free(old.id)) : undefined;
         const byName = byId ?? state.steps.find((old) => old.name.toLowerCase() === name.toLowerCase() && free(old.id));
-        steps.push({ id: byName ? byName.id : newStepId(name, [...state.steps, ...steps]), name, learn: learn || (byName?.learn ?? '') });
+        steps.push({ id: byName ? byName.id : newStepId(name, [...state.steps, ...steps]), name, learn: learn || (byName?.learn ?? ''), ...(isFixed(byName?.id) ? { fixed: true } : {}) });
       }
-      return { kind: 'steps', from: asked.by ?? 'person', steps, change: state.steps.length ? stepsChange(state.steps, steps) : `proposed ${steps.map((one) => `"${one.name}"`).join(', ')}` };
+      // The objectives every interview ends with stay after the agent's own, whatever it writes (one it names among
+      // its own is the same one); the person may take one away, and it stays away.
+      // The person's list as they ordered it, but those it ends with stay at its end.
+      const listed = asked.by === 'agent' ? withFixed(steps.filter((one) => !one.fixed && !FIXED_STEPS.some((fixed) => fixed.name.toLowerCase() === one.name.toLowerCase())), state.removedFixed) : [...steps.filter((one) => !one.fixed), ...steps.filter((one) => one.fixed)];
+      return { kind: 'steps', from: asked.by ?? 'person', steps: listed, change: state.steps.length ? stepsChange(state.steps, listed) : `proposed ${listed.filter((one) => !one.fixed).map((one) => `"${one.name}"`).join(', ')}` };
     }
     case 'message': {
       const files = attachments(asked.files);
@@ -673,7 +694,7 @@ export function admit(state: Folded, asked: Asked): Said {
       return { kind: 'unsay', from: 'agent', id };
     }
     case 'note': {
-      stopped();
+      asking();
       const text = words(asked.text, 'The note');
       const replaces = asked.replaces?.trim() || null;
       const replaced = replaces ? state.notes.find((one) => one.id === replaces) : undefined;
@@ -684,10 +705,12 @@ export function admit(state: Folded, asked: Asked): Said {
       return { kind: 'note', from: 'agent', id: `n${noteCount(state) + 1}`, step, text, replaces };
     }
     case 'step': {
-      stopped();
+      asking();
       const step = stepOf(asked.step, state.steps);
       if (!state.steps.length) throw new Refused('There are no objectives yet: propose them (objectives set) after the first answer.');
       if (!step) throw new Refused(`"${asked.step}" is not an objective; they are ${state.steps.map((one) => one.id).join(', ')}.`);
+      if (state.phase === 'approved' && !step.fixed) throw new Refused(`The spec is approved: the objectives left are ${state.steps.filter((one) => one.fixed).map((one) => one.name).join(', ')}.`);
+      if (state.phase !== 'approved' && step.fixed) throw new Refused(`"${step.name}" comes once the person approves the spec, the prototype and the plan.`);
       return { kind: 'step', from: 'agent', step: step.id };
     }
     case 'spec': {

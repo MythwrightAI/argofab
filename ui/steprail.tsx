@@ -66,11 +66,16 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
       )}
       <ol class="steprail-list" ref={list} onKeyDown={onKeyDown}>
         {steps.map((step, index) => {
-          const done = finished || (index !== at && (state.done ?? []).includes(step.id));
+          // Approved, the interview's own objectives are done; those it ends with (fixed) go on from there.
+          const over = finished && !step.fixed;
+          const done = over || (index !== at && (state.done ?? []).includes(step.id));
           // Reopened: a question under it asked again after the person changed an earlier answer.
-          const reopened = !finished && (state.reopened ?? []).includes(step.id);
+          const reopened = !over && (state.reopened ?? []).includes(step.id);
+          // The objectives every interview ends with: under a thin rule, dim until the spec is approved.
+          const later = step.fixed && !finished;
+          const ruled = step.fixed && !steps[index - 1]?.fixed;
           return (
-            <li key={step.id} class={`${done ? 'is-done' : ''} ${reopened ? 'is-reopened' : ''} ${index === at && !finished ? 'is-now' : ''} ${seen === step.id ? 'is-viewing' : ''} ${first.current!.has(step.id) ? '' : 'is-new'}`}>
+            <li key={step.id} class={`${done ? 'is-done' : ''} ${reopened ? 'is-reopened' : ''} ${index === at && !over ? 'is-now' : ''} ${seen === step.id ? 'is-viewing' : ''} ${first.current!.has(step.id) ? '' : 'is-new'} ${step.fixed ? 'is-fixed' : ''} ${later ? 'is-later' : ''} ${ruled ? 'is-ruled' : ''}`}>
               <button type="button" tabIndex={index === stop ? 0 : -1} aria-current={index === at ? 'step' : undefined} data-step={step.id} data-autofocus={seen === step.id ? '' : undefined} onClick={() => jump(step.id)}>
                 <span class="steprail-mark" aria-hidden="true">
                   {done ? '✓' : index + 1}
@@ -78,7 +83,8 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
                 <span class="steprail-name">{step.name}</span>
                 {reopened && <span class="steprail-reopened">reopened</span>}
                 {done && <span class="visually-hidden">, done</span>}
-                {index === at && !finished && <span class="visually-hidden">, where the interview is</span>}
+                {index === at && !over && <span class="visually-hidden">, where the interview is</span>}
+                {later && <span class="visually-hidden">, once the spec is approved</span>}
               </button>
             </li>
           );
@@ -95,7 +101,7 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
           {steps.map((step, index) => (
             <option key={step.id} value={step.id}>
               {index + 1}. {step.name}
-              {finished || (index !== at && (state.done ?? []).includes(step.id)) ? ' ✓' : ''}
+              {(finished && !step.fixed) || (index !== at && (state.done ?? []).includes(step.id)) ? ' ✓' : ''}
             </option>
           ))}
         </select>

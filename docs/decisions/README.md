@@ -76,3 +76,4 @@ that exists, and this index to every entry with its status and date.
 | [0026](0026-questions-show-rather-than-describe.md) | Questions show rather than describe, with a rough prototype from early on | accepted | 2026-12-12 |
 | [0027](0027-a-prototype-starts-from-a-template.md) | A prototype starts from an editor template, and the layout the person leaves is an answer | superseded by [0028](0028-the-prototype-fitted-to-the-first-version.md) | 2026-12-12 |
 | [0028](0028-the-prototype-fitted-to-the-first-version.md) | The prototype is fitted to the first version, and the person hears nothing of the tools behind it | accepted | 2026-12-13 |
+| [0029](0029-every-interview-ends-with-the-fleet.md) | Every interview ends with the agent fleet, the plan, the workspace's setup and the start | accepted | 2026-12-13 |

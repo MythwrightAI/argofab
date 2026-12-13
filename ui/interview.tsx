@@ -434,7 +434,9 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   // no objectives), and an objective with no question asked under it as a slide of its own.
   const homeId = steps.some((one) => one.id === state.step) ? state.step : 'now';
   const pastUnder = (step: { id: string; name: string }) => state.questions.filter((one) => under(state, step, one.step) && one.id !== open?.id && !state.queue.includes(one.id) && (one.answer || one.dropped)).map((one) => `q-${one.id}`);
-  const ids = [...(state.brief !== null ? ['start'] : []), ...steps.flatMap((one) => [...pastUnder(one), ...(one.id === homeId || !pastUnder(one).length ? [one.id] : [])]), ...(homeId === 'now' ? ['now'] : [])];
+  // The objectives every interview ends with have slides once the spec is approved, not before (they stand dim).
+  const slided = steps.filter((one) => !one.fixed || state.phase === 'approved');
+  const ids = [...(state.brief !== null ? ['start'] : []), ...slided.flatMap((one) => [...pastUnder(one), ...(one.id === homeId || !pastUnder(one).length ? [one.id] : [])]), ...(homeId === 'now' ? ['now'] : [])];
   // The objective a slide belongs to, which the steps bar marks.
   const objectiveOf = (id: string) => (id.startsWith('q-') ? steps.find((step) => under(state, step, state.questions.find((one) => `q-${one.id}` === id)?.step ?? ''))?.id ?? null : id);
   const viewing = visit?.during === during && ids.includes(visit.slide) ? visit.slide : homeId;

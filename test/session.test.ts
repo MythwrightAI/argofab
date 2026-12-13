@@ -8,6 +8,7 @@ import { ROOT } from '../shared/brand.ts';
 import type { Asked, Entry } from '../shared/session.ts';
 import { admit, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
 import { missingSections, SPEC_SECTIONS, stepOf } from '../shared/steps.ts';
+import type { Step } from '../shared/steps.ts';
 
 /** Entries from what was asked, each admitted against what came before, as the store adds them: from a fresh session. */
 function bare(...asked: Asked[]): Entry[] {
@@ -240,7 +241,8 @@ test('a revision of the objectives keeps those it names, by name or id, with the
   assert.deepEqual(before.done, ['kind-of-editing', 'who-and-where', 'first-version']);
   const eight = [...four, ...['Look', 'Budget', 'Deadline', 'Confirm'].map((name) => ({ name }))];
   const revised = fold([...entries, { ...admit(before, { kind: 'steps', steps: eight, by: 'agent' }), seq: 99, at: 't' } as Entry]);
-  assert.deepEqual(revised.steps.map((one) => one.id), ['kind-of-editing', 'who-and-where', 'first-version', 'files', 'look', 'budget', 'deadline', 'confirm'], 'no -2 ids');
+  assert.deepEqual(revised.steps.filter((one) => !one.fixed).map((one) => one.id), ['kind-of-editing', 'who-and-where', 'first-version', 'files', 'look', 'budget', 'deadline', 'confirm'], 'no -2 ids');
+  assert.deepEqual(revised.steps.filter((one) => one.fixed).map((one) => one.id), ['fleet', 'plan-review', 'workspace-setup', 'start-building'], 'and those every interview ends with, after them');
   assert.equal(revised.step, 'files', 'the current one stays current');
   assert.deepEqual(revised.done, ['kind-of-editing', 'who-and-where', 'first-version'], 'what was done stays done');
   const moved = [eight[4]!, ...eight.slice(0, 4), ...eight.slice(5)].map((one) => ({ ...one }));
@@ -327,4 +329,30 @@ test('the project is named by the agent in a few words, and a name the person gi
   assert.deepEqual(fold(entries).title, { text: 'Clip Studio', by: 'person' });
   assert.throws(() => add({ kind: 'title', text: 'Video Editor', by: 'agent' }), (error: Error) => error instanceof Refused && /their name stands/.test(error.message));
   assert.equal(titleOf(fold(entries)), 'Clip Studio');
+});
+
+test('every interview ends with the agent fleet, the plan, the workspace\'s setup and the start: after the agent\'s own, kept from the agent, the person\'s to take away, and lit by approval', () => {
+  const own = ['Purpose', 'Users'].map((name) => ({ name }));
+  let entries = play({ kind: 'steps', steps: own, by: 'agent' });
+  let state = fold(entries);
+  assert.deepEqual(state.steps.map((one) => one.name), ['Purpose', 'Users', 'Agent fleet', 'Plan', 'Workspace setup', 'Start building']);
+  // The agent's list without them, or naming one among its own, keeps them after its own, once each.
+  const again = admit(state, { kind: 'steps', steps: [{ name: 'Purpose' }, { name: 'Agent fleet' }, { name: 'Users' }], by: 'agent' });
+  assert.deepEqual((again as { steps: Step[] }).steps.map((one) => one.name), ['Purpose', 'Users', 'Agent fleet', 'Plan', 'Workspace setup', 'Start building']);
+  // Before approval no question is asked under them, and the agent may not go to one.
+  assert.throws(() => admit(state, { kind: 'step', step: 'agent fleet' }), /comes once the person approves/);
+  // The person takes "Workspace setup" away: it stays away when the agent writes its own again.
+  const kept = state.steps.filter((one) => one.id !== 'workspace-setup');
+  entries = [...entries, { ...admit(state, { kind: 'steps', steps: kept, by: 'person' }), seq: 50, at: 't' } as Entry];
+  state = fold(entries);
+  assert.deepEqual(state.removedFixed, ['workspace-setup']);
+  const later = admit(state, { kind: 'steps', steps: own, by: 'agent' }) as { steps: Step[] };
+  assert.ok(!later.steps.some((one) => one.id === 'workspace-setup'), 'taken away by the person, it stays away');
+  // Approved, the interview goes on at the agent fleet, its own objectives done; a question may be asked there.
+  entries = [...entries, { kind: 'spec', from: 'agent', version: 1, text: '# An editor', seq: 60, at: 't' }, { kind: 'approved', from: 'person', version: 1, prototype: null, seq: 61, at: 't' }];
+  state = fold(entries);
+  assert.equal(state.step, 'fleet', 'approval lights the agent fleet');
+  const fleetAsk = admit(state, { kind: 'ask', question: 'Who reviews the work?', options: ['A reviewer on another program', 'A council of two'] });
+  assert.equal(fleetAsk.kind, 'ask');
+  assert.throws(() => admit(state, { kind: 'step', step: 'users' }), /the objectives left are Agent fleet, Plan, Start building/);
 });

@@ -162,7 +162,7 @@ test('a new session begins with no objectives; its folder mirrors them once ther
   assert.equal(session.state.step, '');
   store.add(session, { kind: 'brief', text: 'A photo editor' });
   store.add(session, { kind: 'steps', steps: [{ name: 'Gather more information', learn: 'What it is for' }], by: 'agent' });
-  assert.deepEqual(session.state.steps.map((one) => one.id), ['gather-more-information']);
+  assert.deepEqual(session.state.steps.filter((one) => !one.fixed).map((one) => one.id), ['gather-more-information']);
   assert.equal(session.state.step, 'gather-more-information');
   assert.match(readFileSync(join(dir, 'sessions', session.id, 'steps.toml'), 'utf8'), /name = "Gather more information"/);
 });

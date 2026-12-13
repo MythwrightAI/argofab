@@ -157,7 +157,8 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.equal(state.phase, 'approved');
     assert.equal(state.approved, 2);
     assert.equal(state.brief, 'A level editor for a 2D platformer');
-    assert.equal(state.questions.length, 5, 'the purpose was not asked: the person had answered it');
+    assert.equal(state.questions.filter((one) => one.step !== 'fleet').length, 5, 'the purpose was not asked: the person had answered it');
+    assert.deepEqual(state.questions.filter((one) => one.step === 'fleet').map((one) => one.question), ['Who should review the work?'], 'and after approval the agent fleet was asked about');
     assert.ok(state.questions.every((one) => one.answer), 'every question answered');
     assert.equal(state.questions[1]!.answer?.chosen.length, 12, 'every must-have picked');
     // Picked many, the agent does not ask to cut, phase or rank them: it notes them and goes on to the next question.
@@ -169,7 +170,8 @@ test('a stand-in agent connects, interviews the person, answers their question a
     const next = after[asks]!;
     assert.ok(next.kind === 'ask' && !scoping.test(next.question) && !next.options.some((one) => scoping.test(one)), `the next question is not about scope: ${next.kind === 'ask' ? next.question : ''}`);
     assert.ok(!after.some((one) => one.kind === 'say' && scoping.test(one.text) && /\?/.test(one.text)), 'and nothing it says asks to cut them');
-    assert.equal(state.notes.length, 6);
+    assert.equal(state.notes.length, 7, 'six from the interview, and the fleet');
+    assert.match(state.notes.at(-1)!.text, /^Fleet: /);
     assert.equal(state.notes[0]!.text, 'For: A level editor for a 2D platformer');
 
     // The mockup: kept in the session's files/, recorded with the answer, told to the agent with its path, listed.
