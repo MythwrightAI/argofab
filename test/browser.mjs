@@ -31,9 +31,9 @@ const { url, browser, standin, cli, end, data } = await rig();
 let agent = null;
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  // A prototype's own script is the agent's (or its template's), run in a sandboxed frame: what it throws is said, and
-  // is not the panel's fault.
-  page.on('pageerror', (error) => (/\/(prototype|visual)\/\d{8}-\d{6}-/.test(error.stack ?? '') ? console.log(`note   a prototype's own script threw: ${error.message} (${(error.stack ?? '').split('\n')[1]?.trim() ?? ''})`) : said(false, `the page threw: ${error.message}\n${error.stack ?? ''}`)));
+  // A prototype the agent wrote itself runs its own script in a sandboxed frame: what that throws is said, and is not
+  // the panel's fault. One written from a moon glass template (`prototype from`) is ours, and its errors fail the check.
+  page.on('pageerror', (error) => void prototypeError(error).then((agents) => (agents ? console.log(`note   a prototype the agent wrote threw: ${error.message} (${(error.stack ?? '').split('\n')[1]?.trim() ?? ''})`) : said(false, `the page threw: ${error.message}\n${error.stack ?? ''}`))));
   page.setDefaultTimeout(30_000);
   await page.goto(url);
   const shown = '.pane:not([hidden])';
@@ -921,3 +921,17 @@ try {
 }
 console.log(failed.length ? `browser check failed: ${failed.length} of its checks` : 'browser check passed');
 process.exit(failed.length ? 1 : 0);
+
+/**
+ * Whether an error came from a page the agent wrote itself: a visual, or a prototype version not written from a
+ * template (its entry names none). Anything else, the panel's own script or a template's, is ours.
+ */
+async function prototypeError(error) {
+  const where = (error.stack ?? '').match(/\/(prototype|visual)\/(\d{8}-\d{6}-[0-9a-f]{4})(?:\/(\d+))?/);
+  if (!where) return false;
+  if (where[1] === 'visual') return true;
+  const session = (await (await fetch(`${url}/api/state`)).json().catch(() => ({}))).session;
+  const entry = session?.id === where[2] ? session.entries.find((one) => one.kind === 'prototype' && one.version === Number(where[3])) : null;
+  return Boolean(entry && !entry.template);
+}
+
