@@ -35,7 +35,7 @@ On a machine shared with others, hold it back: `CARGO_BUILD_JOBS=8 nice ./check`
 The panel in a browser is checked apart, since it needs one: `node test/browser.mjs` builds the panel, starts a
 server of its own on a free port with data under `target/`, runs the stand-in agent against it, and drives the page
 as the person (screenshots in `target/shots/`). Run it after changing the panel or the command line. `node
-test/shots.mjs` shoots the front screen and an interview at 1920×1080 and at a phone's width into `docs/shots/`: run it after
+test/shots.mjs` shoots the front screen and an interview at 1920×1080, 1275×800 and a phone's width into `docs/shots/`: run it after
 changing how the panel looks, look at the shots, and commit them. Both share `test/rig.mjs`.
 
 ## The wizard

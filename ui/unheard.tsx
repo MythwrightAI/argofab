@@ -1,7 +1,6 @@
-// Under the person's composer, once what they sent has sat unread a while (`nudge_after` in the settings, 45 seconds
-// to start), the agent listening or not: one line, with a nudge to paste into the agent's terminal. Until then the
-// stage's "Sent to …" line says it; the line leaves the moment the agent reads what was sent, and never comes where
-// the agent read it in time.
+// Once what the person sent has sat unread a while (`nudge_after` in the settings, 45 seconds to start): "Claude isn't
+// listening", with a nudge to paste into the agent's terminal. Until then the stage's "Sent to …" says it; it leaves
+// the moment the agent reads what was sent, and never comes where the agent read it in time.
 
 import { useEffect, useState } from 'preact/hooks';
 import { presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
@@ -20,11 +19,29 @@ export function unheard(entries: readonly Entry[], read: number, after: number, 
   return { now: now >= at, at };
 }
 
+/** Copy nudge: one short line to paste into the agent's terminal, read from the panel's name and command. */
+export function NudgeCopy() {
+  const [nudge, setNudge] = useState('');
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    named ??= meta();
+    void named.then(({ name, id }) => setNudge(`Carry on the ${name} interview: run \`${id} wait\` and answer what's waiting.`));
+  }, []);
+  const copy = () => navigator.clipboard.writeText(nudge).then(() => setCopied(true), () => setCopied(false));
+  return (
+    <button type="button" class="unheard-copy" onClick={() => void copy()} disabled={!nudge} title={nudge}>
+      {copied ? 'Copied' : 'Copy nudge'}
+    </button>
+  );
+}
+
+/**
+ * The same voice under an open question, for what was changed there (an earlier answer, what was begun with) and sits
+ * unread: where no question is open, the stage's status says it itself (interview.tsx).
+ */
 export function Unheard() {
   const told = useTold();
   const [, again] = useState(0);
-  const [nudge, setNudge] = useState('');
-  const [copied, setCopied] = useState(false);
   const found = told?.agent && told.session ? unheard(told.session.entries, told.read ?? 0, told.nudgeAfterMs ?? 45_000, Date.now()) : null;
   const shown = usePresence(Boolean(found?.now), { kind: 'fade' });
   // Drawn again when the while runs out (one timer, for that moment alone).
@@ -33,19 +50,11 @@ export function Unheard() {
     const timer = window.setTimeout(() => again((n) => n + 1), found.at - Date.now() + 100);
     return () => window.clearTimeout(timer);
   }, [found?.at, found?.now]);
-  useEffect(() => {
-    if (!found?.now) return setCopied(false);
-    named ??= meta();
-    void named.then(({ name, id }) => setNudge(`Carry on the ${name} interview: run \`${id} wait\` and answer what's waiting.`));
-  }, [found?.now]);
   if (!shown.rendered) return null;
-  const copy = () => navigator.clipboard.writeText(nudge).then(() => setCopied(true), () => setCopied(false));
+  const agent = told?.agent?.name ?? 'Your agent';
   return (
     <p {...presenceProps(shown, 'unheard')} role="status">
-      Your agent hasn't picked this up.{' '}
-      <button type="button" class="unheard-copy" onClick={() => void copy()} disabled={!nudge} title={nudge}>
-        {copied ? 'Copied' : 'Copy nudge'}
-      </button>
+      {told?.listening ? `${agent} hasn't picked this up.` : `${agent} isn't listening.`} <NudgeCopy />
     </p>
   );
 }

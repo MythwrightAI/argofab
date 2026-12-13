@@ -230,6 +230,18 @@ try {
   const cardGlass = await glassOf(`${shown} .card .mg-composer-row`);
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot.is-home.is-at`).count()) === 1, 'the interview is slides side by side, the current question\'s (home) in view, its dot marked');
+  // The dots at the top, above the slide; the field directly under the slide's content, one group with it.
+  for (const [width, height] of [[1920, 1080], [1275, 800]]) {
+    await page.setViewportSize({ width, height });
+    await settled(page);
+    const placed = await page.evaluate(() => {
+      const box = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`)?.getBoundingClientRect();
+      const dots = box('.slides-nav'), content = box('.slide.stage .card-hint') ?? box('.slide.stage .options'), field = box('.slides-foot'), first = box('.steprail-list li');
+      return { above: dots.bottom <= box('.slide.stage').top, gap: Math.round(field.top - content.bottom), level: Math.abs((dots.top + dots.bottom) / 2 - (first.top + first.bottom) / 2) };
+    });
+    said(placed.above && placed.gap >= 0 && placed.gap <= 40 && placed.level < 6, `at ${width}x${height}, the dots sit at the top, level with the steps bar, and the field under the content (${JSON.stringify(placed)})`);
+  }
+  await page.setViewportSize({ width: 1360, height: 860 });
   // Loaded again (a hard reload) on a question: the keyboard is in the answer's field, never on the menu button.
   await page.reload();
   await page.waitForSelector(`${shown} .card .card-question`);
@@ -481,11 +493,12 @@ try {
   await page.locator(`${shown} .talk .mg-composer-field`).fill('Are you there?');
   await page.keyboard.press('Enter');
   await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.entries.at(-1)?.text === 'Are you there?');
-  said((await page.locator(`${shown} .unheard`).count()) === 0, 'sent, the nudge waits a while first');
-  await page.waitForSelector(`${shown} .unheard:has-text("Your agent hasn't picked this up.")`, { timeout: 5_000 });
+  said((await page.locator(`${shown} .unheard`).count()) === 0 && (await page.locator(`${shown} .stage-title:has-text("Sent to Stand-in agent")`).count()) === 1, 'sent, the status says so, and the nudge waits a while first');
+  await page.waitForSelector(`${shown} .stage-title.unheard:has-text("Stand-in agent isn't listening.")`, { timeout: 5_000 });
+  said((await page.locator(`${shown} .stage-sub`).count()) === 0 && (await page.locator(`${shown} .slides-foot .unheard`).count()) === 0, 'one voice: the status says it isn\'t listening, nothing says it may still be working, and nothing under the field');
   await page.waitForFunction(() => (document.querySelector('.pane:not([hidden]) .unheard-copy')?.getAttribute('title') ?? '') !== '', null, { timeout: 5_000 }).catch(() => {});
   const nudge = await page.getAttribute(`${shown} .unheard-copy`, 'title');
-  said((await page.locator(`${shown} .unheard-copy`).textContent()) === 'Copy nudge' && nudge.includes(' wait` and answer'), `sent while it does not listen, the line under the field says so, with a nudge to copy (${nudge})`);
+  said((await page.locator(`${shown} .unheard-copy`).textContent()) === 'Copy nudge' && nudge.includes(' wait` and answer'), `unread past nudge_after while it does not listen, the status offers a nudge to copy (${nudge})`);
   rmSync(hold, { force: true });
   await page.waitForSelector(`${shown} .unheard`, { state: 'detached', timeout: 20_000 });
   writeFileSync(join(data, 'settings.toml'), '');

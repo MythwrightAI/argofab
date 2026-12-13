@@ -1,6 +1,5 @@
-/* The interview as slides (interview.tsx): one in view, side by side, slid to with moon glass's motion; dots and ‹ ›
-   under them; the field fixed below. Reduced motion, calm motion and the flat tier move at once. Nothing scrolls the
-   questions vertically: a slide taller than the view (a long objective) scrolls within itself alone. */
+/* The interview as slides (interview.tsx): ‹ dots › at the top; one slide in view, side by side, slid to with moon
+   glass's motion; the field directly under it. Reduced motion, calm motion and the flat tier move at once. */
 
 .interview.is-slides {
   overflow: hidden;
@@ -21,16 +20,39 @@
   gap: 0;
 }
 
-/* Clipped, not hidden: nothing (a focus, a find in the page) can scroll the slides out of where the view says. */
-.slides-view {
+/* ‹ dots › at the top, centred, level with the steps bar's first objective. */
+.slides-nav {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  margin-top: 18px;
+}
+
+/* The slide in view and the field under it, one group set high as on the front screen. The column grows with a tall
+   slide; only past the window's height does it scroll, as a page would. */
+.slides-body {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(12px, 11vh, 150px) 0 24px;
+}
+
+/* Clipped, not hidden: nothing (a focus, a find in the page) can scroll the slides out of where the view says. As tall
+   as the slide in view (interview.tsx measures it), so a short one keeps the field close under it. */
+.slides-view {
+  flex: none;
   overflow: clip;
+  transition: height calc(var(--mg-motion-enter, 180ms) * 1.8) var(--mg-motion-ease-enter, cubic-bezier(0.2, 0.7, 0.2, 1));
 }
 
 .slides-track {
   display: flex;
-  height: 100%;
+  align-items: flex-start;
   transition: transform calc(var(--mg-motion-enter, 180ms) * 1.8) var(--mg-motion-ease-enter, cubic-bezier(0.2, 0.7, 0.2, 1));
   will-change: transform;
 }
@@ -38,25 +60,61 @@
 .slides-track > .slide {
   flex: 0 0 100%;
   min-width: 0;
-  min-height: 0;
-  height: 100%;
-  overflow-y: auto;
   display: flex;
   background: none;
 }
 
 .slides-track > .slide > .stage-inner {
-  padding-bottom: 12px;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slides-track {
+  .slides-track,
+  .slides-view {
     transition: none;
   }
 }
 
-:root[data-tier='flat'] .slides-track {
+:root[data-tier='flat'] .slides-track,
+:root[data-tier='flat'] .slides-view {
   transition: none;
+}
+
+/* One alignment: everything in the column centred, as the question and the front screen are. */
+.slide-inner,
+.slide-earlier,
+.slides .remark {
+  text-align: center;
+}
+
+.slides .remark {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.slide-inner .past-head,
+.slide-inner .past-answer,
+.slide-earlier .past-answer,
+.past-was {
+  justify-content: center;
+}
+
+.slide-inner .past-notes {
+  padding: 0;
+  list-style: none;
+}
+
+/* Edit: a quiet text button, never an underlined link. */
+.slides .past-change {
+  color: var(--w-faint);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.slides .past-change:hover,
+.slides .past-change:focus-visible {
+  color: var(--w-ink);
 }
 
 .card-choices {
@@ -71,23 +129,26 @@
   font-size: 13px;
 }
 
-/* The current objective's answers on home, small, above the question open now. */
+/* The current objective's answers on home: a compact, quiet list above the question open now, each question small
+   and dim, its answer beneath. */
 .slide-earlier {
-  margin: 0 0 18px;
+  margin: 0 0 10px;
+  padding: 0;
   font-size: 14px;
 }
 
 .slide-earlier .past-q {
-  margin: 6px 0;
+  margin: 0 0 8px;
 }
 
-.slides-nav {
-  flex: none;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 0 10px;
+.slide-earlier .past-question {
+  margin: 0;
+  font-size: 12px;
+  color: var(--w-faint);
+}
+
+.slide-earlier .past-chosen {
+  font-weight: 500;
 }
 
 .slides-dot {
@@ -143,12 +204,11 @@
   cursor: default;
 }
 
-/* The field below the slides, in the column the front screen's field is as wide as. */
+/* The field directly under the slide, in the column the front screen's field is as wide as. */
 .slides-foot {
   flex: none;
   width: min(720px, calc(100% - 2 * clamp(18px, 3vw, 40px)));
-  margin: 0 auto;
-  padding-bottom: clamp(16px, 4vh, 40px);
+  margin: 28px auto 0;
 }
 
 .slides-foot .glass,
@@ -202,4 +262,15 @@
 
 .past-where.is-reopened {
   color: var(--w-accent);
+}
+
+/* A phone: the steps bar folded above, so the dots and the group sit close under it. */
+@media (max-width: 760px) {
+  .slides-nav {
+    margin-top: 0;
+  }
+
+  .slides-body {
+    padding-top: 12px;
+  }
 }

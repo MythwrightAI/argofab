@@ -4,13 +4,13 @@
 // reads from the top.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Entry, Folded, Question } from '../shared/session.ts';
 import type { Told } from './live.ts';
 import { send, upload } from './live.ts';
 import { Composer } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
-import { Unheard } from './unheard.tsx';
+import { NudgeCopy, Unheard } from './unheard.tsx';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { StepRail } from './steprail.tsx';
 import { SlideOf } from './history.tsx';
@@ -136,7 +136,6 @@ export function AnswerField({ a }: { a: Answering }) {
           mayBeEmpty={chosen.length > 0}
           onSend={({ text, files }: Sent) => a.answer(a.picked.current, text, files)}
         />
-        <Unheard />
       </div>
       {a.error && <p class="error">{a.error}</p>}
     </>
@@ -163,35 +162,35 @@ function sinceLast(entries: readonly Entry[]): Entry[] {
 /** What the agent does that the person reads: until one of these comes after what they sent, the agent owes them. */
 const ANSWERING = new Set(['ask', 'say', 'spec', 'prototype', 'reword', 'pin-reply']);
 const SENDING = new Set(['answer', 'message', 'brief', 'rebrief', 'changes', 'revise', 'pin', 'pin-reply']);
-const QUIET_MS = 3 * 60 * 1000;
 
-/** Whether the agent owes the person a reply: what they sent last, whether the agent has read it, when it last acted. */
+/** Whether the agent owes the person a reply: what they sent last, whether the agent has read it, and when the panel
+ *  says it sat unread too long (`nudge_after`). */
 function owed(told: Told, entries: readonly Entry[]) {
   const sent = entries.findLast((one) => one.from === 'person' && SENDING.has(one.kind));
   const answered = entries.findLast((one) => one.from === 'agent' && ANSWERING.has(one.kind));
   if (!sent || (answered && answered.seq > sent.seq)) return null;
-  const acted = entries.findLast((one) => one.from === 'agent');
-  const since = Math.max(Date.parse(sent.at), acted ? Date.parse(acted.at) : 0);
-  return { read: (told.read ?? 0) >= sent.seq, since };
+  return { read: (told.read ?? 0) >= sent.seq, late: Date.parse(sent.at) + (told.nudgeAfterMs ?? 45_000) };
 }
 
-/** The stage's headline where no question is open. */
-function headline(told: Told, state: Folded, name: string, entries: readonly Entry[], now: number): { title: string; sub: string; busy: boolean; thinking: boolean } {
+/**
+ * The stage's one voice where no question is open: where the interview stands, and what became of what the person
+ * sent: sent; the agent working on it (it read it, or it listens); or, unread past `nudge_after` with the agent not
+ * listening, that it isn't, with a nudge to copy.
+ */
+function headline(told: Told, state: Folded, name: string, entries: readonly Entry[], now: number): { title: string; sub: string; busy: boolean; thinking: boolean; nudge?: boolean } {
   const agent = told.agent?.name ?? 'Your agent';
   const plain = (title: string, sub = '', busy = false) => ({ title, sub, busy, thinking: false });
   if (!told.agent) return plain('Your agent is not connected.', 'Connect it again to carry on where you left off.');
   if (state.phase === 'approved') return plain('Approved.', `${name} stops here in this version: nothing is built yet.`);
-  if (state.phase === 'spec' && state.prototype) return plain('The spec and a prototype are ready.', 'Read the spec, try the prototype, then approve them or ask for changes.');
-  if (state.phase === 'spec') return plain('The spec is ready.', 'Read it, then approve it or ask for changes. Your agent may add a prototype to try.');
   const pending = owed(told, entries);
   if (pending) {
-    const quiet = now - pending.since > QUIET_MS;
-    const at = new Date(pending.since).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    const minutes = Math.round((now - pending.since) / 60000);
-    const sub = quiet ? `Nothing from ${agent} since ${at} (${minutes} minutes ago). It may still be working.` : pending.read ? `${agent} read what you sent.` : '';
+    if (!pending.read && !told.listening && now >= pending.late) return { title: `${agent} isn't listening.`, sub: '', busy: false, thinking: false, nudge: true };
+    const sub = pending.read || told.listening ? `${agent} is working on it.` : 'It reads it the moment it next listens.';
     if (state.phase === 'changes') return { title: `${agent} is making your changes`, sub, busy: true, thinking: true };
-    return { title: pending.read ? `${agent} is thinking` : `Sent to ${agent}`, sub: sub || 'It reads it the moment it next listens.', busy: true, thinking: true };
+    return { title: `Sent to ${agent}`, sub, busy: true, thinking: true };
   }
+  if (state.phase === 'spec' && state.prototype) return plain('The spec and a prototype are ready.', 'Read the spec, try the prototype, then approve them or ask for changes.');
+  if (state.phase === 'spec') return plain('The spec is ready.', 'Read it, then approve it or ask for changes. Your agent may add a prototype to try.');
   if (!state.questions.length && !told.waiting) return { title: `${agent} is thinking`, sub: '', busy: true, thinking: true };
   return plain('Your turn.');
 }
@@ -217,48 +216,64 @@ function Talk({ name }: { name: string }) {
     <div class="talk glass">
       <AgentLine />
       <Composer label={`Write to ${name}`} placeholder={`Write to ${name}: a question, a thought, a change of mind`} onSend={say} />
-      <Unheard />
       {error && <p class="error">{error}</p>}
     </div>
   );
 }
 
-/** The slides: one in view, laid out side by side and slid to; dots and ‹ › under them; the foot fixed below. */
-function Carousel({ ids, at, homeId, home, slide, foot, go, question, back }: { ids: string[]; at: number; homeId: string; home: ComponentChildren; slide: (id: string) => ComponentChildren; foot: ComponentChildren; go: (id: string) => void; question: Question | null; back: string }) {
+/**
+ * The slides: ‹ dots › at the top; then one slide in view, side by side and slid to, and the field directly under it,
+ * the two one group set high as on the front screen. The view is as tall as the slide in view (measured, so a short
+ * slide keeps the field close under it); a tall one grows the column, never a scroll of the questions.
+ */
+function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, back }: { ids: string[]; names: Record<string, string>; at: number; homeId: string; home: ComponentChildren; slide: (id: string) => ComponentChildren; foot: ComponentChildren; go: (id: string) => void; question: Question | null; back: string }) {
   const here = ids[at];
-  const name = (id: string, index: number) => (id === 'start' ? 'What you asked for' : id === homeId ? 'Where the interview stands' : `Objective ${index}`);
+  const track = useRef<HTMLDivElement>(null);
+  const [tall, setTall] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const shown = track.current?.querySelector<HTMLElement>(`:scope > [data-slide="${CSS.escape(here ?? '')}"]`);
+    if (!shown) return;
+    setTall(shown.offsetHeight);
+    const watch = new ResizeObserver(() => setTall(shown.offsetHeight));
+    watch.observe(shown);
+    return () => watch.disconnect();
+  }, [here]);
   return (
     <div class={`slides ${question ? 'card' : ''}`} role={question ? 'group' : undefined} aria-labelledby={question ? `q-${question.id}` : undefined}>
-      <div class="slides-view">
-        <div class="slides-track" style={{ transform: `translateX(${-at * 100}%)` }}>
-          {ids.map((id) => (
-            <section key={id} class={`slide ${id === homeId ? 'stage' : ''}`} id={id === 'now' ? undefined : `obj-${id}`} data-slide={id} aria-hidden={id !== here} inert={id !== here} aria-live={id === homeId ? 'polite' : undefined}>
-              {id === homeId ? home : <div class="stage-inner slide-inner">{slide(id)}</div>}
-            </section>
-          ))}
-        </div>
-      </div>
-      {ids.length > 1 && (
-        <nav class="slides-nav" aria-label="The interview's slides">
-          <button type="button" class="slides-step" disabled={at === 0} onClick={() => go(ids[at - 1]!)} aria-label="The slide before (←)" title="The slide before (←)">
-            ‹
-          </button>
-          {ids.map((id, index) => (
-            <button key={id} type="button" class={`slides-dot ${index === at ? 'is-at' : ''} ${id === homeId ? 'is-home' : ''}`} aria-current={index === at ? 'true' : undefined} aria-label={name(id, index)} title={name(id, index)} onClick={() => go(id)} />
-          ))}
-          <button type="button" class="slides-step" disabled={at === ids.length - 1} onClick={() => go(ids[at + 1]!)} aria-label="The slide after (→)" title="The slide after (→)">
-            ›
-          </button>
-        </nav>
-      )}
-      <div class="slides-foot">
-        {here === homeId ? (
-          foot
-        ) : (
-          <button type="button" class="mg-button slides-back" onClick={() => go(homeId)}>
-            {back}
-          </button>
+      <nav class="slides-nav" aria-label="The interview's slides">
+        {ids.length > 1 && (
+          <>
+            <button type="button" class="slides-step" disabled={at === 0} onClick={() => go(ids[at - 1]!)} aria-label="The slide before (←)" title="The slide before (←)">
+              ‹
+            </button>
+            {ids.map((id, index) => (
+              <button key={id} type="button" class={`slides-dot ${index === at ? 'is-at' : ''} ${id === homeId ? 'is-home' : ''}`} aria-current={index === at ? 'true' : undefined} aria-label={names[id]} title={names[id]} onClick={() => go(id)} />
+            ))}
+            <button type="button" class="slides-step" disabled={at === ids.length - 1} onClick={() => go(ids[at + 1]!)} aria-label="The slide after (→)" title="The slide after (→)">
+              ›
+            </button>
+          </>
         )}
+      </nav>
+      <div class="slides-body">
+        <div class="slides-view" style={tall === null ? undefined : { height: `${tall}px` }}>
+          <div class="slides-track" ref={track} style={{ transform: `translateX(${-at * 100}%)` }}>
+            {ids.map((id) => (
+              <section key={id} class={`slide ${id === homeId ? 'stage' : ''}`} id={id === 'now' ? undefined : `obj-${id}`} data-slide={id} aria-hidden={id !== here} inert={id !== here} aria-live={id === homeId ? 'polite' : undefined}>
+                {id === homeId ? home : <div class="stage-inner slide-inner">{slide(id)}</div>}
+              </section>
+            ))}
+          </div>
+        </div>
+        <div class="slides-foot">
+          {here === homeId ? (
+            foot
+          ) : (
+            <button type="button" class="mg-button slides-back" onClick={() => go(homeId)}>
+              {back}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -267,7 +282,18 @@ function Carousel({ ids, at, homeId, home, slide, foot, go, question, back }: { 
 /** The question open now on its slide, its field in the foot below the slides. */
 function Asking({ question, frame }: { question: Question; frame: (home: ComponentChildren, foot: ComponentChildren, question: Question) => ComponentChildren }) {
   const a = useAnswer(question);
-  return <>{frame(<Choices a={a} />, <AnswerField a={a} />, question)}</>;
+  return (
+    <>
+      {frame(
+        <>
+          <Choices a={a} />
+          <Unheard />
+        </>,
+        <AnswerField a={a} />,
+        question,
+      )}
+    </>
+  );
 }
 
 /**
@@ -279,16 +305,16 @@ function Asking({ question, frame }: { question: Question; frame: (home: Compone
 export function Interview({ told, name, openSpec, openPrototype }: { told: Told; name: string; openSpec: () => void; openPrototype: () => void }) {
   const session = told.session;
   const root = useRef<HTMLDivElement>(null);
-  // Drawn again once a reply has been owed for long enough to say so (one timer, for that moment alone).
+  // Drawn again once what was sent has sat unread long enough to say so (one timer, for that moment alone).
   const [, again] = useState(0);
   const pending = session ? owed(told, session.entries) : null;
   useEffect(() => {
-    if (!pending) return;
-    const left = pending.since + QUIET_MS - Date.now();
+    if (!pending || pending.read) return;
+    const left = pending.late - Date.now();
     if (left <= 0) return;
-    const timer = window.setTimeout(() => again((n) => n + 1), left + 500);
+    const timer = window.setTimeout(() => again((n) => n + 1), left + 100);
     return () => window.clearTimeout(timer);
-  }, [pending?.since]);
+  }, [pending?.late, pending?.read]);
   // The slide gone to, for the question open then: a new question (or phase) brings the interview home again.
   const [visit, setVisit] = useState<{ slide: string; during: string } | null>(null);
   const during = session ? `${session.id}:${session.state.open?.id ?? session.state.phase}` : '';
@@ -354,6 +380,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const frame = (main: ComponentChildren, foot: ComponentChildren, question: Question | null) => (
     <Carousel
       ids={ids}
+      names={Object.fromEntries(ids.map((id) => [id, id === 'start' ? 'What you asked for' : (steps.find((one) => one.id === id)?.name ?? 'Where the interview stands')]))}
       at={at}
       homeId={homeId}
       go={go}
@@ -372,8 +399,14 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   );
   const status = (
     <div class="status">
-      <h1 class={`stage-title ${now.thinking ? 'thinking' : ''}`}>
+      <h1 class={`stage-title ${now.thinking ? 'thinking' : ''} ${now.nudge ? 'unheard' : ''}`}>
         {now.title}
+        {now.nudge && (
+          <>
+            {' '}
+            <NudgeCopy />
+          </>
+        )}
         {now.thinking && (
           <span class="dots" aria-hidden="true">
             <span>.</span>
