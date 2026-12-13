@@ -747,3 +747,32 @@
 #pane-team {
   padding-top: 50px;
 }
+
+.help-choices {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.help-choice {
+  padding: 5px 12px;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--w-dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.help-choice[aria-checked='true'] {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: color-mix(in srgb, var(--w-raised) 80%, transparent);
+  color: var(--w-ink);
+}
+
+/* Send is the accent colour at all times in the glass field: still not pressable while there is nothing to send. */
+.glass .mg-composer-send:disabled {
+  color: var(--mg-accent);
+  opacity: 1;
+  cursor: default;
+  transform: none;
+}

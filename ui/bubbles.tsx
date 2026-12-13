@@ -1,11 +1,12 @@
-// The bubbles behind the front screen and the interview (moon glass's backdrop, its first scene): soap bubbles
+// The bubbles behind the front screen and the interview (moon glass's backdrop, its first scene; flowers or none, as
+// chosen in Help and settings): soap bubbles
 // drifting behind the page, flowing round what is read and never crossing it (CONTENT, below). moon glass keeps their manners: they follow
 // the page's tier (fewer at reduced, none at flat) and calm motion, and rest while the tab is hidden or the window
 // left. The density, speed and pops are moon glass's defaults until the owner chooses calm or lively.
 
 import { useEffect } from 'preact/hooks';
 import { Backdrop } from '../../moonglass/src/preact/index.ts';
-import { bubbles, rectsOf, watchClear } from '../../moonglass/src/backdrop/index.ts';
+import { bubbles, flowers, rectsOf, watchClear } from '../../moonglass/src/backdrop/index.ts';
 import type { BackdropHandle, ClearWatch } from '../../moonglass/src/backdrop/index.ts';
 import type { FrameScheduler } from '../../moonglass/src/core/frames.ts';
 import { listen, useFollowing } from './live.ts';
@@ -41,10 +42,34 @@ const CONTENT = [
   '.front-line',
   '.session-head .segments',
   '.rail-button',
+  '.mg-drawer',
+  '.projects-modal',
+  '.sheet',
 ].join(', ');
 const content = () => document.querySelectorAll<HTMLElement>(CONTENT);
 
-const SCENE = bubbles({ density: 1, speed: 1, pops: 0.5, keepClear: () => rectsOf(content()) });
+/** The backdrop the person chose in Help and settings: bubbles (the default), flowers, or none. */
+export type Background = 'bubbles' | 'flowers' | 'none';
+const KEY = 'panel.background';
+const heardBackground = new Set<() => void>();
+export function background(): Background {
+  const kept = localStorage.getItem(KEY);
+  return kept === 'flowers' || kept === 'none' ? kept : 'bubbles';
+}
+export function chooseBackground(next: Background): void {
+  if (next === 'bubbles') localStorage.removeItem(KEY);
+  else localStorage.setItem(KEY, next);
+  heardBackground.forEach((one) => one());
+}
+export function listenBackground(one: () => void): () => void {
+  heardBackground.add(one);
+  return () => void heardBackground.delete(one);
+}
+
+const SCENES = {
+  bubbles: bubbles({ density: 1, speed: 1, pops: 0.5, keepClear: () => rectsOf(content()) }),
+  flowers: flowers({ keepClear: () => rectsOf(content()) }),
+};
 
 let watch: ClearWatch | null = null;
 
@@ -65,10 +90,12 @@ const held = (layer: BackdropHandle | null) => {
 export function Bubbles({ stage, frames }: { stage: string; frames: FrameScheduler }) {
   useFollowing(listenViews, chosenView);
   useFollowing(listenAnimations, animationsOff);
+  useFollowing(listenBackground, background);
   // Every state the server tells, and every view chosen, may change what is on the page: the content is read again.
   useEffect(() => listen(() => requestAnimationFrame(refreshClear)), []);
   useEffect(() => listenViews(() => requestAnimationFrame(refreshClear)), []);
   // Animations off: no bubbles at all (the layer, its frames and its device let go), not a slower drift.
-  const shown = !animationsOff() && (stage === 'front' || (stage === 'session' && chosenView() === 'interview'));
-  return shown ? <Backdrop scene={SCENE} frames={frames} handle={held} /> : null;
+  const chosen = background();
+  const shown = chosen !== 'none' && !animationsOff() && (stage === 'front' || (stage === 'session' && chosenView() === 'interview'));
+  return shown ? <Backdrop scene={SCENES[chosen]} frames={frames} handle={held} /> : null;
 }

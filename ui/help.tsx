@@ -14,6 +14,7 @@ import { send, useFollowing } from './live.ts';
 import { Markdown } from './markdown.tsx';
 import { Modal } from './modal.tsx';
 import { animationsOff, listenAnimations, toggleAnimations } from './motion.ts';
+import { background, chooseBackground, listenBackground } from './bubbles.tsx';
 
 /** A section of Help and settings: its name in the list, and what it draws. */
 export interface HelpSection {
@@ -36,6 +37,7 @@ const durationOf = (ms: number) => (ms % 60_000 === 0 ? `${ms / 60_000}m` : `${M
 
 function Settings({ meta }: { meta: Meta }) {
   useFollowing(listenAnimations, animationsOff);
+  useFollowing(listenBackground, background);
   const [nudge, setNudge] = useState(durationOf(meta.nudgeAfter ?? 45_000));
   const [said, setSaid] = useState('');
   const [copied, setCopied] = useState(false);
@@ -51,6 +53,16 @@ function Settings({ meta }: { meta: Meta }) {
         <span>Turn off animations</span>
         <kbd>{mac ? '⌥A' : 'Alt+A'}</kbd>
       </button>
+      <div class="help-field" role="radiogroup" aria-label="Background">
+        <span>Background</span>
+        <div class="help-choices">
+          {(['bubbles', 'flowers', 'none'] as const).map((one) => (
+            <button key={one} type="button" role="radio" class="help-choice" aria-checked={background() === one} onClick={() => chooseBackground(one)}>
+              {{ bubbles: 'Bubbles', flowers: 'Flowers', none: 'None' }[one]}
+            </button>
+          ))}
+        </div>
+      </div>
       <label class="help-field">
         <span>How long what you send may sit unread before the nudge to your agent</span>
         <input

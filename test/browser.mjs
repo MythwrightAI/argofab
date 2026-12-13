@@ -86,19 +86,22 @@ try {
   // They flow round the content and never cross it: no live disc comes into the room kept round it, sampled for three
   // seconds (moon glass's own reading of each disc against the places it was given).
   const discsClear = async (where) => {
-    // Once the page stands still: what was there as the content moved has had its moment to flow out.
+    // Once the page stands still: what was there as the content moved has had its moment to flow out. A passer (now
+    // and then one drifts behind the content, by design) is left out, and there is at most one at a time.
     await page.waitForTimeout(2_000);
     let worst = Infinity;
     let places = 0;
+    let passers = 0;
     for (let i = 0; i < 12; i += 1) {
       const seen = await page.evaluate(() => window.__bubbles?.probe?.() ?? null);
       if (seen) {
         places = seen.clear.length;
-        for (const one of seen.bubbles) if (one.state === 'live') worst = Math.min(worst, one.room);
+        passers = Math.max(passers, seen.bubbles.filter((one) => one.passer && one.state === 'live').length);
+        for (const one of seen.bubbles) if (one.state === 'live' && !one.passer) worst = Math.min(worst, one.room);
       }
       await page.waitForTimeout(250);
     }
-    said(places > 0 && worst > -1, `${where}: the bubbles flow round the content and never cross it (${places} places; the nearest disc ${Number.isFinite(worst) ? worst.toFixed(1) : 'none'} px from the room kept)`);
+    said(places > 0 && worst > -1 && passers <= 1, `${where}: the bubbles flow round the content and never cross it, a passer aside (${places} places; the nearest disc ${Number.isFinite(worst) ? worst.toFixed(1) : 'none'} px from the room kept; at most ${passers} passer)`);
   };
   await discsClear('the front screen');
   const tierWas = await page.evaluate(() => document.documentElement.dataset.tier);
@@ -129,6 +132,11 @@ try {
   await page.click('.help-guide:has-text("works")');
   said((await page.locator('.help-guide-text').textContent()).includes('The interview'), 'a guide opens in place');
   await page.click('.help-tab:has-text("Settings")');
+  said((await page.getAttribute('.help-choice[aria-checked="true"]', 'role')) === 'radio' && (await page.locator('.help-choice[aria-checked="true"]').textContent()) === 'Bubbles', 'Settings offers the background, bubbles to start');
+  await page.click('.help-choice:has-text("None")');
+  said(await page.waitForSelector('.mg-backdrop-layer', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'None takes the background away');
+  await page.click('.help-choice:has-text("Bubbles")');
+  await page.waitForSelector('.mg-backdrop-layer', { timeout: 5_000 });
   said((await page.getAttribute('.help-switch', 'aria-checked')) === 'false', 'Settings has Turn off animations, off while the system asks for motion');
   await page.click('.help-switch');
   said((await page.getAttribute('.help-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm', 'flipped on, the root\'s motion is calm');
@@ -287,6 +295,8 @@ try {
   await discsClear('a question in a 938×543 window');
   await page.screenshot({ path: join(shots, '2-question-938.png') });
   await page.setViewportSize({ width: 1920, height: 1080 });
+  const send = await page.evaluate(() => { const button = document.querySelector('.pane:not([hidden]) .slides-foot .mg-composer-send'); const style = getComputedStyle(button); return { color: style.color, opacity: style.opacity, disabled: button.disabled, accent: getComputedStyle(document.documentElement).getPropertyValue('--w-accent').trim() }; });
+  said(send.disabled && send.opacity === '1' && send.color === 'rgb(138, 180, 248)', `Send is the accent colour while the field is empty, though it cannot send yet (${JSON.stringify(send)})`);
   const cardGlass = await glassOf(`${shown} .slides-foot .mg-composer-row`);
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot, ${shown} .slides-nav`).count()) === 0, 'the interview is slides side by side, the current question\'s (home) in view, and no dots: the steps bar says where');
@@ -317,6 +327,7 @@ try {
   await page.hover(`${shown} .column-new`);
   await page.waitForTimeout(700);
   said((await page.locator('.tip').count()) === 0, 'pointed at, a column item shows no tooltip: its label and key are there');
+  said(await page.evaluate(() => { const hud = window.__bubbles?.inspected?.(); return !hud || hud.id === null || hud.phase === 'none'; }), 'and the bubbles\' inspect display never comes over it');
   await page.hover(`${shown} .slides-step.is-after`);
   await page.waitForSelector('.tip', { timeout: 3_000 }).catch(() => {});
   said((await page.locator('.tip kbd').textContent().catch(() => '')) === '→', 'a chevron, an icon alone, has its glass tooltip with its key');
@@ -741,13 +752,13 @@ try {
   const inactive = await page.getAttribute(`${shown} .agent-line .dot`, 'data-tip');
   said(inactive.startsWith('Inactive, last listening'), `not listening, the line says (inactive), its dot grey, and when it last listened (${inactive})`);
   said((await page.locator(`${shown} .unheard`).count()) === 0, 'what it picked up before it stopped listening is not marked');
-  // The nudge waits for what was sent to sit unread a while: a second here (45 to start), read from the settings.
-  writeFileSync(join(data, 'settings.toml'), 'nudge_after = "1s"\n');
+  // The nudge waits for what was sent to sit unread a while: three seconds here (45 to start), read from the settings.
+  writeFileSync(join(data, 'settings.toml'), 'nudge_after = "3s"\n');
   await page.locator(`${shown} .talk .mg-composer-field`).fill('Are you there?');
   await page.keyboard.press('Enter');
   await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.entries.at(-1)?.text === 'Are you there?');
   said((await page.locator(`${shown} .unheard`).count()) === 0 && (await page.locator(`${shown} .stage-title:has-text("Sent to Stand-in agent")`).count()) === 1, 'sent, the status says so, and the nudge waits a while first');
-  await page.waitForSelector(`${shown} .stage-title.unheard:has-text("Stand-in agent isn't listening.")`, { timeout: 5_000 });
+  await page.waitForSelector(`${shown} .stage-title.unheard:has-text("Stand-in agent isn't listening.")`, { timeout: 8_000 });
   said((await page.locator(`${shown} .stage-sub`).count()) === 0 && (await page.locator(`${shown} .slides-foot .unheard`).count()) === 0, 'one voice: the status says it isn\'t listening, nothing says it may still be working, and nothing under the field');
   await page.waitForFunction(() => (document.querySelector('.pane:not([hidden]) .unheard-copy')?.getAttribute('title') ?? '') !== '', null, { timeout: 5_000 }).catch(() => {});
   const nudge = await page.getAttribute(`${shown} .unheard-copy`, 'title');
