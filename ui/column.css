@@ -735,16 +735,6 @@
   padding-left: calc(var(--column-text) + 1px);
 }
 
-/* Something new in a view: a dot at its segment's corner, taking no room, so the segment keeps its width as it is
-   chosen (the chosen pane glides to a box that does not move). */
-.session-head .segment-dot {
-  position: absolute;
-  top: 3px;
-  right: 7px;
-  width: 6px;
-  height: 6px;
-}
-
 /* The objectives every interview ends with (the agent fleet, the plan, the workspace's setup, the start): under a thin
    rule after the interview's own, dim until the spec is approved. */
 .steprail-list li.is-ruled {

@@ -5,13 +5,14 @@
 // just outside the widest slide, so they never move. Under the stage one box holds the field (on the slide of the
 // question open now) or Back and Edit (on any other), crossfading in place. A slide too tall for the stage first has its
 // question a type step smaller, then clamped to three lines with "more"; past that it scrolls inside the stage, with a
-// thin bar and fades at its edges. Going to a slide is a crossfade and a short drift inside the stage alone: nothing
-// outside it is laid out again.
+// thin bar and fades at its edges. The slides themselves are moon glass's SlideStage, each kept by its id: going to a
+// slide is a crossfade and a short drift inside the stage alone, and nothing outside it is laid out again.
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Question } from '../shared/session.ts';
 import { holdClear, refreshClear } from './bubbles.tsx';
+import { SlideStage } from '../../moonglass/src/preact/index.ts';
 
 /** How long the bubbles hold their places after an answer is sent, for the agent's next question to come in. */
 const ANSWERED_HOLD_MS = 1500;
@@ -33,14 +34,12 @@ export function More() {
 
 export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go, question, back, heading }: { ids: string[]; names: Record<string, string>; at: number; homeId: string; home: ComponentChildren; slide: (id: string) => ComponentChildren; foot: ComponentChildren; under?: ComponentChildren; go: (id: string) => void; question: Question | null; back: string; heading: (id: string) => string | null }) {
   const here = ids[at];
-  const track = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   // How the slide in view fits the stage: 0 as it is, 1 its question a type step smaller, 2 clamped with "more"; and
   // whether, past that (or opened by "more"), it scrolls in the stage.
   const [fit, setFit] = useState(0);
   const [expanded, setExpanded] = useState(false);
-  const [overflows, setOverflows] = useState(false);
   // Edit in the box under the stage, where the slide in view has an answer to edit (its own Edit is the one pressed).
   const [editable, setEditable] = useState(false);
   // How wide the widest slide stands: the chevrons stand just outside it, the same on every slide.
@@ -70,19 +69,20 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
       at?.removeEventListener('slides-expand', open);
     };
   }, []);
-  const shownSlide = () => track.current?.querySelector<HTMLElement>(`:scope > [data-slide="${CSS.escape(here ?? '')}"]`) ?? null;
-  // The slide in view against the stage: a step smaller, then clamped, then it scrolls.
+  const shownSlide = () => view.current?.querySelector<HTMLElement>(`.mg-stage-slide > [data-slide="${CSS.escape(here ?? '')}"]`) ?? null;
+  // The slide in view against the stage: a step smaller, then clamped; past that it scrolls (SlideStage's own).
+  // "more" only where the question was cut short by the clamp.
+  const [more, setMore] = useState(false);
   useLayoutEffect(() => {
-    const shown = shownSlide();
-    const stage = view.current;
-    if (!shown || !stage) return;
-    const over = shown.scrollHeight > stage.clientHeight + 1;
-    if (over && fit < 2 && !expanded) setFit(fit + 1);
-    else setOverflows(over);
+    const holder = shownSlide()?.parentElement;
+    if (!holder) return;
+    if (holder.scrollHeight > holder.clientHeight + 1 && fit < 2 && !expanded) setFit(fit + 1);
+    const question = shownSlide()?.querySelector<HTMLElement>('.card-question');
+    setMore(fit >= 2 && Boolean(question && question.scrollHeight > question.clientHeight + 1));
   });
   // The widest slide, and whether the one in view has an answer to edit: read as slides come and change.
   useLayoutEffect(() => {
-    const all = track.current;
+    const all = view.current;
     if (!all) return;
     // What is measured is watched too: a grid of choices takes its width as its slide is laid out.
     const sizes = new ResizeObserver(() => read());
@@ -106,7 +106,7 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
   // just answered gives way to the agent's loader for a moment: the bubbles hold longer then, and move once.
   const asked = useRef(question?.id ?? null);
   useEffect(() => {
-    const ms = parseFloat(getComputedStyle(track.current ?? document.body).getPropertyValue('--slide-ms')) || 560;
+    const ms = parseFloat(getComputedStyle(view.current ?? document.body).getPropertyValue('--mg-motion-slow')) || 560;
     const answered = asked.current !== null && !question;
     asked.current = question?.id ?? null;
     holdClear(answered ? ANSWERED_HOLD_MS : ms);
@@ -114,7 +114,7 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
   const away = here !== homeId;
   const edit = () => shownSlide()?.querySelector<HTMLButtonElement>('.past-change')?.click();
   return (
-    <div class={`slides ${question ? 'card' : ''} ${fit >= 1 ? 'is-cramped' : ''} ${fit >= 2 ? 'is-clamped' : ''} ${expanded ? 'is-expanded' : ''}`} role={question ? 'group' : undefined} aria-labelledby={question ? `q-${question.id}` : undefined}>
+    <div class={`slides ${question ? 'card' : ''} ${fit >= 1 ? 'is-cramped' : ''} ${fit >= 2 ? 'is-clamped' : ''} ${more ? 'has-more' : ''} ${expanded ? 'is-expanded' : ''}`} role={question ? 'group' : undefined} aria-labelledby={question ? `q-${question.id}` : undefined}>
       <div class="slides-body" ref={body}>
         <div class="slides-upper">
           <div class="slides-frame" style={{ '--slides-wide': `${wide}px` }}>
@@ -132,10 +132,12 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
                 </svg>
               </button>
             )}
-            <div class="slides-view" ref={view}>
-              <div class="slides-track" ref={track} onTransitionEnd={(event) => event.propertyName === 'opacity' && refreshClear()}>
+            <div class="slides-view" ref={view} onTransitionEnd={(event) => event.propertyName === 'opacity' && refreshClear()}>
+              {/* moon glass's SlideStage: each slide kept by its id, laid out top-aligned in the fixed stage, a crossfade
+                  and a drift inside it; it says data-overflowing while the one in view is taller than it. */}
+              <SlideStage at={at} label="The interview" class="slides-track">
                 {ids.map((id, index) => (
-                  <section key={id} class={`slide ${id === homeId ? 'stage' : ''} ${index === at ? 'is-here' : index < at ? 'is-before' : 'is-after'} ${index === at && overflows ? 'is-overflowing' : ''}`} id={id === 'now' ? undefined : `obj-${id}`} data-slide={id} aria-hidden={id !== here} inert={id !== here} aria-live={id === homeId ? 'polite' : undefined}>
+                  <section key={id} class={`slide ${id === homeId ? 'stage' : ''} ${index === at ? 'is-here' : index < at ? 'is-before' : 'is-after'}`} id={id === 'now' ? undefined : `obj-${id}`} data-slide={id} aria-live={id === homeId ? 'polite' : undefined}>
                     {id === homeId ? (
                       home
                     ) : (
@@ -146,7 +148,7 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
                     )}
                   </section>
                 ))}
-              </div>
+              </SlideStage>
             </div>
           </div>
         </div>

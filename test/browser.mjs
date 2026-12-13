@@ -47,7 +47,8 @@ try {
     const slide = document.querySelector(selector)?.closest('.slide') ?? document.querySelector(selector);
     const view = document.querySelector('.pane:not([hidden]) .slides-view');
     if (!slide || !view || !slide.classList.contains('is-here')) return false;
-    const style = getComputedStyle(slide);
+    // moon glass's stage moves the slide's holder; the slide is in it.
+    const style = getComputedStyle(slide.closest('.mg-stage-slide') ?? slide);
     return Number(style.opacity) > 0.99 && (style.transform === 'none' || style.transform === 'matrix(1, 0, 0, 1, 0, 0)') && Math.abs(slide.getBoundingClientRect().left - view.getBoundingClientRect().left) < 2;
   };
   const inView = (selector) => page.evaluate(`(${settledIn})(${JSON.stringify(selector)})`);
@@ -423,7 +424,7 @@ try {
   }
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.keyboard.press('Alt+a');
-  const instant = await page.evaluate(() => getComputedStyle(document.querySelector('.pane:not([hidden]) .slides-track > .slide')).transitionDuration);
+  const instant = await page.evaluate(() => getComputedStyle(document.querySelector('.pane:not([hidden]) .slides-track > .mg-stage-slide')).transitionDuration);
   said(instant.split(',').every((one) => parseFloat(one) === 0), `with animations off, the slides move at once (${instant})`);
   await page.keyboard.press('Alt+a');
   said((await page.evaluate(() => document.documentElement.dataset.motion)) === 'eased', 'and on again');
@@ -559,7 +560,7 @@ try {
   await scrollsNowhere('a past objective\'s slide', `${shown} .interview`);
   await page.locator(`${shown} [data-slide="q-q1"] .card-question`).click();
   // The move is slow and soft: a crossfade and a short drift, still under way at 250 ms and at rest by 700 ms.
-  const sample = () => page.evaluate(() => { const slide = document.querySelector('.pane:not([hidden]) [data-slide="must-haves"]'); const style = getComputedStyle(slide); return { opacity: Number(style.opacity), moved: style.transform !== 'none' && style.transform !== 'matrix(1, 0, 0, 1, 0, 0)' }; });
+  const sample = () => page.evaluate(() => { const slide = document.querySelector('.pane:not([hidden]) [data-slide="must-haves"]').closest('.mg-stage-slide'); const style = getComputedStyle(slide); return { opacity: Number(style.opacity), moved: style.transform !== 'none' && style.transform !== 'matrix(1, 0, 0, 1, 0, 0)' }; });
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(250);
   const midway = await sample();

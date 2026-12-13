@@ -26,16 +26,16 @@ const CONTENT = [
   '.steprail-list button',
   '.column-foot',
   '.front-column .column-item',
-  '.slide:not([aria-hidden="true"]) .card-question',
-  '.slide:not([aria-hidden="true"]) .card-why',
-  '.slide:not([aria-hidden="true"]) .card-reasked',
-  '.slide:not([aria-hidden="true"]) .card-hint',
-  '.slide:not([aria-hidden="true"]) .options',
-  '.slide:not([aria-hidden="true"]) .q-visual',
+  '.mg-stage-slide[data-place="here"] .card-question',
+  '.mg-stage-slide[data-place="here"] .card-why',
+  '.mg-stage-slide[data-place="here"] .card-reasked',
+  '.mg-stage-slide[data-place="here"] .card-hint',
+  '.mg-stage-slide[data-place="here"] .options',
+  '.mg-stage-slide[data-place="here"] .q-visual',
   '.slides-foot .remark',
-  '.slide:not([aria-hidden="true"]) .stage-title',
-  '.slide:not([aria-hidden="true"]) .stage-sub',
-  '.slide:not([aria-hidden="true"]) .past',
+  '.mg-stage-slide[data-place="here"] .stage-title',
+  '.mg-stage-slide[data-place="here"] .stage-sub',
+  '.mg-stage-slide[data-place="here"] .past',
   '.slides-field > .is-here',
   '.agent-line',
   '.glass .mg-composer-row',
@@ -76,7 +76,7 @@ function settledClear(): Rect[] {
   for (const element of content()) {
     const [box] = rectsOf([element]);
     if (!box) continue;
-    const slide = element.closest<HTMLElement>('.slides-track > .slide');
+    const slide = element.closest<HTMLElement>('.mg-stage-slide');
     const moved = slide ? getComputedStyle(slide).transform : 'none';
     const drift = moved === 'none' ? 0 : new DOMMatrixReadOnly(moved).m41;
     out.push(drift ? { ...box, x: box.x - drift } : box);

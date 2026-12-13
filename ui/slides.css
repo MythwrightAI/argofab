@@ -61,76 +61,34 @@
   overflow: clip;
 }
 
-/* The slides stand one over another; going to one is a crossfade and a short drift, slow and soft (about 560 ms,
-   eased in and out), never a full-width slide: the one leaving fades out drifting towards the side it now lies on,
-   the one coming fades in from its side. A jump of several moves the two alone, as one move; a press while it moves
-   carries on from where it is (a transition retargets). The local timing stands in for a slow motion token moon glass
-   does not have yet. */
+/* The slides are moon glass's SlideStage (carousel.tsx): one over another in the stage, each from its top; going to one
+   is a crossfade and a short drift inside the stage, the slow motion (--mg-motion-slow); a slide taller than the stage
+   scrolls inside it, with a thin bar and fades at its edges while it does (the stage says data-overflowing). */
 .slides {
-  /* moon glass's slow motion: 560 ms, eased in and out. */
+  /* The field's crossfade under the stage keeps the same motion. */
   --slide-ms: var(--mg-motion-slow, 560ms);
   --slide-ease: var(--mg-motion-slow-ease, cubic-bezier(0.65, 0, 0.35, 1));
-  --slide-drift: 48px;
 }
 
-.slides-track {
-  height: 100%;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr);
-  align-items: start;
+.slides-track > .mg-stage-slide {
+  overscroll-behavior: contain;
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
 }
 
-/* Each slide from the stage's top; one taller than the stage scrolls inside it, with a thin bar and fades at its
-   edges (is-overflowing, carousel.tsx). */
-.slides-track > .slide {
-  grid-area: 1 / 1;
+/* Each slide its own height, from the stage's top (the stage's min-height of 100% would make a short one overflow). */
+.slides-track > .mg-stage-slide > .slide {
+  display: flex;
   min-width: 0;
   min-height: 0;
-  max-height: 100%;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
-  display: flex;
   background: none;
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity var(--slide-ms) var(--slide-ease),
-    transform var(--slide-ms) var(--slide-ease);
 }
 
-.slides-track > .slide.is-before {
-  transform: translateX(calc(-1 * var(--slide-drift)));
-}
-
-.slides-track > .slide.is-after {
-  transform: translateX(var(--slide-drift));
-}
-
-.slides-track > .slide.is-here {
-  opacity: 1;
-  transform: none;
-  pointer-events: auto;
-}
-
-.slides-track > .slide > .stage-inner {
+.slides-track .slide > .stage-inner {
   padding-top: 0;
   padding-bottom: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .slides-track > .slide {
-    transition: none;
-  }
-}
-
-:root[data-tier='flat'] .slides-track > .slide {
-  transition: none;
-}
-
-.slides-track > .slide.is-overflowing {
+.slides-track[data-overflowing] > .mg-stage-slide[data-place='here'] {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 18px), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 18px), transparent 100%);
 }
@@ -291,7 +249,7 @@
    less room for ‹ and › beside it),
    centred under the question; the question and the field keep the column. Two columns from five choices, three from
    nine, fewer where the room is narrow. */
-.slides-track > .slide {
+.slides-track > .mg-stage-slide > .slide {
   container-type: inline-size;
 }
 
@@ -637,7 +595,7 @@
   display: none;
 }
 
-.slides.is-clamped:not(.is-expanded) .slide.is-here .q-more {
+.slides.is-clamped.has-more:not(.is-expanded) .slide.is-here .q-more {
   display: block;
   justify-self: center;
   margin: -4px auto 4px;

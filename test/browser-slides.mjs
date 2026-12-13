@@ -9,7 +9,7 @@ import { settled } from './rig.mjs';
 function where(page, shown) {
   return page.evaluate((shown) => {
     const pane = document.querySelector(shown);
-    const slide = pane.querySelector('.slides-track > .slide.is-here');
+    const slide = pane.querySelector('.slides-track .slide.is-here');
     const range = document.createRange();
     range.selectNodeContents(slide);
     const foot = pane.querySelector('.slides-foot > *');
@@ -34,7 +34,7 @@ async function step(page, shown, side) {
 function fixed(page, shown) {
   return page.evaluate((shown) => {
     const pane = document.querySelector(shown);
-    const slide = pane.querySelector('.slides-track > .slide.is-here');
+    const slide = pane.querySelector('.slides-track .slide.is-here');
     const range = document.createRange();
     range.selectNodeContents(slide);
     const middle = (one) => { if (!one) return null; const box = one.getBoundingClientRect(); return { x: Math.round((box.left + box.width / 2) * 10) / 10, y: Math.round((box.top + box.height / 2) * 10) / 10 }; };
@@ -128,8 +128,8 @@ export async function slidesHold({ page, said, shown }) {
   // The stage measures its fit again once a resize has rested.
   await page.waitForTimeout(300);
   await settled(page);
-  while ((await page.locator(`${shown} .slides-track > .slide.is-here[data-slide="q-q2"]`).count()) === 0) {
-    const side = (await page.evaluate((shown) => { const ids = [...document.querySelectorAll(`${shown} .slides-track > .slide`)].map((one) => one.dataset.slide); return ids.indexOf('q-q2') < ids.indexOf(document.querySelector(`${shown} .slides-track > .slide.is-here`).dataset.slide); }, shown)) ? 'before' : 'after';
+  while ((await page.locator(`${shown} .slides-track .slide.is-here[data-slide="q-q2"]`).count()) === 0) {
+    const side = (await page.evaluate((shown) => { const ids = [...document.querySelectorAll(`${shown} .slides-track .slide`)].map((one) => one.dataset.slide); return ids.indexOf('q-q2') < ids.indexOf(document.querySelector(`${shown} .slides-track .slide.is-here`).dataset.slide); }, shown)) ? 'before' : 'after';
     await step(page, shown, side);
   }
   await page.waitForTimeout(200);
