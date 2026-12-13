@@ -112,9 +112,9 @@ try {
   // back, and the bubbles return. Esc closes it and gives the keyboard back.
   said((await page.locator('.front-column .column-help').count()) === 1 && (await page.locator('.front-column .column-help[title], .front-column [title]').count()) === 0, 'Help and settings is the column\'s foot, with no native tooltip');
   await page.hover('.front-column .column-help');
-  await page.waitForSelector('.tip:has-text("Help and settings")', { timeout: 3_000 }).catch(() => {});
-  said((await page.locator('.tip kbd').textContent().catch(() => '')) === 'F1', 'pointed at, a glass tooltip says its name and its key');
-  await page.screenshot({ path: join(shots, '0-tooltip.png') });
+  await page.waitForTimeout(700);
+  said((await page.locator('.tip').count()) === 0 && (await page.locator('.front-column .column-help kbd').textContent()) === 'F1', 'pointed at, it shows its key itself and no tooltip repeats it');
+  await page.screenshot({ path: join(shots, '0-column-hover.png') });
   await page.click('.front-column .column-help');
   await page.waitForSelector('.help-modal .help-tab[aria-selected="true"]');
   const tabs = [];
@@ -309,9 +309,12 @@ try {
   said(order.join(',') === 'column-load,column-new,column-name,steprail-start,steprail-list,column-help', `the left column holds Load projects, New project, the name, Initial instructions, the objectives, and at its foot Help and settings (${order.join(', ')})`);
   said((await page.locator(`${shown} .steprail [title]`).count()) === 0 && (await page.locator(`${shown} .column-load svg[aria-hidden="true"]`).count()) === 1 && (await page.locator(`${shown} .column-new svg[aria-hidden="true"]`).count()) === 1, 'its items have their icons, and none a native tooltip');
   await page.hover(`${shown} .column-new`);
-  await page.waitForSelector('.tip:has-text("New project")', { timeout: 3_000 }).catch(() => {});
-  said((await page.locator('.tip kbd').textContent().catch(() => '')).includes('N'), 'pointed at, New project\'s tooltip shows its key');
-  await page.screenshot({ path: join(shots, '2-column-hover.png') });
+  await page.waitForTimeout(700);
+  said((await page.locator('.tip').count()) === 0, 'pointed at, a column item shows no tooltip: its label and key are there');
+  await page.hover(`${shown} .slides-step.is-after`);
+  await page.waitForSelector('.tip', { timeout: 3_000 }).catch(() => {});
+  said((await page.locator('.tip kbd').textContent().catch(() => '')) === '→', 'a chevron, an icon alone, has its glass tooltip with its key');
+  await page.screenshot({ path: join(shots, '2-chevron-tooltip.png') });
   await page.mouse.move(700, 500);
   const projectWas = (await (await fetch(`${url}/api/state`)).json()).session.id;
   await page.click(`${shown} .column-new`);
@@ -492,6 +495,15 @@ try {
   await page.click(`${shown} .slides-step.is-before`);
   await slidTo(`${shown} [data-slide="start"]`, 'Initial instructions comes first');
   said((await page.locator(`${shown} .steprail-start.is-viewing`).count()) === 1 && (await page.locator(`${shown} .slides-step.is-before`).count()) === 0, 'marked in the steps bar above the objectives, with no ‹ before it');
+  // The › drawn as a chevron centred in its circle: its ink box's centre within three quarters of a pixel of the
+  // circle's, after the nudge away from its point.
+  const centred = await page.evaluate(() => {
+    const button = document.querySelector('.pane:not([hidden]) .slides-step.is-after');
+    const ink = button.querySelector('path').getBoundingClientRect();
+    const round = button.getBoundingClientRect();
+    return { x: Math.abs(ink.left + ink.width / 2 - (round.left + round.width / 2)), y: Math.abs(ink.top + ink.height / 2 - (round.top + round.height / 2)) };
+  });
+  said(centred.x <= 0.75 && centred.y <= 0.75, `the chevron sits centred in its circle (${centred.x.toFixed(2)} px across, ${centred.y.toFixed(2)} px down)`);
   await page.click(`${shown} .slides-step.is-after`);
   await slidTo(`${shown} [data-slide="purpose"]`, '› slides to the one after');
   await page.click(`${shown} .steprail-start`);
@@ -557,6 +569,21 @@ try {
         said(laid.columns > 1 && laid.wide > 720 && moved <= 40 && !laid.scrolls, `at ${width}x${height}, twelve choices stand in ${laid.columns} columns ${laid.wide} px wide, the field ${moved} px from the front screen's, nothing scrolling`);
         said(laid.keys === '1,2,3,4,5,6,7,8,9,0,,', `their keys are 1 to 9 and 0, none past the tenth (${laid.keys})`);
       }
+      // In a short window, with something said above the question: what was said stands as one line, opening on a
+      // click, and the tiles are more compact; nothing scrolls, and the field is within the window.
+      await fetch(`${url}/api/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: 'Can every one of these be done at once?' }) });
+      await page.waitForSelector(`${shown} .slide.stage .remark.agent`, { timeout: 15_000 });
+      await page.setViewportSize({ width: 808, height: 559 });
+      await settled(page);
+      const short = await page.evaluate(() => {
+        const at = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`);
+        const body = at('.slides-body');
+        const remark = at('.slide.stage .remark.agent');
+        return { scrolls: body.scrollHeight > body.clientHeight || document.scrollingElement.scrollHeight > document.scrollingElement.clientHeight, field: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().bottom), line: Math.round(remark.getBoundingClientRect().height) };
+      });
+      said(!short.scrolls && short.field <= 559 && short.line <= 30, `at 808×559, twelve choices with a remark above fit: nothing scrolls, the field within the window, the remark one line (${JSON.stringify(short)})`);
+      await page.click(`${shown} .slide.stage .remark.agent`);
+      said((await page.getAttribute(`${shown} .slide.stage .remark.agent`, 'aria-expanded')) === 'true', 'and the remark opens in place on a click');
       await page.setViewportSize({ width: 1360, height: 860 });
       await page.focus('.card button.option >> nth=0');
       await page.keyboard.press('0');

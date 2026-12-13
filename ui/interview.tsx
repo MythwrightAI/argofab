@@ -326,12 +326,16 @@ function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, bac
         <div class="slides-frame" style={{ '--slides-wide': `${wide}px` }}>
         {at > 0 && (
           <button type="button" class="slides-step is-before" onClick={() => go(ids[at - 1]!)} aria-label={`The slide before: ${names[ids[at - 1]!]}`} aria-keyshortcuts="ArrowLeft" data-tip={names[ids[at - 1]!]} data-tip-key="←">
-            ‹
+            <svg class="slides-chevron" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M10.25 3.5 5.75 8l4.5 4.5" />
+            </svg>
           </button>
         )}
         {at < ids.length - 1 && (
           <button type="button" class="slides-step is-after" onClick={() => go(ids[at + 1]!)} aria-label={`The slide after: ${names[ids[at + 1]!]}`} aria-keyshortcuts="ArrowRight" data-tip={names[ids[at + 1]!]} data-tip-key="→">
-            ›
+            <svg class="slides-chevron" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5.75 3.5 10.25 8l-4.5 4.5" />
+            </svg>
           </button>
         )}
         <div class="slides-view" style={tall === null ? undefined : { height: `${tall}px` }}>
@@ -356,6 +360,21 @@ function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, bac
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * What was said since the person last answered, above the question. Where the window is short (slides.css), it
+ * stands as one line ("Claude: All twelve together is a lot… ▸") that opens in place on a click, so the question,
+ * its choices and the field still fit.
+ */
+function Remark({ who, text, kind }: { who: string; text: string; kind: 'agent' | 'person' }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <p class={`remark said ${kind} ${open ? 'is-open' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open}>
+      <span class="remark-who">{who}</span>
+      <span class="remark-text">{text}</span>
+    </p>
   );
 }
 
@@ -452,17 +471,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const now = headline(told, state, name, session.entries, Date.now());
   const stageKey = open ? open.id : `${state.phase}-${now.thinking}`;
   const said = lately.map((entry) =>
-    entry.kind === 'say' ? (
-      <p key={entry.seq} class="remark said agent">
-        <span class="remark-who">{told.agent?.name ?? 'Your agent'}</span>
-        {entry.text}
-      </p>
-    ) : entry.kind === 'message' ? (
-      <p key={entry.seq} class="remark said person">
-        <span class="remark-who">You asked</span>
-        {entry.text}
-      </p>
-    ) : null,
+    entry.kind === 'say' ? <Remark key={entry.seq} who={told.agent?.name ?? 'Your agent'} text={entry.text} kind="agent" /> : entry.kind === 'message' ? <Remark key={entry.seq} who="You asked" text={entry.text} kind="person" /> : null,
   );
   const frame = (main: ComponentChildren, foot: ComponentChildren, question: Question | null) => (
     <Carousel

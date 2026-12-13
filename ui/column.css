@@ -468,8 +468,9 @@
   text-overflow: ellipsis;
 }
 
-/* The views' pill: centred at the top, level with the header, in glass (the composer's edge and gradient); the chosen
-   segment a soft raised pane; one not ready yet dim, its tooltip saying when it comes. Plain at the flat tier. */
+/* The views' pill: centred at the top, level with the header; the segments plain text and icon, dim, brightening on
+   hover, and only the chosen one in glass (the composer's edge and gradient); one not ready yet dimmer, its tooltip
+   saying when it comes. Plain at the flat tier. */
 .session-head,
 .session-head.beside-rail {
   position: fixed;
@@ -484,13 +485,10 @@
 .session-head .segments {
   display: inline-flex;
   gap: 2px;
-  padding: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.012) 55%, rgba(255, 255, 255, 0.03));
-  -webkit-backdrop-filter: blur(10px) saturate(1.5);
-  backdrop-filter: blur(10px) saturate(1.5);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 18px rgba(0, 0, 0, 0.25);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 
 .session-head .segment {
@@ -507,10 +505,12 @@
 }
 
 .session-head .segment[aria-selected='true'] {
-  border-color: rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02) 55%, rgba(255, 255, 255, 0.045));
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.5);
   color: var(--w-ink);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px rgba(0, 0, 0, 0.22);
 }
 
 .session-head .segment.is-dim {
@@ -523,8 +523,8 @@
   box-shadow: 0 0 0 1.5px var(--w-focus);
 }
 
-:root[data-tier='flat'] .session-head .segments {
-  background: var(--w-panel);
+:root[data-tier='flat'] .session-head .segment[aria-selected='true'] {
+  background: var(--w-raised);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;

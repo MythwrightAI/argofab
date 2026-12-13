@@ -21,10 +21,10 @@ const ICONS: Record<string, string> = {
 };
 
 /** A quiet line item of the column, in the steps bar's type: its icon, its label on the column's left edge, its key
- *  in the glass tooltip (tips.tsx) and shown on hover or focus. */
+ *  shown on hover or focus; no tooltip, since the label and key are there already. */
 function Item({ label, keys, run, name, aria }: { label: string; keys: string; run: () => void; name: string; aria: string }) {
   return (
-    <button type="button" class={`column-item column-${name}`} onClick={run} data-tip={label} data-tip-key={keys} aria-keyshortcuts={aria}>
+    <button type="button" class={`column-item column-${name}`} onClick={run} aria-keyshortcuts={aria}>
       <svg class="column-icon" viewBox="0 0 16 16" aria-hidden="true">
         <path d={ICONS[name]} />
       </svg>

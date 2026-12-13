@@ -75,7 +75,7 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
           );
         })}
       </ol>
-      <button type="button" class="steprail-edit mg-button quiet" onClick={() => ask('steps')} data-tip="Edit the objectives" data-tip-key="T" aria-keyshortcuts="T">
+      <button type="button" class="steprail-edit mg-button quiet" onClick={() => ask('steps')} aria-label="Edit the objectives" aria-keyshortcuts="T">
         Edit objectives
       </button>
       <label class="steprail-compact">

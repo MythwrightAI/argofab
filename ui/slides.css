@@ -305,9 +305,6 @@
   backdrop-filter: blur(8px) saturate(1.4);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.22);
   color: var(--w-dim);
-  font: inherit;
-  font-size: 22px;
-  line-height: 1;
   cursor: pointer;
 }
 
@@ -479,4 +476,80 @@
   margin-left: 6px;
   color: var(--w-faint);
   font-size: 11px;
+}
+
+/* A short window (a laptop's browser with its bars, a small one): what was said stands as one line until opened, and
+   the tiles and spacing go a notch more compact, so the question, its choices and the field fit with nothing
+   scrolling. */
+@media (max-height: 640px) {
+  .slides .remark:not(.is-open) {
+    display: flex;
+    gap: 6px;
+    max-width: min(640px, 100%);
+    padding-top: 4px;
+    padding-bottom: 4px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .slides .remark:not(.is-open) .remark-who {
+    display: inline;
+    flex: none;
+    margin: 0;
+  }
+
+  .slides .remark:not(.is-open) .remark-who::after {
+    content: ':';
+  }
+
+  .slides .remark:not(.is-open) .remark-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .slides .remark:not(.is-open)::after {
+    content: '▸';
+    flex: none;
+    color: var(--w-faint);
+  }
+
+  .slides .remark.is-open {
+    cursor: pointer;
+  }
+
+  .slides .stage-inner {
+    gap: 8px;
+  }
+
+  .card-choices {
+    gap: 8px;
+  }
+
+  .options.cols-2 .option,
+  .options.cols-3 .option {
+    min-height: 32px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+}
+
+/* The chevron drawn, centred by its own box, then nudged a little away from its point (its mass sits towards its
+   open side), so it reads as centred in its circle. */
+.slides-chevron {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.slides-step.is-before .slides-chevron {
+  translate: 0.6px 0;
+}
+
+.slides-step.is-after .slides-chevron {
+  translate: -0.6px 0;
 }
