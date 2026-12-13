@@ -26,6 +26,7 @@ import { profileKept } from './browser-profile.mjs';
 import { inWindow } from './browser-window.mjs';
 import { rootLog, watchRoot } from './browser-root.mjs';
 import { connectLines } from './browser-lines.mjs';
+import { runOneForMe } from './browser-run.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -921,6 +922,7 @@ try {
   await page.keyboard.press('Escape');
   agent = await fromTemplate({ page, said, shown, url, shots, standin });
   await fieldCentred({ browser, url, page, said });
+  await runOneForMe({ said, shots });
   said(true, `screenshots in ${shots}`);
 } catch (error) {
   await browser.contexts()[0]?.pages()[0]?.screenshot({ path: join(shots, 'failed.png') }).catch(() => undefined);

@@ -216,6 +216,8 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     // as their words; the account the panel acts as, read only.
     assert.equal((await post('/api/profile', { name: 'Ada', about: 'Solo creator, new to video editing' })).status, 200);
     assert.deepEqual((await (await fetch(`${url}/api/account`)).json()).account, { name: 'Stand-in', factory: factory.url });
+    // Run one for me, before anything is said: what the factory could start, found on this machine.
+    assert.deepEqual((await post('/api/programs')).body, { interview: 'channel', programs: [{ name: 'claude', title: 'Claude Code' }], addable: [] });
     assert.equal((await post('/api/begin', { text: 'A level editor' })).status, 200);
     const { project, channel } = (await told()).channel;
 
@@ -228,6 +230,15 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     assert.match(invited.body.instructions, /mw agent join --url http:\/\/127\.0\.0\.1:\d+/);
     assert.match(invited.body.instructions, /agent connect --wait 110/);
     assert.ok(!invited.body.instructions.includes('standin-token'), 'the person’s credential is in no line');
+    // From an app with no terminal: the same invitation joined once from a terminal, Mythwright's one MCP tool as that
+    // agent, and the first words to say.
+    const app = invited.body.app;
+    assert.equal(app.join, `printf '%s' 'enrol_standin_${name}' | mw agent join --url ${factory.url} --program "<the app's name>"`);
+    assert.deepEqual(JSON.parse(app.config), { mcpServers: { mythwright: { command: 'mw', args: ['mcp', '--as', name, '--url', factory.url] } } });
+    assert.match(app.say, /do not build any of it/);
+    assert.match(app.say, /\["page", "show", "[^"]+"\]/);
+    assert.match(app.say, /\["agent", "connect", "--wait", "110"\]/, 'a timed wait, which connects it, so the held brief is said to it');
+    assert.ok(!JSON.stringify(app).includes('standin-token'), 'nor in the app\'s');
     const template = mw().templates['argofab-interviewer'];
     assert.match(template, /holds = \["projects:read", "projects:write", "channels:read", "channels:write", "board:read", "board:write", "records:read", "records:write", "inbox:read", "inbox:write"\]/);
     assert.doesNotMatch(template, /admin|secrets|agents:write|settings|blueprints|columns/);
@@ -290,6 +301,15 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     assert.deepEqual(said.map((one: any) => [one.author, one.body]), [['user:standin', 'A sound editor']], 'the person’s own words give it its first turn, and nothing else is said in their name');
     now = await told();
     assert.deepEqual([now.agent.name, now.listening], [started.body.name, true]);
+
+    // Run one for me chosen before the words: started with them in one request, an invitation made at the same moment
+    // kept beside it (each agent brought in is read again as it is written down).
+    const [both] = await Promise.all([post('/api/begin', { text: 'A drum editor', start: 'claude' }), new Promise((done) => setTimeout(done, 0)).then(() => post('/api/invitation'))]);
+    assert.equal(both.status, 200, JSON.stringify(both.body));
+    now = await until('the drum editor’s agents', (one) => one.channel?.project === 'a-drum-editor' && one.agent?.name === 'a-drum-editor-claude-interviewer');
+    const drum = mw().agents.filter((one: any) => one.project === 'a-drum-editor').map((one: any) => one.name).sort();
+    assert.ok(drum.includes('a-drum-editor-claude-interviewer'), JSON.stringify(drum));
+    assert.equal(now.channel.held, false, 'the words said to it');
   } finally {
     stream?.abort();
     await served.close().catch(() => undefined);

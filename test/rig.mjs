@@ -4,7 +4,7 @@
 // otherwise), and BROWSER_LIBS directories of shared libraries it needs, colon-separated, where the system lacks them.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -28,9 +28,14 @@ function browserPath() {
 }
 
 /** Builds the panel, starts a server and a browser; `end()` stops everything it started. */
-export async function rig() {
+/** `interview`: where its interviews are held, written into its settings before it starts ("files" unless said). */
+export async function rig({ interview = 'files' } = {}) {
   mkdirSync(join(root, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(root, 'target', 'browser-'));
+  if (interview !== 'files') {
+    mkdirSync(join(scratch, 'data'), { recursive: true });
+    writeFileSync(join(scratch, 'data', 'settings.toml'), `interview = "${interview}"\n`);
+  }
   // The panel is built into the check's own folder and served from there: dist/ is the page a running server shows.
   // From approval on the build is made with Mythwright: here the stand-in mw, its board a file of the scratch folder.
   // A stand-in factory of its own over HTTP, signed in to as the person would be (MW_TOKEN); a stand-in mw for what

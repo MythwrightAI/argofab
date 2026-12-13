@@ -51,6 +51,8 @@ test('a stand-in agent connects, interviews the person, answers their question a
     const first = await post('/api/begin', { text: 'A photo browser' });
     const second = await post('/api/begin', { text: 'A level editor for a 2D platformer' });
     assert.notEqual(second.session, first.session);
+    // With the interview in files there is no factory at it: nothing to run for the person.
+    assert.deepEqual(await post('/api/programs'), { interview: 'files', programs: [], addable: [] });
     const { code, instructions } = await post('/api/invitation');
     assert.ok(instructions.includes(code) && instructions.includes(url) && !instructions.includes('{{'), 'the lines to paste carry the invitation and the address');
     assert.ok(instructions.split('\n').length <= 4 && /do not build any of it/.test(instructions) && /wait --forever` running in the background/.test(instructions), 'and are a few lines: interview me, build nothing, the connect command, and to keep a wait running');

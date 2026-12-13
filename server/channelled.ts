@@ -64,6 +64,28 @@ export function templateText(holds: readonly string[] = HOLDS): string {
 }
 
 /** The instructions page's words: INTERVIEWER.md, its opening comment left out and its blanks filled. */
+/**
+ * From an app with no terminal (a desktop chat app): the person joins the invited agent once from a terminal of their
+ * own, gives the app Mythwright's one MCP tool as that agent (`mw mcp`, standard input and output, nothing listening),
+ * and says the first words to it. Coding agents run the command line itself and are given the lines instead.
+ */
+export type AppWay = { join: string; config: string; say: string };
+
+export function appWay(name: string, invitation: string, factory: string, page: string): AppWay {
+  return {
+    join: `printf '%s' '${invitation}' | mw agent join --url ${factory} --program "<the app's name>"`,
+    // Written short, one server a line, as apps' settings show it; JSON all the same.
+    config: `{\n  "mcpServers": {\n    "mythwright": { "command": "mw", "args": ${JSON.stringify(['mcp', '--as', name, '--url', factory]).replace(/","/g, '", "')} }\n  }\n}`,
+    say: [
+      `Interview me about an application I want made, in a Mythwright channel, through your mw tool, and do not build any of it.`,
+      `First read everything you are told: the mw tool with ["page", "show", "${page}"].`,
+      `Where it names a command, give the tool its words after mw, leaving out --as and --url, which are the tool's own.`,
+      // A timed wait opens a stream, so the factory has it connected and the held first message is said to it (0031).
+      `For my messages, call it with ["agent", "connect", "--wait", "110"], which gives what waits or the next one; call it again after each reply.`,
+    ].join('\n'),
+  };
+}
+
 export function interviewerPage(blanks: { url: string; factory: string; project: string; channel: string; agents: readonly string[]; profile?: Profile }): string {
   const text = readFileSync(join(ROOT, 'INTERVIEWER.md'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '');
   // The person's profile, as they wrote it in the panel for every interview: a section of the page, never their words
@@ -367,6 +389,18 @@ export class ChannelInterview {
     }
   }
 
+  /** Agent programs found on this machine's path whose package the factory offers but has not added: not started
+   *  (adding a package is the person's to do, `mw package add`), only named, so the person knows what one command
+   *  would let it run. */
+  async addable(): Promise<{ name: string; title: string }[]> {
+    try {
+      const said = await this.factory.api.get('/api/packages');
+      return ((said.offered ?? []) as any[]).filter((one) => one.agent && one.available).map((one) => ({ name: String(one.name), title: String(one.title ?? one.name) }));
+    } catch (error) {
+      return refused(error);
+    }
+  }
+
   /** The agent's name in the interview's project: the person's own `<project>-interviewer`, one the factory starts
    *  `<project>-<program>-interviewer`, so both may be there (a number after it where that one is too). */
   private nameIn(where: Channelled, adapter?: string): string {
@@ -412,7 +446,7 @@ export class ChannelInterview {
    * The person's own agent, invited into the project as an agent the factory does not start: its invitation (once),
    * and the lines the person pastes to it.
    */
-  async invite(session: Session, panel: string): Promise<{ name: string; invitation: string; lines: string; page: string }> {
+  async invite(session: Session, panel: string): Promise<{ name: string; invitation: string; lines: string; page: string; app: AppWay }> {
     try {
       const where = this.store.channelOf(session)!;
       const name = this.nameIn(where);
@@ -427,7 +461,7 @@ export class ChannelInterview {
         `Then read everything you are told: mw --as ${name} page show ${page} --url ${factory}`,
         `Between messages keep mw --as ${name} agent connect --wait 110 --url ${factory} running in the background, so my messages wake you; never end your turn without it.`,
       ].join('\n');
-      return { name, invitation: String(made.invitation), lines, page };
+      return { name, invitation: String(made.invitation), lines, page, app: appWay(name, String(made.invitation), factory, page) };
     } catch (error) {
       return refused(error);
     }
@@ -455,8 +489,10 @@ export class ChannelInterview {
 
   /** An agent brought into the interview's channel, and kept as one of the interview's. */
   private async bringIn(session: Session, name: string, how: 'started' | 'invited', adapter?: string): Promise<void> {
+    await this.factory.api.post(`/api/channels/${at(this.store.channelOf(session)!.channel)}/members`, { actor: `agent:${name}` }).catch(() => undefined);
+    // Read again after the factory answered: another agent may have been brought in meanwhile (an invitation made as
+    // one is started), and its line is kept.
     const where = this.store.channelOf(session)!;
-    await this.factory.api.post(`/api/channels/${at(where.channel)}/members`, { actor: `agent:${name}` }).catch(() => undefined);
     const kept = where.agents.filter((one) => one.name !== name);
     this.store.setChannel(session, { ...where, agents: [...kept, { name, how, ...(adapter ? { adapter } : {}), since: new Date().toISOString(), connected: how === 'started' }] });
     this.changed();

@@ -642,6 +642,67 @@
   color: color-mix(in srgb, var(--w-accent) 75%, white);
 }
 
+/* The three ways, one under another: Run one for me, Use your own agent, From an app with no terminal; each a small
+   head, then its options or one quiet line of why not here. */
+.front-way + .front-way {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--w-rule);
+}
+
+.front-way-head {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--w-ink);
+}
+
+.front-way-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--w-faint);
+}
+
+.front-way-programs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.front-lines-run {
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--w-accent) 60%, transparent);
+  border-radius: 2px;
+  background: none;
+  color: var(--w-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.front-lines-run:hover {
+  color: color-mix(in srgb, var(--w-accent) 75%, white);
+}
+
+/* A program chosen to run, said under the field until what is wanted is sent. */
+.front-chosen {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--w-faint);
+  text-align: center;
+}
+
+.front-chosen-undo {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--w-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
 .front-lines-text {
   margin: 0;
   max-height: 22vh;

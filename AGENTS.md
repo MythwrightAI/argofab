@@ -42,7 +42,7 @@ many round trips under the views' pill, the stage holding still (`-template`, `-
 and its first item clear of the page's top and of the window's strip (`-column`), bubbles that go round new content without jitter (`-jitter`), the glass field's letters on its
 middle (`-field`), the pill's gliding pane (`-glide`) and animations and the background kept as the person chose them
 over a system that asks for reduced motion (`-motion`), and Help and settings' Profile, reached by the keyboard and kept
-in `profile.toml` (`-profile`), look.toml taken up by an open page with no reload (`-look`), and the column's groups folding by click and keys, kept per session and folded once at approval (`-groups`).
+in `profile.toml` (`-profile`), look.toml taken up by an open page with no reload (`-look`), the column's groups folding by click and keys, kept per session and folded once at approval (`-groups`), the lines to paste and the keyboard in them (`-lines`), and the three ways to bring an agent in with the interview held in a channel, on a server of its own (`-run`).
 
 ## The wizard
 
@@ -67,7 +67,7 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   with `--probe` where it is built, and `test/browser-window.mjs` the chrome with the window stood in for.
 - `ui/`: the panel, on moon glass (read only, `../moonglass`), bundled by `./build` into `dist/`. `theme.css` is
   its dark theme (colours, type, the one motion; every text pair WCAG AA, written at its top), `panel.css` its
-  stylesheet: `wizard.css`, `views.css` and `doc.css` the layout, `last.css` what overrides it, `slides.css` the interview's slides. The front screen is `front.tsx`; the interview,
+  stylesheet: `wizard.css`, `views.css` and `doc.css` the layout, `last.css` what overrides it, `slides.css` the interview's slides. The front screen is `front.tsx`, and the ways to bring an agent in under its field `lines.tsx` (decision 0034); the interview,
   as slides, `interview.tsx` with each slide in `history.tsx` (decision 0024); the session's views and their segmented control
   `session.tsx`; the objectives bar `steprail.tsx`, in groups that fold (`shared/groups.ts`: Initial setup, Build setup, and any an objective's `group` names), and the Objectives table
   `stepstable.tsx` (decision 0018; each session's `steps.toml` by `server/stepsfile.ts`); every key and the `?` sheet `keys.tsx` (decision 0016: every action
@@ -192,7 +192,7 @@ Mythwright's record as ArgoFab. It keeps no rule of its own about who may do wha
   asks the factory about. ArgoFab never makes or keeps it.
 - **The known gap: the person's session.** `server/mythwright.ts` reads `MW_TOKEN_FILE` or `MW_TOKEN` first, else the
   person's saved Mythwright session, and then acts as them with everything they may do. That breaks decision 0043.
-  The fix, a key of its own, is item 4 of [docs/queue.md](docs/queue.md). Until it lands, `MW_TOKEN_FILE` can name a
+  The fix, a key of its own, is item 2 of [docs/queue.md](docs/queue.md). Until it lands, `MW_TOKEN_FILE` can name a
   narrower key.
 - **What guards it.** `./check`'s tests: the loop (`test/loop.test.ts`: a wrong host is refused, a page of no origin
   is refused, the prototype's policy), the visuals (`test/visuals.test.ts`), and the invitation and credential

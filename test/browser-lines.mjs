@@ -89,13 +89,20 @@ async function linesByKeys({ page, url, said, shots }) {
   }
   const round = 'Everything lines Copy lines Copy Everything Copy lines Everything';
   said(went.join(' ') === round, `↓ ↑ Tab and Shift+Tab go round Copy, Everything it is told and the lines, and no further (${went.join(' ')})`);
+  // Each press acts once, and Esc pressed the moment it has opened closes it (the keyboard may not have reached it yet).
+  let asked = 0;
+  const count = (request) => request.url().endsWith('/api/instructions') && (asked += 1);
+  page.on('request', count);
   for (const key of ['Enter', ' ']) {
+    asked = 0;
     await page.keyboard.press(key);
     const opened = await page.waitForSelector('.everything', { timeout: 5000 }).then(() => true, () => false);
+    said(asked === 1, `${key === ' ' ? 'Space' : 'Enter'} on Everything it is told asks for it once (${asked})`);
     await page.keyboard.press('Escape');
     await page.waitForSelector('.everything', { state: 'detached', timeout: 5000 }).catch(() => {});
     said(opened && (await page.locator('.front-lines').count()) === 1 && (await focused(page)) === 'Everything', `${key === ' ' ? 'Space' : 'Enter'} on Everything it is told opens it, and Esc there gives the keyboard back to it, the lines still open (${await focused(page)})`);
   }
+  page.off('request', count);
   await page.keyboard.press('Shift+Tab');
   await page.waitForFunction(() => !document.querySelector('.front-lines-copy')?.hasAttribute('aria-disabled'), null, { timeout: 5000 }).catch(() => {});
   await page.keyboard.press('Enter');

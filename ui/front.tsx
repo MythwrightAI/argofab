@@ -7,14 +7,15 @@
 // (a fresh invitation each time it opens), with Copy and the whole of what the agent is told. Once open they hold the
 // keyboard: ↑ ↓ and Tab move between their options, Enter or Space acts, Esc gives the field back with what was typed.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Composer, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Composer, usePresence } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
-import type { Presented, Sent } from '../../moonglass/src/preact/index.ts';
+import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { send, upload, useTold } from './live.ts';
 import { frontExamples, frontLine } from './look.ts';
 import { animationsOff } from './motion.ts';
-import { Everything } from './connect.tsx';
+import { ConnectLines } from './lines.tsx';
+import type { Program } from './lines.tsx';
 
 
 function shuffled<T>(list: readonly T[]): T[] {
@@ -113,7 +114,10 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
   }, [connected]);
   // Enter in the field with no agent connected opens the lines, whether or not anything is written (Shift+Enter is still
   // a new line); heard before the composer, which would send nothing from an empty field.
+  // Held in a channel (decision 0031), words sent make the project first, with the agent to come after: Enter with
+  // words goes on as Send does, and only an empty field opens the ways.
   const enterOpens = (event: KeyboardEvent) => {
+    if (channel && !empty) return;
     if (connected || event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     if (!(event.target as Element | null)?.matches?.('.mg-composer-field')) return;
     event.preventDefault();
@@ -124,7 +128,15 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
   // drawing alone; it stops the moment the person types. A screen reader hears the field's steady label instead.
   const [empty, setEmpty] = useState(true);
   // Drawn again as the server tells, which applies look.toml's words as tokens first.
-  useTold();
+  const told = useTold();
+  const channel = told?.interview === 'channel';
+  // Run one for me, pressed: the program the factory starts once the person has said what they want made.
+  const [chosen, setChosen] = useState<Program | null>(null);
+  const runOne = (program: Program) => {
+    setChosen(program);
+    putAway();
+    holder.current?.querySelector<HTMLElement>('textarea')?.focus();
+  };
   const line = frontLine();
   const [focused, setFocused] = useState(true);
   const placeholder = useTypewriter(empty, focused, frontExamples() as string[]);
@@ -134,13 +146,14 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
   const begin = async ({ text, files }: Sent): Promise<boolean> => {
     // With no agent connected, sending goes nowhere yet: the lines to connect one open below the field, and what was
     // written stays in it, to be sent once the agent has connected.
-    if (!connected) {
+    if (!connected && !channel) {
       open();
       return false;
     }
     try {
       const ids = await Promise.all(files.map(upload));
-      await send('/api/begin', { text, files: ids });
+      // The program chosen, started by the factory in the project made with it: the words sent are its first turn.
+      await send('/api/begin', { text, files: ids, ...(chosen && channel ? { start: chosen.name } : {}) });
       return true;
     } catch (failed) {
       setError((failed as Error).message);
@@ -171,8 +184,16 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
               )
             }
           />
-          {lines.rendered && <ConnectLines shown={lines} opened={opened} close={putAway} />}
+          {lines.rendered && <ConnectLines shown={lines} opened={opened} close={putAway} channel={channel} runOne={runOne} />}
         </div>
+        {chosen && !connected && (
+          <p class="front-chosen" role="status">
+            {chosen.title} starts as you send what you want made.{' '}
+            <button type="button" class="front-chosen-undo" onClick={() => setChosen(null)}>
+              Not that one
+            </button>
+          </p>
+        )}
         {error && (
           <p class="front-error" role="alert">
             {error}
@@ -180,104 +201,5 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
         )}
       </div>
     </main>
-  );
-}
-
-/**
- * Below the composer, as Connect agent is pressed: the lines pasted to the agent, with Copy and the whole text. Floating
- * over the page, so nothing moves as they appear or leave. Their options, in order, are Copy, Everything it is told and
- * the lines themselves; the keyboard goes round them and no further until Esc.
- */
-function ConnectLines({ shown, opened, close }: { shown: Presented; opened: number; close: () => void }) {
-  const [text, setText] = useState('');
-  const [version, setVersion] = useState('');
-  const [copied, setCopied] = useState(false);
-  const [error, setError] = useState('');
-  const [full, setFull] = useState<{ version: string; text: string } | null>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const options = () => [...(box.current?.querySelectorAll<HTMLElement>('[data-option]') ?? [])];
-  useLayoutEffect(() => options()[0]?.focus(), [opened]);
-  // Everything it is told put away: the keyboard back on the option that opened it.
-  const wasFull = useRef(false);
-  useEffect(() => {
-    if (wasFull.current && !full) box.current?.querySelector<HTMLElement>('.front-lines-all')?.focus();
-    wasFull.current = !!full;
-  }, [full]);
-  useEffect(() => {
-    send<{ code: string; instructions: string; version: string }>('/api/invitation')
-      .then((made) => {
-        setText(made.instructions);
-        setVersion(made.version);
-      })
-      .catch((failed: Error) => setError(failed.message));
-  }, []);
-  // Listening from the moment they are drawn: with nothing to animate they are there at once, and so is Esc.
-  useLayoutEffect(() => {
-    // Heard first (the field keeps the keyboard, and the composer takes Esc for itself), and kept from the field: Esc
-    // puts the lines away and does nothing else.
-    const away = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || full || box.current?.inert) return;
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-    };
-    // A press outside them (and outside Connect agent, which opens and closes them itself) puts them away too.
-    const outside = (event: PointerEvent) => {
-      const at = event.target as Element | null;
-      if (!full && !box.current?.inert && !box.current?.contains(at) && !at?.closest?.('.front-connect')) close();
-    };
-    window.addEventListener('keydown', away, true);
-    window.addEventListener('pointerdown', outside, true);
-    return () => {
-      window.removeEventListener('keydown', away, true);
-      window.removeEventListener('pointerdown', outside, true);
-    };
-  }, [full]);
-  const copy = () =>
-    text &&
-    navigator.clipboard.writeText(text).then(
-      () => setCopied(true),
-      () => setError('The browser would not copy; select the lines and copy them yourself.'),
-    );
-  const seeAll = () =>
-    fetch('/api/instructions')
-      .then((answer) => answer.json())
-      .then(setFull, () => setError('The instructions could not be read; try again.'));
-  // The lines themselves act as Copy does, selected as they go, so what is copied is seen.
-  const copyLines = (lines: HTMLElement) => {
-    getSelection()?.selectAllChildren(lines);
-    void copy();
-  };
-  const keys = (event: KeyboardEvent) => {
-    if (full || event.altKey || event.ctrlKey || event.metaKey) return;
-    const all = options();
-    const at = all.indexOf(document.activeElement as HTMLElement);
-    const step = event.key === 'ArrowDown' || (event.key === 'Tab' && !event.shiftKey) ? 1 : event.key === 'ArrowUp' || (event.key === 'Tab' && event.shiftKey) ? -1 : 0;
-    if (step && all.length) {
-      event.preventDefault();
-      all[(at + step + all.length) % all.length]?.focus();
-    } else if ((event.key === 'Enter' || event.key === ' ') && at >= 0 && !event.repeat) {
-      event.preventDefault();
-      const option = all[at]!;
-      if (option.matches('pre')) copyLines(option);
-      else option.click();
-    }
-  };
-  return (
-    <div {...presenceProps(shown, 'front-lines')} ref={box} role="dialog" aria-label="Lines to paste to your agent" onKeyDown={keys}>
-      <div class="front-lines-head">
-        <button class="front-lines-copy" data-option onClick={() => void copy()} aria-disabled={!text || undefined}>
-          {copied ? 'Copied' : 'Copy'}
-        </button>
-        <button class="front-lines-all" data-option onClick={() => void seeAll()}>
-          Everything it is told
-        </button>
-      </div>
-      <pre class="front-lines-text" data-option tabIndex={0}>
-        {text || 'Making an invitation…'}
-      </pre>
-      {error && <p class="error">{error}</p>}
-      {full && <Everything full={full} close={() => setFull(null)} pasted={version} />}
-    </div>
   );
 }

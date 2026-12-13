@@ -564,7 +564,14 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const session = store.open()!;
       const [made, start] = await built(() => Promise.all([channelled.invite(session, `http://127.0.0.1:${port}`), channelled.programs()]));
       changed();
-      return send(response, 200, { code: made.invitation, instructions: made.lines, version: `page ${made.page}`, agent: made.name, start });
+      return send(response, 200, { code: made.invitation, instructions: made.lines, version: `page ${made.page}`, agent: made.name, start, app: made.app });
+    }
+    if (path === '/api/programs') {
+      // Run one for me: the agent programs the factory could start, where the interview is held in a channel (decision
+      // 0031); with files there is no factory at the interview, and nothing to start.
+      if (settings(store.dir).interview !== 'channel') return send(response, 200, { interview: 'files', programs: [], addable: [] });
+      const [programs, addable] = await built(() => Promise.all([channelled.programs(), channelled.addable()]));
+      return send(response, 200, { interview: 'channel', programs, addable });
     }
     if (path === '/api/agent-start') {
       const session = store.open();
@@ -588,6 +595,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const open = store.open();
       const files = open && body.files !== undefined ? filesFor(open, body.files) : [];
       const session = await built(() => channelled.begin(open, String(body.text ?? ''), files));
+      // A program chosen first (Run one for me) is started in the same request, so the panel goes straight to it.
+      if (body.start) await built(() => channelled.start(session, `http://127.0.0.1:${port}`, String(body.start)));
       changed();
       return send(response, 200, { entry: session.entries.find((one) => one.kind === 'brief') ?? null, session: session.id });
     }
