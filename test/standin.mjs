@@ -8,7 +8,7 @@
 // checks move it (ARGOFAB_CONFIG_DIR, named after brand.toml's id). Each line it prints says what it did.
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +19,12 @@ const cli = join(root, id);
 const at = process.argv.indexOf('--url');
 const url = at > 0 ? process.argv[at + 1] : `http://127.0.0.1:7794`;
 
+// While the file STANDIN_HOLD names is there, the stand-in runs no `wait`: an agent whose turn ended, not listening.
+const hold = process.env.STANDIN_HOLD;
+const pause = new Int32Array(new SharedArrayBuffer(4));
+
 function run(args, input) {
+  if (args[0] === 'wait' && hold) for (let looked = 0; existsSync(hold) && looked < 600; looked++) Atomics.wait(pause, 0, 0, 100);
   const done = spawnSync(process.execPath, [cli, ...args, '--url', url], { input, encoding: 'utf8' });
   if (done.status !== 0) throw new Error(`${id} ${args[0]} failed: ${done.stderr.trim()}`);
   const said = done.stdout.trim();

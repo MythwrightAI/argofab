@@ -652,10 +652,11 @@
   color: var(--w-faint);
 }
 
-/* The front field as a pane of glass: a thin light edge, a clear body with a faint sheen across its top like a lens,
+/* The person's field as a pane of glass, the same on every screen with one (`.glass`: the front screen, a question,
+   the line to the agent): a thin light edge, a clear body with a faint sheen across its top like a lens,
    what is behind it softly blurred and brightened, and its words drawn a touch larger, as through a magnifier. The flat
    tier keeps the edge alone. */
-.front .mg-composer-row {
+.glass .mg-composer-row {
   position: relative;
   padding: 6px 8px;
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -670,7 +671,7 @@
   overflow: hidden;
 }
 
-.front .mg-composer-row::before {
+.glass .mg-composer-row::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -681,7 +682,7 @@
   pointer-events: none;
 }
 
-.front .mg-composer-row:focus-within {
+.glass .mg-composer-row:focus-within {
   border-color: rgba(255, 255, 255, 0.32);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
@@ -689,19 +690,19 @@
     0 10px 30px rgba(0, 0, 0, 0.3);
 }
 
-.front .mg-composer-field {
+.glass .mg-composer-field {
   position: relative;
   font-size: 17px;
   letter-spacing: 0.005em;
 }
 
-:root[data-tier='flat'] .front .mg-composer-row {
+:root[data-tier='flat'] .glass .mg-composer-row {
   background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;
 }
 
-:root[data-tier='flat'] .front .mg-composer-row::before {
+:root[data-tier='flat'] .glass .mg-composer-row::before {
   display: none;
 }

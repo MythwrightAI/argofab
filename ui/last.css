@@ -156,11 +156,11 @@
   background: var(--w-raised);
 }
 
-/* The question, centred across the page in a column of about 720 px and set high, its top about a tenth to a fifth of the way
+/* The question, centred across the page in a column of 720 px (the front screen's field's width) and set high, its top about a tenth to a fifth of the way
    down, so most of the space lies below it: the question centred above its field, the choices and the field the
    column's width, Skip and Answer centred as a pair beneath. */
 .stage-inner {
-  max-width: 720px;
+  max-width: calc(720px + 2 * clamp(18px, 3vw, 40px));
   justify-content: flex-start;
   padding-top: clamp(24px, 15vh, 200px);
   padding-bottom: 48px;
@@ -301,7 +301,8 @@
   gap: 56px;
 }
 
-.card .mg-composer {
+/* The room goes above the agent's line, which sits right over the field as on the front screen. */
+.card .glass {
   margin-top: 24px;
 }
 

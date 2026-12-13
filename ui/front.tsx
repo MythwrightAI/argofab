@@ -111,7 +111,7 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
         <h1 class="front-line" id="front-line">
           What kind of editor do you need?
         </h1>
-        <div class="front-composer">
+        <div class="front-composer glass">
           <AgentLine />
           <Composer
             label="What kind of editor do you need? Enter to start, Shift and Enter for a new line"

@@ -9,6 +9,7 @@ import type { Told } from './live.ts';
 import { send, upload } from './live.ts';
 import { Composer } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
+import { Unheard } from './unheard.tsx';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { StepRail } from './steprail.tsx';
 import { History } from './history.tsx';
@@ -101,6 +102,7 @@ export function Card({ question, revising }: { question: Question; revising?: { 
         </div>
       )}
       {question.multi && <div class="card-hint">Choose any that apply.</div>}
+      <div class="glass">
       <AgentLine />
       <Composer
         key={question.id}
@@ -111,6 +113,8 @@ export function Card({ question, revising }: { question: Question; revising?: { 
         mayBeEmpty={chosen.length > 0}
         onSend={({ text, files }: Sent) => answer(picked.current, text, files)}
       />
+      <Unheard />
+      </div>
       {error && <p class="error">{error}</p>}
     </div>
   );
@@ -176,9 +180,10 @@ function Talk({ name }: { name: string }) {
     }
   };
   return (
-    <div class="talk">
+    <div class="talk glass">
       <AgentLine />
       <Composer label={`Write to ${name}`} placeholder={`Write to ${name}: a question, a thought, a change of mind`} onSend={say} />
+      <Unheard />
       {error && <p class="error">{error}</p>}
     </div>
   );

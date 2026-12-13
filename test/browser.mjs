@@ -9,7 +9,7 @@
 // ./build borrows, and runs the Chromium named by BROWSER, or else the newest headless shell in Playwright's cache.
 // BROWSER_LIBS names directories of shared libraries it needs, colon-separated, where the system lacks them.
 
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rig, root, settled } from './rig.mjs';
 
@@ -21,6 +21,9 @@ const said = (ok, line) => {
 
 const shots = join(root, 'target', 'shots');
 mkdirSync(shots, { recursive: true });
+// A file that, while it is there, keeps the stand-in from running `wait` (an agent whose turn ended).
+const hold = join(root, 'target', `hold-${process.pid}`);
+process.env.STANDIN_HOLD = hold;
 const { url, browser, standin, cli, end } = await rig();
 let agent = null;
 try {
@@ -61,6 +64,16 @@ try {
   said((await page.locator('.front .front-connect').textContent()).trim() === 'Connect agent' && (await page.locator('.front .mg-composer-send').count()) === 0 , 'Connect agent stands where Send is until an agent is connected');
   await page.screenshot({ path: join(shots, '0-front.png') });
   await scrollsNowhere('the front screen', '.front');
+  // The person's field as it is on the front screen: the same glass on every screen after it.
+  const glassOf = (row) =>
+    page.evaluate((row) => {
+      const found = document.querySelector(row);
+      const field = found?.querySelector('.mg-composer-field');
+      if (!found || !field) return null;
+      const style = getComputedStyle(found);
+      return { background: style.backgroundImage, blur: style.backdropFilter, size: getComputedStyle(field).fontSize, width: Math.round(found.getBoundingClientRect().width) };
+    }, row);
+  const frontGlass = await glassOf('.front .mg-composer-row');
 
   // Connect agent: the lines to paste pop from the field's top right (moon glass's presence) over the page, moving
   // nothing, and leave softly however they are put away (Esc, a click outside, Connect agent again), kept in the page
@@ -176,7 +189,7 @@ try {
   const agentEnded = agent.ended;
 
   // The agent joined: back to the front screen, the line about connecting gone; then what is wanted is written.
-  await page.waitForSelector('.front .agent-line');
+  await page.waitForSelector('.front .agent-line.is-listening');
   await page.waitForSelector('.front-line');
   said((await page.locator('.front .agent-line').textContent()).replace(/\s+/g, ' ').trim() === 'Stand-in agent Stand-in 1.0' && (await page.locator('.bar .bar-agent, .bar .agent-line').count()) === 0, 'the agent and the model it said it runs on sit over Send, and no longer in the header');
   said((await page.locator('.front .front-composer .mg-composer').count()) === 1 && (await page.locator('.card').count()) === 0, 'and the first question keeps the front screen\'s look: the large line and its field, never a plain question card');
@@ -198,6 +211,8 @@ try {
   said((await page.locator('.mg-group, .known').count()) === 1, 'the session takes the whole width: no side panel');
   said((await page.locator('.segments').count()) === 0, 'during the interview, with nothing to switch to, there is no views control');
   await scrollsNowhere('the question screen', `${shown} .interview`);
+  const cardGlass = await glassOf(`${shown} .card .mg-composer-row`);
+  said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .whole`).count()) === 0, 'the interview so far is not drawn above the question until the person goes to it');
   // Loaded again (a hard reload) on a question: the keyboard is in the answer's field, never on the menu button.
   await page.reload();
@@ -380,6 +395,28 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForSelector('.remark.agent:has-text("no network")');
   said(true, 'with no question open, / brings the keyboard to the same composer, and what is sent reaches the agent, which answers');
+  said(JSON.stringify(await glassOf(`${shown} .talk .mg-composer-row`)) === JSON.stringify(frontGlass), 'and that composer is the front screen\'s glass too');
+  said((await page.locator(`${shown} .agent-line.is-listening`).count()) === 1 && !(await page.locator(`${shown} .agent-line`).textContent()).includes('(inactive)'), 'the agent listening, its dot is lit and the line says nothing more');
+
+  // The agent's turn ends with no wait open: once the grace is over the line says so, and what the person sends then
+  // is marked unheard, with a nudge to copy, until the agent runs wait again and picks it up.
+  await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).waiting);
+  writeFileSync(hold, '');
+  await page.locator(`${shown} .talk .mg-composer-field`).fill('One more thing');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(`${shown} .agent-line:has-text("(inactive)")`, { timeout: 20_000 });
+  const inactive = await page.getAttribute(`${shown} .agent-line .dot`, 'title');
+  said(inactive.startsWith('Inactive, last listening'), `not listening, the line says (inactive), its dot grey, and when it last listened (${inactive})`);
+  said((await page.locator(`${shown} .unheard`).count()) === 0, 'what it picked up before it stopped listening is not marked');
+  await page.locator(`${shown} .talk .mg-composer-field`).fill('Are you there?');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(`${shown} .unheard:has-text("Your agent hasn't picked this up.")`, { timeout: 5_000 });
+  await page.waitForFunction(() => (document.querySelector('.pane:not([hidden]) .unheard-copy')?.getAttribute('title') ?? '') !== '', null, { timeout: 5_000 }).catch(() => {});
+  const nudge = await page.getAttribute(`${shown} .unheard-copy`, 'title');
+  said((await page.locator(`${shown} .unheard-copy`).textContent()) === 'Copy nudge' && nudge.includes(' wait` and answer'), `sent while it does not listen, the line under the field says so, with a nudge to copy (${nudge})`);
+  rmSync(hold, { force: true });
+  await page.waitForSelector(`${shown} .unheard`, { state: 'detached', timeout: 20_000 });
+  said(!(await page.locator(`${shown} .agent-line`).textContent()).includes('(inactive)'), 'the agent waits again and picks it up: the line goes, and the agent listens');
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
   await page.waitForSelector('#seg-prototype .segment-dot');
@@ -706,6 +743,7 @@ try {
   await browser.contexts()[0]?.pages()[0]?.screenshot({ path: join(shots, 'failed.png') }).catch(() => undefined);
   said(false, `${error.message}\n--- the stand-in printed ---\n${agent?.printed ?? ''}`);
 } finally {
+  rmSync(hold, { force: true });
   await end();
 }
 console.log(failed.length ? `browser check failed: ${failed.length} of its checks` : 'browser check passed');
