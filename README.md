@@ -32,6 +32,11 @@ Its interview is becoming the project's own Mythwright channel, made at the firs
 whose `interview` setting is `channel` needs a factory from then on; with `files`, the default until you switch, it
 runs on its own as before. Mythwright is also a door to it, through the package in `mythwright/`.
 
+In a factory it acts with a key of its own, never your sign-in (decision 0035). Grant it once, in a terminal:
+`./argofab grant` has your own `mw` make the key `argofab` with only what the panel needs, and keeps it for you alone.
+`mw keys` lists it and `mw key revoke` takes it away. What takes more than the key holds, such as an environment, the
+panel hands you as the command to run yourself.
+
 ## How far it has come
 
 **The wizard's first half works**: the interview with your own agent, ending in a spec you approve. Nothing is built

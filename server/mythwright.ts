@@ -1,15 +1,16 @@
-// A small client for Mythwright's HTTP API and its event stream, as the person who runs this server. Mythwright is
-// reached the way its own command line reaches it (its `commanded` client): the address said for the wizard
-// (`ARGOFAB_MW_URL`, or `factory_url` in the data folder's settings), else `MW_URL`, else the address the person's
-// saved session is with, else 127.0.0.1:7700; the credential is `MW_TOKEN_FILE`'s file, else `MW_TOKEN`, else the
-// person's saved session (`<config>/mythwright/session.json`, the file `mw login` and the first `mw up` keep), only
-// where that session is with the same address. A credential is read when a request is sent, never printed, copied or
-// kept here, and never made: where there is none, the person is told how to sign in.
+// A small client for Mythwright's HTTP API and its event stream, with the panel's own key (Mythwright is the only
+// authority, its decision 0043; the owner, 2026-12-13). The factory is the address said for the wizard
+// (`ARGOFAB_MW_URL`, or `factory_url` in the data folder's settings), else `MW_URL`, else 127.0.0.1:7700. The
+// credential is `MW_TOKEN_FILE`'s file, else `MW_TOKEN`, else the key granted once for that address
+// (`<its own settings>/mythwright/<address>.key`, which `grant` asks Mythwright for, with only the scopes in
+// `KEY_SCOPES`). The person's own Mythwright session is never read: what the panel does in the factory is done with its
+// key, named in Mythwright's record as the key, and revoked there. A credential is read when a request is sent, never
+// printed or copied.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { brand } from '../shared/brand.ts';
+import { brand, CLI, configDir } from '../shared/brand.ts';
 
 /** What Mythwright refused, or why it could not be reached, as a sentence. */
 export class MythwrightRefused extends Error {
@@ -22,16 +23,55 @@ export class MythwrightRefused extends Error {
   }
 }
 
-/** Mythwright's own settings folder for this user: where its saved session is. */
+/** Mythwright's own settings folder for this user: where `mw agent join` keeps an agent's credential (the agent's,
+ *  read by the agent's command line; never the person's session). */
 export function mythwrightConfig(): string {
   const base = process.env.XDG_CONFIG_HOME || process.env.APPDATA || join(process.env.HOME || process.env.USERPROFILE || homedir(), '.config');
   return join(base, 'mythwright');
 }
 
-const DEFAULT_URL = 'http://127.0.0.1:7700';
-const trim = (url: string) => url.replace(/\/+$/, '');
+export const DEFAULT_URL = 'http://127.0.0.1:7700';
+export const trim = (url: string) => url.replace(/\/+$/, '');
 
-/** Where Mythwright is, and as whom; the credential is read each time, so a new sign-in holds at once. */
+/**
+ * What the panel's key may do, and nothing more (no `admin`, `shell`, secrets, devices, settings or `blueprints:run`).
+ * Found by asking a real factory until nothing was refused (2026-12-13): a project made with its board, docs and fleet,
+ * the interview's channel, pages and tables, the plan's cards, the interviewer's template and slot. A fleet's agents
+ * hold `projects`, `channels`, `board`, `records` and `search`, and nobody gives what they do not hold, so the key holds
+ * those areas whole; and each blueprint a project's setup applies is named (`run:<name>`), never every blueprint.
+ */
+export const KEY_SCOPES = [
+  'projects',
+  'channels',
+  'board',
+  'records',
+  'search',
+  'inbox',
+  'columns',
+  'agents:read',
+  'agents:write',
+  'blueprints:read',
+  'fleet:read',
+  'emit:fleet.arranged',
+  ...['project', 'agent', 'board', 'docs', 'fleet', 'cards', 'told', 'chain', 'arrangement', 'role', 'agent-reactions', 'pool', 'working', 'reviewing', 'table'].map((name) => `run:std/${name}`),
+] as const;
+
+/** Where the panel's key for a factory is kept: its own settings folder, one file an address. */
+export function keyFile(url: string): string {
+  return join(configDir(), 'mythwright', `${trim(url).toLowerCase().replace('://', '-').replace(/[^a-z0-9.]/g, '-')}.key`);
+}
+
+/** How the person grants the key, as a command to paste. */
+export function grantSaid(url: string): string {
+  return `${CLI} grant${trim(url) === DEFAULT_URL ? '' : ` --url ${trim(url)}`}`;
+}
+
+/** Said where no key is held for the factory: how to grant one. */
+export function noKey(url: string): MythwrightRefused {
+  return new MythwrightRefused(`${brand.name} holds no key for the Mythwright factory at ${url}: grant it one, once, in a terminal (${grantSaid(url)}). Mythwright keeps it as the key ${brand.id}, holding only what ${brand.name} needs; mw keys lists it, and mw key revoke takes it away.`, 401, 'unauthenticated');
+}
+
+/** Where Mythwright is, and with what; the credential is read each time, so a key granted again holds at once. */
 export interface Reached {
   url: string;
   token: string | null;
@@ -40,26 +80,22 @@ export interface Reached {
 }
 
 export function reach(said: string): Reached {
-  const session = (() => {
+  const url = trim(said || process.env.MW_URL || DEFAULT_URL);
+  const named = process.env.MW_TOKEN_FILE;
+  if (named) {
     try {
-      const path = join(mythwrightConfig(), 'session.json');
-      return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as { url?: string; token?: string }) : {};
-    } catch {
-      return {};
-    }
-  })();
-  const url = trim(said || process.env.MW_URL || session.url || DEFAULT_URL);
-  const file = process.env.MW_TOKEN_FILE;
-  if (file) {
-    try {
-      return { url, token: readFileSync(file, 'utf8').trim(), from: 'the file MW_TOKEN_FILE names' };
+      return { url, token: readFileSync(named, 'utf8').trim(), from: 'the file MW_TOKEN_FILE names' };
     } catch {
       throw new MythwrightRefused(`The credential MW_TOKEN_FILE names cannot be read; nothing else is used in its place.`);
     }
   }
   if (process.env.MW_TOKEN) return { url, token: process.env.MW_TOKEN, from: 'MW_TOKEN' };
-  const kept = session.url && trim(session.url) === url && session.token;
-  return kept ? { url, token: session.token!, from: 'your Mythwright sign-in' } : { url, token: null, from: '' };
+  const file = keyFile(url);
+  if (!existsSync(file)) return { url, token: null, from: '' };
+  // A key others on this machine may read is anybody's: refused until it is the person's alone (not held on Windows,
+  // where a file's mode says nothing of who reads it).
+  if (process.platform !== 'win32' && (statSync(file).mode & 0o077) !== 0) throw new MythwrightRefused(`${brand.name}'s key for ${url}, ${file}, may be read by others on this machine: make it yours alone (chmod 600 ${file}), or grant a new one (${grantSaid(url)}).`, 401, 'unauthenticated');
+  return { url, token: readFileSync(file, 'utf8').trim(), from: `${brand.name}'s key` };
 }
 
 export interface ApiOptions {
@@ -94,7 +130,7 @@ export class Api {
   /** One request of the API; what it answered, or a sentence saying why not. */
   async call(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown, bytes?: { data: Buffer; type: string }): Promise<any> {
     const { url, token } = reach(this.options.url());
-    if (!token) throw new MythwrightRefused(`${brand.name} is not signed in to the Mythwright factory at ${url}: sign in there (mw login, or mw up for the factory you start), and it uses that sign-in.`, 401, 'unauthenticated');
+    if (!token) throw noKey(url);
     let response: Response;
     try {
       response = await fetch(url + path, {
@@ -115,7 +151,7 @@ export class Api {
     }
     if (!response.ok) {
       const error = said?.error ?? {};
-      if (response.status === 401) throw new MythwrightRefused(`The Mythwright factory at ${url} does not take ${brand.name}'s sign-in (${error.message ?? 'unauthenticated'}): sign in again there (mw login).`, 401, 'unauthenticated');
+      if (response.status === 401) throw new MythwrightRefused(`The Mythwright factory at ${url} no longer takes ${brand.name}'s key (${error.message ?? 'unauthenticated'}): it was revoked, or this is another factory. Grant it a new one (${grantSaid(url)}).`, 401, 'unauthenticated');
       throw new MythwrightRefused(`Mythwright said: ${error.message ?? `${response.status} ${response.statusText}`}`, response.status, String(error.kind ?? ''));
     }
     return said;

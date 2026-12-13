@@ -1,0 +1,59 @@
+// The panel's own key for Mythwright (Mythwright the only authority, its decision 0043): the person's own sign-in is
+// never read, whatever it holds; the key granted for an address is, and only where the person alone may read it; and
+// what the panel says where there is none names the command that grants one.
+
+import assert from 'node:assert/strict';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import { brand, ROOT } from '../shared/brand.ts';
+import { Api, keyFile, KEY_SCOPES, reach } from '../server/mythwright.ts';
+
+mkdirSync(join(ROOT, 'target'), { recursive: true });
+const scratch = mkdtempSync(join(ROOT, 'target', 'key-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+const kept = { ...process.env };
+after(() => {
+  for (const name of ['XDG_CONFIG_HOME', 'ARGOFAB_CONFIG_DIR', 'MW_TOKEN', 'MW_TOKEN_FILE', 'MW_URL']) {
+    if (kept[name] === undefined) delete process.env[name];
+    else process.env[name] = kept[name];
+  }
+});
+
+test('the person’s Mythwright sign-in is never read, and the key granted for the address is', () => {
+  for (const name of ['MW_TOKEN', 'MW_TOKEN_FILE', 'MW_URL']) delete process.env[name];
+  process.env.XDG_CONFIG_HOME = join(scratch, 'home-config');
+  process.env.ARGOFAB_CONFIG_DIR = join(scratch, 'argofab');
+  // A session the person's mw keeps, for the very address asked: not the panel's to use.
+  mkdirSync(join(scratch, 'home-config', 'mythwright'), { recursive: true });
+  writeFileSync(join(scratch, 'home-config', 'mythwright', 'session.json'), JSON.stringify({ url: 'http://127.0.0.1:7700', token: 'the-persons-session' }));
+  assert.deepEqual(reach(''), { url: 'http://127.0.0.1:7700', token: null, from: '' });
+  assert.ok(!readFileSync(join(ROOT, 'server', 'mythwright.ts'), 'utf8').includes('session.json'), 'nothing in the client names the session file');
+  const file = keyFile('http://127.0.0.1:7700/');
+  assert.equal(file, join(scratch, 'argofab', 'mythwright', 'http-127.0.0.1-7700.key'));
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, 'the-panels-key\n', { mode: 0o600 });
+  assert.deepEqual(reach('http://127.0.0.1:7700'), { url: 'http://127.0.0.1:7700', token: 'the-panels-key', from: `${brand.name}'s key` });
+});
+
+test('a key others may read is refused, saying how to make it the person’s alone', { skip: process.platform === 'win32' }, () => {
+  const file = keyFile('http://127.0.0.1:7700');
+  chmodSync(file, 0o644);
+  assert.throws(() => reach(''), /may be read by others on this machine: make it yours alone \(chmod 600 .*\), or grant a new one \(.* grant\)/);
+  chmodSync(file, 0o600);
+});
+
+test('with no key, the panel says how to grant one, and asks nothing of the factory', async () => {
+  process.env.ARGOFAB_CONFIG_DIR = join(scratch, 'none');
+  const api = new Api({ url: () => 'http://127.0.0.1:1', settingsFile: 'settings.toml' });
+  await assert.rejects(api.get('/api/me'), (error: Error) => {
+    assert.match(error.message, /holds no key for the Mythwright factory at http:\/\/127\.0\.0\.1:1: grant it one, once, in a terminal \(.* grant --url http:\/\/127\.0\.0\.1:1\)\./);
+    assert.ok(error.message.includes(`Mythwright keeps it as the key ${brand.id}, holding only what ${brand.name} needs; mw keys lists it, and mw key revoke takes it away.`));
+    return true;
+  });
+});
+
+test('the key asks for no admin, shell, secrets, devices or every blueprint', () => {
+  for (const wide of ['admin', 'shell', 'secrets:use', 'environments:secrets', 'fleet:write', 'blueprints:run', 'http:send', 'private']) assert.ok(!(KEY_SCOPES as readonly string[]).includes(wide), wide);
+  assert.ok(KEY_SCOPES.every((one) => !one.endsWith(':*')));
+});

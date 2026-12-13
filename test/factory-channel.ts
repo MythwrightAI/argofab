@@ -9,7 +9,6 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serve } from '../server/serve.ts';
-import { reach } from '../server/mythwright.ts';
 import { settings } from '../server/uploads.ts';
 import { questionBody } from '../shared/fromchannel.ts';
 import { APPROVE_BLOCK } from '../server/projected.ts';
@@ -30,7 +29,7 @@ function mythwrightAgentOf(name: string, factory: string): string {
   }
 }
 
-export async function channelled(factory: string, scratch: string, program: string, said: (line: string) => void): Promise<void> {
+export async function channelled(factory: string, scratch: string, program: string, said: (line: string) => void, person: string, grant: () => void, panelKey: string): Promise<void> {
   const data = join(scratch, 'channel-data');
   mkdirSync(data, { recursive: true });
   settings(data);
@@ -58,7 +57,6 @@ export async function channelled(factory: string, scratch: string, program: stri
       const text = await response.text();
       return { status: response.status, body: (text ? JSON.parse(text) : {}) as any };
     };
-    const person = reach(factory).token!;
 
     const begun = await post('/api/begin', { text: 'A tile map editor for my game' });
     assert.equal(begun.status, 200, JSON.stringify(begun.body));
@@ -74,8 +72,14 @@ export async function channelled(factory: string, scratch: string, program: stri
     // The agent, brought in from the panel: the template written, the instructions page made, the agent invited; it
     // joins with mw as itself, and listens with connect --wait.
     // A template an earlier panel wrote (before the prototype was the project's file) is written again as it is now.
+    // Saving it is the factory's owner's, never the panel's key's: the panel says to grant again, which saves it as the
+    // person.
     const earlier = await as(person, 'PUT', '/api/agent/templates/argofab-interviewer', { text: templateText(HOLDS.filter((one) => one !== 'projects:write')) });
     assert.equal(earlier.status, 200, JSON.stringify(earlier.body));
+    const refused = await post('/api/invitation', {});
+    assert.equal(refused.status, 409, JSON.stringify(refused.body));
+    assert.match(refused.body.error, /The interviewer's template \(argofab-interviewer\) is not in the factory as this panel needs it, and saving one is the factory's owner's: grant again, as you \(.* grant --url http.*\), which saves it\./);
+    grant();
     const invited = await post('/api/invitation', {});
     assert.equal(invited.status, 200, JSON.stringify(invited.body));
     const name = invited.body.agent as string;
@@ -150,7 +154,7 @@ export async function channelled(factory: string, scratch: string, program: stri
     await until('the objectives', (one) => one.session.state.steps.map((step: any) => step.id).join() === 'users' && one.session.state.notes.some((note: any) => note.text === 'Two people, offline.'));
     assert.equal((await post('/api/steps', { steps: [{ id: 'users', name: 'Who uses it', learn: 'Who it is for and where' }] })).status, 200);
     const objective = (await as(person, 'GET', `/api/collections/${project}/objectives/records`)).body.records[0];
-    assert.deepEqual([objective.data.learn, objective.edited_by], ['Who it is for and where', me], 'the person’s change is said in the table as them');
+    assert.deepEqual([objective.data.learn, objective.edited_by], ['Who it is for and where', panelKey], 'the person’s change from the panel is said in the table as the panel’s key, which Mythwright names');
     said('the objectives are the project’s table, written by the agent with mw record and by the person from the panel');
     const body = (words: string) => `${APPROVE_BLOCK}\n\n# Tile Forge\n\n${words}`;
     const made = JSON.parse(await mwAs(['page', 'make', 'Spec', '--project', project, '--body', body('Version one.'), '--json']));

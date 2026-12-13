@@ -13,7 +13,7 @@ import type { Board, CardKind, PlanCard, Written } from '../shared/plan.ts';
 import { differs } from '../shared/plan.ts';
 import type { Program } from '../shared/team.ts';
 import type { Heard } from './mythwright.ts';
-import { Api, MythwrightRefused } from './mythwright.ts';
+import { Api, MythwrightRefused, noKey, reach } from './mythwright.ts';
 
 /** A sentence saying what went wrong in the factory, and what to do. */
 export class FactoryRefused extends Error {
@@ -62,11 +62,21 @@ export class Factory {
     }
   }
 
-  /** One `mw` command (what the API has no door for), as the person, at the factory asked; its JSON answer. */
+  /** One `mw` command (what the API has no door for), with the panel's key, at the factory asked; its JSON answer. The
+   *  key goes to it in its environment (`MW_TOKEN`), never on its command line, and it reads no sign-in of its own. */
   private mw(args: string[], json = true): Promise<any> {
-    const url = this.where();
+    let reached: ReturnType<typeof reach>;
+    try {
+      reached = reach(this.options.url());
+      if (!reached.token) throw noKey(reached.url);
+    } catch (error) {
+      return Promise.reject(error instanceof MythwrightRefused ? new FactoryRefused(error.message, error.status) : error);
+    }
+    const { url, token } = reached;
+    const env: NodeJS.ProcessEnv = { ...process.env, MW_TOKEN: token };
+    delete env.MW_TOKEN_FILE;
     return new Promise((done, failed) => {
-      execFile(this.options.program, [...args, ...(json ? ['--json'] : []), '--url', url], { timeout: 60_000, maxBuffer: 64 << 20 }, (error, stdout, stderr) => {
+      execFile(this.options.program, [...args, ...(json ? ['--json'] : []), '--url', url], { timeout: 60_000, maxBuffer: 64 << 20, env }, (error, stdout, stderr) => {
         if (error && (error as NodeJS.ErrnoException).code === 'ENOENT') return failed(new FactoryRefused(`There is no \`${this.options.program}\` here to run that with: install Mythwright, or say where its mw is with ARGOFAB_MW.`));
         if (error) return failed(new FactoryRefused(`Mythwright said: ${String(stderr || error.message).trim().replace(/^error:\s*/i, '').split('\n')[0]}`));
         if (!json) return done(stdout);
@@ -351,9 +361,12 @@ export class Factory {
    * opens (the first time, and again once the factory is back after it stopped or started again), and where events
    * were missed. Returns what stops it.
    */
-  follow(project: string, changed: () => void): () => void {
-    return this.api.follow('board.**,record.**', {
+  follow(project: string, changed: () => void, removed: () => void = () => undefined): () => void {
+    // A project taken away (`project.removed`, as the person forgets it) is heard too: its tables outlive it, so its
+    // board would still be read, and only this says it is gone.
+    return this.api.follow('board.**,record.**,project.removed', {
       heard: (event: Heard) => {
+        if (event.topic === 'project.removed' && event.data.project === project) return removed();
         if (event.data.project === project) changed();
       },
       connected: changed,

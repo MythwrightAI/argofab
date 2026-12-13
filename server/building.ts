@@ -39,6 +39,9 @@ export class BuildRefused extends Error {
 
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** Said of a project taken away in Mythwright. */
+const gone = (project: string) => `The Mythwright project ${project} is gone: forgotten, or taken away in Mythwright, and its board with it. Start a new interview, or make a new project for this one and write its plan again.`;
+
 export class Building {
   private store: Store;
   private factory: Factory;
@@ -73,7 +76,14 @@ export class Building {
     this.following = null;
     this.board = null;
     if (!project) return;
-    this.following = { project, stop: this.factory.follow(project, () => this.soon()) };
+    this.following = {
+      project,
+      stop: this.factory.follow(project, () => this.soon(), () => {
+        this.gone = true;
+        this.error = gone(project);
+        this.changed();
+      }),
+    };
     void this.read(project);
     void this.factory.programs().then(
       (found) => {
@@ -106,9 +116,13 @@ export class Building {
       this.board = await this.factory.board(project);
       this.error = null;
       this.gone = false;
+      // Given another id in Mythwright (by the person, as only its admin may), the old answering as an alias: the open
+      // session follows the new one.
+      const open = this.store.open();
+      if (this.board.project !== project && open?.state.project === project) this.store.add(open, { kind: 'renamed', was: project, project: this.board.project });
     } catch (error) {
       this.gone = error instanceof FactoryRefused && error.status === 404;
-      this.error = this.gone ? `The Mythwright project ${project} is gone: forgotten, or taken away in Mythwright, and its board with it. Start a new interview, or make a new project for this one and write its plan again.` : said(error);
+      this.error = this.gone ? gone(project) : said(error);
     }
     this.changed();
     return this.board;
@@ -297,7 +311,11 @@ export class Building {
       try {
         await this.factory.run(argv(item, project));
       } catch (error) {
-        throw new BuildRefused(409, `Setting up "${item.name}" (mw ${argv(item, project).join(' ')}) did not work: ${(error as Error).message.replace(/^Mythwright said: /, '')}. No card was moved; change it or leave it out in the Setup, then start again.`);
+        const why = (error as Error).message.replace(/^Mythwright said: /, '').replace(/\.$/, '');
+        // More than the panel's key holds (an environment takes `shell`): the person's to run as themselves, the key
+        // kept as narrow as it was granted.
+        if (/is not allowed to do this/.test(why)) throw new BuildRefused(409, `Setting up "${item.name}" takes more than the panel's key holds (${why}). Run it yourself in a terminal, as you: mw ${argv(item, project).join(' ')}; then leave it out in the Setup and start again. No card was moved.`);
+        throw new BuildRefused(409, `Setting up "${item.name}" (mw ${argv(item, project).join(' ')}) did not work: ${why}. No card was moved; change it or leave it out in the Setup, then start again.`);
       }
       this.store.add(session, { kind: 'set-up', name: item.name });
     }
@@ -335,7 +353,15 @@ export class Building {
     if (!state.project) throw new BuildRefused(409, 'There is no project to rename.');
     if (!state.naming || state.naming.name === state.project) throw new BuildRefused(409, `The project is ${state.project} already, as the plan names it.`);
     const was = state.project;
-    const project = await this.mythwright(() => this.factory.rename(was, state.naming!.title, state.naming!.name));
+    let project: string;
+    try {
+      project = await this.mythwright(() => this.factory.rename(was, state.naming!.title, state.naming!.name));
+    } catch (error) {
+      // Another id is the factory's admin's to give (it starts again to carry it), which the panel's key never holds:
+      // the person gives it as themselves, and the old id goes on answering for the project.
+      if (/needs `admin`/.test((error as Error).message)) throw new BuildRefused(409, `Giving the project the id ${state.naming.name} takes admin in Mythwright, which the panel's key does not hold. Give it yourself, as you: mw project rename ${was} "${state.naming.title}" --id ${state.naming.name}. The old id, ${was}, goes on answering for it here.`);
+      throw error;
+    }
     this.error = null;
     // The factory starts again to carry the new id; the board is read again when its event stream is open again.
     return this.store.add(session, { kind: 'renamed', was, project });
@@ -358,7 +384,14 @@ export class Building {
     const state = session.state;
     if (!state.project) throw new BuildRefused(409, 'There is no project to forget.');
     if (state.building) throw new BuildRefused(409, `The build has started in ${state.project}: it is no draft, and is forgotten in Mythwright itself if at all.`);
-    await this.mythwright(() => this.factory.forget(state.project!));
+    try {
+      await this.mythwright(() => this.factory.forget(state.project!));
+    } catch (error) {
+      // Stopping what runs for a project and forgetting one with agents are the factory's admin's (`blueprints:run`,
+      // `admin`), which the panel's key never holds: the person does it as themselves, and the panel lets it go then.
+      if (/needs `(admin|blueprints:run)`/.test((error as Error).message)) throw new BuildRefused(409, `Forgetting ${state.project} stops what runs for it, which takes more than the panel's key holds (${(error as Error).message.replace(/^Mythwright said: /, '').replace(/\.$/, '')}). Forget it yourself, as you: stop what runs for it (mw processes lists it, mw stop <id> stops each), then mw project forget ${state.project}. The panel lets it go as it is gone.`);
+      throw error;
+    }
     this.board = null;
     return this.store.add(session, { kind: 'forgotten' });
   }

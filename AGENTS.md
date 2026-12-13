@@ -84,8 +84,8 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   version at the top (the person pastes only four lines, decision 0023, the last to keep a wait running). It is the heart of the interview: change how
   the agent is asked to behave there, not in code.
 - From the plan on, the build is made with Mythwright (decisions 0020, 0021): `server/mythwright.ts` is a small client
-  of its HTTP API and event stream, as the person (`ARGOFAB_MW_URL` or `factory_url` in `<data>/settings.toml`, else
-  as `mw` finds the factory and the person's sign-in); `server/factory.ts` is what the wizard asks of it (`mw`, or
+  of its HTTP API and event stream, with its own key (`ARGOFAB_MW_URL` or `factory_url` in `<data>/settings.toml`, else
+  as `mw` finds the factory, with the panel's own key: Security, below); `server/factory.ts` is what the wizard asks of it (`mw`, or
   `ARGOFAB_MW`, only for `mw help` and the setup's lines); `server/building.ts` makes the session's project, writes the
   plan's cards to its board and follows its events; `shared/plan.ts` checks a plan and
   lays it out; `ui/plan.tsx` with `board.tsx`, `graph.tsx` (the flat graph) and `levels.tsx` (the plan in levels,
@@ -190,10 +190,17 @@ Mythwright's record as ArgoFab. It keeps no rule of its own about who may do wha
   time, and leaving ends its credential. The command line keeps it in the person's settings, one file per address.
 - **In a channel's interview** the agent's credential is its own Mythwright one (`cli/asagent.ts`), which the server
   asks the factory about. ArgoFab never makes or keeps it.
-- **The known gap: the person's session.** `server/mythwright.ts` reads `MW_TOKEN_FILE` or `MW_TOKEN` first, else the
-  person's saved Mythwright session, and then acts as them with everything they may do. That breaks decision 0043.
-  The fix, a key of its own, is item 1 of [docs/queue.md](docs/queue.md). Until it lands, `MW_TOKEN_FILE` can name a
-  narrower key.
+- **Its own key** (decision 0035). `server/mythwright.ts` acts in the factory with `MW_TOKEN_FILE` or `MW_TOKEN` where
+  set, else the key granted once for that address, `<config>/mythwright/<address>.key`, refused where others may read
+  it. The person grants it in a terminal, `./argofab grant`: their own `mw`, signed in as them, makes the key
+  `argofab` with only `KEY_SCOPES` (no `admin`, `shell`, secrets or every blueprint), and Mythwright names what the
+  panel does as that key. `mw key revoke` stops it at once, and the panel says how to grant it again. The person's
+  own session is never read. What takes more than the key holds (an environment takes `shell`; another id for a
+  project, or forgetting one that runs things, takes `admin` or `blueprints:run`) is handed to the person as the
+  command to run as themselves.
+- **The known gap: the panel lends its key.** A server open on 127.0.0.1 answers any local process that sends the
+  right Host and no Origin, and so lends it the key. The fix, the panel's own credential (a one-time link, an HttpOnly
+  cookie and a page key), is item 1 of [docs/queue.md](docs/queue.md).
 - **What guards it.** `./check`'s tests: the loop (`test/loop.test.ts`: a wrong host is refused, a page of no origin
   is refused, the prototype's policy), the visuals (`test/visuals.test.ts`), and the invitation and credential
   (`test/store.test.ts`). `node test/browser.mjs` drives the panel through all of it in a browser.

@@ -16,7 +16,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '../server/serve.ts';
 import { Store } from '../server/store.ts';
-import { ROOT } from '../shared/brand.ts';
+import { brand, ROOT } from '../shared/brand.ts';
 import { channelled } from './factory-channel.ts';
 
 const which = spawnSync('sh', ['-c', 'command -v mw'], { encoding: 'utf8' }).stdout.trim();
@@ -65,9 +65,32 @@ try {
   store.write(session, { kind: 'spec', from: 'agent', version: 1, text: '# Tile Forge\n' });
   store.write(session, { kind: 'approved', from: 'person', version: 1, prototype: null });
 
-  // The server asks the factory as the person, signed in at the scratch home.
+  // The server asks the factory with a key of its own (Mythwright the only authority, its decision 0043): before it is
+  // granted, it says how to grant one, and never reads the person's sign-in at the scratch home; granted once by the
+  // person's mw (`grant`), with only the scopes it needs; a refusal of the factory is said in its words; and revoked,
+  // it stops at once, saying how to grant it again. The agents' own credentials are kept at the scratch home too.
   process.env.HOME = home;
+  const config = join(scratch, 'argofab-config');
+  process.env.ARGOFAB_CONFIG_DIR = config;
   served = await serve({ port: 0, data, mw: program, mwUrl: factory });
+  const ungranted = await fetch(`http://127.0.0.1:${served.port}/api/factory`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  assert.match(JSON.stringify(await ungranted.json()), /holds no key for the Mythwright factory at .*grant --url http/);
+  const grant = () => {
+    const granted = spawnSync(process.execPath, [join(ROOT, 'cli', 'main.ts'), 'grant', '--factory', factory], { env: { ...env, ARGOFAB_CONFIG_DIR: config, ARGOFAB_MW: program }, encoding: 'utf8' });
+    assert.equal(granted.status, 0, granted.stderr);
+    assert.match(granted.stdout, /holds its own key/);
+  };
+  grant();
+  // The person, for what the play itself asks of the factory as them: a key of theirs, as their own scripts would hold.
+  const person = spawnSync(program, ['key', 'check-person', '--url', factory], { env, encoding: 'utf8' }).stdout.trim();
+  assert.ok(person, 'a key of the person\'s for the play');
+  const listed = mw('keys');
+  const ours = Object.values(listed).flat().find((one: any) => one?.name === 'argofab') as any;
+  assert.ok(ours, `Mythwright lists the key argofab: ${JSON.stringify(listed).slice(0, 400)}`);
+  // The factory's first page is made by whoever manages it, which sets pages up (Mythwright's rule): its owner, as one
+  // in use has long since, never the panel's key.
+  mw('page', 'make', 'Welcome');
+  said(`before a key is granted the panel says how to grant one; grant asks Mythwright for the key argofab, holding ${JSON.stringify(ours.scopes ?? ours.holds ?? '')}`);
   const url = `http://127.0.0.1:${served.port}`;
   const call = async (path: string, body: unknown, credential?: string) => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: `Bearer ${credential}` } : {}) }, body: JSON.stringify(body) });
@@ -180,6 +203,13 @@ try {
   ];
   assert.equal((await call('/api/agent/setup', { items }, credential)).status, 200);
   const before = mw('board', 'tile-forge').items.filter((one: any) => one.status === 'backlog').map((one: any) => one.id);
+  // An environment takes `shell`, which the key does not hold: the person is told to run it as themselves, does, and
+  // leaves it out; nothing was moved meanwhile.
+  const held = await call('/api/start', {});
+  assert.equal(held.status, 409);
+  assert.match(held.body.error, /takes more than the panel's key holds \(argofab is not allowed to do this \(needs `shell`\)\)\. Run it yourself in a terminal, as you: mw project environment tile-forge staging add/);
+  mw('project', 'environment', 'tile-forge', 'staging', 'add');
+  assert.equal((await call('/api/agent/setup', { items: items.map((one) => (one.name === 'staging' ? { ...one, keep: false } : one)) }, credential)).status, 200);
   const start = await call('/api/start', {});
   assert.equal(start.status, 200, `${JSON.stringify(start.body)}\n${mw('agent', 'list').agents.map((one: any) => `${one.name} ${one.project} ${one.role} ${one.active}`).join('\n')}`);
   const fleet = mw('agent', 'list').agents.filter((one: any) => one.project === 'tile-forge' && one.active !== false).map((one: any) => one.name).sort();
@@ -200,8 +230,8 @@ try {
   const channels = JSON.stringify(mw('channel', 'list'));
   assert.ok(channels.includes('tile-forge-builds') && !channels.includes('tile-forge-left'), 'what the person kept is set up, and only that');
   assert.ok(JSON.stringify(mw('page', 'list')).includes('Tile Forge: how it is built'));
-  assert.deepEqual((await state()).session.state.setUp, ['staging', 'Builds', 'How it is built']);
-  said('Start building sets up what the person kept (an environment, a channel, a page) before the team and the cards');
+  assert.deepEqual((await state()).session.state.setUp, ['Builds', 'How it is built']);
+  said('Start building sets up what the person kept (a channel, a page) before the team and the cards; an environment, which takes more than the key holds, is the person\'s to run as themselves');
   said('Start building makes the team in Mythwright (rows, routing by workstream, a brought agent invited), checks it, then moves only the card that waits on nothing');
   // Another session's draft: named by its spec's title, renamed from the panel to the name its plan then gives (the
   // factory starts again to carry the new id; the old answers as an alias), then forgotten from the panel.
@@ -212,19 +242,32 @@ try {
   assert.equal((await state()).session.state.project, 'draft-thing');
   assert.equal((await call('/api/agent/plan', { cards: [{ title: 'Two' }], project: { name: 'drafted', title: 'Drafted' } }, credential)).status, 200);
   assert.deepEqual((await state()).session.state.naming, { name: 'drafted', title: 'Drafted' });
+  // Another id takes admin, which the key never holds: the person gives it as themselves, and the old id answers.
   const renamed = await call('/api/project/rename', {});
-  assert.equal(renamed.status, 200, JSON.stringify(renamed.body));
-  assert.equal((await state()).session.state.project, 'drafted');
-  await until('the renamed board drawn', (one) => one.making.board?.project === 'drafted' && one.making.board.cards.length === 2);
+  assert.equal(renamed.status, 409, JSON.stringify(renamed.body));
+  assert.match(renamed.body.error, /takes admin in Mythwright, which the panel's key does not hold\. Give it yourself, as you: mw project rename draft-thing "Drafted" --id drafted\./);
+  mw('project', 'rename', 'draft-thing', 'Drafted', '--id', 'drafted');
+  await until('the panel following the new id', (one) => one.session.state.project === 'drafted' && one.making.board?.project === 'drafted' && one.making.board.cards.length === 2);
   assert.equal(mw('board', 'draft-thing').project, 'drafted', 'the old id answers as an alias');
-  said('a draft is named by its spec\'s title, and renamed to the name its plan gives (the old id an alias), the panel following');
+  said('a draft is named by its spec\'s title; another id takes admin, so the person gives it as themselves, and the panel follows the new id, the old an alias');
+  // Forgetting stops what runs for it, which takes `blueprints:run`: the person's, as themselves; the panel lets it go.
   const forgot = await call('/api/project/forget', {});
-  assert.equal(forgot.status, 200, JSON.stringify(forgot.body));
+  assert.equal(forgot.status, 409, JSON.stringify(forgot.body));
+  assert.match(forgot.body.error, /takes more than the panel's key holds .*Forget it yourself, as you: stop what runs for it \(mw processes lists it, mw stop <id> stops each\), then mw project forget drafted\./);
+  for (const one of mw('processes').instances.filter((each: any) => each.project === 'drafted' && !each.parent)) assert.equal(spawnSync(program, ['stop', String(one.id), '--url', factory], { env }).status, 0);
+  mw('project', 'forget', 'drafted');
   assert.ok(!mw('project', 'list').projects.some((one: any) => one.id === 'drafted'));
   const left = mw('processes').instances.filter((one: any) => one.project === 'drafted');
   assert.equal(left.length, 0, `nothing runs for it: ${JSON.stringify(left)}`);
-  said('a draft forgotten from the panel: what ran for it stopped, the project into the Trash');
-  await channelled(factory, scratch, program, said);
+  await until('the panel letting it go', (one) => one.making?.gone === true);
+  said('a draft forgotten: stopping what runs for it takes more than the key holds, so the person does it as themselves, and the panel lets it go');
+  await channelled(factory, scratch, program, said, person, grant, `key:${ours.id}`);
+  // Revoked in Mythwright, the key stops at once, and the panel says how to grant another.
+  assert.equal(spawnSync(program, ['key', 'revoke', String(ours.id), '--url', factory], { env }).status, 0);
+  assert.equal((await call('/api/sessions/open', { id: session.id })).status, 200);
+  const stopped = await call('/api/comment', { id: ids.canvas, body: 'Said after the key was revoked' });
+  assert.match(JSON.stringify(stopped.body), new RegExp(`no longer takes ${brand.name}'s key \\(.*\\): it was revoked, or this is another factory\\. Grant it a new one \\(.* grant --url http`));
+  said('revoked in Mythwright, the key stops at once, and the panel says how to grant another');
   console.log('factory check passed');
 } catch (error) {
   console.error(`failed ${(error as Error).stack ?? error}`);

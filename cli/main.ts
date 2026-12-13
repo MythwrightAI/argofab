@@ -23,6 +23,7 @@ import { readPlan } from '../shared/plan.ts';
 import { listTemplates, writeTemplate } from './templates.ts';
 import { teamSvg } from '../shared/teamsvg.ts';
 import { mythwrightAgent } from './asagent.ts';
+import { grantCommand } from './grant.ts';
 
 /** The agent named with `--as`, as `mw --as` names one. */
 let asFlag: unknown;
@@ -550,6 +551,8 @@ async function run(argv: string[]): Promise<void> {
     }
     case 'serve':
       return serveCommand(flags);
+    case 'grant':
+      return process.exit(await grantCommand(flags));
   }
 }
 

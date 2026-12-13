@@ -82,3 +82,4 @@ that exists, and this index to every entry with its status and date.
 | [0032](0032-the-spec-prototype-objectives-and-pins-are-the-projects.md) | The spec, the prototype, the objectives and the pins are the project's | accepted | 2026-12-13 |
 | [0033](0033-the-look-is-a-file-taken-up-live.md) | The look and the profile are files of the data folder, taken up live | accepted | 2026-12-13 |
 | [0034](0034-three-ways-to-bring-an-agent-in.md) | Three ways to bring an agent in, Run one for me first | accepted | 2026-12-13 |
+| [0035](0035-a-key-of-its-own.md) | A key of its own, granted once, never the person's sign-in | accepted | 2026-12-13 |

@@ -24,7 +24,7 @@ import { BuildRefused } from './building.ts';
 import type { Factory } from './factory.ts';
 import { FactoryRefused } from './factory.ts';
 import type { Heard } from './mythwright.ts';
-import { MythwrightRefused } from './mythwright.ts';
+import { grantSaid, MythwrightRefused } from './mythwright.ts';
 import type { Parts } from './projected.ts';
 import { NO_PARTS, PART_TOPICS, partOf, PROTOTYPE, PROTOTYPE_TEMPLATE, ProjectParts } from './projected.ts';
 import type { Channelled, Session, Store } from './store.ts';
@@ -45,6 +45,12 @@ export const PAGE_TITLE = 'Interviewer instructions';
 export const HOLDS = ['projects:read', 'projects:write', 'channels:read', 'channels:write', 'board:read', 'board:write', 'records:read', 'records:write', 'inbox:read', 'inbox:write'];
 /** What the template held as earlier panels wrote it, to be written again as it is now. */
 const EARLIER_HOLDS = [HOLDS.filter((one) => one !== 'projects:write')];
+
+/** Whether the interviewer's template is to be saved: there is none, or it is still as an earlier panel wrote it (before
+ *  the prototype was the project's file); one the person changed stays as they left it. */
+export function templateWanted(kept: string | null): boolean {
+  return kept === null || EARLIER_HOLDS.some((holds) => kept === templateText(holds));
+}
 /** What it is told as a slot: where its instructions are; the page itself is the person's to change. */
 const TOLD = `You interview the person about an application they want made, in this project's channel, and build none of it. Everything you are told is the project's page "${PAGE_TITLE}": read it first, and again when it changes.`;
 
@@ -419,9 +425,15 @@ export class ChannelInterview {
     } catch (error) {
       if (!(error instanceof MythwrightRefused) || error.status !== 404) throw error;
     }
-    // Written where there is none, or where it is still as an earlier panel wrote it (before the prototype was the
-    // project's file); one the person changed stays as they left it.
-    if (kept === null || EARLIER_HOLDS.some((holds) => kept === templateText(holds))) await api.put(`/api/agent/templates/${at(TEMPLATE)}`, { text: templateText() });
+    if (!templateWanted(kept)) return;
+    try {
+      await api.put(`/api/agent/templates/${at(TEMPLATE)}`, { text: templateText() });
+    } catch (error) {
+      // Saving a template is the factory's owner's (`admin`), which the panel's key never holds: `grant`, run as the
+      // person, saves it with the key.
+      if (error instanceof MythwrightRefused && error.status === 403) throw new BuildRefused(409, `The interviewer's template (${TEMPLATE}) is not in the factory as this panel needs it, and saving one is the factory's owner's: grant again, as you (${grantSaid(this.factory.where())}), which saves it.`);
+      throw error;
+    }
   }
 
   /** The instructions page of the interview's project, made the first time an agent is brought in. */
