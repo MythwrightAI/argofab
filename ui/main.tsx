@@ -84,11 +84,12 @@ for (const id of ['place.back', 'place.forward', 'place.up', 'workspace.next']) 
 app.keymaps.remove('moonglass.places');
 
 // Motion is what the person said (Help and settings, Alt+A), handed to moon glass, which every part of it follows
-// (presence, the glide, the slide stage, the backdrop, `data-motion` on the root); `system` until they choose. The tier
-// the person chose wins; else what the machine and their settings allow.
+// (presence, the glide, the slide stage, the backdrop, `data-motion` on the root); `system` until they choose. Motion and
+// look are apart (the owner, 2026-12-13: turning animations off took the glass off the composer): animations off is calm
+// motion and no backdrop, and the tier stays what the graphics allow, the glass and all.
 const retier = () => {
   app.setMotion(motionChoice());
-  applyTier(document.documentElement, chosenTier() ?? chooseTier({ path: 'webgpu', reducedMotion: animationsOff() }), animationsOff());
+  applyTier(document.documentElement, chosenTier() ?? chooseTier({ path: 'webgpu', reducedMotion: false }), animationsOff());
 };
 listenAnimations(retier);
 retier();

@@ -24,6 +24,7 @@ import { lookLive } from './browser-look.mjs';
 import { groupsAtApproval, groupsFold } from './browser-groups.mjs';
 import { profileKept } from './browser-profile.mjs';
 import { inWindow } from './browser-window.mjs';
+import { rootLog, watchRoot } from './browser-root.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -40,6 +41,7 @@ const { url, browser, standin, cli, end, data } = await rig();
 let agent = null;
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  await watchRoot(page);
   // A prototype the agent wrote itself runs its own script in a sandboxed frame: what that throws is said, and is not
   // the panel's fault. One written from a moon glass template (`prototype from`) is ours, and its errors fail the check.
   page.on('pageerror', (error) => void prototypeError(error).then((agents) => (agents ? console.log(`note   a prototype the agent wrote threw: ${error.message} (${(error.stack ?? '').split('\n')[1]?.trim() ?? ''})`) : said(false, `the page threw: ${error.message}\n${error.stack ?? ''}`))));
@@ -163,7 +165,7 @@ try {
   said((await page.locator('.help-front-line, .help-front-examples').count()) === 0 && readFileSync(join(data, 'settings.toml'), 'utf8').includes('front_line = "Describe your next workspace"'), "Settings keeps the front screen's line and examples out of sight: they are plain values in settings.toml");
   said((await page.getAttribute('.help-switch', 'aria-checked')) === 'false', 'Settings has Turn off animations, off while the system asks for motion');
   await page.click('.help-switch');
-  said((await page.getAttribute('.help-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm', 'flipped on, the root\'s motion is calm');
+  said((await page.getAttribute('.help-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => document.documentElement.dataset.motion + document.documentElement.dataset.tier)) === 'calmfull', 'flipped on, the root\'s motion is calm and its look stays full, the glass and all');
   said(await page.waitForSelector('.mg-backdrop-layer', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'and the bubbles are gone, not slowed');
   await page.keyboard.press('Escape');
   said(await page.waitForSelector('.mg-dialog', { state: 'detached', timeout: 5_000 }).then(() => true, () => false) && (await page.evaluate(() => document.activeElement?.matches('.column-help'))), 'Esc closes it and gives the keyboard back to Help and settings');
@@ -319,9 +321,8 @@ try {
   said((await page.getAttribute('#seg-interview', 'aria-selected')) === 'true', 'and cannot be chosen yet');
   await page.mouse.move(700, 500);
   await scrollsNowhere('the question screen', `${shown} .interview`);
-  // The full look's checks below have the tier pinned to full (noted where it was not); calm's drop is -motion's.
   const rootWas = await page.evaluate(() => [document.documentElement.dataset.tier, document.documentElement.dataset.motion, (document.documentElement.dataset.tier = 'full')]);
-  if (rootWas[0] !== 'full') console.log(`note   the root said tier ${rootWas[0]}, motion ${rootWas[1]} before the full look's checks; pinned to full`);
+  if (rootWas[0] !== 'full') console.log(`note   the root said tier ${rootWas[0]}, motion ${rootWas[1]} before the full look's checks; pinned to full; what wrote the root:\n${await rootLog(page)}`);
   said((await layer()) === 'visible', 'the bubbles drift behind the questions too');
   await discsClear('a question');
   await page.setViewportSize({ width: 938, height: 543 });
