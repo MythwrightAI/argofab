@@ -76,7 +76,7 @@ test('the instructions hold the interview\'s stance on scope in one short sectio
 test('the instructions hold a short rule to show, not describe: an early prototype, visuals beside questions, short questions', () => {
   const { text } = instructions('http://127.0.0.1:1');
   const section = text.slice(text.indexOf("## Show, don't describe"), text.indexOf('## How to run the interview'));
-  assert.ok(section.length > 0 && section.length < 1200, 'one short section, beside the scope');
-  for (const rule of ['A rough prototype early', 'prototype write', '--show\n  prototype#timeline', 'Ripple::ripple.html', 'one or two short lines']) assert.ok(section.includes(rule), rule);
+  assert.ok(section.length > 0 && section.length < 1400, 'one short section, beside the scope');
+  for (const rule of ['A rough prototype early', 'prototype write', '--show\n  prototype#timeline', 'Ripple::ripple.html', 'one or two short lines', 'Asked to see something', 'reword the open question with `--show`']) assert.ok(section.includes(rule), rule);
   assert.ok(text.includes('`--show <file>` draws something beside the choices'), 'and ask says how');
 });

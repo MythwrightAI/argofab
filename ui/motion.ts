@@ -29,3 +29,10 @@ export function listenAnimations(one: () => void): () => void {
 }
 
 system?.addEventListener('change', () => heard.forEach((one) => one()));
+
+/** The tier the person chose, kept in this browser: none means what the machine and their settings allow. There is no
+ *  chooser for now (the owner, 2026-12-12: settings come later), so a choice kept from before is forgotten. */
+export function chosenTier(): 'full' | 'reduced' | 'flat' | null {
+  localStorage.removeItem('panel.tier');
+  return null;
+}

@@ -21,6 +21,15 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import type { Asked, Entry, Folded, Said } from '../shared/session.ts';
 import { admit, begun, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
+
+/** Where a project stands, in a word or two, as Load projects lists it. */
+function stageOf(state: Folded): string {
+  if (state.building) return 'building';
+  if (state.phase === 'approved') return 'spec approved';
+  if (state.phase === 'spec') return 'spec to approve';
+  if (state.phase === 'changes') return 'changes asked';
+  return 'interviewing';
+}
 import type { Step } from '../shared/steps.ts';
 import { writeWhole } from './files.ts';
 import { writeSteps } from './stepsfile.ts';
@@ -107,12 +116,21 @@ export class Store {
   }
 
   /** Each session, the newest first: what it is called, where it stands and when it began. */
-  summaries(): { id: string; title: string; phase: string; created: string; begun: boolean }[] {
+  summaries(): { id: string; title: string; phase: string; stage: string; created: string; touched: string; agent: string; begun: boolean }[] {
     return this.list()
       .reverse()
       .map((id) => this.get(id)!)
       .filter(Boolean)
-      .map((one) => ({ id: one.id, title: titleOf(one.state), phase: one.state.phase, created: one.created, begun: begun(one.state) }));
+      .map((one) => ({
+        id: one.id,
+        title: titleOf(one.state),
+        phase: one.state.phase,
+        stage: stageOf(one.state),
+        created: one.created,
+        touched: one.entries.at(-1)?.at ?? one.created,
+        agent: one.entries.findLast((entry) => entry.kind === 'connected')?.agent ?? '',
+        begun: begun(one.state),
+      }));
   }
 
   /** Adds what was asked to a session, held to its checks; the entry written, or a refusal. */

@@ -1,0 +1,243 @@
+/* The left column's head and foot around the steps bar (column.tsx), the front screen's column, the agent's popover,
+   and the projects' dialogs (sessions.tsx). */
+
+.steprail {
+  display: flex;
+  flex-direction: column;
+}
+
+.column-head {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 14px;
+}
+
+/* Load projects and New project: quiet line items in the steps bar's type, the key shown on hover or focus. */
+.column-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: transparent;
+  color: var(--w-dim);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.column-item:hover,
+.column-item:focus-visible {
+  color: var(--w-ink);
+  background: color-mix(in srgb, var(--w-raised) 70%, transparent);
+}
+
+.column-item kbd {
+  color: var(--w-faint);
+  font-size: 11px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.column-item:hover kbd,
+.column-item:focus-visible kbd {
+  opacity: 1;
+}
+
+/* The project's name: a heading, quieter than an action. */
+.column-name {
+  margin: 10px 0 0;
+  padding: 4px 10px;
+  border-radius: var(--w-radius);
+  color: var(--w-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.column-name-field {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* The foot: Turn off animations, a small switch, and ? for the keys, at the very bottom. */
+.column-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding: 14px 4px 0;
+}
+
+.column-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: transparent;
+  color: var(--w-faint);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+
+.column-switch:hover {
+  color: var(--w-ink);
+}
+
+.column-switch .mg-knob {
+  flex: none;
+  transform: scale(0.85);
+}
+
+.column-keys {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--w-faint);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.column-keys:hover {
+  color: var(--w-ink);
+}
+
+/* On the front screen, before there is a project: the column at the left, over nothing. */
+.front-column {
+  position: fixed;
+  top: 49px;
+  left: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 8px 18px 12px;
+}
+
+@media (max-width: 760px) {
+  .front-column {
+    display: none;
+  }
+}
+
+/* The agent's name opens a small popover with Disconnect. */
+.agent-line {
+  position: relative;
+}
+
+.agent-line-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.agent-line-name:hover {
+  color: var(--w-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.agent-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 5;
+  min-width: 220px;
+  padding: 4px;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: 8px;
+  background: var(--w-panel);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.agent-pop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: transparent;
+  color: var(--w-ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.agent-pop-item:hover,
+.agent-pop-item:focus-visible {
+  background: var(--w-raised);
+}
+
+.agent-pop-item kbd {
+  color: var(--w-faint);
+  font-size: 11px;
+}
+
+/* The projects' dialogs: Load projects, and New project's confirmation. */
+.projects-modal {
+  position: fixed;
+  top: 14vh;
+  left: 50%;
+  z-index: 101;
+  width: min(560px, calc(100vw - 32px));
+  max-height: 72vh;
+  margin-left: calc(min(560px, calc(100vw - 32px)) / -2);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.projects-modal .interviews-list {
+  overflow-y: auto;
+}
+
+.projects-search {
+  margin: 0 0 8px;
+}
+
+.projects-modal.confirm {
+  top: 26vh;
+  width: min(420px, calc(100vw - 32px));
+  margin-left: calc(min(420px, calc(100vw - 32px)) / -2);
+  gap: 10px;
+  padding: 18px 20px;
+}
+
+.projects-modal.confirm h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.projects-modal.confirm p {
+  margin: 0;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 6px;
+}

@@ -51,19 +51,21 @@ show its own while it is pointed at or chosen: "Ripple::ripple.html|Free tracks:
 answer as wait does.`,
   },
   reword: {
-    flags: { options: 'string', why: 'string' },
+    flags: { options: 'string', why: 'string', show: 'string' },
     words: 'needed',
     line: 'reword q1 "<question>": say the open question better, in place',
-    usage: `reword <id> "<question>" [--options "a|b|c"] [--why "<why it matters>"]
+    usage: `reword <id> "<question>" [--options "a|b|c"] [--why "<why it matters>"] [--show <file>|prototype[#anchor]]
 
 Rewords the open question in place: it keeps its number, and whatever the person has half written in its answer.
---options and --why replace those too (--why "" takes the line under the question away); left out, they stay.`,
+--options and --why replace those too (--why "" takes the line under the question away); left out, they stay.
+--show adds what it shows beside its choices (a file, or prototype#anchor), and a choice its own after :: as ask
+takes them: the way to show the person what they ask to see.`,
   },
   reask: {
-    flags: { why: 'string', question: 'string', options: 'string' },
+    flags: { why: 'string', question: 'string', options: 'string', show: 'string' },
     words: 'needed',
     line: 'reask q3 --why "<why>": ask an answer again that no longer fits',
-    usage: `reask <question id> --why "<why it no longer fits>" [--question "<reworded>"] [--options "a|b|c"]
+    usage: `reask <question id> --why "<why it no longer fits>" [--question "<reworded>"] [--options "a|b|c"] [--show …]
 
 After the person changed an earlier answer, an answer given after it may no longer fit. Ask it again: its answer is
 kept, struck through with your reason, and the question comes up again (reworded where --question or --options say)

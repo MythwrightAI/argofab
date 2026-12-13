@@ -1,6 +1,7 @@
 // The spec drawn as a document beside its steps bar, the prototype beside it, and the bar over both with Approve and
 // Ask for changes. Approving hands the build to Mythwright, where the plan is made (decision 0019).
 
+import { ColumnFoot, ProjectHead } from './column.tsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { About } from '../shared/session.ts';
 import { ABOUTS } from '../shared/session.ts';
@@ -46,7 +47,7 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   };
   return (
     <div class="with-rail">
-      <StepRail state={session.state} viewing={viewing} jump={jump} label="Steps, and the sections of the spec they fed" />
+      <StepRail state={session.state} viewing={viewing} jump={jump} label="Steps, and the sections of the spec they fed" head={<ProjectHead state={session.state} />} foot={<ColumnFoot />} />
       <div class="spec" ref={scroller} onScroll={spy}>
         <Verdict told={told} meta={meta} what="spec" commenting={commenting} setCommenting={(spec.figures ?? []).length ? setCommenting : undefined} />
         <div class="spec-page">

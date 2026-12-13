@@ -1,7 +1,9 @@
 /* The panel's stylesheet: the layout (wizard.css, which brings moon glass, the theme and the views), then what
-   overrides it (last.css), and the interview's slides (slides.css). */
+   overrides it (last.css), the interview's slides (slides.css) and the left column with the projects' dialogs
+   (column.css). */
 @import './wizard.css';
 @import './plan.css';
 @import './levels.css';
 @import './last.css';
 @import './slides.css';
+@import './column.css';

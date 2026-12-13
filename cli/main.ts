@@ -90,6 +90,15 @@ function printWaited(answer: { entries: Entry[]; state: Folded }, _seconds: numb
   if (then) console.log(then);
 }
 
+/** The choices as said, each one's visual after `::` ("Ripple::ripple.html") sent first, and what --show names. */
+async function choicesOf(url: string, flags: Record<string, string | boolean | undefined>): Promise<{ options: string[]; shows: (string | null)[]; show: string | undefined }> {
+  const said = optionsOf(flags.options);
+  const options = said.map((one) => one.split('::')[0]!.trim());
+  const shows = await Promise.all(said.map((one) => (one.includes('::') ? visualOf(url, one.slice(one.indexOf('::') + 2).trim()) : null)));
+  const show = typeof flags.show === 'string' ? await visualOf(url, flags.show) : undefined;
+  return { options, shows, show };
+}
+
 /**
  * What a question or a choice shows, as the server takes it: `prototype` (or `prototype#<anchor>`) as said, or a file
  * (an HTML page, an SVG or a picture) sent first, by its name.
@@ -240,11 +249,7 @@ async function run(argv: string[]): Promise<void> {
       return;
     }
     case 'ask': {
-      // A choice may name what it shows after `::` ("Ripple::ripple.html"); --show, what the question shows.
-      const said = optionsOf(flags.options);
-      const options = said.map((one) => one.split('::')[0]!.trim());
-      const shows = await Promise.all(said.map((one) => (one.includes('::') ? visualOf(url, one.slice(one.indexOf('::') + 2).trim()) : null)));
-      const show = typeof flags.show === 'string' ? await visualOf(url, flags.show) : undefined;
+      const { options, shows, show } = await choicesOf(url, flags);
       const answer = await call(url, 'POST', '/api/agent/ask', { question: words, options, why: typeof flags.why === 'string' ? flags.why : '', multi: Boolean(flags.multi), ...(show ? { show } : {}), ...(shows.some(Boolean) ? { shows } : {}) });
       const visuals = [show, ...shows].filter(Boolean).length;
       console.log(`Asked ${answer.entry.id}; the panel shows it${options.length ? ` with ${options.length} choices` : ''}${visuals ? `, ${visuals === 1 ? 'a visual' : `${visuals} visuals`} beside them` : ''} and room for the person's own answer.`);
@@ -257,10 +262,13 @@ async function run(argv: string[]): Promise<void> {
       const text = rest.join(' ').trim();
       if (!id || !text) throw new Said(`Name the question and say it again: ${NAME} reword q1 "What kind of editor do you need?"`);
       const body: Record<string, unknown> = { question: id, text };
-      if (typeof flags.options === 'string') body.options = optionsOf(flags.options);
+      const { options, shows, show } = await choicesOf(url, flags);
+      if (typeof flags.options === 'string') body.options = options;
+      if (shows.some(Boolean)) body.shows = shows;
+      if (show) body.show = show;
       if (typeof flags.why === 'string') body.why = flags.why;
       await call(url, 'POST', '/api/agent/reword', body);
-      console.log(`Reworded ${id} in place; the person's half-written answer stays. Next: ${NAME} wait for the answer.`);
+      console.log(`Reworded ${id} in place${show || shows.some(Boolean) ? ', with what it shows' : ''}; the person's half-written answer stays. Next: ${NAME} wait for the answer.`);
       return;
     }
     case 'reask': {
@@ -268,7 +276,10 @@ async function run(argv: string[]): Promise<void> {
       if (!/^q\d+$/.test(id) || typeof flags.why !== 'string') throw new Said(`Name the question and say why it no longer fits: ${NAME} reask q3 --why "they now want video, not photos"`);
       const body: Record<string, unknown> = { question: id, why: flags.why };
       if (typeof flags.question === 'string') body.text = flags.question;
-      if (typeof flags.options === 'string') body.options = optionsOf(flags.options);
+      const { options, shows, show } = await choicesOf(url, flags);
+      if (typeof flags.options === 'string') body.options = options;
+      if (shows.some(Boolean)) body.shows = shows;
+      if (show) body.show = show;
       const answer = await call(url, 'POST', '/api/agent/reask', body);
       const open = (answer.state as Folded).open;
       console.log(`Asked ${id} again; its earlier answer is kept with your reason. ${open?.id === id ? `It is the open question now: ${NAME} wait for its answer.` : `It comes up once ${open?.id ?? 'the open question'} is answered.`}`);

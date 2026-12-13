@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { serve } from '../server/serve.ts';
 import { ROOT } from '../shared/brand.ts';
 
-test('a question carries a visual and one for each choice, sent first and served sandboxed; what is not there is refused', { timeout: 30_000 }, async () => {
+test('a question carries a visual and one for each choice, sent first and served sandboxed, given one when reworded or asked again; what is not there is refused', { timeout: 30_000 }, async () => {
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'visuals-'));
   const served = await serve({ port: 0, data: join(scratch, 'data') });
@@ -34,6 +34,18 @@ test('a question carries a visual and one for each choice, sent first and served
     assert.equal(asked.status, 200, JSON.stringify(asked.body));
     const state = ((await (await fetch(`${url}/api/state`)).json()) as any).session.state;
     assert.deepEqual([state.open.show, state.open.shows], ['visual:layout.html', ['visual:ripple.html', null]]);
+
+    // A question already open is given a visual by rewording it; re-asking an answered one may give it one too.
+    assert.equal((await send('later.html', '<p>Later</p>')).status, 200);
+    assert.equal((await post('/api/agent/reword', { question: 'q1', text: 'Which tracks?', show: 'visual:missing.html' })).status, 409, 'not one that was not sent');
+    const reworded = await post('/api/agent/reword', { question: 'q1', text: 'Which tracks?', show: 'visual:later.html', shows: ['visual:ripple.html', 'visual:layout.html'] });
+    assert.equal(reworded.status, 200, JSON.stringify(reworded.body));
+    const now = ((await (await fetch(`${url}/api/state`)).json()) as any).session.state.open;
+    assert.deepEqual([now.question, now.show, now.shows], ['Which tracks?', 'visual:later.html', ['visual:ripple.html', 'visual:layout.html']]);
+    await post('/api/answer', { question: 'q1', chosen: ['Ripple'] });
+    const reasked = await post('/api/agent/reask', { question: 'q1', why: 'Shown better', show: 'visual:layout.html' });
+    assert.equal(reasked.status, 200, JSON.stringify(reasked.body));
+    assert.equal(((await (await fetch(`${url}/api/state`)).json()) as any).session.state.open.show, 'visual:layout.html');
 
     const page = await fetch(`${url}/visual/${((await (await fetch(`${url}/api/state`)).json()) as any).session.id}/layout.html`);
     assert.equal(page.status, 200);

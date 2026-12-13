@@ -102,6 +102,8 @@ This is the interview's stance on how much I ask for. It holds here, in this int
   prototype#timeline`) or a small simulation made for the question (`--show layout.html`), and a choice that behaves
   differently shows its own (`--options "Ripple::ripple.html|Free tracks::free.html"`).
 - **Keep the question to one or two short lines**: the visual does the explaining.
+- **Asked to see something** ("show me", "can I see it"), reword the open question with `--show` (`argofab reword
+  q4 "<the question>" --show prototype#timeline`) rather than answering in prose.
 
 ## How to run the interview
 

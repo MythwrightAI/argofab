@@ -15,11 +15,12 @@ import { begun, purposeAsked } from '../shared/session.ts';
 import { Interview } from './interview.tsx';
 import type { Meta, Told } from './live.ts';
 import { follow, isLost, isStale, listen, meta as readMeta, now, send, useFollowing, useTold } from './live.ts';
-import { Sheet, wireKeys } from './keys.tsx';
-import { Interviews } from './sessions.tsx';
-import { chosenTier, Hamburger, MENU, SideNav } from './sidenav.tsx';
+import { ask, Sheet, wireKeys } from './keys.tsx';
+import { Interviews, NewProject } from './sessions.tsx';
+import { FrontColumn } from './column.tsx';
+import { disconnectAgent } from './agentline.tsx';
 import { Bubbles } from './bubbles.tsx';
-import { animationsOff, listenAnimations } from './motion.ts';
+import { animationsOff, chosenTier, listenAnimations } from './motion.ts';
 import { StepsTable } from './stepstable.tsx';
 import { Pane, SessionHead } from './session.tsx';
 import { Plan } from './plan.tsx';
@@ -102,7 +103,7 @@ function SessionViews({ told }: { told: Told }) {
             Reconnect
           </button>
           <button class="mg-button quiet" onClick={fresh}>
-            New interview
+            New project
           </button>
         </div>
       )}
@@ -154,13 +155,17 @@ app.views.add({
 app.views.add({ id: 'session', title: 'Session', body: { kind: 'custom', component: () => <Live draw={(told) => <SessionViews told={told} />} /> } });
 
 let stage: Stage = 'loading';
+/** A new project at once: the front screen's setup, this one kept. */
+const startNew = () =>
+  send('/api/sessions').then(
+    () => askConnect(false),
+    (failed: Error) => alert(failed.message),
+  );
+/** New project (Alt+N): asked first where this one has anything in it (sessions.tsx); at once where it has not. */
 const fresh = () => {
   const told = now();
-  if (!told?.session?.entries.some((one) => one.from === 'person') || confirm('Start a new interview? This one is kept, and Interviews opens it again.'))
-    send('/api/sessions').then(
-      () => askConnect(false),
-      (failed: Error) => alert(failed.message),
-    );
+  if (told?.session?.entries.some((one) => one.from === 'person')) ask('new');
+  else void startNew();
 };
 const reconnect = () => askConnect(true);
 // The stage follows the person's asking too, not only the server.
@@ -171,10 +176,7 @@ heardConnect.add(() => {
     stage = next;
   }
 });
-const disconnect = () => {
-  if (confirm('Disconnect your agent? Its credential stops working; you can connect it again.')) send('/api/disconnect').catch((failed: Error) => alert(failed.message));
-};
-wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect, reconnect });
+wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect: disconnectAgent, reconnect });
 
 // The layout follows the stage; a new spec comes forward, as does a prototype made for changes the person asked for.
 // The first prototype joins as a segment marked new, leaving the spec in front to be read first.
@@ -211,17 +213,12 @@ listen(() => {
 });
 
 
-// The menu is moon glass's drawer, registered with its key (Alt+M): its command and the hamburger share it.
-app.drawers.add(MENU);
-
+/** The header: what the panel says of the server and of its own build. Projects, settings and the keys are the left
+ *  column's (column.tsx). */
 function Bar() {
-  const told = useTold();
-  const agent = told?.agent;
   return (
     <header class="bar">
-      <div class="bar-brand">
-        <Hamburger drawers={app.drawers} />
-      </div>
+      <div class="bar-brand" />
       <div class="bar-end">
         {isLost() && <span class="tag warn">The server is not answering; trying again</span>}
         {isStale() && (
@@ -230,15 +227,6 @@ function Bar() {
           </button>
         )}
       </div>
-      <SideNav
-        drawers={app.drawers}
-        items={[
-          { label: 'New interview', keys: 'Alt+N', run: fresh },
-          { label: 'Interviews', keys: 'Alt+I', run: () => app.run('interviews.show') },
-          ...(agent ? [{ label: 'Disconnect your agent', keys: 'Alt+Shift+D', run: disconnect }] : stageOf(told) !== 'connect' ? [{ label: 'Connect your agent', keys: 'Alt+Shift+C', run: reconnect }] : []),
-          { label: 'Keyboard shortcuts', keys: '?', run: () => app.run('keys.show') },
-        ]}
-      />
     </header>
   );
 }
@@ -283,11 +271,11 @@ function Shell() {
   const stage = stageOf(told);
   return (
     <div class="shell">
-      {/* One header for every stage, so the menu it holds lives on (and slides out) as the stage changes under it. */}
       <Bubbles stage={stage} frames={app.frames} />
       {stage !== 'loading' && <Bar />}
       {stage === 'front' && (
         <Guard>
+          <FrontColumn />
           <Front connected={Boolean(told?.agent)} connect={reconnect} />
         </Guard>
       )}
@@ -299,7 +287,8 @@ function Shell() {
       <Guard>
         <Palette app={app} />
         <Sheet app={app} />
-        <Interviews fresh={fresh} />
+        <Interviews />
+        <NewProject start={() => void startNew()} />
           {told && <StepsTable told={told} />}
       </Guard>
     </div>

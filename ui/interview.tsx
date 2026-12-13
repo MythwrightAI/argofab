@@ -15,6 +15,8 @@ import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { StepRail } from './steprail.tsx';
 import { SlideOf } from './history.tsx';
 import { useAsked } from './keys.tsx';
+import { ColumnFoot, ProjectHead } from './column.tsx';
+import { refreshClear } from './bubbles.tsx';
 
 
 type Revising = { chosen: string[]; text: string; done: () => void };
@@ -315,6 +317,8 @@ function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, bac
     watch.observe(shown);
     return () => watch.disconnect();
   }, [here]);
+  // A slide gone to is content the bubbles flow round from now on: they are told as it comes and once it has.
+  useEffect(() => refreshClear(), [here]);
   return (
     <div class={`slides ${question ? 'card' : ''}`} role={question ? 'group' : undefined} aria-labelledby={question ? `q-${question.id}` : undefined}>
       <div class="slides-body">
@@ -331,7 +335,7 @@ function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, bac
           </button>
         )}
         <div class="slides-view" style={tall === null ? undefined : { height: `${tall}px` }}>
-          <div class="slides-track" ref={track} style={{ transform: `translateX(${-at * 100}%)` }}>
+          <div class="slides-track" ref={track} style={{ transform: `translateX(${-at * 100}%)` }} onTransitionEnd={refreshClear}>
             {ids.map((id) => (
               <section key={id} class={`slide ${id === homeId ? 'stage' : ''}`} id={id === 'now' ? undefined : `obj-${id}`} data-slide={id} aria-hidden={id !== here} inert={id !== here} aria-live={id === homeId ? 'polite' : undefined}>
                 {id === homeId ? home : <div class="stage-inner slide-inner">{slide(id)}</div>}
@@ -373,7 +377,7 @@ function Asking({ question, frame }: { question: Question; frame: (home: Compone
 }
 
 /**
- * The interview as slides, one objective a slide (and "What you asked for" first), side by side in the column the
+ * The interview as slides, one objective a slide (and "Initial instructions" first), side by side in the column the
  * front screen's field is as wide as: the one where the interview stands is home, with the question open now; the
  * others show their answers (each with Edit) or what is to come. The steps bar, ← and → (with the field empty or not
  * focused), ‹ › and the dots slide to one; Esc and a new question come home. Nothing scrolls the questions vertically.
@@ -460,7 +464,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const frame = (main: ComponentChildren, foot: ComponentChildren, question: Question | null) => (
     <Carousel
       ids={ids}
-      names={Object.fromEntries(ids.map((id) => [id, id === 'start' ? 'What you asked for' : id.startsWith('was-') ? `${steps.find((one) => `was-${one.id}` === id)?.name}: answered so far` : (steps.find((one) => one.id === id)?.name ?? 'Where the interview stands')]))}
+      names={Object.fromEntries(ids.map((id) => [id, id === 'start' ? 'Initial instructions' : id.startsWith('was-') ? `${steps.find((one) => `was-${one.id}` === id)?.name}: answered so far` : (steps.find((one) => one.id === id)?.name ?? 'Where the interview stands')]))}
       at={at}
       homeId={homeId}
       go={go}
@@ -511,7 +515,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   );
   return (
     <div class="with-rail">
-      <StepRail state={state} viewing={viewing === homeId ? null : viewing} jump={jump} label="Steps of the interview" start />
+      <StepRail state={state} viewing={viewing === homeId ? null : viewing} jump={jump} label="Steps of the interview" start head={<ProjectHead state={state} />} foot={<ColumnFoot />} />
       <div class="interview is-slides" ref={root}>
         {open ? <Asking key={open.id} question={open} frame={frame} /> : frame(status, state.phase !== 'approved' && told.agent ? <Talk name={told.agent.name} /> : null, null)}
       </div>

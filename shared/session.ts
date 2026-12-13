@@ -76,7 +76,7 @@ export type Said =
    */
   | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean; show?: string | null; shows?: (string | null)[] | null }
   /** An open question reworded in place: it keeps its number, and the person's half-written answer. */
-  | { kind: 'reword'; from: 'agent'; question: string; text: string; options: string[] | null; why: string | null }
+  | { kind: 'reword'; from: 'agent'; question: string; text: string; options: string[] | null; why: string | null; show?: string | null; shows?: (string | null)[] | null }
   | { kind: 'answer'; from: 'person'; question: string; chosen: string[]; text: string; skipped: boolean; files?: Attached[] }
   /** An answer the person changed later, from the objective it was asked under; `was` is what it said before. */
   | { kind: 'revise'; from: 'person'; question: string; chosen: string[]; text: string; files?: Attached[]; was: { chosen: string[]; text: string; skipped: boolean } }
@@ -84,7 +84,7 @@ export type Said =
    * An answer the agent finds no longer fits, after the person changed an earlier one: asked again (reworded where
    * `text` or `options` say), its earlier answer kept with the agent's reason. It comes up once no other is open.
    */
-  | { kind: 'reask'; from: 'agent'; question: string; why: string; text: string | null; options: string[] | null; was: { chosen: string[]; text: string; skipped: boolean } }
+  | { kind: 'reask'; from: 'agent'; question: string; why: string; text: string | null; options: string[] | null; was: { chosen: string[]; text: string; skipped: boolean }; show?: string | null; shows?: (string | null)[] | null }
   /** The open question (or one waiting to be asked again) taken back by the agent, with why: it is asked no more. */
   | { kind: 'drop'; from: 'agent'; question: string; why: string }
   | { kind: 'message'; from: 'person'; text: string; files?: Attached[] }
@@ -109,6 +109,8 @@ export type Said =
   | { kind: 'project'; from: 'system'; project: string; name: string }
   /** The project's id and title as the agent names the application, with the plan: `photo-editor`, "Photo editor". */
   | { kind: 'naming'; from: 'agent'; name: string; title: string }
+  /** What the person calls the project, written over the panel's own name for it (its heading, F2). */
+  | { kind: 'title'; from: 'person'; text: string }
   /** The project given its new id in Mythwright (the old answering as an alias): the session follows it. */
   | { kind: 'renamed'; from: 'system'; was: string; project: string }
   /** The draft project taken out of the factory by the person (into its Trash): its plan with it. */
@@ -199,6 +201,8 @@ export interface Folded {
   project: string | null;
   /** What the agent names the project, or none said. */
   naming: { name: string; title: string } | null;
+  /** What the person named the project, or none: then the agent's working title, else what they began with. */
+  title?: string | null;
   /** The last change of the build plan, or none yet: its cards are on the project's board. */
   plan: { version: number; seq: number; from: 'person' | 'agent'; change: string } | null;
   /** The build team as it stands, or none yet. */
@@ -242,10 +246,12 @@ export function fold(entries: readonly Entry[]): Folded {
         const asked = state.questions.find((one) => one.id === entry.question);
         if (asked) {
           asked.question = entry.text;
-          // Other choices let go of the visuals the old ones had; the question's own stays.
+          // Other choices let go of the visuals the old ones had; the question's own stays, unless new ones are said.
           if (entry.options && entry.options.join('|') !== asked.options.join('|')) asked.shows = null;
           if (entry.options) asked.options = entry.options;
           if (entry.why !== null) asked.why = entry.why;
+          if (entry.show) asked.show = entry.show;
+          if (entry.shows) asked.shows = entry.shows;
         }
         break;
       }
@@ -262,7 +268,10 @@ export function fold(entries: readonly Entry[]): Folded {
         asked.answer = null;
         asked.reasked = entry.why;
         if (entry.text) asked.question = entry.text;
+        if (entry.options && entry.options.join('|') !== asked.options.join('|')) asked.shows = null;
         if (entry.options) asked.options = entry.options;
+        if (entry.show) asked.show = entry.show;
+        if (entry.shows) asked.shows = entry.shows;
         if (!state.open) state.open = asked;
         else if (state.open.id !== asked.id && !state.queue.includes(asked.id)) state.queue.push(asked.id);
         break;
@@ -359,6 +368,9 @@ export function fold(entries: readonly Entry[]): Folded {
       case 'naming':
         state.naming = { name: entry.name, title: entry.title };
         break;
+      case 'title':
+        state.title = entry.text;
+        break;
       case 'renamed':
         state.project = entry.project;
         break;
@@ -405,12 +417,12 @@ export function fold(entries: readonly Entry[]): Folded {
 /** What may be asked to be added, before the store gives it its number, time and id. */
 export type Asked =
   | { kind: 'ask'; question: string; options?: string[]; why?: string; multi?: boolean; show?: string; shows?: (string | null)[] }
-  | { kind: 'reword'; question: string; text: string; options?: string[]; why?: string }
+  | { kind: 'reword'; question: string; text: string; options?: string[]; why?: string; show?: string; shows?: (string | null)[] }
   | { kind: 'answer'; question: string; chosen?: string[]; text?: string; skipped?: boolean; files?: Attached[] }
   | { kind: 'revise'; question: string; chosen?: string[]; text?: string; files?: Attached[] }
   | { kind: 'brief'; text: string; files?: Attached[] }
   | { kind: 'rebrief'; text: string; files?: Attached[] }
-  | { kind: 'reask'; question: string; why: string; text?: string; options?: string[] }
+  | { kind: 'reask'; question: string; why: string; text?: string; options?: string[]; show?: string; shows?: (string | null)[] }
   | { kind: 'drop'; question: string; why: string }
   | { kind: 'steps'; steps: { id?: string; name: string; learn?: string }[]; by?: 'person' | 'agent'; clear?: boolean }
   | { kind: 'message'; text: string; files?: Attached[] }
@@ -426,6 +438,7 @@ export type Asked =
   | { kind: 'prototype'; html: string }
   | { kind: 'project'; project: string; name: string }
   | { kind: 'naming'; name: string; title?: string }
+  | { kind: 'title'; text: string }
   | { kind: 'renamed'; was: string; project: string }
   | { kind: 'forgotten' }
   | { kind: 'plan'; change: string; cards: string[]; by?: 'person' | 'agent' }
@@ -458,6 +471,14 @@ function shown(said: string | undefined): string | null {
   const visual = text.match(/^visual:(.+)$/)?.[1];
   if (visual && VISUAL_NAME.test(visual)) return text;
   throw new Refused(`"${text}" is not something a question can show: send a file (an HTML page, an SVG or a picture) with --show, or say prototype, or prototype#<anchor>.`);
+}
+
+/** What a reworded or re-asked question shows, where it says: the question's own and one for each choice. */
+function visualsOf(show: string | undefined, shows: (string | null)[] | undefined, count: number): { show?: string; shows?: (string | null)[] } {
+  const own = shown(show);
+  const each = shows?.length ? shows.map((one) => shown(one ?? undefined)) : null;
+  if (each && each.length !== count) throw new Refused(`${each.length} visuals for ${count} choices: give one for each choice, or none.`);
+  return { ...(own ? { show: own } : {}), ...(each && each.some(Boolean) ? { shows: each } : {}) };
 }
 
 function words(text: unknown, what: string, most = MAX_TEXT): string {
@@ -502,7 +523,8 @@ export function admit(state: Folded, asked: Asked): Said {
       const options = asked.options?.length ? asked.options.map((one) => one.trim()).filter(Boolean) : null;
       if (options && options.length > MAX_OPTIONS) throw new Refused(`That is ${options.length} choices; give at most ${MAX_OPTIONS}.`);
       if (options && open.multi && options.length < 2) throw new Refused('A question where several may be chosen needs at least two choices.');
-      return { kind: 'reword', from: 'agent', question: open.id, text, options, why: asked.why === undefined ? null : asked.why.trim() };
+      const visuals = visualsOf(asked.show, asked.shows, (options ?? open.options).length);
+      return { kind: 'reword', from: 'agent', question: open.id, text, options, why: asked.why === undefined ? null : asked.why.trim(), ...visuals };
     }
     case 'revise': {
       stopped();
@@ -541,7 +563,8 @@ export function admit(state: Folded, asked: Asked): Said {
       if (options && new Set(options).size !== options.length) throw new Refused('Two choices say the same thing; give each once.');
       if (options && question.multi && options.length < 2) throw new Refused('A question where several may be chosen needs at least two choices.');
       const was = { chosen: question.answer.chosen, text: question.answer.text, skipped: question.answer.skipped };
-      return { kind: 'reask', from: 'agent', question: question.id, why, text, options, was };
+      const visuals = visualsOf(given.show, given.shows, (options ?? question.options).length);
+      return { kind: 'reask', from: 'agent', question: question.id, why, text, options, was, ...visuals };
     }
     case 'drop': {
       stopped();
@@ -673,6 +696,8 @@ export function admit(state: Folded, asked: Asked): Said {
       drafting(state);
       if (state.project) throw new Refused(`The spec is built in Mythwright project ${state.project} already.`);
       return { kind: 'project', from: 'system', project: words(asked.project, 'The project', 80), name: words(asked.name, "The project's name", 120) };
+    case 'title':
+      return { kind: 'title', from: 'person', text: words(asked.text, "The project's name", 80) };
     case 'naming': {
       drafting(state);
       const name = String(asked.name ?? '').trim().toLowerCase();
@@ -802,6 +827,9 @@ export function specTitle(state: Folded): string | null {
 
 /** A short title for a session: the first note on its purpose, cut short. */
 export function titleOf(state: Folded): string {
+  // What the person named it, else the agent's working title, else the gist of what they began with.
+  if (state.title) return state.title;
+  if (state.naming?.title) return state.naming.title;
   const first = state.brief?.split('\n')[0] ?? state.notes.find((one) => one.step === 'purpose')?.text ?? state.notes[0]?.text;
   if (!first) return 'A new application';
   return first.length > 60 ? `${first.slice(0, 57).trimEnd()}…` : first;

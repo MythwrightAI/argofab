@@ -78,29 +78,43 @@ try {
   said(await page.evaluate(() => !document.querySelector('.hamburger')?.matches(':focus')), 'and the menu button does not: no ring on it as the page loads');
   said(true, 'its field (moon glass\'s composer) has the keyboard as the page opens');
   said((await page.locator('.front .mg-composer-button[aria-label="Attach"]').count()) === 1 && (await page.locator('.front .front-connect').count()) === 1, 'with + to attach at its start and, until an agent is connected, Connect agent at its end');
-  said((await page.locator('.mg-group, .segments, .steprail').count()) === 0 && (await page.locator('.bar .hamburger').count()) === 1 && (await page.locator('.bar-name').count()) === 0, 'and nothing else but the header is drawn, the menu at its left: no panels, views or objectives');
+  said((await page.locator('.mg-group, .segments, .steprail').count()) === 0 && (await page.locator('.hamburger').count()) === 0 && (await page.locator('.bar-name').count()) === 0, 'and nothing else but the header and the column is drawn: no menu button, panels, views or objectives');
   said((await page.locator('.front .front-connect').textContent()).trim() === 'Connect agent' && (await page.locator('.front .mg-composer-send').count()) === 0 , 'Connect agent stands where Send is until an agent is connected');
   await page.screenshot({ path: join(shots, '0-front.png') });
   await scrollsNowhere('the front screen', '.front');
   // The bubbles behind it (moon glass's backdrop): drawn at the full tier, gone at flat.
   const layer = () => page.evaluate(() => { const found = document.querySelector('.mg-backdrop-layer'); return found ? getComputedStyle(found).visibility : 'none'; });
   said((await layer()) === 'visible', 'bubbles drift behind the front screen at the full tier');
+  // They flow round the content and never cross it: no live disc comes into the room kept round it, sampled for three
+  // seconds (moon glass's own reading of each disc against the places it was given).
+  const discsClear = async (where) => {
+    // Once the page stands still: what was there as the content moved has had its moment to flow out.
+    await page.waitForTimeout(2_000);
+    let worst = Infinity;
+    let places = 0;
+    for (let i = 0; i < 12; i += 1) {
+      const seen = await page.evaluate(() => window.__bubbles?.probe?.() ?? null);
+      if (seen) {
+        places = seen.clear.length;
+        for (const one of seen.bubbles) if (one.state === 'live') worst = Math.min(worst, one.room);
+      }
+      await page.waitForTimeout(250);
+    }
+    said(places > 0 && worst > -1, `${where}: the bubbles flow round the content and never cross it (${places} places; the nearest disc ${Number.isFinite(worst) ? worst.toFixed(1) : 'none'} px from the room kept)`);
+  };
+  await discsClear('the front screen');
   const tierWas = await page.evaluate(() => document.documentElement.dataset.tier);
   await page.evaluate(() => (document.documentElement.dataset.tier = 'flat'));
   await page.waitForFunction(() => { const found = document.querySelector('.mg-backdrop-layer'); return !found || getComputedStyle(found).visibility === 'hidden'; }, null, { timeout: 5_000 }).catch(() => {});
   said((await layer()) !== 'visible', `and none at the flat tier (${await layer()})`);
   await page.evaluate((tier) => (document.documentElement.dataset.tier = tier), tierWas);
 
-  // Turn off animations, the menu's one setting: every motion instant and no bubbles at all; kept across a reload;
-  // Alt+A flips it back, and the bubbles return.
-  await page.click('.bar .hamburger');
-  await page.waitForSelector('#mg-drawer-menu .sidenav-switch');
-  said((await page.getAttribute('#mg-drawer-menu .sidenav-switch', 'aria-checked')) === 'false' && (await page.locator('#mg-drawer-menu .sidenav-settings h2').textContent()) === 'Settings', 'the menu ends with Settings: Turn off animations, off while the system asks for motion');
-  await page.click('#mg-drawer-menu .sidenav-switch');
-  said((await page.getAttribute('#mg-drawer-menu .sidenav-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm', 'flipped on, the root\'s motion is calm');
+  // Turn off animations, a small switch at the foot of the left column: every motion instant and no bubbles at all;
+  // kept across a reload; Alt+A flips it back, and the bubbles return.
+  said((await page.getAttribute('.front-column .column-switch', 'aria-checked')) === 'false', 'Turn off animations sits at the foot of the column, off while the system asks for motion');
+  await page.click('.front-column .column-switch');
+  said((await page.getAttribute('.front-column .column-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm', 'flipped on, the root\'s motion is calm');
   said(await page.waitForSelector('.mg-backdrop-layer', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'and the bubbles are gone, not slowed');
-  await page.keyboard.press('Escape');
-  said((await page.locator('#mg-drawer-menu').count()) === 0, 'presence has no transition: the menu is gone the moment it closes');
   await page.reload();
   await page.waitForSelector('.front-line');
   said((await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm' && (await page.locator('.mg-backdrop-layer').count()) === 0, 'it is kept across a reload');
@@ -182,55 +196,19 @@ try {
   said(calmIn === 'gone → shown' && calmOut === 'shown → gone', `with reduced motion they come and go at once (${calmIn}; ${calmOut})`);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-  // The menu, moon glass's drawer: the hamburger opens it, frosted where the browser blurs; it holds what the header
-  // held. It closes by Esc, a click outside (which goes no further), the hamburger and choosing an item, sliding out
-  // first each time.
-  // Open: shown (entered). Closing: moon glass's presence marks it leaving in the very render that closes it, and it
-  // leaves the page once its slide is over.
-  const menu = '#mg-drawer-menu.is-shown';
-  const watchLeaving = () =>
-    page.evaluate(() => {
-      window.leavingSeen = false;
-      const element = document.querySelector('#mg-drawer-menu');
-      new MutationObserver(() => element.classList.contains('is-leaving') && (window.leavingSeen = true)).observe(element, { attributes: true, attributeFilter: ['class'] });
-    });
-  const closed = async (how) => {
-    await page.waitForSelector('#mg-drawer-menu', { state: 'detached' });
-    return said(await page.evaluate(() => window.leavingSeen), `${how} closes the menu, sliding it out before it leaves`);
-  };
-  await page.click('.bar .hamburger');
-  await page.waitForSelector(menu);
-  const items = await page.locator(`${menu} .sidenav-item`).allTextContents();
-  said(['New interview', 'Interviews', 'Connect your agent', 'Keyboard shortcuts'].every((one) => items.some((item) => item.startsWith(one))) && (await page.locator(`${menu} .mg-drawer-foot .sidenav-settings .sidenav-switch`).count()) === 1, 'the hamburger opens the menu: New interview, Interviews, Connect your agent and the shortcuts, and Settings at its foot');
-  said(await page.evaluate(() => document.activeElement?.closest('#mg-drawer-menu') !== null), 'the keyboard goes into it');
-  const glass = await page.evaluate(() => getComputedStyle(document.querySelector('#mg-drawer-menu')).backdropFilter);
-  said(glass.includes('blur'), `it is frosted glass where the browser blurs what is behind (${glass})`);
-  await page.screenshot({ path: join(shots, '0-menu.png') });
-  await watchLeaving();
+  // No menu: the left column holds what it held. Before any project there is nothing to load, so the front screen's
+  // column holds its foot alone: Turn off animations and ? for the keys.
+  said((await page.locator('.hamburger, .mg-drawer').count()) === 0, 'there is no menu button and no drawer');
+  said((await page.locator('.front-column .column-load').count()) === 0 && (await page.locator('.front-column .column-switch').count()) === 1 && (await page.locator('.front-column .column-keys').count()) === 1, 'before any project, the column holds Turn off animations and ? alone');
+  await page.click('.front-column .column-keys');
+  said(await page.waitForSelector('.sheet:has-text("Keyboard shortcuts")', { timeout: 5_000 }).then(() => true, () => false), 'its ? opens the keyboard shortcuts');
   await page.keyboard.press('Escape');
-  await closed('Esc');
-  said(await page.evaluate(() => document.activeElement?.matches('.hamburger')), 'and the keyboard comes back to the hamburger');
-  await page.keyboard.press('Alt+m');
-  await page.waitForSelector(menu);
-  await watchLeaving();
-  // Over the front screen's field: the scrim takes the whole click, so nothing beneath is clicked or focused.
-  const beneath = await page.locator('.front .mg-composer-row').boundingBox();
-  await page.evaluate(() => (window.fieldClicked = false, document.querySelector('.front .mg-composer-row').addEventListener('click', () => (window.fieldClicked = true), { once: true })));
-  await page.mouse.click(beneath.x + beneath.width / 2, beneath.y + beneath.height / 2);
-  await closed('A click outside');
-  said(!(await page.evaluate(() => window.fieldClicked)) && !(await page.evaluate(() => document.activeElement?.matches('.front .mg-composer-field'))), 'and the click goes no further than the scrim: the field beneath is not clicked');
-  await page.click('.bar .hamburger');
-  await page.waitForSelector(menu);
-  await watchLeaving();
-  await page.click('.bar .hamburger');
-  await closed('The hamburger');
+  await page.waitForSelector('.sheet', { state: 'detached' });
+  await scrollsNowhere('the front screen with its column', '.front');
 
-  // Connecting first, before anything is written: Connect your agent from the menu, the few lines to paste.
-  await page.click('.bar .hamburger');
-  await page.waitForSelector(menu);
-  await watchLeaving();
-  await page.click(`${menu} .sidenav-item:has-text("Connect your agent")`);
-  await closed('Choosing an item');
+  // Connecting first, before anything is written: Connect your agent (Alt+Shift+C), the few lines to paste.
+  await page.locator('.front .mg-composer-field').focus();
+  await page.keyboard.press('Alt+Shift+c');
   await page.waitForFunction(() => /^[a-z2-9]{5}(-[a-z2-9]{5}){3}$/.test(document.querySelector('code.code')?.textContent ?? ''));
   said((await page.locator('.connect h1').textContent()) === 'Connect your agent' && (await page.locator('.connect-brief').count()) === 0, 'Connect your agent opens before any interview, with nothing written yet');
   const code = await page.locator('code.code').textContent();
@@ -269,6 +247,12 @@ try {
   said((await page.locator('.segments').count()) === 0, 'during the interview, with nothing to switch to, there is no views control');
   await scrollsNowhere('the question screen', `${shown} .interview`);
   said((await layer()) === 'visible', 'the bubbles drift behind the questions too');
+  await discsClear('a question');
+  await page.setViewportSize({ width: 938, height: 543 });
+  await settled(page);
+  await discsClear('a question in a 938×543 window');
+  await page.screenshot({ path: join(shots, '2-question-938.png') });
+  await page.setViewportSize({ width: 1360, height: 860 });
   const cardGlass = await glassOf(`${shown} .card .mg-composer-row`);
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot, ${shown} .slides-nav`).count()) === 0, 'the interview is slides side by side, the current question\'s (home) in view, and no dots: the steps bar says where');
@@ -286,6 +270,40 @@ try {
     said(moved <= 40 && placed.gap >= 20 && placed.gap <= 32 && placed.centred <= 8 && placed.outside, `at ${width}x${height}, the field stays where the front screen had it (${moved} px from it), a notch under the last choice, and ‹ sits outside the content, centred on it (${JSON.stringify(placed)})`);
   }
   said((await page.locator(`${shown} .slide.stage .past-q`).count()) === 0, 'home shows the open question alone, no earlier answers above it');
+
+  // The left column, top to bottom: Load projects, New project, the project's name, Initial instructions and the
+  // objectives; at its foot, Turn off animations and ?.
+  const order = await page.evaluate(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail .column-load, .pane:not([hidden]) .steprail .column-new, .pane:not([hidden]) .steprail .column-name, .pane:not([hidden]) .steprail .steprail-start, .pane:not([hidden]) .steprail .steprail-list, .pane:not([hidden]) .steprail .column-switch')].map((one) => one.className.split(' ').find((name) => /^(column-(load|new|name|switch)|steprail-(start|list))$/.test(name))));
+  said(order.join(',') === 'column-load,column-new,column-name,steprail-start,steprail-list,column-switch', `the left column holds Load projects, New project, the name, Initial instructions, the objectives, and at its foot the switch (${order.join(', ')})`);
+  const projectWas = (await (await fetch(`${url}/api/state`)).json()).session.id;
+  await page.click(`${shown} .column-new`);
+  await page.waitForSelector('.projects-modal.confirm button:has-text("Start new project")');
+  said((await page.locator('.projects-modal.confirm').textContent()).includes('This one is kept; you can come back to it from Load projects'), 'New project asks first: this one is kept, and Load projects opens it again');
+  await page.click('.projects-modal.confirm button:has-text("Cancel")');
+  await page.waitForSelector('.projects-modal', { state: 'detached' });
+  said((await (await fetch(`${url}/api/state`)).json()).session.id === projectWas && (await page.locator(`${shown} .card .card-question`).count()) === 1, 'Cancel keeps the project as it was, its question open');
+  await page.locator(`${shown} .card-question`).click();
+  await page.keyboard.press('Alt+n');
+  await page.waitForSelector('.projects-modal.confirm');
+  await page.keyboard.press('Escape');
+  said(await page.waitForSelector('.projects-modal', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'Alt+N asks the same, and Esc keeps the project too');
+  await page.click(`${shown} .column-load`);
+  await page.waitForSelector('.projects-modal .interviews-one');
+  said((await page.locator('.projects-modal .interviews-one.is-open').textContent()).includes('open now'), 'Load projects lists the projects, this one marked open now');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.projects-modal', { state: 'detached' });
+  await page.locator(`${shown} .column-name`).focus();
+  await page.keyboard.press('F2');
+  await page.fill(`${shown} .column-name-field`, 'Tile Forge');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(`${shown} .column-name:has-text("Tile Forge")`);
+  said((await (await fetch(`${url}/api/state`)).json()).session.state.title === 'Tile Forge', 'F2 renames the project, the name kept');
+  await page.click(`${shown} .slides-foot .agent-line-name`);
+  await page.waitForSelector('.agent-pop .agent-pop-item');
+  said((await page.locator('.agent-pop .agent-pop-item').textContent()).includes('Disconnect your agent'), 'the agent\'s name opens a popover with Disconnect');
+  await page.keyboard.press('Escape');
+  said(await page.waitForSelector('.agent-pop', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'and Esc puts it away');
+  await scrollsNowhere('the question screen with its column', `${shown} .interview`);
   await page.keyboard.press('Alt+a');
   const instant = await page.evaluate(() => getComputedStyle(document.querySelector('.pane:not([hidden]) .slides-track')).transitionDuration);
   said(instant.split(',').every((one) => parseFloat(one) === 0), `with animations off, the slides move at once (${instant})`);
@@ -304,7 +322,7 @@ try {
   await page.keyboard.press('?');
   await page.waitForSelector('.sheet');
   const sheet = await page.locator('.sheet').textContent();
-  said(['Approve the spec', 'Ask for changes', 'Start a new interview', 'Write to your agent', 'Skip the question', 'Select a choice', 'Turn off animations'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
+  said(['Approve the spec', 'Ask for changes', 'New project', 'Load projects', 'Write to your agent', 'Skip the question', 'Select a choice', 'Turn off animations'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
   const sheetHolds = await page.waitForFunction(() => document.activeElement?.matches('.sheet'), null, { timeout: 5_000 }).then(() => '', async () => ` (${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))} has it)`);
   said(sheetHolds === '', `the sheet has the keyboard${sheetHolds}`);
   await page.keyboard.press('Escape');
@@ -423,12 +441,12 @@ try {
   await slidTo(`${shown} [data-slide="purpose"]`, '‹ slides to the one before');
   said((await page.locator(`${shown} .steprail-list .is-viewing button[data-step="purpose"]`).count()) === 1, 'and the steps bar follows ‹');
   await page.click(`${shown} .slides-step.is-before`);
-  await slidTo(`${shown} [data-slide="start"]`, 'What you asked for comes first');
+  await slidTo(`${shown} [data-slide="start"]`, 'Initial instructions comes first');
   said((await page.locator(`${shown} .steprail-start.is-viewing`).count()) === 1 && (await page.locator(`${shown} .slides-step.is-before`).count()) === 0, 'marked in the steps bar above the objectives, with no ‹ before it');
   await page.click(`${shown} .slides-step.is-after`);
   await slidTo(`${shown} [data-slide="purpose"]`, '› slides to the one after');
   await page.click(`${shown} .steprail-start`);
-  await slidTo(`${shown} [data-slide="start"]`, 'and What you asked for in the steps bar slides back to it');
+  await slidTo(`${shown} [data-slide="start"]`, 'and Initial instructions in the steps bar slides back to it');
   await page.keyboard.press('Escape');
   await slidTo(`${shown} .slide.stage`, 'Esc comes home, to the question open now');
   said((await page.locator(`${shown} .slides-foot .mg-composer`).count()) === 1, 'with the field below again');
@@ -446,7 +464,7 @@ try {
   const was = await page.locator(`${shown} #obj-users [data-question="q1"] .past-was`).textContent();
   said(was.includes('Just me') && was.includes('changed') && (await page.locator(`${shown} #obj-users [data-question="q1"] .past-was s`).count()) === 1, 'the new answer stands, the old one kept beneath it, struck through, changed');
   said((await (await fetch(`${url}/api/state`)).json()).session.state.open?.id === 'q2', 'and the question open stays open');
-  // E goes to the last answer given, its Edit with the keyboard; What you asked for, from its slide.
+  // E goes to the last answer given, its Edit with the keyboard; Initial instructions, from its slide.
   await page.keyboard.press('Escape');
   await slidTo(`${shown} .slide.stage`, 'Esc home again');
   await page.locator(`${shown} .card-question`).click();
@@ -455,7 +473,7 @@ try {
   said(await page.evaluate(() => document.activeElement?.matches('.pane:not([hidden]) #obj-users [data-question="q1"] .past-change')), 'E goes to the last answer given, its Edit with the keyboard');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
-  await slidTo(`${shown} [data-slide="start"]`, 'and ← to What you asked for');
+  await slidTo(`${shown} [data-slide="start"]`, 'and ← to Initial instructions');
   await page.click(`${shown} [data-slide="start"] .past-change`);
   await page.waitForFunction(() => document.querySelector('.pane:not([hidden]) [data-slide="start"] .mg-composer-field')?.value.startsWith('A level editor'));
   await page.fill(`${shown} [data-slide="start"] .mg-composer-field`, 'A level editor for a 2D platformer, with a minimap');
@@ -533,6 +551,12 @@ try {
       await page.screenshot({ path: join(shots, '2-visual.png') });
       await page.setViewportSize({ width: 1360, height: 860 });
     }
+    if (asked === 4) {
+      // Asked to see it, the agent shows it: the open question reworded in place with a visual beside its choices.
+      await fetch(`${url}/api/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: 'Can I see it? Show me.' }) });
+      const shownNow = await page.waitForSelector(`${shown} .slide.stage .q-visual iframe[data-visual="visual:look.html"]`, { timeout: 15_000 }).then(() => true, () => false);
+      said(shownNow && (await page.locator('.card[aria-labelledby="q-q4"]').count()) === 1, 'asked to see it, the agent rewords the open question with a visual beside its choices, the same question open');
+    }
     await page.focus('.card .option >> nth=0');
     await page.keyboard.press('1');
     await page.keyboard.press('Enter');
@@ -565,7 +589,7 @@ try {
   await slidTo(`${shown} .slide.stage`, 'with the spec out, the Interview is home where it stands');
   const sections = await page.locator(`${shown} .slide[data-slide]`).count();
   const objectives = (await (await fetch(`${url}/api/state`)).json()).session.state.steps.length;
-  said(sections === objectives + 1 && (await page.locator(`${shown} .past-q`).count()) === 5, `with the spec out, a slide for each objective and What you asked for (${sections}), with the questions and answers`);
+  said(sections === objectives + 1 && (await page.locator(`${shown} .past-q`).count()) === 5, `with the spec out, a slide for each objective and Initial instructions (${sections}), with the questions and answers`);
   await page.click(`${shown} .steprail-list button[data-step="users"]`);
   await slidTo(`${shown} #obj-users`, 'its objective in the steps bar');
   await page.click(`${shown} .past-q[data-question="q1"] .past-change`);
@@ -706,25 +730,29 @@ try {
   await page.waitForSelector('.remark.agent:has-text("Thank you")');
   await page.screenshot({ path: join(shots, '5-interview.png') });
 
-  // The agent disconnects: the interview stays as it was, with the ways on; Interviews and New interview are always there.
+  // The agent disconnects: the project stays as it was, with the ways on; Load projects and New project are always there.
   page.on('dialog', (dialog) => void dialog.accept());
   await fetch(`${url}/api/disconnect`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   await page.waitForSelector('.away:has-text("Your agent disconnected")');
-  said((await page.locator('.segment').count()) >= 4 && (await page.locator('.away button:has-text("New interview")').count()) === 1, 'an agent that disconnects leaves the interview readable, with Reconnect and New interview');
+  said((await page.locator('.segment').count()) >= 4 && (await page.locator('.away button:has-text("New project")').count()) === 1, 'an agent that disconnects leaves the project readable, with Reconnect and New project');
   await page.screenshot({ path: join(shots, '11-disconnected.png') });
   await page.click('.away button:has-text("Reconnect")');
   await page.waitForSelector('.connect h1');
   await page.click('.connect button:has-text("Back to the interview")');
   await page.waitForSelector('.away');
   said(true, 'Reconnect shows the connect instructions, and Back to the interview comes back');
-  await page.click('.away button:has-text("New interview")');
+  await page.click('.away button:has-text("New project")');
+  await page.click('.projects-modal.confirm button:has-text("Start new project")');
   await page.waitForSelector('.front-line');
-  said((await page.locator('.front-line').textContent()) === 'What kind of editor do you need?', 'New interview goes to the front screen, with nothing of the old one');
-  await page.keyboard.press('Alt+i');
-  await page.waitForSelector('.interviews-one');
-  await page.locator('.interviews-one:has-text("A level editor")').first().click();
+  said((await page.locator('.front-line').textContent()) === 'What kind of editor do you need?', 'New project, confirmed, goes to the front screen, with nothing of the old one');
+  await page.waitForSelector('.front-column .column-load');
+  said(true, 'with Load projects in the column now that there are projects');
+  await page.click('.front-column .column-load');
+  await page.waitForSelector('.projects-modal .interviews-one');
+  said((await page.locator('.projects-modal .interviews-one:has-text("Tile Forge")').textContent()).includes('building'), 'Load projects lists the earlier one by its name, building');
+  await page.locator('.projects-modal .interviews-one:has-text("Tile Forge")').first().click();
   await page.waitForSelector('.away');
-  said(true, 'Interviews opens the earlier interview again');
+  said(true, 'and opens it again');
 
   // Every command in the palette has a key.
   await page.keyboard.press('Control+k');

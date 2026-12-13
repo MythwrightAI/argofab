@@ -345,7 +345,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* The steps bar as where the slides stand: "What you asked for" above the objectives, small and dim; the objective in
+/* The steps bar as where the slides stand: "Initial instructions" above the objectives, small and dim; the objective in
    view marked, and "answered so far" beside the current one while its earlier answers are in view. */
 .steprail-start {
   display: block;

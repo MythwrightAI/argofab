@@ -1,32 +1,72 @@
 // The bubbles behind the front screen and the interview (moon glass's backdrop, its first scene): soap bubbles
-// drifting behind the page, fading behind what is read (CLEAR, below). moon glass keeps their manners: they follow
+// drifting behind the page, flowing round what is read and never crossing it (CONTENT, below). moon glass keeps their manners: they follow
 // the page's tier (fewer at reduced, none at flat) and calm motion, and rest while the tab is hidden or the window
 // left. The density, speed and pops are moon glass's defaults until the owner chooses calm or lively.
 
+import { useEffect } from 'preact/hooks';
 import { Backdrop } from '../../moonglass/src/preact/index.ts';
-import { bubbles } from '../../moonglass/src/backdrop/index.ts';
+import { bubbles, rectsOf, watchClear } from '../../moonglass/src/backdrop/index.ts';
+import type { BackdropHandle, ClearWatch } from '../../moonglass/src/backdrop/index.ts';
 import type { FrameScheduler } from '../../moonglass/src/core/frames.ts';
-import { useFollowing } from './live.ts';
+import { listen, useFollowing } from './live.ts';
 import { chosenView, listenViews } from './views.ts';
 import { animationsOff, listenAnimations } from './motion.ts';
 
-/** Where the bubbles fade, so nothing is read through them: the person's field, the question in view, its choices
- *  and what it shows, and the steps bar's entries. */
-const CLEAR = ['.glass .mg-composer-row', '.slide.stage .card-question', '.slide.stage .option', '.q-visual', '.steprail-list button', '.steprail-start', '.front-line'].join(', ');
-const keepClear = () =>
-  [...document.querySelectorAll<HTMLElement>(CLEAR)]
-    .map((one) => one.getBoundingClientRect())
-    .filter((box) => box.width > 0 && box.height > 0)
-    .map((box) => ({ x: box.left, y: box.top, width: box.width, height: box.height }));
+/**
+ * The page's content, which the bubbles flow round and never cross (moon glass's obstacles, its decision 0012): the
+ * left column's entries, the question in view with its notes, its choices and what it shows, the status, what was
+ * said, the agent's line and the person's field; on the front screen its line, field and column. The chevrons stand
+ * outside it.
+ */
+const CONTENT = [
+  '.steprail .column-item',
+  '.steprail .column-name',
+  '.steprail-start',
+  '.steprail-list button',
+  '.column-foot',
+  '.front-column .column-item',
+  '.slide:not([aria-hidden="true"]) .card-question',
+  '.slide:not([aria-hidden="true"]) .card-why',
+  '.slide:not([aria-hidden="true"]) .card-reasked',
+  '.slide:not([aria-hidden="true"]) .card-hint',
+  '.slide:not([aria-hidden="true"]) .options',
+  '.slide:not([aria-hidden="true"]) .q-visual',
+  '.slide:not([aria-hidden="true"]) .remark',
+  '.slide:not([aria-hidden="true"]) .stage-title',
+  '.slide:not([aria-hidden="true"]) .stage-sub',
+  '.slide:not([aria-hidden="true"]) .past',
+  '.slides-back',
+  '.agent-line',
+  '.glass .mg-composer-row',
+  '.front-line',
+].join(', ');
+const content = () => document.querySelectorAll<HTMLElement>(CONTENT);
 
-const SCENE = bubbles({ density: 1, speed: 1, pops: 0.5, keepClear });
+const SCENE = bubbles({ density: 1, speed: 1, pops: 0.5, keepClear: () => rectsOf(content()) });
+
+let watch: ClearWatch | null = null;
+
+/** Tells the bubbles the content changed (a new slide, a new question, another view): they read it at once. */
+export function refreshClear(): void {
+  watch?.refresh();
+}
+
+/** The layer as it is drawn, for a check to read its discs (`window.__bubbles.probe()`); none while it is not. */
+const held = (layer: BackdropHandle | null) => {
+  watch?.stop();
+  watch = layer ? watchClear(layer, content) : null;
+  (window as unknown as { __bubbles?: BackdropHandle | null }).__bubbles = layer;
+};
 
 /** Behind the front screen, and behind the interview while it is the view shown; nothing behind the others, and
  *  nothing anywhere while animations are off. */
 export function Bubbles({ stage, frames }: { stage: string; frames: FrameScheduler }) {
   useFollowing(listenViews, chosenView);
   useFollowing(listenAnimations, animationsOff);
+  // Every state the server tells, and every view chosen, may change what is on the page: the content is read again.
+  useEffect(() => listen(() => requestAnimationFrame(refreshClear)), []);
+  useEffect(() => listenViews(() => requestAnimationFrame(refreshClear)), []);
   // Animations off: no bubbles at all (the layer, its frames and its device let go), not a slower drift.
   const shown = !animationsOff() && (stage === 'front' || (stage === 'session' && chosenView() === 'interview'));
-  return shown ? <Backdrop scene={SCENE} frames={frames} /> : null;
+  return shown ? <Backdrop scene={SCENE} frames={frames} handle={held} /> : null;
 }

@@ -81,6 +81,8 @@ export function describe(entry: Entry, state: Folded, name: string): string {
       return `The person changed what they want to build. Before:\n${quoted(entry.was)}\nNow:\n${quoted(entry.text)}${attachedOf(entry.files)}\nThis may reshape the whole interview: say so in a line (${name} say "..."), then ${reconsider(state, name, 0).replace(/^Reconsider/, 'reconsider')}`;
     case 'brief':
       return `The person began with what they want to build:\n${quoted(entry.text)}${attachedOf(entry.files)}\nThat answers the purpose question: do not ask it again. Note it (${name} note "..."), propose a few objectives fitted to it (${name} objectives set < lines), and go on.`;
+    case 'title':
+      return `The person named the project "${entry.text}". Call it that from now on.`;
     case 'steps':
       return `The person changed the objectives: ${entry.change}.\nRun ${name} objectives to see them. Go on over them in their order; one they added is to be worked through like yours.`;
     case 'message':

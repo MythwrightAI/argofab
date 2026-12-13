@@ -173,7 +173,10 @@ function waitForAnswer() {
     if (said.includes('attached (read them from disk')) run(['files']);
     const pinned = said.match(/commented at pin (p\d+) on (card)?/);
     if (pinned) run(['reply', pinned[1], pinned[2] ? 'I will split it into two cards: undo first, then redo.' : 'I will make that larger in the next version.']);
-    if (said.includes('The person wrote to you')) run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
+    // Asked to see something, it shows it: the open question reworded in place with a visual beside its choices.
+    const open = /show me|can i see/i.test(said) ? run(['session']).match(/Open question (q\d+): (.*?)(?: \(|$)/m) : null;
+    if (open) run(['reword', open[1], open[2], '--show', join(visuals, 'look.html')]);
+    else if (said.includes('The person wrote to you')) run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
     if (said.includes('The person answered') || said.includes('The person skipped') || said.includes('approved') || said.includes('asks for changes')) return said;
   }
   throw new Error('the person said nothing in 200 waits');

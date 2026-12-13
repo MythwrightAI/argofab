@@ -5,12 +5,13 @@
 // steps and Enter jumps. On a phone it folds into one "Step 3 of 7" control. It is a compact view of the session's
 // Steps table (stepstable.tsx), which opens from it with "Edit steps".
 
+import type { ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
 import type { Folded } from '../shared/session.ts';
 import { DEFAULT_STEPS, stepIndex } from '../shared/steps.ts';
 import { ask } from './keys.tsx';
 
-export function StepRail({ state, viewing, jump, label, start = false }: { state: Folded; viewing?: string | null; jump: (step: string) => void; label: string; start?: boolean }) {
+export function StepRail({ state, viewing, jump, label, start = false, head, foot }: { state: Folded; viewing?: string | null; jump: (step: string) => void; label: string; start?: boolean; head?: ComponentChildren; foot?: ComponentChildren }) {
   const list = useRef<HTMLOListElement>(null);
   // Objectives there as the bar first drew stand still; one added after (the agent's revision, or the person's) comes
   // in quietly where it belongs. One taken away simply leaves.
@@ -20,8 +21,16 @@ export function StepRail({ state, viewing, jump, label, start = false }: { state
   // A server from before steps were the person's sends none: the defaults stand in.
   const steps = state.steps ?? DEFAULT_STEPS;
   const at = stepIndex(state.step, steps);
-  // No objectives yet (before the person's first answer, until the agent proposes some): no bar.
-  if (!steps.length) return null;
+  // No objectives yet (before the person's first answer, until the agent proposes some): the column's head and foot
+  // alone, where it has them; else no bar.
+  if (!steps.length) {
+    return head || foot ? (
+      <nav class="steprail" aria-label={label}>
+        {head}
+        {foot}
+      </nav>
+    ) : null;
+  }
   const finished = state.phase === 'approved';
   const focusAt = (index: number) => list.current?.querySelectorAll<HTMLButtonElement>('button')[index]?.focus();
   const onKeyDown = (event: KeyboardEvent) => {
@@ -33,7 +42,7 @@ export function StepRail({ state, viewing, jump, label, start = false }: { state
     event.preventDefault();
     focusAt(Math.max(0, Math.min(buttons.length - 1, to)));
   };
-  // In the interview, the bar says which slide is in view: an objective's, "What you asked for" above them (`start`),
+  // In the interview, the bar says which slide is in view: an objective's, "Initial instructions" above them (`start`),
   // or what was answered so far under the current one (`was-<objective>`, marked on that objective).
   const sofar = viewing?.startsWith('was-') ? viewing.slice('was-'.length) : null;
   const seen = sofar ?? viewing;
@@ -41,9 +50,10 @@ export function StepRail({ state, viewing, jump, label, start = false }: { state
   const stop = Math.max(0, seen && seen !== 'start' ? stepIndex(seen, steps) : at);
   return (
     <nav class="steprail" aria-label={label}>
+      {head}
       {start && state.brief !== null && (
         <button type="button" class={`steprail-start ${viewing === 'start' ? 'is-viewing' : ''}`} aria-current={viewing === 'start' ? 'true' : undefined} data-step="start" onClick={() => jump('start')}>
-          What you asked for
+          Initial instructions
         </button>
       )}
       <ol class="steprail-list" ref={list} onKeyDown={onKeyDown}>
@@ -86,6 +96,7 @@ export function StepRail({ state, viewing, jump, label, start = false }: { state
           Edit
         </button>
       </label>
+      {foot}
     </nav>
   );
 }
