@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { serve } from '../server/serve.ts';
+import { instructions, serve } from '../server/serve.ts';
 import { ROOT } from '../shared/brand.ts';
 
 test('an agent cannot ask before the person\'s first message, and asks once it is there; its model is shown', { timeout: 30_000 }, async () => {
@@ -63,4 +63,12 @@ test('a wait held as the server stops is answered as nothing yet, not cut', { ti
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
+});
+
+test('the instructions hold the interview\'s stance on scope in one short section: what the person picks is in scope', () => {
+  const { text } = instructions('http://127.0.0.1:1');
+  const section = text.slice(text.indexOf('## Scope: what I pick is in scope'), text.indexOf('## How to run the interview'));
+  assert.ok(section.length > 0 && section.length < 1500, 'one short section, before how to run the interview');
+  for (const rule of ['Do not argue for less', 'Do not\n  propose milestones or versions unless I ask', 'Cost and risk are facts on the item, not questions', 'One exception:', 'Ask about the work, not its size']) assert.ok(section.includes(rule), rule);
+  assert.ok(!text.includes('too large to finish') && !text.includes('what can wait'), 'and nothing elsewhere asks the agent to cut the first version');
 });

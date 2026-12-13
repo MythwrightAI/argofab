@@ -72,3 +72,4 @@ that exists, and this index to every entry with its status and date.
 | [0022](0022-a-few-lines-pasted-everything-through-the-command-line.md) | The person pastes a few lines; everything else the agent is told comes through the command line | superseded by [0023](0023-the-agent-keeps-listening-between-messages.md) | 2026-12-12 |
 | [0023](0023-the-agent-keeps-listening-between-messages.md) | The agent keeps listening between messages, and the panel says when it does not | accepted | 2026-12-12 |
 | [0024](0024-answers-change-and-the-interview-is-slides.md) | Any answer may be changed, the agent reconsiders what follows, and the interview is slides | accepted | 2026-12-12 |
+| [0025](0025-what-the-person-picks-is-in-scope.md) | What the person picks is in scope; the plan breaks it down | accepted | 2026-12-12 |

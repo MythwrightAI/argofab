@@ -79,7 +79,8 @@ test('a stand-in agent connects, interviews the person, answers their question a
             steps.splice(2, 0, { id: '', name: 'Budget', learn: 'How much it may cost to make and run' });
             await post('/api/steps', { steps });
           }
-          const chosen = open.multi ? open.options.slice(0, 2) : open.options.slice(0, 1);
+          // Where several may be chosen, the person picks every one: what they pick is in scope.
+          const chosen = open.multi ? open.options : open.options.slice(0, 1);
           // With the first answer, a mockup attached: uploaded as it is, then named by the answer.
           const files: string[] = [];
           if (open.id === 'q1') {
@@ -158,7 +159,16 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.equal(state.brief, 'A level editor for a 2D platformer');
     assert.equal(state.questions.length, 5, 'the purpose was not asked: the person had answered it');
     assert.ok(state.questions.every((one) => one.answer), 'every question answered');
-    assert.deepEqual(state.questions[1]!.answer?.chosen, ['Place and move tiles', 'Layers']);
+    assert.equal(state.questions[1]!.answer?.chosen.length, 12, 'every must-have picked');
+    // Picked many, the agent does not ask to cut, phase or rank them: it notes them and goes on to the next question.
+    const picked = session.entries.findIndex((one) => one.kind === 'answer' && one.question === 'q2');
+    const after = session.entries.slice(picked + 1).filter((one) => one.from === 'agent');
+    const scoping = /milestone|phase|version|cut|trim|rank|too many|a lot|split|fewer|prioriti/i;
+    const asks = after.findIndex((one) => one.kind === 'ask');
+    assert.ok(asks > 0 && after.slice(0, asks).every((one) => one.kind === 'note' || one.kind === 'step'), `a note, and on to the next question: ${after.slice(0, asks + 1).map((one) => one.kind).join(', ')}`);
+    const next = after[asks]!;
+    assert.ok(next.kind === 'ask' && !scoping.test(next.question) && !next.options.some((one) => scoping.test(one)), `the next question is not about scope: ${next.kind === 'ask' ? next.question : ''}`);
+    assert.ok(!after.some((one) => one.kind === 'say' && scoping.test(one.text) && /\?/.test(one.text)), 'and nothing it says asks to cut them');
     assert.equal(state.notes.length, 6);
     assert.equal(state.notes[0]!.text, 'For: A level editor for a 2D platformer');
 

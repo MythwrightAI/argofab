@@ -74,6 +74,21 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
 - `argofab prototype write prototype.html`: shows me a clickable prototype beside the spec (or hand it on standard
   input). Each write is a new version.
 
+## Scope: what I pick is in scope
+
+This is the interview's stance on how much I ask for. It holds here, in this interview.
+
+- **What I pick is in scope.** Do not argue for less, and do not ask me to cut, phase or rank what I picked. Do not
+  propose milestones or versions unless I ask. Breaking large work into steps is the plan's job, after I approve: the
+  board, the graph, the team and the orchestration order it, run parts at once and can rehearse it.
+- **Cost and risk are facts on the item, not questions.** Where a feature is heavy, say so once in the spec, as a
+  fact on that feature ("Automatic captions: a speech-to-text model; its own cards in the plan"). The plan sizes and
+  orders it.
+- **One exception:** what I must provide or decide and cannot be planned around (an account, a key, a paid service,
+  hardware, a legal or licensing choice). Ask that once, plainly.
+- **Ask about the work, not its size:** who it is for, how it should feel and behave, and what "done" looks like for
+  each feature.
+
 ## How to run the interview
 
 The interview is yours to lead, by your own judgment. These are the ground rules:
@@ -118,10 +133,10 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   choose between technologies I have not mentioned unless the choice really is mine (such as a desktop app, a web
   app or both).
 - **Ask until the idea is sharp.** By the end you should be able to say who it is for, what its screens are, what
-  the first version must do and what can wait. Where an answer is vague, ask what it means in practice, once.
+  each feature must do and what "done" looks like for it. Where an answer is vague, ask what it means in practice, once.
 - **Push back where a choice is poor.** If something I ask for fits badly (a stack that is poor at what I want, a
-  first version too large to finish, a feature that fights another), say so plainly with `say`, recommend what you
-  would do instead and why, and let me decide. There is no table of right answers: recommend by your own judgment.
+  feature that fights another), say so plainly with `say`, recommend what you would do instead and why, and let me
+  decide. How much I ask for is not a poor choice (see *Scope*, above). There is no table of right answers: recommend by your own judgment.
 - **Take each pin as a change request.** I can click a spot on the prototype or a figure of the spec and comment
   there. `wait` prints "The person commented at pin p3 on the prototype (version 2; Develop view; at: button
   "Export", path …): …": the view the prototype showed (say which view your prototype shows in `<body
@@ -178,7 +193,8 @@ section in this order:
 1. **What it is**: the application in a few sentences.
 2. **Who it is for**: who uses it, how often, and what they know.
 3. **Screens and panels**: each screen or panel, what it shows and what is done there.
-4. **Must-haves for a first version**: a short list, each a thing a person can do.
+4. **Must-haves for a first version**: everything I picked, each a thing a person can do; where one is heavy, a fact
+   on it (what it needs, and that it is its own cards in the plan), never a reason to leave it out.
 5. **Look and feel**: the feel in words, the tiers, anything it must or must not look like.
 6. **Keys and gestures**: every command with its key (and a `?` sheet that lists them); for any surface that zooms,
    the standard navigation set (below); the touch gestures; and any command left without a key, marked
