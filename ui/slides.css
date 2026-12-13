@@ -39,13 +39,6 @@
   --mg-stage-page-margin: clamp(18px, 3vw, 40px);
 }
 
-/* Not clipped: moon glass 0.36's held upper part makes the foot a scroll box, which cut off the agent's menu that opens
-   upward from the field (a click on it landed on the slide). Until the kit lets what opens from the foot out, the
-   foot shows what stands over it; .slides-body scrolls as before. */
-.slides-body > .mg-stage-frame > .mg-stage-foot {
-  overflow: visible;
-}
-
 /* The slides: one over another in the stage, each from its first line; going to one is a crossfade and a short drift
    inside the stage, the slow motion (--mg-motion-slow); a slide taller than the stage scrolls inside it, with a thin
    bar and fades at its edges while it does (the stage says data-overflowing), never up past the first line. */
@@ -525,12 +518,6 @@
   min-height: 32px;
   padding-top: 3px;
   padding-bottom: 3px;
-}
-
-/* The question a step smaller from its own size, said here: moon glass 0.36's FitText, reading its size at every
-   level, sets a question that comes into a slide already fitted smaller than that (at 1920x1080, 49 px tall, not 70). */
-.slides .card-question.mg-fit[data-fit] {
-  font-size: calc(var(--w-q-size) * var(--mg-fit-cramped, 0.86));
 }
 
 .slides .card-choices > .mg-more {

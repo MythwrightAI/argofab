@@ -28,7 +28,10 @@
   /* Square corners, 2 px at most (square.css says why and what keeps its round). */
   --w-radius: var(--mg-radius, 2px);
   --w-radius-round: var(--mg-radius-round, 999px);
-  --w-q-size: clamp(min(22px, var(--mg-display-max, 28px)), 1rem + 0.9vw, var(--mg-display-max, 28px));
+  /* The display type, moon glass's, by its tokens (look.toml's question_*: 22 px at the least, 16 px and 0.9 of the
+     window's width, 28 px at the most). Connect your agent's heading is set in it; the interview's question is set
+     smaller by last.css, as a question rather than a headline. */
+  --w-q-size: clamp(min(var(--mg-display-min, 22px), var(--mg-display-max, 28px)), var(--mg-display-vw, 0.9) * 1vw + var(--mg-display-base, 16px), var(--mg-display-max, 28px));
 
   --mg-bg: var(--w-page);
   --mg-panel: var(--w-panel);

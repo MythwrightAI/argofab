@@ -192,7 +192,7 @@ Mythwright's record as ArgoFab. It keeps no rule of its own about who may do wha
   asks the factory about. ArgoFab never makes or keeps it.
 - **The known gap: the person's session.** `server/mythwright.ts` reads `MW_TOKEN_FILE` or `MW_TOKEN` first, else the
   person's saved Mythwright session, and then acts as them with everything they may do. That breaks decision 0043.
-  The fix, a key of its own, is item 2 of [docs/queue.md](docs/queue.md). Until it lands, `MW_TOKEN_FILE` can name a
+  The fix, a key of its own, is item 1 of [docs/queue.md](docs/queue.md). Until it lands, `MW_TOKEN_FILE` can name a
   narrower key.
 - **What guards it.** `./check`'s tests: the loop (`test/loop.test.ts`: a wrong host is refused, a page of no origin
   is refused, the prototype's policy), the visuals (`test/visuals.test.ts`), and the invitation and credential

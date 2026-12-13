@@ -100,8 +100,46 @@ async function stageHolds({ page, said, shown }) {
   }
 }
 
+/**
+ * Each question's type as it should be, slide by slide, at the owner's size and in their small window (the owner,
+ * 2026-12-13): the size the stylesheet gives a question (last.css: it reads as a question, not a headline), measured on
+ * a question of the same slide set apart from the fitting, and a step smaller (0.86) only on a fitted slide. A question
+ * placed into a slide already fitted, which moon glass 0.36 set smaller still, is held to the same.
+ */
+async function questionsMeasure({ page, said, shown }) {
+  for (const [width, height] of [[1920, 1080], [1000, 605]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    await settled(page);
+    while ((await page.locator(`${shown} .mg-stage-nav.is-before:not(:disabled)`).count()) > 0) await step(page, shown, 'before');
+    const seen = [];
+    for (;;) {
+      seen.push(await page.evaluate((shown) => {
+        const slide = document.querySelector(`${shown} .slides-track > .mg-stage-slide[data-place="here"]`);
+        const question = slide?.querySelector('.card-question');
+        if (!question) return null;
+        // The same element unfitted, beside it: what the stylesheet says a question is here.
+        const twin = document.createElement(question.tagName);
+        twin.className = 'card-question';
+        twin.textContent = 'A';
+        question.parentElement.append(twin);
+        const natural = parseFloat(getComputedStyle(twin).fontSize);
+        twin.remove();
+        const round = (value) => Math.round(value * 10) / 10;
+        return { id: slide.querySelector('.slide')?.dataset.slide ?? slide.dataset.slide, size: round(parseFloat(getComputedStyle(question).fontSize)), natural: round(natural), fit: Number(slide.dataset.fit ?? 0) };
+      }, shown));
+      if ((await page.locator(`${shown} .mg-stage-nav.is-after:not(:disabled)`).count()) === 0) break;
+      await step(page, shown, 'after');
+    }
+    const asked = seen.filter(Boolean);
+    const wrong = asked.filter((one) => Math.abs(one.size - (one.fit ? one.natural * 0.86 : one.natural)) > 0.5);
+    said(asked.length >= 3 && !wrong.length, `at ${width}x${height}, every question at the stylesheet's size, a step smaller only where its slide is fitted (${asked.map((one) => `${one.id} ${one.size}${one.fit ? ` fit ${one.fit} of ${one.natural}` : ''}`).join(', ')})`);
+  }
+}
+
 export async function slidesHold({ page, said, shown }) {
   await stageHolds({ page, said, shown });
+  await questionsMeasure({ page, said, shown });
   for (const [width, height, trips] of [[1620, 885, 20], [1275, 800, 6]]) {
     await page.setViewportSize({ width, height });
     await settled(page);
