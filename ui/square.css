@@ -3,7 +3,8 @@
  * Every box, pane, tile, card, dialog, menu, tooltip and button is 2 px at most, through one token, --w-radius, which
  * moon glass's own --mg-radius (squared in its 0.11.0) takes over; moon glass's parts that write their corners in
  * pixels are squared here until then. Kept round, by the owner's name: the views' pill, the ‹ › chevrons and the folded
- * column's round button; and true circles (a dot, a step's mark). Selected and hovered are flat fills or a straight
+ * column's round button, the glass field (its 14 px corners back, the owner's word the same day); and true circles
+ * (a dot, a step's mark). Selected and hovered are flat fills or a straight
  * accent bar, never a rounded outline.
  */
 
@@ -49,7 +50,6 @@
 .mg-palette-list li,
 kbd,
 .mg-composer-row,
-.glass .mg-composer-row,
 .mg-composer-button,
 .mg-composer-chip,
 .mg-composer-chip button,
@@ -79,11 +79,16 @@ kbd,
   border-radius: var(--w-radius) var(--w-radius) var(--w-radius) 0;
 }
 
-/* The column's items hovered: a flat fill, no edge; the step in view a flat fill and a straight accent bar. */
-:is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):hover,
-:is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):focus-visible {
+/* The column's items: hovered, a flat fill with no edge; reached by the keyboard, the focus ring alone, never a fill;
+   only the step in view has a fill and a straight accent bar (it alone looks chosen). */
+:is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):hover {
   border-color: transparent;
   background: color-mix(in srgb, var(--w-raised) 80%, transparent);
+}
+
+:is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):focus-visible {
+  border-color: transparent;
+  background: none;
 }
 
 .steprail-list .is-viewing button,
@@ -91,6 +96,12 @@ kbd,
   border-color: transparent;
   background: var(--w-raised);
   box-shadow: inset 2px 0 0 var(--w-accent);
+}
+
+:root .steprail-list .is-viewing button:focus-visible,
+:root .steprail-start.is-viewing:focus-visible {
+  background: var(--w-raised);
+  box-shadow: inset 2px 0 0 var(--w-accent), 0 0 0 1.5px var(--w-focus);
 }
 
 /* A choice: hovered a lighter fill; chosen a fill and a straight accent bar, not an outline. */
@@ -102,3 +113,9 @@ kbd,
   border-color: var(--w-rule-strong);
   box-shadow: inset 3px 0 0 var(--w-accent);
 }
+
+/* The glass field keeps its rounded corners (the owner, 2026-12-13: "please return the composer to its rounded shape"). */
+.glass .mg-composer-row {
+  border-radius: 14px;
+}
+

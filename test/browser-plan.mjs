@@ -4,11 +4,13 @@
 
 import { join } from 'node:path';
 import { settled } from './rig.mjs';
+import { pillGlides } from './browser-glide.mjs';
 
 export async function planAndTeam({ page, said, shown, url, shots, agent, agentEnded }) {
   // The agent writes the plan twice (all of it, then one card changed): its second write done, the board is whole.
   await page.waitForFunction(async () => ((await (await fetch('/api/state')).json()).session.state.plan?.version ?? 0) >= 2, null, { timeout: 60_000 });
   await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .plan-card').length >= 9);
+  await pillGlides({ page, said });
   const columns = await page.locator(`${shown} .plan-column-head`).allTextContents();
   said(columns[0].startsWith('Backlog') && columns.length === 5, `the Plan comes forward as a board of Mythwright's columns, Backlog first (${columns.map((one) => one.split(' ')[0]).join(', ')})`);
   // The board drawn is the one read after that write: what each card waits on is set once all of them are there.

@@ -16,7 +16,7 @@ import { StepRail } from './steprail.tsx';
 import { SlideOf, under } from './history.tsx';
 import { useAsked } from './keys.tsx';
 import { ColumnFoot, ProjectHead } from './column.tsx';
-import { holdClear, refreshClear } from './bubbles.tsx';
+import { Carousel, More } from './carousel.tsx';
 import { Folded as FoldedColumn, useFolded } from './fold.tsx';
 
 
@@ -107,21 +107,6 @@ export function useAnswer(question: Question, revising?: Revising) {
 }
 
 export type Answering = ReturnType<typeof useAnswer>;
-
-/** How long the bubbles hold their places after an answer is sent, for the agent's next question to come in. */
-const ANSWERED_HOLD_MS = 1500;
-
-/**
- * "more" under a question clamped to a few lines (a slide too tall for the window, Carousel): it opens the question
- * whole, and the slides may then scroll. Shown by slides.css only where the slide in view is clamped.
- */
-export function More() {
-  return (
-    <button type="button" class="link q-more" onClick={(event) => event.currentTarget.dispatchEvent(new CustomEvent('slides-expand', { bubbles: true }))}>
-      more
-    </button>
-  );
-}
 
 /** A remark longer than this is drawn as two lines with "more" (the agent's command line warns it, too). */
 const LONG_REMARK = 200;
@@ -333,126 +318,6 @@ function Talk({ name }: { name: string }) {
 }
 
 /**
- * The slides: one in view, side by side and slid to, with ‹ and › just outside it and centred on it; the field under
- * it, held where the front screen's field stood: the slide sits above the field and grows upward, a notch above it.
- * The view is as tall as the slide in view (measured); a slide taller than the room above moves the field down only
- * as far as it needs, smoothly, and a short one leaves it where it is.
- */
-function Carousel({ ids, names, at, homeId, home, slide, foot, under, go, question, back, heading }: { ids: string[]; names: Record<string, string>; at: number; homeId: string; home: ComponentChildren; slide: (id: string) => ComponentChildren; foot: ComponentChildren; under?: ComponentChildren; go: (id: string) => void; question: Question | null; back: string; heading: (id: string) => string | null }) {
-  const here = ids[at];
-  const track = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
-  const [tall, setTall] = useState<number | null>(null);
-  // A slide taller than the room between the floor under the pill and the window's foot: its question goes a type
-  // step smaller (1), then is clamped to a few lines with "more" (2); "more" opens it whole (and the slides scroll).
-  const [fit, setFit] = useState(0);
-  const [expanded, setExpanded] = useState(false);
-  useLayoutEffect(() => {
-    setFit(0);
-    setExpanded(false);
-  }, [here]);
-  useEffect(() => {
-    const again = () => setFit(0);
-    window.addEventListener('resize', again);
-    const at = body.current;
-    const open = () => setExpanded(true);
-    at?.addEventListener('slides-expand', open);
-    return () => {
-      window.removeEventListener('resize', again);
-      at?.removeEventListener('slides-expand', open);
-    };
-  }, []);
-  useLayoutEffect(() => {
-    const at = body.current;
-    const upper = at?.querySelector<HTMLElement>('.slides-upper');
-    const foot = at?.querySelector<HTMLElement>('.slides-foot');
-    if (!at || !upper || !foot || tall === null || fit >= 2) return;
-    const px = (element: Element, what: 'paddingTop' | 'paddingBottom') => parseFloat(getComputedStyle(element)[what]) || 0;
-    const room = at.clientHeight - px(at, 'paddingBottom') - foot.offsetHeight - px(upper, 'paddingTop') - px(upper, 'paddingBottom');
-    if (tall > room + 1) setFit(fit + 1);
-  }, [tall, fit, here]);
-  // How wide the slide's content stands (its column, or a wider grid of choices or a visual beside them): the
-  // chevrons stand just outside it.
-  const [wide, setWide] = useState(720);
-  useLayoutEffect(() => {
-    const shown = track.current?.querySelector<HTMLElement>(`:scope > [data-slide="${CSS.escape(here ?? '')}"]`);
-    if (!shown) return;
-    const measure = () => {
-      setTall(shown.offsetHeight);
-      const widest = [...shown.querySelectorAll<HTMLElement>('.card-question, .options, .q-shows, .past, .status')].reduce((most, one) => Math.max(most, one.getBoundingClientRect().width), 0);
-      setWide(Math.max(widest, 320));
-    };
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(shown);
-    return () => watch.disconnect();
-  }, [here]);
-  // A slide gone to, or a new question come in, is content the bubbles flow round from now on: the bubbles hold through
-  // the crossfade and go round it once it has come to rest (moon glass's holdClear), never frame by frame.
-  // A question just answered gives way to the agent's loader for a moment before the next comes: the bubbles hold for
-  // a while longer then, so they move once, round the next question, rather than into the gap and out again.
-  const asked = useRef(question?.id ?? null);
-  useEffect(() => {
-    const ms = parseFloat(getComputedStyle(track.current ?? document.body).getPropertyValue('--slide-ms')) || 560;
-    const answered = asked.current !== null && !question;
-    asked.current = question?.id ?? null;
-    holdClear(answered ? ANSWERED_HOLD_MS : ms);
-  }, [here, question?.id]);
-  return (
-    <div class={`slides ${question ? 'card' : ''} ${fit >= 1 ? 'is-cramped' : ''} ${fit >= 2 ? 'is-clamped' : ''} ${expanded ? 'is-expanded' : ''}`} role={question ? 'group' : undefined} aria-labelledby={question ? `q-${question.id}` : undefined}>
-      <div class="slides-body" ref={body}>
-        <div class="slides-upper">
-        <div class="slides-frame" style={{ '--slides-wide': `${wide}px` }}>
-        {at > 0 && (
-          <button type="button" class="slides-step is-before" onClick={() => go(ids[at - 1]!)} aria-label={`The slide before: ${names[ids[at - 1]!]}`} aria-keyshortcuts="ArrowLeft" data-tip={names[ids[at - 1]!]} data-tip-key="←">
-            <svg class="slides-chevron" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M10.25 3.5 5.75 8l4.5 4.5" />
-            </svg>
-          </button>
-        )}
-        {at < ids.length - 1 && (
-          <button type="button" class="slides-step is-after" onClick={() => go(ids[at + 1]!)} aria-label={`The slide after: ${names[ids[at + 1]!]}`} aria-keyshortcuts="ArrowRight" data-tip={names[ids[at + 1]!]} data-tip-key="→">
-            <svg class="slides-chevron" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M5.75 3.5 10.25 8l-4.5 4.5" />
-            </svg>
-          </button>
-        )}
-        <div class="slides-view" style={tall === null ? undefined : { height: `${tall}px` }}>
-          <div class="slides-track" ref={track} onTransitionEnd={(event) => event.propertyName === 'opacity' && refreshClear()}>
-            {ids.map((id, index) => (
-              <section key={id} class={`slide ${id === homeId ? 'stage' : ''} ${index === at ? 'is-here' : index < at ? 'is-before' : 'is-after'}`} id={id === 'now' ? undefined : `obj-${id}`} data-slide={id} aria-hidden={id !== here} inert={id !== here} aria-live={id === homeId ? 'polite' : undefined}>
-                {id === homeId ? (
-                  home
-                ) : (
-                  <div class="stage-inner slide-inner">
-                    {heading(id) && <p class="slide-objective">{heading(id)}</p>}
-                    {slide(id)}
-                  </div>
-                )}
-              </section>
-            ))}
-          </div>
-        </div>
-        </div>
-        </div>
-        <div class="slides-foot">
-          {here === homeId ? (
-            foot
-          ) : (
-            <button type="button" class="mg-button slides-back" onClick={() => go(homeId)}>
-              {back}
-            </button>
-          )}
-          {/* What the agent said, and what the person asked it, under the field (the owner, 2026-12-13): the
-              question and the field keep their places, and a remark that comes as the person types moves nothing. */}
-          {here === homeId && under}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
  * What was said since the person last answered, under the field: a quiet, compact block that comes in by presence. A
  * long one, or any where the window is short (slides.css), stands clamped ("Claude: All twelve together is a lot… ▸")
  * and opens in place on a click.
@@ -556,7 +421,8 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     const last = state.questions.filter((one) => one.answer).sort((x, y) => y.answer!.seq - x.answer!.seq)[0];
     const target = last ? `q-${last.id}` : state.brief !== null ? 'start' : null;
     if (target) setVisit({ slide: target, during });
-    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-slide="${target}"] .past-change`)?.focus({ preventScroll: true }));
+    // Edit stands in the box under the stage once the slide is in view (carousel.tsx).
+    requestAnimationFrame(() => requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('.slides-field-away.is-here .slides-edit')?.focus({ preventScroll: true })));
   });
   if (!session) return <div class="interview" ref={root} />;
   const state = session.state;

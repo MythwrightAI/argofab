@@ -11,3 +11,6 @@ ArgoFab turns what you want an editor for into a project to build, with your own
    the cards from there.
 
 What you pick is in scope: the plan breaks large work into steps, so you are never asked to cut it down.
+
+The panel's settings that Help and settings does not show are plain values in the data folder's `settings.toml`: among
+them the front screen's line (`front_line`) and the examples its field types out (`front_examples`, one a line).

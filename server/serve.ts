@@ -18,7 +18,7 @@ import { Doors } from './auth.ts';
 import type { BuildTold } from './building.ts';
 import { BuildRefused, Building } from './building.ts';
 import { Factory } from './factory.ts';
-import { isPicture, keep, kept, PICTURES, setFront, setNudgeAfter, settings } from './uploads.ts';
+import { isPicture, keep, kept, PICTURES, setNudgeAfter, settings } from './uploads.ts';
 import { spawnSync } from 'node:child_process';
 import type { Session } from './store.ts';
 import { Store } from './store.ts';
@@ -452,8 +452,6 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (path === '/api/settings') {
       // The panel's Help and settings: the nudge's wait, written to <data>/settings.toml.
       try {
-        // The front screen's line and examples, and the nudge's wait: each where it is sent.
-        if (body.front_line !== undefined || body.front_examples !== undefined) setFront(store.dir, body.front_line === undefined ? undefined : String(body.front_line), Array.isArray(body.front_examples) ? body.front_examples.map(String) : undefined);
         const ms = body.nudge_after === undefined ? settings(store.dir).nudgeAfterMs : setNudgeAfter(store.dir, String(body.nudge_after));
         changed();
         return send(response, 200, { nudgeAfterMs: ms });

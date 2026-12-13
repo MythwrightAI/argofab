@@ -20,10 +20,10 @@
   gap: 0;
 }
 
-/* The slide in view and the field under it. The field is held where the front screen's field stands (its top a
-   little below the middle of the space under the header, the front screen's line centred with it): the room above it
-   is at least that tall, and the slide sits at its foot, a notch above the field. A taller slide grows the room, and
-   the field goes down as far as it needs; past the window's height the column scrolls, as a page would. */
+/* The slide in view and the field under it (carousel.tsx). The field is held where the front screen's field stands
+   (its top a little below the middle of the space under the header, the front screen's line centred with it); above
+   it is the stage, a fixed box from the floor under the views' pill to a notch over the field, the same on every
+   slide. A slide is laid out in it from its top; one too tall is made smaller, then clamped, then scrolls inside it. */
 .slides-body {
   flex: 1;
   min-height: 0;
@@ -33,27 +33,32 @@
   padding: 0 0 24px;
 }
 
-/* Its top padding is the floor (the views' pill, at the top, and 24 px under it): a slide taller than the room grows
-   the room downward from there, never up under the pill. The anchor (padding and min-height together) is where it was. */
+/* The stage: from the floor (the views' pill, at the top, and 24 px under it) to a notch over the field, the anchor,
+   at the front screen's height; never so short that a question has no room. Its size is the window's alone. */
 .slides-upper {
   --pill-floor: 62px;
   flex: none;
-  min-height: calc(50% - 12px + 1vh);
+  height: max(calc(50% - 12px + 1vh), calc(var(--pill-floor) + 8px + 200px));
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   padding-top: var(--pill-floor);
   /* A notch above the field: with the agent's line over it, about 28 px from the slide to the field. */
   padding-bottom: 8px;
-  transition: min-height calc(var(--mg-motion-enter, 180ms) * 1.8) ease;
+}
+
+.slides-upper > .slides-frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /* Clipped, not hidden: nothing (a focus, a find in the page) can scroll the slides out of where the view says. As tall
-   as the slide in view (interview.tsx measures it), so a short one keeps the field close under it. */
+   as the stage, whatever the slide in view. */
 .slides-view {
-  flex: none;
+  flex: 1;
+  min-height: 0;
   overflow: clip;
-  transition: height var(--slide-ms, 560ms) var(--slide-ease, ease);
 }
 
 /* The slides stand one over another; going to one is a crossfade and a short drift, slow and soft (about 560 ms,
@@ -68,15 +73,24 @@
 }
 
 .slides-track {
+  height: 100%;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   align-items: start;
 }
 
+/* Each slide from the stage's top; one taller than the stage scrolls inside it, with a thin bar and fades at its
+   edges (is-overflowing, carousel.tsx). */
 .slides-track > .slide {
   grid-area: 1 / 1;
   min-width: 0;
-  /* Its own height, never the tallest slide's (the stage's min-height would take the shared row's). */
   min-height: 0;
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
   display: flex;
   background: none;
   opacity: 0;
@@ -106,15 +120,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slides-track > .slide,
-  .slides-view {
+  .slides-track > .slide {
     transition: none;
   }
 }
 
-:root[data-tier='flat'] .slides-track > .slide,
-:root[data-tier='flat'] .slides-view {
+:root[data-tier='flat'] .slides-track > .slide {
   transition: none;
+}
+
+.slides-track > .slide.is-overflowing {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 18px), transparent 100%);
 }
 
 /* One alignment: everything in the column centred, as the question and the front screen are. */
@@ -175,9 +192,48 @@
   margin-top: 0;
 }
 
-.slides-back {
-  display: block;
-  margin: 0 auto;
+/* One box under the stage: the field on the slide of the question open now, Back and Edit on any other, one over the
+   other, crossfading in place; the box is the field's size, so nothing under it moves. */
+.slides-field {
+  display: grid;
+}
+
+.slides-field > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity calc(var(--slide-ms) * 0.6) var(--slide-ease),
+    visibility 0s linear calc(var(--slide-ms) * 0.6);
+}
+
+.slides-field > .is-here {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity calc(var(--slide-ms) * 0.6) var(--slide-ease),
+    visibility 0s;
+}
+
+.slides-field-away {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  /* Level with the composer's row (the agent's line stands over it). */
+  padding-bottom: 7px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slides-field > * {
+    transition: none;
+  }
+}
+
+/* A slide's own Edit is pressed from the box under the stage. */
+.slides-track .past-change {
+  display: none;
 }
 
 /* Changing an answer: its earlier answers struck through beneath it, quiet, with why. */

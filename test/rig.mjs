@@ -98,7 +98,11 @@ export async function rig() {
   return { url, browser, standin, post, cli, end, data: join(scratch, 'data') };
 }
 
-/** Waits until every animation that ends has ended (a pulse that repeats forever is left to run). */
-export function settled(page) {
+/**
+ * Waits until every animation that ends has ended (a pulse that repeats forever is left to run), after two frames: a
+ * change just made (a new size of the window) is drawn and has started what it starts before this looks.
+ */
+export async function settled(page) {
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   return page.waitForFunction(() => document.getAnimations().every((one) => one.effect?.getTiming().iterations === Infinity || one.playState !== 'running'));
 }

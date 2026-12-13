@@ -11,7 +11,8 @@ import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Told } from './live.ts';
 import { send, upload } from './live.ts';
-import { Card, More, Visuals } from './interview.tsx';
+import { Card, Visuals } from './interview.tsx';
+import { More } from './carousel.tsx';
 
 /** Whether something asked under `id` (an id its objective may have had before) belongs to `objective`. */
 export function under(state: Folded, objective: { id: string; name: string }, id: string): boolean {

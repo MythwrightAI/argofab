@@ -38,8 +38,9 @@ as the person (screenshots in `target/shots/`). Run it after changing the panel 
 test/shots.mjs` shoots the front screen and an interview at 1920×1080, 1275×800 and a phone's width into `docs/shots/`: run it after
 changing how the panel looks, look at the shots, and commit them. Both share `test/rig.mjs`. `test/browser.mjs` calls its parts in
 `test/browser-*.mjs`: the plan and the team (`-plan`), a prototype from a template and the slides held in place through
-many round trips under the views' pill (`-template`, `-slides`), the column's one left edge (`-column`), and bubbles
-that go round new content without jitter (`-jitter`).
+many round trips under the views' pill, the stage holding still (`-template`, `-slides`), the column's one left edge
+and top row (`-column`), bubbles that go round new content without jitter (`-jitter`), the glass field's letters on its
+middle (`-field`) and the pill's gliding pane (`-glide`).
 
 ## The wizard
 
@@ -57,7 +58,10 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   as slides, `interview.tsx` with each slide in `history.tsx` (decision 0024); the session's views and their segmented control
   `session.tsx`; the objectives bar `steprail.tsx` and the Objectives table
   `stepstable.tsx` (decision 0018; each session's `steps.toml` by `server/stepsfile.ts`); every key and the `?` sheet `keys.tsx` (decision 0016: every action
-  has a key, and the browser check fails on a palette command with none).
+  has a key, and the browser check fails on a palette command with none). The slides are a fixed stage
+  (`carousel.tsx`); the views' pill glides its chosen pane (`glide.tsx`, its plain parts `glide.ts`, to lift into moon
+  glass); `square.css` keeps every corner square but those the owner named; `fieldfull.ts` keeps the glass field's
+  letters on its middle whatever the font.
 - The prototype may start from one of moon glass's editor templates (decisions 0027, 0028): `cli/templates.ts` runs moon
   glass's own `scripts/template.mjs` for `templates` and `prototype from`; the panel hears the template's layout from
   its frame (`ui/layout.tsx`) and the person's changes go to the agent as the entry `layout`, said in words by

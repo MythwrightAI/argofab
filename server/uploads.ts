@@ -39,7 +39,7 @@ export function durationMs(said: string): number | null {
 export function settings(data: string): Settings {
   const file = join(data, 'settings.toml');
   if (!existsSync(file)) {
-    writeWhole(file, `# What the panel's server holds to. Read each time it is needed, so a change holds at once.\n\n# How large one attached file may be, in megabytes.\nmax_file_mb = 20\n\n# The Mythwright factory the approved spec is built in (decision 0019), as http://127.0.0.1:7700; empty: the one\n# \`mw\` finds by itself.\nfactory_url = ""\n\n# How long what you sent may sit unread by your agent before the panel offers a nudge to paste to it.\nnudge_after = "45s"\n`);
+    writeWhole(file, `# What the panel's server holds to. Read each time it is needed, so a change holds at once.\n\n# How large one attached file may be, in megabytes.\nmax_file_mb = 20\n\n# The Mythwright factory the approved spec is built in (decision 0019), as http://127.0.0.1:7700; empty: the one\n# \`mw\` finds by itself.\nfactory_url = ""\n\n# How long what you sent may sit unread by your agent before the panel offers a nudge to paste to it.\nnudge_after = "45s"\n\n# The front screen's line, and the examples its field types out in turn (one a line in the list).\nfront_line = "${FRONT_LINE}"\nfront_examples = [\n${FRONT_EXAMPLES.map((one) => `  "${one}",`).join('\n')}\n]\n`);
     return { maxFileMb: 20, factoryUrl: '', nudgeAfterMs: NUDGE_AFTER_MS, frontLine: FRONT_LINE, frontExamples: FRONT_EXAMPLES };
   }
   const text = readFileSync(file, 'utf8');
@@ -47,7 +47,9 @@ export function settings(data: string): Settings {
   const factory = text.match(/^\s*factory_url\s*=\s*"([^"]*)"/m);
   const nudge = text.match(/^\s*nudge_after\s*=\s*"([^"]*)"/m);
   const line = text.match(/^\s*front_line\s*=\s*"([^"]*)"/m)?.[1]?.trim();
-  const examples = text.match(/^\s*front_examples\s*=\s*"([^"]*)"/m)?.[1]?.split('|').map((one) => one.trim()).filter(Boolean);
+  // A list of strings, one a line (as written by default), or one string with | between them.
+  const listed = text.match(/^\s*front_examples\s*=\s*\[([\s\S]*?)\]/m)?.[1];
+  const examples = (listed !== undefined ? [...listed.matchAll(/"([^"]*)"/g)].map((one) => one[1]!) : text.match(/^\s*front_examples\s*=\s*"([^"]*)"/m)?.[1]?.split('|'))?.map((one) => one.trim()).filter(Boolean);
   return { maxFileMb: found ? Number(found[1]) : 20, factoryUrl: factory?.[1]?.trim() ?? '', nudgeAfterMs: (nudge && durationMs(nudge[1]!)) ?? NUDGE_AFTER_MS, frontLine: line || FRONT_LINE, frontExamples: examples?.length ? examples : FRONT_EXAMPLES };
 }
 
@@ -62,27 +64,6 @@ export function setNudgeAfter(data: string, said: string): number {
   const line = `nudge_after = "${said.trim()}"`;
   writeWhole(file, /^\s*nudge_after\s*=.*$/m.test(text) ? text.replace(/^\s*nudge_after\s*=.*$/m, line) : `${text.replace(/\n*$/, '\n')}\n${line}\n`);
   return ms;
-}
-
-/** The front screen's line and examples, set from Help and settings: written in place in settings.toml (or added). */
-export function setFront(data: string, line: string | undefined, examples: string[] | undefined): void {
-  settings(data);
-  const file = join(data, 'settings.toml');
-  let text = readFileSync(file, 'utf8');
-  const put = (key: string, value: string) => {
-    const said = `${key} = "${value.replace(/["\\\n]/g, ' ').trim()}"`;
-    text = new RegExp(`^\\s*${key}\\s*=.*$`, 'm').test(text) ? text.replace(new RegExp(`^\\s*${key}\\s*=.*$`, 'm'), said) : `${text.replace(/\n*$/, '\n')}\n${said}\n`;
-  };
-  if (line !== undefined) {
-    if (!line.trim() || line.length > 120) throw new Error('The front screen\'s line is a short sentence: say it in words, under 120 characters.');
-    put('front_line', line);
-  }
-  if (examples !== undefined) {
-    const kept = examples.map((one) => one.trim()).filter(Boolean);
-    if (!kept.length || kept.length > 100 || kept.some((one) => one.length > 120 || one.includes('|'))) throw new Error('Give one to a hundred examples, a short line each, with no | in them.');
-    put('front_examples', kept.join('|'));
-  }
-  writeWhole(file, text);
 }
 
 /** Pictures the panel shows as thumbnails, and the types they are served as; anything else is a download. */

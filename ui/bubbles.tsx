@@ -36,7 +36,7 @@ const CONTENT = [
   '.slide:not([aria-hidden="true"]) .stage-title',
   '.slide:not([aria-hidden="true"]) .stage-sub',
   '.slide:not([aria-hidden="true"]) .past',
-  '.slides-back',
+  '.slides-field > .is-here',
   '.agent-line',
   '.glass .mg-composer-row',
   '.front-line',

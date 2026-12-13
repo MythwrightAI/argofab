@@ -30,7 +30,62 @@ async function step(page, shown, side) {
   await settled(page);
 }
 
+/** What must not move between slides: the slide's first line, the chevrons' middles, the field's box, and the pill. */
+function fixed(page, shown) {
+  return page.evaluate((shown) => {
+    const pane = document.querySelector(shown);
+    const slide = pane.querySelector('.slides-track > .slide.is-here');
+    const range = document.createRange();
+    range.selectNodeContents(slide);
+    const middle = (one) => { if (!one) return null; const box = one.getBoundingClientRect(); return { x: Math.round((box.left + box.width / 2) * 10) / 10, y: Math.round((box.top + box.height / 2) * 10) / 10 }; };
+    const field = pane.querySelector('.slides-field').getBoundingClientRect();
+    return {
+      id: slide.dataset.slide,
+      first: Math.round(range.getBoundingClientRect().top * 10) / 10,
+      before: middle(pane.querySelector('.slides-step.is-before')),
+      after: middle(pane.querySelector('.slides-step.is-after')),
+      field: `${Math.round(field.top)},${Math.round(field.height)}`,
+      pill: Math.round(document.querySelector('.session-head .segments').getBoundingClientRect().bottom),
+    };
+  }, shown);
+}
+
+/**
+ * The stage holds still (the owner, 2026-12-13, at 1135×656): across every slide, after each has settled, the first
+ * line's top, the chevrons' middles and the field's box are the same within 1 px; and midway through a move nothing
+ * outside the stage has moved.
+ */
+async function stageHolds({ page, said, shown }) {
+  for (const [width, height] of [[1135, 656], [1620, 885], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    await settled(page);
+    while ((await page.locator(`${shown} .slides-step.is-before`).count()) > 0) await step(page, shown, 'before');
+    const all = [await fixed(page, shown)];
+    const moved = [];
+    const go = async (side) => {
+      const was = await fixed(page, shown);
+      await page.click(`${shown} .slides-step.is-${side}`);
+      await page.waitForTimeout(200);
+      const midway = await fixed(page, shown);
+      if (midway.field !== was.field || midway.pill !== was.pill) moved.push(`midway to the slide ${side}, the field ${was.field}→${midway.field}`);
+      await settled(page);
+      all.push(await fixed(page, shown));
+    };
+    while ((await page.locator(`${shown} .slides-step.is-after`).count()) > 0) await go('after');
+    while ((await page.locator(`${shown} .slides-step.is-before`).count()) > 0) await go('before');
+    const near = (a, b) => Math.abs(a - b) <= 1;
+    const firsts = all.map((one) => one.first);
+    const fields = new Set(all.map((one) => one.field));
+    const sides = (side) => all.map((one) => one[side]).filter(Boolean);
+    const still = (points) => points.every((one) => near(one.x, points[0].x) && near(one.y, points[0].y));
+    const same = firsts.every((one) => near(one, firsts[0])) && fields.size === 1 && still(sides('before')) && still(sides('after'));
+    said(all.length > 4 && same && !moved.length, `at ${width}x${height}, across ${new Set(all.map((one) => one.id)).size} slides the first line's top (${[...new Set(firsts)].join(', ')}), the chevrons' middles and the field's box (${[...fields].join(' | ')}) stay put, and midway through a move nothing outside the stage moves${moved.length ? `; ${moved.slice(0, 2).join('; ')}` : ''}`);
+  }
+}
+
 export async function slidesHold({ page, said, shown }) {
+  await stageHolds({ page, said, shown });
   for (const [width, height, trips] of [[1620, 885, 20], [1275, 800, 6]]) {
     await page.setViewportSize({ width, height });
     await settled(page);
@@ -70,6 +125,8 @@ export async function slidesHold({ page, said, shown }) {
   // A window too short for the long question: it goes a type step smaller, then three lines with "more", never up
   // under the pill; "more" opens it whole.
   await page.setViewportSize({ width: 1275, height: 460 });
+  // The stage measures its fit again once a resize has rested.
+  await page.waitForTimeout(300);
   await settled(page);
   while ((await page.locator(`${shown} .slides-track > .slide.is-here[data-slide="q-q2"]`).count()) === 0) {
     const side = (await page.evaluate((shown) => { const ids = [...document.querySelectorAll(`${shown} .slides-track > .slide`)].map((one) => one.dataset.slide); return ids.indexOf('q-q2') < ids.indexOf(document.querySelector(`${shown} .slides-track > .slide.is-here`).dataset.slide); }, shown)) ? 'before' : 'after';
@@ -90,6 +147,7 @@ export async function slidesHold({ page, said, shown }) {
   // the column: one highlighted item, the slide in view's.
   for (const [width, height] of [[1920, 1080], [1620, 885]]) {
     await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
     await settled(page);
     const folded = (await page.locator('.rail-button').count()) > 0;
     // Folded, the drawer closes as an objective is chosen in it: it is opened again for each.
@@ -117,25 +175,37 @@ export async function slidesHold({ page, said, shown }) {
       }
     }
     said(steps.length >= 3 && !moved.length, `at ${width}x${height}, 20 times through the ${steps.length} objectives by clicks in the column${folded ? "'s drawer" : ''}: each slide comes back where it was${moved.length ? `; moved: ${moved.slice(0, 3).join('; ')}` : ''}`);
-    await open();
-    await page.click(`${column} [data-step="${steps.at(-1)}"]`);
-    await settled(page);
-    await page.mouse.move(width - 40, height / 2);
-    await page.keyboard.press('ArrowLeft');
-    await settled(page);
-    await page.keyboard.press('ArrowLeft');
-    await settled(page);
-    await open();
-    await page.waitForTimeout(400);
-    const lit = await page.evaluate((column) =>
-      [...document.querySelectorAll(`${column} :is(.steprail-list button, .steprail-start, .column-item, .column-name)`)]
-        .filter((one) => {
-          const style = getComputedStyle(one);
-          return style.backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|transparent/.test(style.backgroundColor) || style.boxShadow !== 'none';
-        })
-        .map((one) => one.textContent.trim().slice(0, 24)),
-    column);
-    said(lit.length === 1, `at ${width}x${height}, clicking through the objectives and moving on by the keys leaves one highlighted item in the column, the slide in view's (${lit.join(', ') || 'none'})`);
+    // What looks chosen: a fill or the straight accent bar; the keyboard's focus ring alone is not.
+    const lit = () =>
+      page.evaluate((column) =>
+        [...document.querySelectorAll(`${column} :is(.steprail-list button, .steprail-start, .column-item, .column-name)`)]
+          .filter((one) => {
+            const style = getComputedStyle(one);
+            return style.backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|transparent/.test(style.backgroundColor) || /inset/.test(style.boxShadow);
+          })
+          .map((one) => one.textContent.trim().slice(0, 24)),
+      column);
+    for (const by of folded ? ['keys'] : ['keys', 'chevrons']) {
+      await open();
+      await page.click(`${column} [data-step="${steps.at(-1)}"]`);
+      await settled(page);
+      if (by === 'keys') {
+        await page.mouse.move(width - 40, height / 2);
+        await page.keyboard.press('ArrowLeft');
+        await settled(page);
+        await page.keyboard.press('ArrowLeft');
+      } else {
+        await page.click(`${shown} .slides-step.is-before`);
+        await settled(page);
+        await page.click(`${shown} .slides-step.is-before`);
+        await page.mouse.move(width - 40, height - 40);
+      }
+      await settled(page);
+      await open();
+      await page.waitForTimeout(400);
+      const seen = await lit();
+      said(seen.length === 1, `at ${width}x${height}, an objective clicked and then moved on from by the ${by} leaves one item looking chosen in the column, the slide in view's (${seen.join(', ') || 'none'})`);
+    }
     if (folded) {
       await page.keyboard.press('Escape');
       await page.waitForSelector('#mg-drawer-column', { state: 'detached' }).catch(() => {});

@@ -694,13 +694,14 @@
 
 /* Whole pixels: a 26 px line and 6 px above and below, so one line's box is 38 px at any scale (a line of 17 px at 1.5
    was 25.5, and the field, a fraction short, scrolled with a scrollbar's arrows showing). It scrolls only once it is
-   as tall as it grows (main.tsx marks it), with a thin bar and no arrows. */
+   as tall as it grows (fieldfull.ts marks it), with a thin bar and no arrows. */
 .glass .mg-composer-field {
   position: relative;
   font-size: 17px;
   line-height: 26px;
-  padding-top: 6px;
-  padding-bottom: 6px;
+  /* 6 px above and below, moved by whole pixels for the font's letters to sit on the line's middle (fieldfull.ts). */
+  padding-top: calc(6px - var(--field-shift, 0px));
+  padding-bottom: calc(6px + var(--field-shift, 0px));
   letter-spacing: 0.005em;
   overflow-y: hidden;
   scrollbar-width: thin;

@@ -33,3 +33,14 @@ export async function oneEdge(page, said, scope, where, expect) {
   const missing = expect.filter((kind) => !kinds.has(kind));
   said(edges.length > 1 && !off.length && !missing.length, `${where}, every text in the column starts on one left edge (${edges.length} texts${off.length ? `; off it: ${off.map((one) => `${one.what} at ${one.left} against ${first}`).join(', ')}` : ''}${missing.length ? `; none measured of ${missing.join(', ')}` : ''})`);
 }
+
+/** Says whether the column's first item and the views' pill stand as one top row: their middles level within 1 px. */
+export async function oneTopRow(page, said, where) {
+  const seen = await page.evaluate(() => {
+    const middle = (one) => { if (!one) return null; const box = one.getBoundingClientRect(); return box.top + box.height / 2; };
+    const words = (one) => { if (!one) return null; const range = document.createRange(); range.selectNodeContents(one); const box = range.getBoundingClientRect(); return box.top + box.height / 2; };
+    return { item: words(document.querySelector('.pane:not([hidden]) .steprail .column-item .column-label, .front-column .column-item .column-label')), pill: words(document.querySelector('.session-head .segment[aria-selected="true"] .segment-name')), button: middle(document.querySelector('.session-head .segment')) };
+  });
+  said(seen.item !== null && seen.pill !== null && Math.abs(seen.item - seen.pill) <= 1, `${where}, the column's first item stands level with the views' pill, one top row (its words' middle at ${seen.item?.toFixed(1)}, the pill's at ${seen.pill?.toFixed(1)})`);
+}
+
