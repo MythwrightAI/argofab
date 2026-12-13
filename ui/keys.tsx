@@ -272,7 +272,7 @@ export function Sheet({ app }: { app: MoonGlass }) {
         ],
       ]
     : [];
-  const groups: [string, [string, string][]][] = [['Anywhere', anywhere], ...IN_PLACE.slice(0, 1), ...views, ...IN_PLACE.slice(1)];
+  const groups: [string, [string, string][]][] = [['Anywhere', byArrows(anywhere)], ...IN_PLACE.slice(0, 1), ...views, ...IN_PLACE.slice(1)];
   return (
     <div class="mg-scrim" onPointerDown={(event) => event.target === event.currentTarget && shut()}>
       <div
@@ -318,4 +318,34 @@ export function Sheet({ app }: { app: MoonGlass }) {
       </div>
     </div>
   );
+}
+
+const ARROWS: Record<string, string> = { Left: '←', Right: '→', Up: '↑', Down: '↓' };
+
+/** The four rows of a move one way each (`Shift+Left`, Nudge … left; and right, up, down) as one row, `Shift+←→↑↓`: the
+ *  sheet reads as what there is to do, not as the same line four times. Rows that are not a full four stay as they are. */
+export function byArrows(rows: [string, string][]): [string, string][] {
+  type Folded = { keys: string; what: string; rows: [string, string][] };
+  const out: ([string, string] | Folded)[] = [];
+  const seen = new Map<string, Folded>();
+  for (const row of rows) {
+    const [keys, what] = row;
+    const said = what.match(/^(.*?)\b(left|right|up|down)\b(.*)$/);
+    const key = keys.includes('  or  ') ? null : keys.match(/^(.*?)(Left|Right|Up|Down)$/);
+    if (!said || !key) {
+      out.push(row);
+      continue;
+    }
+    const id = `${key[1]}|${said[1]}|${said[3]}`;
+    const at = seen.get(id);
+    if (at) {
+      at.keys += ARROWS[key[2]];
+      at.rows.push(row);
+      continue;
+    }
+    const folded = { keys: key[1] + ARROWS[key[2]], what: (said[1].trimEnd() + said[3]).trim(), rows: [row] };
+    seen.set(id, folded);
+    out.push(folded);
+  }
+  return out.flatMap((one) => (Array.isArray(one) ? [one] : one.rows.length === 4 ? [[one.keys, one.what] as [string, string]] : one.rows));
 }

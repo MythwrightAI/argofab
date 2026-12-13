@@ -387,7 +387,7 @@
 
 /* The shortcuts sheet. */
 .sheet {
-  width: min(760px, 94vw);
+  width: min(900px, 94vw);
   max-height: 80vh;
   overflow: auto;
   border: 1px solid var(--w-rule-strong);
@@ -418,8 +418,9 @@
 
 .sheet-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 8px 28px;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 8px 36px;
+  align-items: start;
   padding: 14px 18px 20px;
 }
 
@@ -436,8 +437,9 @@
 
 .sheet-row {
   display: grid;
-  grid-template-columns: 140px 1fr;
-  gap: 10px;
+  grid-template-columns: 160px 1fr;
+  gap: 12px;
+  align-items: baseline;
   padding: 5px 0;
   border-bottom: 1px solid var(--w-rule);
 }
@@ -445,7 +447,28 @@
 .sheet-row dt {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
+  align-content: flex-start;
   gap: 4px;
+}
+
+/* A key is as tall as its own line, never stretched to the row's height when the words beside it wrap. */
+.sheet-row dt kbd {
+  display: inline-block;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* Close is drawn as the key it is. */
+.sheet-head .mg-button {
+  padding: 1px 6px;
+  min-height: 0;
+  border-radius: 4px;
+  background: var(--w-raised);
+  color: var(--w-dim);
+  font-family: var(--mg-font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  line-height: 18px;
 }
 
 .sheet-row dd {
