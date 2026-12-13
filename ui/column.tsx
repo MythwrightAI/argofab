@@ -1,9 +1,9 @@
 // The left column's head and foot, around the steps bar (steprail.tsx): Load project and New project as quiet line
-// items with their icons, then the project's name, a quiet heading the person may rename (a double click, or F2); at
+// items with their icons, then the project's name, a quiet heading the person may rename (a click, or F2); at
 // the foot, Help and settings (help.tsx). On the front screen, before there is a project, the column holds Load
 // projects alone (where there are projects) and the foot.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Folded } from '../shared/session.ts';
 import { titleOf, UNTITLED } from '../shared/session.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
@@ -36,22 +36,36 @@ function Item({ label, keys, run, name, aria }: { label: string; keys: string; r
 }
 
 /** The project's name: what the person named it, else the agent's working title, else the gist of what they began
- *  with. A double click or F2 renames it; Enter keeps the new name, Esc leaves it as it was. */
-function Name({ state }: { state: Folded }) {
+ *  with. A click, F2, or Enter where it has the keyboard renames it, on the front screen before there is anything else
+ *  of the project and in a session alike; Enter or leaving the field keeps the new name, Esc leaves it as it was. A
+ *  name the person gives is theirs: the agent never renames it. */
+function Name({ state }: { state: Folded | null }) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
   const field = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (editing) field.current?.select();
+  const done = useRef(false);
+  // Focused as it is drawn, before the next key: what is typed at once after the click goes into it.
+  useLayoutEffect(() => {
+    if (editing) {
+      done.current = false;
+      field.current?.focus();
+      field.current?.select();
+    }
   }, [editing]);
-  const name = titleOf(state);
+  const name = state ? titleOf(state) : UNTITLED;
   const save = (text: string) => {
+    if (done.current) return;
+    done.current = true;
     setEditing(false);
     if (!text.trim() || text.trim() === name) return;
     send('/api/title', { text: text.trim() }).then(
       () => setError(''),
       (failed: Error) => setError(failed.message),
     );
+  };
+  const cancel = () => {
+    done.current = true;
+    setEditing(false);
   };
   if (editing) {
     return (
@@ -60,13 +74,13 @@ function Name({ state }: { state: Folded }) {
         class="field column-name-field"
         aria-label="The project's name"
         defaultValue={name === UNTITLED ? '' : name}
-        placeholder={UNTITLED}
+        placeholder="Name your project"
         onKeyDown={(event) => {
           if (event.key === 'Enter') save((event.target as HTMLInputElement).value);
           else if (event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
-            setEditing(false);
+            cancel();
           }
         }}
         onBlur={(event) => save((event.target as HTMLInputElement).value)}
@@ -78,17 +92,21 @@ function Name({ state }: { state: Folded }) {
       <h2
         class={`column-name ${name === UNTITLED ? 'is-untitled' : ''}`}
         tabIndex={0}
-        data-tip="The project's name: double-click or F2 to rename it"
+        aria-keyshortcuts="F2"
+        data-tip="The project's name: click or F2 to rename it"
         data-tip-key="F2"
-        onDblClick={() => setEditing(true)}
+        onClick={() => setEditing(true)}
         onKeyDown={(event) => {
-          if (event.key === 'F2') {
+          if (event.key === 'F2' || event.key === 'Enter') {
             event.preventDefault();
             setEditing(true);
           }
         }}
       >
-        {name}
+        <span class="column-name-text">{name}</span>
+        <svg class="column-name-pencil" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M10.8 2.7l2.5 2.5-7.6 7.6-3.1.6.6-3.1z" />
+        </svg>
       </h2>
       {error && <p class="error">{error}</p>}
     </>
@@ -126,13 +144,13 @@ export function FrontColumn() {
   }, []);
   const folded = useFolded('front');
   const told = useTold();
-  const name = told?.session ? titleOf(told.session.state) : UNTITLED;
   const column = (
     <nav class="front-column" aria-label="Projects">
       <div class="column-head">
         {any && <Item name="load" label="Load project" keys={alt('I')} aria="Alt+I" run={() => ask('interviews')} />}
-        {/* The new project is a thing from the start: Untitled project until the agent or the person names it. */}
-        <h2 class={`column-name ${name === UNTITLED ? 'is-untitled' : ''}`}>{name}</h2>
+        {/* The new project is a thing from the start: Untitled project until the person or the agent names it, and the
+            person may name it here, before their first message; the project is made with that name. */}
+        <Name state={told?.session?.state ?? null} />
       </div>
       <ColumnFoot />
     </nav>

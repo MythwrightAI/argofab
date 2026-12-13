@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { rig, root, settled } from './rig.mjs';
 import { planAndTeam } from './browser-plan.mjs';
 import { fromTemplate } from './browser-template.mjs';
+import { oneEdge } from './browser-column.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -373,9 +374,18 @@ try {
   await page.locator(`${shown} .column-name`).focus();
   await page.keyboard.press('F2');
   await page.fill(`${shown} .column-name-field`, 'Tile Forge');
+  const renaming = await page.evaluate((shown) => { const field = document.querySelector(`${shown} .column-name-field`); const style = getComputedStyle(field); const label = document.createRange(); label.selectNodeContents(document.querySelector(`${shown} .column-load .column-label`).firstChild); return field.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) - label.getBoundingClientRect().left; }, shown);
+  said(Math.abs(renaming) < 0.5, `the name being renamed starts on the column's left edge too (${renaming.toFixed(1)} px off)`);
   await page.keyboard.press('Enter');
   await page.waitForSelector(`${shown} .column-name:has-text("Tile Forge")`);
   said((await (await fetch(`${url}/api/state`)).json()).session.state.title?.text === 'Tile Forge' && (await (await fetch(`${url}/api/state`)).json()).session.state.title?.by === 'person', 'F2 renames the project, the name kept as the person\'s');
+  await page.hover(`${shown} .column-name`);
+  await page.waitForFunction((shown) => Number(getComputedStyle(document.querySelector(`${shown} .column-name-pencil`)).opacity) > 0.5, shown, { timeout: 3_000 }).catch(() => {});
+  const pencil = await page.evaluate((shown) => Number(getComputedStyle(document.querySelector(`${shown} .column-name-pencil`)).opacity), shown);
+  await page.click(`${shown} .column-name`);
+  await page.waitForSelector(`${shown} .column-name-field`);
+  await page.keyboard.press('Escape');
+  said(pencil > 0.5 && (await page.locator(`${shown} .column-name`).textContent()) === 'Tile Forge', `hovered, the name shows a pencil (${pencil}); a single click makes it a field in a session too, and Esc leaves it`);
   await page.click(`${shown} .slides-foot .agent-line-name`);
   await page.waitForSelector('.agent-pop .agent-pop-item');
   const menu = await page.evaluate(() => [...document.querySelectorAll('.agent-pop .agent-pop-item')].map((one) => `${one.textContent}:${Math.round(one.getBoundingClientRect().height)}`));
@@ -402,11 +412,13 @@ try {
     await settled(page);
     const seen = await place();
     said(Math.abs(seen.centre) <= 1 && seen.inline === inline && seen.button === (inline ? 0 : 1) && (inline || seen.badge === '2'), `at ${width}x${height}, the interview centred on the window (${seen.centre} px), the column ${inline ? 'inline' : 'folded into its button, badge 2'}`);
+    if (inline) await oneEdge(page, said, '.pane:not([hidden]) .interview-rail > .steprail', `in a session at ${width}x${height}`, ['column-label', 'column-name', 'steprail-start', 'steprail-name', 'steprail-edit']);
     if (!inline) {
       await page.click('.rail-button');
       await page.waitForSelector('#mg-drawer-column.is-shown .column-help');
       const items = await page.evaluate(() => [...document.querySelectorAll('#mg-drawer-column .column-load, #mg-drawer-column .column-new, #mg-drawer-column .column-name, #mg-drawer-column .steprail-start, #mg-drawer-column .steprail-list, #mg-drawer-column .steprail-edit, #mg-drawer-column .column-help')].map((one) => one.className.split(' ').find((name) => /^(column-(load|new|name|help)|steprail-(start|list|edit))$/.test(name))));
       said(items.join(',') === 'column-load,column-new,column-name,steprail-start,steprail-list,steprail-edit,column-help', `its drawer holds the column's items in order (${items.join(', ')})`);
+      await oneEdge(page, said, '#mg-drawer-column', `in a session's drawer at ${width}x${height}`, ['column-label', 'column-name', 'steprail-start', 'steprail-name', 'steprail-edit']);
       if (width === 390) said((await page.getAttribute('#mg-drawer-column', 'data-side')) === 'bottom', 'on a phone it comes from the bottom');
       await page.keyboard.press('Escape');
       await page.waitForSelector('#mg-drawer-column', { state: 'detached' });
@@ -897,6 +909,14 @@ try {
   said((await page.locator('.front-line').textContent()) === 'Describe your next workspace', 'New project, confirmed, goes to the front screen, with nothing of the old one');
   await page.waitForSelector('.front-column .column-load');
   said((await page.locator('.front-column .column-load + .column-name').textContent()) === 'Untitled project' && (await page.locator('.front-column .column-new').count()) === 0, 'with Load project in the column now that there are projects, the new one Untitled project beneath it, and no New project');
+  await oneEdge(page, said, '.front-column', 'on the front screen', ['column-label', 'column-name']);
+  await page.setViewportSize({ width: 808, height: 559 });
+  await page.click('.rail-button');
+  await page.waitForSelector('#mg-drawer-column.is-shown .column-help');
+  await oneEdge(page, said, '#mg-drawer-column', "in the front screen's drawer at 808x559", ['column-label', 'column-name']);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#mg-drawer-column', { state: 'detached' });
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.click('.front-column .column-load');
   await page.waitForSelector('.projects-modal .interviews-one');
   said((await page.locator('.projects-modal .interviews-one:has-text("Tile Forge")').textContent()).includes('building'), 'Load project lists the earlier one by its name, building');

@@ -108,6 +108,9 @@ export function useAnswer(question: Question, revising?: Revising) {
 
 export type Answering = ReturnType<typeof useAnswer>;
 
+/** A window short enough that what was said stands as one line that opens (slides.css holds the same). */
+const SHORT = '(max-height: 640px)';
+
 /** The size a prototype is drawn at beside a question, before it is made small to fit: a laptop's window. */
 const SCREEN = { w: 1440, h: 900 };
 
@@ -396,8 +399,29 @@ function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, bac
  */
 function Remark({ who, text, kind }: { who: string; text: string; kind: 'agent' | 'person' }) {
   const [open, setOpen] = useState(false);
+  // Only where the window is short (slides.css) is it a button that opens; a button to the backdrop too, so a click on
+  // it is never taken for a bubble passing behind (moon glass's inspector, which leaves a press on a button be).
+  const [short, setShort] = useState(() => matchMedia(SHORT).matches);
+  useEffect(() => {
+    const query = matchMedia(SHORT);
+    const heard = () => setShort(query.matches);
+    query.addEventListener('change', heard);
+    return () => query.removeEventListener('change', heard);
+  }, []);
   return (
-    <p class={`remark said ${kind} ${open ? 'is-open' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open}>
+    <p
+      class={`remark said ${kind} ${open ? 'is-open' : ''}`}
+      role={short ? 'button' : undefined}
+      tabIndex={short ? 0 : undefined}
+      onClick={() => short && setOpen(!open)}
+      onKeyDown={(event) => {
+        if (short && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          setOpen(!open);
+        }
+      }}
+      aria-expanded={short ? open : undefined}
+    >
       <span class="remark-who">{who}</span>
       <span class="remark-text">{text}</span>
     </p>

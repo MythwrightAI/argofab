@@ -31,7 +31,9 @@ for (let round = 0; !began && round < 200; round++) {
   if (said.includes('You were replaced')) process.exit(0);
   began = said.match(/began with what they want to build:\n  > (.*)/)?.[1];
 }
-run(['title', 'Trailer Cutter']);
+// The person may have named the project already, on the front screen: their name stands, and the title is refused.
+const titled = spawnSync(process.execPath, [cli, 'title', 'Trailer Cutter', '--url', url], { encoding: 'utf8' });
+console.log(`[stand-in] ${id} title${titled.status === 0 ? '' : ' (refused)'} → ${(titled.status === 0 ? titled.stdout : titled.stderr).trim().split('\n')[0]}`);
 const found = run(['templates', '--find', began]);
 const template = found.match(/^([a-z0-9-]+):/m)?.[1] ?? 'video-editor';
 run(['prototype', 'from', template, '--title', 'Trailer cut', '--options', '{"tracks":{"video":3,"audio":2}}']);

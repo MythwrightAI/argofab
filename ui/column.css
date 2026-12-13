@@ -72,6 +72,33 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
   cursor: text;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.column-name-text {
+  min-width: 0;
+}
+
+/* A faint pencil at the name's right, on hover or focus: it may be renamed by a click. */
+.column-name-pencil {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-left: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  color: var(--w-faint);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.column-name:hover .column-name-pencil,
+.column-name:focus-visible .column-name-pencil {
+  opacity: 0.8;
 }
 
 .column-name-field {
@@ -291,7 +318,7 @@
     box-shadow calc(var(--mg-motion-enter, 180ms)) ease;
 }
 
-:is(.column-item, .steprail-list button, .steprail-start, .steprail-edit):hover,
+:is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):hover,
 :is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):focus-visible {
   border-color: rgba(255, 255, 255, 0.13);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015) 55%, rgba(255, 255, 255, 0.03));
@@ -309,7 +336,7 @@
   box-shadow: none;
 }
 
-:root[data-tier='flat'] :is(.column-item, .steprail-list button, .steprail-start, .steprail-edit):hover {
+:root[data-tier='flat'] :is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):hover {
   background: var(--w-raised);
 }
 
@@ -775,4 +802,23 @@
   opacity: 1;
   cursor: default;
   transform: none;
+}
+
+/* One left edge for every text in the column, on the front screen and in a session, inline and in the drawer: the
+   items' labels start past their 22 px icon (10 px padding, 10 px gap) and the steps' names past their 22 px mark, so
+   the project's name, "Initial instructions" and Edit objectives start there too. Each counts its own 1 px border. */
+:root {
+  --column-text: 42px;
+}
+
+.column-name,
+.steprail-start,
+.steprail .steprail-edit {
+  padding-left: var(--column-text);
+  text-align: left;
+}
+
+/* The name being renamed: its text where the name's was, as measured (the browser check holds it). */
+.column-name-field {
+  padding-left: calc(var(--column-text) + 1px);
 }

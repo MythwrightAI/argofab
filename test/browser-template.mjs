@@ -12,9 +12,28 @@ export async function fromTemplate({ page, said, shown, url, shots, standin }) {
   const invited = await (await fetch(`${url}/api/invitation`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
   const agent = standin(invited.code, 'standin-template.mjs');
   await page.waitForSelector('.front .agent-line.is-listening:has-text("Template agent")', { timeout: 15_000 });
+
+  // The project named on the front screen before the first message: a click makes the name a field, Esc leaves it as
+  // it was, Enter keeps what is typed; the project is made with that name, and the agent's title is refused.
+  await page.click('.front-column .column-name');
+  await page.waitForSelector('.front-column .column-name-field[placeholder="Name your project"]');
+  await page.keyboard.type('Never kept');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.front-column .column-name');
+  said((await page.locator('.front-column .column-name').textContent()) === 'Untitled project', 'a click on Untitled project makes it a field, "Name your project", and Esc leaves it as it was');
+  await page.click('.front-column .column-name');
+  await page.waitForSelector('.front-column .column-name-field');
+  await page.keyboard.type('Promo Cutter');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.front-column .column-name:has-text("Promo Cutter")');
+  said(true, 'Enter keeps the name given on the front screen');
   await page.locator('.front .mg-composer-field').focus();
   await page.keyboard.type('A video editor for cutting trailers');
   await page.keyboard.press('Enter');
+
+  const named = await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session?.state.brief !== null, null, { timeout: 10_000 }).then(() => true, () => false);
+  const title = (await (await fetch(`${url}/api/state`)).json()).session.state.title;
+  said(named && title?.text === 'Promo Cutter' && title.by === 'person', `the project begins with the name given before the first message, as the person's (${JSON.stringify(title)})`);
 
   // The prototype comes from the template within moments, and comes forward, the pill's segment lit.
   const forward = await page.waitForSelector('#seg-prototype[aria-selected="true"]', { timeout: 20_000 }).then(() => true, () => false);
@@ -23,6 +42,7 @@ export async function fromTemplate({ page, said, shown, url, shots, standin }) {
   const inside = page.frameLocator('iframe.prototype-frame');
   await inside.locator('[data-group="side"] [role="tab"]:has-text("Inspector")').waitFor({ timeout: 15_000 });
   said((await inside.locator('[data-view="timeline"]').count()) === 1 && (await inside.locator('[data-view="media"]').count()) === 1, 'the Prototype view shows the video editor template: Media, Preview, Inspector, Timeline');
+  said(/title \(refused\) → .*named the project "Promo Cutter" themselves/.test(agent.printed), "and the agent's title is refused: the person's name stands");
   const written = (agent.printed.match(/prototype from → (.*)/) ?? [])[1] ?? '';
   said(written.includes('video-editor template'), `the agent found the template from the first message and wrote it with one command (${written.slice(0, 80)})`);
   await page.screenshot({ path: join(shots, '12-template.png') });
