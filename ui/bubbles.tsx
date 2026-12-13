@@ -8,6 +8,7 @@ import { bubbles } from '../../moonglass/src/backdrop/index.ts';
 import type { FrameScheduler } from '../../moonglass/src/core/frames.ts';
 import { useFollowing } from './live.ts';
 import { chosenView, listenViews } from './views.ts';
+import { animationsOff, listenAnimations } from './motion.ts';
 
 /** The person's field, where the bubbles fade: every glass composer on the page, as it stands. */
 const keepClear = () =>
@@ -18,9 +19,12 @@ const keepClear = () =>
 
 const SCENE = bubbles({ density: 1, speed: 1, pops: 0.5, keepClear });
 
-/** Behind the front screen, and behind the interview while it is the view shown; nothing behind the others. */
+/** Behind the front screen, and behind the interview while it is the view shown; nothing behind the others, and
+ *  nothing anywhere while animations are off. */
 export function Bubbles({ stage, frames }: { stage: string; frames: FrameScheduler }) {
   useFollowing(listenViews, chosenView);
-  const shown = stage === 'front' || (stage === 'session' && chosenView() === 'interview');
+  useFollowing(listenAnimations, animationsOff);
+  // Animations off: no bubbles at all (the layer, its frames and its device let go), not a slower drift.
+  const shown = !animationsOff() && (stage === 'front' || (stage === 'session' && chosenView() === 'interview'));
   return shown ? <Backdrop scene={SCENE} frames={frames} /> : null;
 }

@@ -1,7 +1,7 @@
 // The menu: a hamburger at the header's left toggles a side panel that slides in over the page from the left (the page
 // does not move), frosted glass where the browser can blur what is behind it. It holds what the header held (New
-// interview, Interviews, Connect your agent or Disconnect, the keyboard shortcuts) and, later, the panel's settings (the look,
-// its tier). Esc, a click outside or the hamburger closes it; focus goes in as it opens and back to the hamburger as
+// interview, Interviews, Connect your agent or Disconnect, the keyboard shortcuts) and, at its foot, the panel's settings
+// (so far, Turn off animations: motion.ts). Esc, a click outside or the hamburger closes it; focus goes in as it opens and back to the hamburger as
 // it closes. During an interview the objectives bar stays where it is, beside the interview.
 // It comes and goes by moon glass's presence (`slide-right`), which keeps it in the page while it leaves.
 
@@ -9,6 +9,8 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { Tier } from '../../moonglass/src/core/tiers.ts';
 import { mac, usePresence } from '../../moonglass/src/preact/index.ts';
 import { useAsked } from './keys.tsx';
+import { useFollowing } from './live.ts';
+import { animationsOff, listenAnimations, toggleAnimations } from './motion.ts';
 
 /** The tier the person chose, kept in this browser: none means what the machine and their settings allow. */
 export const TIER_KEY = 'panel.tier';
@@ -46,6 +48,22 @@ export function Hamburger({ open, toggle }: { open: boolean; toggle: () => void 
         <path d="M4 7h16M4 12h16M4 17h16" />
       </svg>
     </button>
+  );
+}
+
+/** The panel's settings, at the menu's foot: one so far, Turn off animations (Alt+A), a switch. */
+function Settings() {
+  useFollowing(listenAnimations, animationsOff);
+  const off = animationsOff();
+  return (
+    <section class="sidenav-settings" aria-label="Settings">
+      <h2>Settings</h2>
+      <button type="button" class="mg-control mg-switch sidenav-switch" role="switch" aria-checked={off} onClick={toggleAnimations}>
+        <span class="mg-label">Turn off animations</span>
+        <kbd>{mac ? '⌥A' : 'Alt+A'}</kbd>
+        <span class="mg-knob" aria-hidden="true" />
+      </button>
+    </section>
   );
 }
 
@@ -100,6 +118,7 @@ export function SideNav({ open, close, items }: { open: boolean; close: () => vo
             </button>
           ))}
         </nav>
+        <Settings />
       </aside>
       )}
     </>

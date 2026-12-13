@@ -19,6 +19,7 @@ import { Sheet, wireKeys } from './keys.tsx';
 import { Interviews } from './sessions.tsx';
 import { chosenTier, Hamburger, SideNav } from './sidenav.tsx';
 import { Bubbles } from './bubbles.tsx';
+import { animationsOff, listenAnimations } from './motion.ts';
 import { StepsTable } from './stepstable.tsx';
 import { Pane, SessionHead } from './session.tsx';
 import { Plan } from './plan.tsx';
@@ -71,10 +72,10 @@ if (new URLSearchParams(location.search).has('look')) {
 const meta: Meta = await readMeta();
 document.title = meta.name;
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
-// The tier the person chose in the menu's settings wins; else what the machine and their settings allow.
-const retier = () => applyTier(document.documentElement, chosenTier() ?? chooseTier({ path: 'webgpu', reducedMotion: calm.matches }), calm.matches);
-calm.addEventListener('change', retier);
+// The tier the person chose in the menu's settings wins; else what the machine and their settings allow. Motion is
+// calm while animations are off (the menu's setting, else the system's reduced motion).
+const retier = () => applyTier(document.documentElement, chosenTier() ?? chooseTier({ path: 'webgpu', reducedMotion: animationsOff() }), animationsOff());
+listenAnimations(retier);
 retier();
 
 const app = new MoonGlass(layoutFor('loading'));

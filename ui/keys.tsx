@@ -12,6 +12,7 @@ import { mac } from '../../moonglass/src/preact/index.ts';
 import { now } from './live.ts';
 import type { ViewId } from './views.ts';
 import { choose, chosenView } from './views.ts';
+import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
 export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'menu-close';
@@ -127,6 +128,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     choose('interview');
     later(() => document.querySelector<HTMLElement>('.pane:not([hidden]) .slides-foot .mg-composer-field')?.focus());
   });
+  add('motion.toggle', 'Turn off animations (or on again)', () => toggleAnimations());
   add(
     'answers.edit',
     'Edit an earlier answer',
@@ -218,6 +220,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         'alt+s': 'steps.focus',
         t: 'steps.edit',
         e: 'answers.edit',
+        'alt+a': 'motion.toggle',
         'mod+1': 'view.interview',
         'mod+2': 'view.spec',
         'mod+3': 'view.prototype',

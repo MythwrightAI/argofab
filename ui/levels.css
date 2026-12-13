@@ -429,6 +429,40 @@
   padding: 0 12px;
 }
 
+/* At the menu's foot. */
+.sidenav {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidenav > .sidenav-settings {
+  margin-top: auto;
+}
+
+/* Turn off animations: moon glass's switch, its label, key and knob on one line. */
+.sidenav-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--w-rule);
+  border-radius: var(--w-radius);
+  background: transparent;
+  color: var(--w-ink);
+  text-align: left;
+}
+
+.sidenav-switch .mg-label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.sidenav-switch kbd {
+  color: var(--w-faint);
+  font-size: 12px;
+}
+
 .sidenav-settings h2 {
   margin: 0;
   color: var(--w-dim);

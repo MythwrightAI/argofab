@@ -88,6 +88,24 @@ try {
   await page.waitForFunction(() => { const found = document.querySelector('.mg-backdrop-layer'); return !found || getComputedStyle(found).visibility === 'hidden'; }, null, { timeout: 5_000 }).catch(() => {});
   said((await layer()) !== 'visible', `and none at the flat tier (${await layer()})`);
   await page.evaluate((tier) => (document.documentElement.dataset.tier = tier), tierWas);
+
+  // Turn off animations, the menu's one setting: every motion instant and no bubbles at all; kept across a reload;
+  // Alt+A flips it back, and the bubbles return.
+  await page.click('.bar .hamburger');
+  await page.waitForSelector('#sidenav .sidenav-switch');
+  said((await page.getAttribute('#sidenav .sidenav-switch', 'aria-checked')) === 'false' && (await page.locator('#sidenav .sidenav-settings h2').textContent()) === 'Settings', 'the menu ends with Settings: Turn off animations, off while the system asks for motion');
+  await page.click('#sidenav .sidenav-switch');
+  said((await page.getAttribute('#sidenav .sidenav-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm', 'flipped on, the root\'s motion is calm');
+  said(await page.waitForSelector('.mg-backdrop-layer', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'and the bubbles are gone, not slowed');
+  await page.keyboard.press('Escape');
+  said((await page.locator('#sidenav').count()) === 0, 'presence has no transition: the menu is gone the moment it closes');
+  await page.reload();
+  await page.waitForSelector('.front-line');
+  said((await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm' && (await page.locator('.mg-backdrop-layer').count()) === 0, 'it is kept across a reload');
+  await page.locator('.front .mg-composer-field').focus();
+  await page.keyboard.press('Alt+a');
+  await page.waitForSelector('.mg-backdrop-layer', { timeout: 5_000 }).catch(() => {});
+  said((await page.evaluate(() => document.documentElement.dataset.motion)) === 'eased' && (await layer()) === 'visible', 'Alt+A turns animations on again: motion eased, the bubbles back');
   // The person's field as it is on the front screen: the same glass on every screen after it.
   const glassOf = (row) =>
     page.evaluate((row) => {
@@ -180,7 +198,7 @@ try {
   await page.click('.bar .hamburger');
   await page.waitForSelector(menu);
   const items = await page.locator(`${menu} .sidenav-item`).allTextContents();
-  said(['New interview', 'Interviews', 'Connect your agent', 'Keyboard shortcuts'].every((one) => items.some((item) => item.startsWith(one))) && (await page.locator(`${menu} .sidenav-settings`).count()) === 0, 'the hamburger opens the menu: New interview, Interviews, Connect your agent and the shortcuts, with no settings for now');
+  said(['New interview', 'Interviews', 'Connect your agent', 'Keyboard shortcuts'].every((one) => items.some((item) => item.startsWith(one))) && (await page.locator(`${menu} .sidenav-settings .sidenav-switch`).count()) === 1, 'the hamburger opens the menu: New interview, Interviews, Connect your agent and the shortcuts, and Settings at its foot');
   said(await page.evaluate(() => document.activeElement?.closest('.sidenav') !== null), 'the keyboard goes into it');
   const glass = await page.evaluate(() => getComputedStyle(document.querySelector('.sidenav')).backdropFilter);
   said(glass.includes('blur'), `it is frosted glass where the browser blurs what is behind (${glass})`);
@@ -261,6 +279,11 @@ try {
     said(placed.above && placed.level < 6 && moved <= 40 && placed.gap >= 20 && placed.gap <= 32, `at ${width}x${height}, the dots sit at the top, level with the steps bar, and the field stays where the front screen had it (${moved} px from it), a notch under the last choice (${JSON.stringify(placed)})`);
   }
   said((await page.locator(`${shown} .slide.stage .past-q`).count()) === 0, 'home shows the open question alone, no earlier answers above it');
+  await page.keyboard.press('Alt+a');
+  const instant = await page.evaluate(() => getComputedStyle(document.querySelector('.pane:not([hidden]) .slides-track')).transitionDuration);
+  said(instant.split(',').every((one) => parseFloat(one) === 0), `with animations off, the slides move at once (${instant})`);
+  await page.keyboard.press('Alt+a');
+  said((await page.evaluate(() => document.documentElement.dataset.motion)) === 'eased', 'and on again');
   await page.setViewportSize({ width: 1360, height: 860 });
   // Loaded again (a hard reload) on a question: the keyboard is in the answer's field, never on the menu button.
   await page.reload();
@@ -274,7 +297,7 @@ try {
   await page.keyboard.press('?');
   await page.waitForSelector('.sheet');
   const sheet = await page.locator('.sheet').textContent();
-  said(['Approve the spec', 'Ask for changes', 'Start a new interview', 'Write to your agent', 'Skip the question', 'Select a choice'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
+  said(['Approve the spec', 'Ask for changes', 'Start a new interview', 'Write to your agent', 'Skip the question', 'Select a choice', 'Turn off animations'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
   const sheetHolds = await page.waitForFunction(() => document.activeElement?.matches('.sheet'), null, { timeout: 5_000 }).then(() => '', async () => ` (${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))} has it)`);
   said(sheetHolds === '', `the sheet has the keyboard${sheetHolds}`);
   await page.keyboard.press('Escape');
