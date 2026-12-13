@@ -9,7 +9,7 @@ import type { Entry, Folded, Question } from '../shared/session.ts';
 import type { Told } from './live.ts';
 import { send, upload, useTold } from './live.ts';
 import { nudgeAfterMs } from './look.ts';
-import { Composer, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
+import { Composer, FitText, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
 import { NudgeCopy, Unheard } from './unheard.tsx';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
@@ -17,7 +17,7 @@ import { StepRail } from './steprail.tsx';
 import { SlideOf, under } from './history.tsx';
 import { useAsked } from './keys.tsx';
 import { ColumnFoot, ProjectHead } from './column.tsx';
-import { Carousel, More } from './carousel.tsx';
+import { Carousel } from './carousel.tsx';
 import { Folded as FoldedColumn, useFolded } from './fold.tsx';
 
 
@@ -100,7 +100,9 @@ export function useAnswer(question: Question, revising?: Revising) {
       const by = { ArrowUp: -columns, ArrowDown: columns, ArrowLeft: -1, ArrowRight: 1 }[event.key as 'ArrowUp'] ?? 0;
       if (columns === 1 && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return;
       const to = tiles[here + by];
+      // Taken here: moon glass's stage around the slide goes along on ← and → it hears, handled or not.
       event.preventDefault();
+      event.stopPropagation();
       to?.focus();
     }
   };
@@ -198,10 +200,9 @@ export function Choices({ a }: { a: Answering }) {
   );
   return (
     <div class="card-choices" ref={a.choices} onKeyDown={a.onKeyDown}>
-      <h1 class="card-question" id={`q-${question.id}`}>
+      <FitText as="h1" class="card-question" id={`q-${question.id}`}>
         {question.question}
-      </h1>
-      <More />
+      </FitText>
       {question.reasked && <p class="card-reasked">Asked again: {question.reasked}</p>}
       {question.why && <p class="card-why">{question.why}</p>}
       {all.length > 0 ? (

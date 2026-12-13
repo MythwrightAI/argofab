@@ -31,7 +31,7 @@ interface Key {
 /** Every key, in the order the file says them. */
 export const LOOK_KEYS: readonly Key[] = [
   { key: 'first_line_gap', kind: 'px', says: "The least room between the views' pill and the slides' first line", fallback: 64, least: 0, most: 400, token: 'stage-first-gap' },
-  { key: 'first_line_share', kind: 'number', says: "How far down the window the slides' first line stands, in hundredths of its height, where that is lower", fallback: 16, least: 0, most: 50, token: 'stage-first-share' },
+  { key: 'first_line_share', kind: 'number', says: "How far down the window the slides' first line stands, in hundredths of its height, where that is lower", fallback: 16, least: 0, most: 50, token: 'first-line-share' },
   { key: 'field_gap', kind: 'px', says: 'The room between the bottom of the stage (the slides) and the field under it', fallback: 8, least: 0, most: 120, token: 'stage-field-gap' },
   { key: 'chevron_gap', kind: 'px', says: "How far ‹ and › stand outside the widest a slide's content may be", fallback: 14, least: 0, most: 200, token: 'nav-gap' },
   { key: 'wide', kind: 'px', says: 'The widest a slide\'s content goes (a long list of choices, in columns); ‹ and › stand outside it on every slide', fallback: 1080, least: 480, most: 2400, token: 'content-width' },
@@ -113,10 +113,11 @@ export function lookToml(): string {
 }
 
 /**
- * The panel's own token beside the kit's (`app.tokens.define`): the nudge's wait, which the page reads from the tokens. A
+ * The panel's own token beside the kit's (`app.tokens.define`): the slides' first line as a share of the window (the kit's share is of the stage's height), and the nudge's wait, which the page reads from the tokens. A
  * token is a number; the front screen's line and examples and the backdrop chosen are words, read from the look as it is.
  */
 export const OWN_TOKENS = [
+  { id: 'first-line-share', kind: 'number', says: "How far down the window the slides' first line stands, in hundredths of its height, where that is lower than the gap under the pill", init: 16, least: 0, most: 50, css: '--first-line-share' },
   { id: 'nudge-after', kind: 'ms', says: 'How long what the person sent may sit unread before the nudge', init: 45_000, least: 1000, most: 3_600_000 },
 ] as const;
 

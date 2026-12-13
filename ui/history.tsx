@@ -12,7 +12,7 @@ import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Told } from './live.ts';
 import { send, upload } from './live.ts';
 import { Card, Visuals } from './interview.tsx';
-import { More } from './carousel.tsx';
+import { FitText } from '../../moonglass/src/preact/index.ts';
 
 /** Whether something asked under `id` (an id its objective may have had before) belongs to `objective`. */
 export function under(state: Folded, objective: { id: string; name: string }, id: string): boolean {
@@ -97,8 +97,9 @@ function PastQuestion({ question }: { question: Question }) {
   );
   return (
     <div class="card-choices past-card" data-question={question.id}>
-      <h2 class="card-question">{question.question}</h2>
-      <More />
+      <FitText as="h2" class="card-question">
+        {question.question}
+      </FitText>
       {question.why && <p class="card-why">{question.why}</p>}
       {all.length > 0 ? (
         <div class="q-shows">

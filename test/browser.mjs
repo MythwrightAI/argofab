@@ -51,11 +51,11 @@ try {
   // whole, in its place.
   const settledIn = (selector) => {
     const slide = document.querySelector(selector)?.closest('.slide') ?? document.querySelector(selector);
-    const view = document.querySelector('.pane:not([hidden]) .slides-view');
+    const view = document.querySelector('.pane:not([hidden]) .slides-track');
     if (!slide || !view || !slide.classList.contains('is-here')) return false;
     // moon glass's stage moves the slide's holder; the slide is in it.
     const style = getComputedStyle(slide.closest('.mg-stage-slide') ?? slide);
-    return Number(style.opacity) > 0.99 && (style.transform === 'none' || style.transform === 'matrix(1, 0, 0, 1, 0, 0)') && Math.abs(slide.getBoundingClientRect().left - view.getBoundingClientRect().left) < 2;
+    return Number(style.opacity) > 0.99 && (style.transform === 'none' || style.transform === 'matrix(1, 0, 0, 1, 0, 0)') && Math.abs((slide.closest('.mg-stage-slide') ?? slide).getBoundingClientRect().left - view.getBoundingClientRect().left) < 2;
   };
   const inView = (selector) => page.evaluate(`(${settledIn})(${JSON.stringify(selector)})`);
   const slidTo = async (selector, line) => {
@@ -319,6 +319,9 @@ try {
   said((await page.getAttribute('#seg-interview', 'aria-selected')) === 'true', 'and cannot be chosen yet');
   await page.mouse.move(700, 500);
   await scrollsNowhere('the question screen', `${shown} .interview`);
+  // The full look's checks below have the tier pinned to full (noted where it was not); calm's drop is -motion's.
+  const rootWas = await page.evaluate(() => [document.documentElement.dataset.tier, document.documentElement.dataset.motion, (document.documentElement.dataset.tier = 'full')]);
+  if (rootWas[0] !== 'full') console.log(`note   the root said tier ${rootWas[0]}, motion ${rootWas[1]} before the full look's checks; pinned to full`);
   said((await layer()) === 'visible', 'the bubbles drift behind the questions too');
   await discsClear('a question');
   await page.setViewportSize({ width: 938, height: 543 });
@@ -338,7 +341,7 @@ try {
     await settled(page);
     const placed = await page.evaluate(() => {
       const box = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`)?.getBoundingClientRect();
-      const last = box('.slide.stage .option:last-child'), field = box('.slides-foot .mg-composer-row'), before = box('.slides-step.is-before'), content = box('.slides-view'), column = box('.slide.stage .options');
+      const last = box('.slide.stage .option:last-child'), field = box('.slides-foot .mg-composer-row'), before = box('.mg-stage-nav.is-before:not(:disabled)'), content = { top: box('.slides-track').top + parseFloat(getComputedStyle(document.querySelector('.pane:not([hidden]) .slides-track > [data-place="here"]')).paddingTop) }, column = box('.slide.stage .options');
       return { top: Math.round(field.top), centred: Math.round(Math.abs((before.top + before.bottom) / 2 - (content.top + box('.slides-field').top) / 2)), outside: before.right <= column.left, before: Math.round(before.right), column: Math.round(column.left), last: Math.round(last.bottom) };
     });
     const moved = frontTop[`${width}x${height}`] === undefined ? 0 : Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`]));
@@ -365,7 +368,7 @@ try {
   await page.waitForTimeout(700);
   said((await page.locator('.mg-tip').count()) === 0, 'pointed at, a column item shows no tooltip: its label and key are there');
   said(await page.evaluate(() => { const hud = window.__bubbles?.inspected?.(); return !hud || hud.id === null || hud.phase === 'none'; }), 'and the bubbles\' inspect display never comes over it');
-  await page.hover(`${shown} .slides-step.is-after`);
+  await page.hover(`${shown} .mg-stage-nav.is-after:not(:disabled)`);
   await page.waitForSelector('.mg-tip', { timeout: 3_000 }).catch(() => {});
   said((await page.locator('.mg-tip kbd').textContent().catch(() => '')) === '→', 'a chevron, an icon alone, has its glass tooltip with its key');
   await page.screenshot({ path: join(shots, '2-chevron-tooltip.png') });
@@ -590,22 +593,22 @@ try {
   await page.keyboard.press('ArrowLeft');
   await slidTo(`${shown} [data-slide="q-q1"]`, '← back to the one before');
   said((await page.locator(`${shown} .steprail-list .is-viewing button[data-step="users"]`).count()) === 1, 'the steps bar follows the arrows');
-  await page.click(`${shown} .slides-step.is-before`);
+  await page.click(`${shown} .mg-stage-nav.is-before:not(:disabled)`);
   await slidTo(`${shown} [data-slide="purpose"]`, '‹ slides to the one before');
   said((await page.locator(`${shown} .steprail-list .is-viewing button[data-step="purpose"]`).count()) === 1, 'and the steps bar follows ‹');
-  await page.click(`${shown} .slides-step.is-before`);
+  await page.click(`${shown} .mg-stage-nav.is-before:not(:disabled)`);
   await slidTo(`${shown} [data-slide="start"]`, 'Initial instructions comes first');
-  said((await page.locator(`${shown} .steprail-start.is-viewing`).count()) === 1 && (await page.locator(`${shown} .slides-step.is-before`).count()) === 0, 'marked in the steps bar above the objectives, with no ‹ before it');
+  said((await page.locator(`${shown} .steprail-start.is-viewing`).count()) === 1 && (await page.locator(`${shown} .mg-stage-nav.is-before:not(:disabled)`).count()) === 0, 'marked in the steps bar above the objectives, with no ‹ before it');
   // The › drawn as a chevron centred in its circle: its ink box's centre within three quarters of a pixel of the
   // circle's, after the nudge away from its point.
   const centred = await page.evaluate(() => {
-    const button = document.querySelector('.pane:not([hidden]) .slides-step.is-after');
+    const button = document.querySelector('.pane:not([hidden]) .mg-stage-nav.is-after:not(:disabled)');
     const ink = button.querySelector('path').getBoundingClientRect();
     const round = button.getBoundingClientRect();
     return { x: Math.abs(ink.left + ink.width / 2 - (round.left + round.width / 2)), y: Math.abs(ink.top + ink.height / 2 - (round.top + round.height / 2)) };
   });
   said(centred.x <= 0.75 && centred.y <= 0.75, `the chevron sits centred in its circle (${centred.x.toFixed(2)} px across, ${centred.y.toFixed(2)} px down)`);
-  await page.click(`${shown} .slides-step.is-after`);
+  await page.click(`${shown} .mg-stage-nav.is-after:not(:disabled)`);
   await slidTo(`${shown} [data-slide="purpose"]`, '› slides to the one after');
   await page.click(`${shown} .steprail-start`);
   await slidTo(`${shown} [data-slide="start"]`, 'and Initial instructions in the steps bar slides back to it');
@@ -732,7 +735,7 @@ try {
           const at = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`);
           const body = at('.slides-body');
           const tall = (selector) => Math.round(at(selector)?.getBoundingClientRect().height ?? -1);
-          return { top: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().top), scrolls: body.scrollHeight > body.clientHeight, beside: at('.q-visual').getBoundingClientRect().right <= at('.slide.stage .options').getBoundingClientRect().left + 1, view: tall('.slides-view'), here: tall('.slide.is-here'), q: tall('.slide.stage .card-question'), shows: tall('.slide.stage .q-shows'), said: tall('.slide.stage .remark') };
+          return { top: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().top), scrolls: body.scrollHeight > body.clientHeight, beside: at('.q-visual').getBoundingClientRect().right <= at('.slide.stage .options').getBoundingClientRect().left + 1, view: tall('.slides-track'), here: tall('.slide.is-here'), q: tall('.slide.stage .card-question'), shows: tall('.slide.stage .q-shows'), said: tall('.slide.stage .remark') };
         });
         const moved = Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`]));
         said(moved <= 40 && !placed.scrolls && placed.beside, `at ${width}x${height}, the visual beside the choices, nothing scrolling, the field ${moved} px from the front screen's (${JSON.stringify(placed)})`);

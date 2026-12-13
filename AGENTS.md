@@ -72,7 +72,7 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   `session.tsx`; the objectives bar `steprail.tsx`, in groups that fold (`shared/groups.ts`: Initial setup, Build setup, and any an objective's `group` names), and the Objectives table
   `stepstable.tsx` (decision 0018; each session's `steps.toml` by `server/stepsfile.ts`); every key and the `?` sheet `keys.tsx` (decision 0016: every action
   has a key, and the browser check fails on a palette command with none). The slides are a fixed stage
-  (`carousel.tsx`, on moon glass's `SlideStage`); `square.css` keeps the panel's own corners square. What any editor would want is moon glass's
+  (`carousel.tsx`, on moon glass's `SlideStage` framed: its column, ‹ and ›, fit and foot); `square.css` keeps the panel's own corners square. What any editor would want is moon glass's
   (its docs/parts.md): the glass composer (`look="glass"`), the tooltip (`Tips`, `data-tip`), the pill's gliding pane
   (`Glide`), Help and settings and the projects' dialogs (`app.dialogs`, `Dialog`), the slow motion and the corners'
   tokens.

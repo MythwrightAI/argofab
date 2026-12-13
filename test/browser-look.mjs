@@ -9,11 +9,11 @@ import { settled } from './rig.mjs';
 const measured = (page) =>
   page.evaluate(() => {
     const pane = document.querySelector('.pane:not([hidden])');
-    const upper = pane.querySelector('.slides-upper');
-    const before = pane.querySelector('.slides-step.is-before').getBoundingClientRect();
+    const upper = pane.querySelector('.slides-track > .mg-stage-slide[data-place="here"]');
+    const before = pane.querySelector('.mg-stage-nav.is-before:not(:disabled)').getBoundingClientRect();
     // The widest a slide's content may be on this window (a long list of choices' grid), as slides.css works it out.
     const root = getComputedStyle(document.documentElement);
-    const frame = pane.querySelector('.slides-frame').getBoundingClientRect();
+    const frame = pane.querySelector('.mg-stage-upper').getBoundingClientRect();
     const pad = Math.min(40, Math.max(18, innerWidth * 0.03));
     const grid = Math.min(parseFloat(root.getPropertyValue('--mg-content-width') || 1080), frame.width - 2 * pad - 2 * ((parseFloat(root.getPropertyValue('--mg-stage-nav-gap')) || 14) + 36));
     const column = { left: frame.left + frame.width / 2 - grid / 2, right: frame.left + frame.width / 2 + grid / 2 };
@@ -29,14 +29,14 @@ export async function lookLive({ browser, url, data, said }) {
   const page = await browser.newPage({ viewport: { width: 1593, height: 825 } });
   try {
     await page.goto(url);
-    await page.waitForSelector('.pane:not([hidden]) .slides-step.is-before');
+    await page.waitForSelector('.pane:not([hidden]) .mg-stage-nav.is-before:not(:disabled)');
     await settled(page);
     await page.evaluate(() => (window.__notReloaded = true));
     const before = await measured(page);
     writeFileSync(file, 'first_line_gap = 200\nchevron_gap = 40\n');
     const moved = await page.waitForFunction((before) => {
       const pane = document.querySelector('.pane:not([hidden])');
-      const upper = pane.querySelector('.slides-upper');
+      const upper = pane.querySelector('.slides-track > .mg-stage-slide[data-place="here"]');
       return upper.getBoundingClientRect().top + parseFloat(getComputedStyle(upper).paddingTop) > before.line + 50;
     }, before, { timeout: 5_000 }).then(() => true, () => false);
     await settled(page);

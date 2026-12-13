@@ -17,7 +17,7 @@ let tokens: MoonGlass['tokens'] | null = null;
 
 /** How long what the person sent may sit unread before the nudge: the token, as the server last said it. */
 export function nudgeAfterMs(): number {
-  return tokens?.get('nudge-after') ?? OWN_TOKENS[0].init;
+  return tokens?.get('nudge-after') ?? 45_000;
 }
 
 /**

@@ -25,7 +25,7 @@ function where(page, shown) {
 
 /** Clicks a chevron and waits for the slide it brings to have settled. */
 async function step(page, shown, side) {
-  await page.click(`${shown} .slides-step.is-${side}`);
+  await page.click(`${shown} .mg-stage-nav.is-${side}:not(:disabled)`);
   await page.waitForTimeout(60);
   await settled(page);
 }
@@ -39,16 +39,16 @@ function fixed(page, shown) {
     range.selectNodeContents(slide);
     const middle = (one) => { if (!one) return null; const box = one.getBoundingClientRect(); return { x: Math.round((box.left + box.width / 2) * 10) / 10, y: Math.round((box.top + box.height / 2) * 10) / 10 }; };
     const field = pane.querySelector('.slides-field').getBoundingClientRect();
-    const upper = pane.querySelector('.slides-upper');
+    const upper = pane.querySelector('.slides-track > .mg-stage-slide[data-place="here"]');
     const line = upper.getBoundingClientRect().top + parseFloat(getComputedStyle(upper).paddingTop);
     // The widest a slide's content may be on this window (a long list of choices' grid), as slides.css works it out.
     const root = getComputedStyle(document.documentElement);
-    const frame = pane.querySelector('.slides-frame').getBoundingClientRect();
+    const frame = pane.querySelector('.mg-stage-upper').getBoundingClientRect();
     const pad = Math.min(40, Math.max(18, innerWidth * 0.03));
     const grid = Math.min(parseFloat(root.getPropertyValue('--mg-content-width') || 1080), frame.width - 2 * pad - 2 * ((parseFloat(root.getPropertyValue('--mg-stage-nav-gap')) || 14) + 36));
     const column = { left: frame.left + frame.width / 2 - grid / 2, right: frame.left + frame.width / 2 + grid / 2 };
-    const before = pane.querySelector('.slides-step.is-before')?.getBoundingClientRect();
-    const after = pane.querySelector('.slides-step.is-after')?.getBoundingClientRect();
+    const before = pane.querySelector('.mg-stage-nav.is-before:not(:disabled)')?.getBoundingClientRect();
+    const after = pane.querySelector('.mg-stage-nav.is-after:not(:disabled)')?.getBoundingClientRect();
     return {
       line: Math.round(line),
       // The chevrons' distance from the column, and their middle against the middle of the first line to the field.
@@ -56,8 +56,8 @@ function fixed(page, shown) {
       off: [before, after].filter(Boolean).map((box) => Math.round(Math.abs((box.top + box.bottom) / 2 - (line + field.top) / 2))),
       id: slide.dataset.slide,
       first: Math.round(range.getBoundingClientRect().top * 10) / 10,
-      before: middle(pane.querySelector('.slides-step.is-before')),
-      after: middle(pane.querySelector('.slides-step.is-after')),
+      before: middle(pane.querySelector('.mg-stage-nav.is-before:not(:disabled)')),
+      after: middle(pane.querySelector('.mg-stage-nav.is-after:not(:disabled)')),
       field: `${Math.round(field.top)},${Math.round(field.height)}`,
       pill: Math.round(document.querySelector('.session-head .segments').getBoundingClientRect().bottom),
     };
@@ -74,20 +74,20 @@ async function stageHolds({ page, said, shown }) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(300);
     await settled(page);
-    while ((await page.locator(`${shown} .slides-step.is-before`).count()) > 0) await step(page, shown, 'before');
+    while ((await page.locator(`${shown} .mg-stage-nav.is-before:not(:disabled)`).count()) > 0) await step(page, shown, 'before');
     const all = [await fixed(page, shown)];
     const moved = [];
     const go = async (side) => {
       const was = await fixed(page, shown);
-      await page.click(`${shown} .slides-step.is-${side}`);
+      await page.click(`${shown} .mg-stage-nav.is-${side}:not(:disabled)`);
       await page.waitForTimeout(200);
       const midway = await fixed(page, shown);
       if (midway.field !== was.field || midway.pill !== was.pill) moved.push(`midway to the slide ${side}, the field ${was.field}→${midway.field}`);
       await settled(page);
       all.push(await fixed(page, shown));
     };
-    while ((await page.locator(`${shown} .slides-step.is-after`).count()) > 0) await go('after');
-    while ((await page.locator(`${shown} .slides-step.is-before`).count()) > 0) await go('before');
+    while ((await page.locator(`${shown} .mg-stage-nav.is-after:not(:disabled)`).count()) > 0) await go('after');
+    while ((await page.locator(`${shown} .mg-stage-nav.is-before:not(:disabled)`).count()) > 0) await go('before');
     const near = (a, b) => Math.abs(a - b) <= 1;
     const firsts = all.map((one) => one.first);
     const fields = new Set(all.map((one) => one.field));
@@ -105,7 +105,7 @@ export async function slidesHold({ page, said, shown }) {
   for (const [width, height, trips] of [[1620, 885, 20], [1275, 800, 6]]) {
     await page.setViewportSize({ width, height });
     await settled(page);
-    while ((await page.locator(`${shown} .slides-step.is-before`).count()) > 0) await step(page, shown, 'before');
+    while ((await page.locator(`${shown} .mg-stage-nav.is-before:not(:disabled)`).count()) > 0) await step(page, shown, 'before');
     const first = {};
     const moved = [];
     const over = [];
@@ -121,11 +121,11 @@ export async function slidesHold({ page, said, shown }) {
     };
     await look();
     for (let trip = 0; trip < trips; trip += 1) {
-      while ((await page.locator(`${shown} .slides-step.is-after`).count()) > 0) {
+      while ((await page.locator(`${shown} .mg-stage-nav.is-after:not(:disabled)`).count()) > 0) {
         await step(page, shown, 'after');
         await look();
       }
-      while ((await page.locator(`${shown} .slides-step.is-before`).count()) > 0) {
+      while ((await page.locator(`${shown} .mg-stage-nav.is-before:not(:disabled)`).count()) > 0) {
         await step(page, shown, 'before');
         await look();
       }
@@ -150,12 +150,13 @@ export async function slidesHold({ page, said, shown }) {
   }
   await page.waitForTimeout(200);
   const short = await where(page, shown);
-  const clamped = (await page.locator(`${shown} .slides.is-clamped`).count()) === 1 && (await page.locator(`${shown} .slide.is-here .q-more`).isVisible());
-  const how = await page.evaluate((shown) => { const slides = document.querySelector(`${shown} .slides`); const body = slides.querySelector('.slides-body'); return { classes: slides.className.replace(/\s+/g, ' ').trim(), scroll: body.scrollHeight - body.clientHeight }; }, shown);
+  const here = `${shown} .slides-track > .mg-stage-slide[data-place="here"]`;
+  const clamped = (await page.locator(`${here}[data-fit="2"]`).count()) === 1 && (await page.locator(`${here} .card-question + .mg-more`).isVisible());
+  const how = await page.evaluate((here) => { const slide = document.querySelector(here); const body = slide.closest('.slides-body'); return { fit: slide.dataset.fit ?? '0', scroll: body.scrollHeight - body.clientHeight }; }, here);
   said(clamped && short.content >= short.pill + 23, `at 1275x460, the long question is made smaller and clamped with "more", under the pill (content at ${short.content}, the pill's foot at ${short.pill}; ${JSON.stringify(how)})`);
   if (clamped) {
-    await page.click(`${shown} .slide.is-here .q-more`);
-    said((await page.locator(`${shown} .slides.is-expanded`).count()) === 1, '"more" opens the question whole');
+    await page.click(`${here} .card-question + .mg-more`);
+    said((await page.locator(`${here} .card-question[data-opened]`).count()) === 1, '"more" opens the question whole');
   }
 
   // Through the column's objectives by clicks, as the owner did, 20 times round, inline (1920×1080) and in the drawer
@@ -211,9 +212,9 @@ export async function slidesHold({ page, said, shown }) {
         await settled(page);
         await page.keyboard.press('ArrowLeft');
       } else {
-        await page.click(`${shown} .slides-step.is-before`);
+        await page.click(`${shown} .mg-stage-nav.is-before:not(:disabled)`);
         await settled(page);
-        await page.click(`${shown} .slides-step.is-before`);
+        await page.click(`${shown} .mg-stage-nav.is-before:not(:disabled)`);
         await page.mouse.move(width - 40, height - 40);
       }
       await settled(page);
@@ -242,7 +243,7 @@ export async function statusCentred({ page, said, shown, what }) {
     await settled(page);
     placed.push(await page.evaluate(({ shown, size }) => {
       const pane = document.querySelector(shown);
-      const upper = pane.querySelector('.slides-upper');
+      const upper = pane.querySelector('.slides-track > .mg-stage-slide[data-place="here"]');
       const line = upper.getBoundingClientRect().top + parseFloat(getComputedStyle(upper).paddingTop);
       const field = pane.querySelector('.slides-field').getBoundingClientRect().top;
       const kids = [...pane.querySelectorAll('.slides-track .slide.is-here.is-status .stage-inner > *')].map((one) => one.getBoundingClientRect()).filter((box) => box.height > 0);

@@ -43,7 +43,7 @@ test("look.toml's values are moon glass's layout tokens, each a token there is, 
   const tokens = lookTokens({ ...LOOK_DEFAULTS, wide: 900, slide_ms: 300, bubbles_density: 2, flowers_density: 0.5, nudge_after: '2m' }, 'bubbles');
   assert.equal(tokens['content-width'], 900);
   assert.equal(tokens['slide-ms'], 300);
-  assert.equal(tokens['stage-first-share'], 16);
+  assert.equal(tokens['first-line-share'], 16, "the first line's share of the window, the panel's own token");
   assert.equal(tokens['backdrop-density'], 2, "the bubbles' density while they are drawn");
   assert.equal(tokens['backdrop-pops'], 0.5);
   assert.equal(tokens['nudge-after'], 120_000);
