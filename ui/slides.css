@@ -184,10 +184,9 @@
   padding-bottom: 7px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .slides-field > * {
-    transition: none;
-  }
+/* Animations off (the person's word, which follows the system's reduced motion until they choose). */
+:root[data-motion='calm'] .slides-field > * {
+  transition: none;
 }
 
 /* A slide's own Edit is pressed from the box under the stage. */

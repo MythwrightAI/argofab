@@ -18,6 +18,7 @@ import { useAsked } from './keys.tsx';
 import { StepRail } from './steprail.tsx';
 import { choose } from './views.ts';
 import { useLayoutHeard } from './layout.tsx';
+import { animationsOff } from './motion.ts';
 
 export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   const session = told.session;
@@ -43,7 +44,7 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
     const one = session.state.steps.find((each) => each.id === step);
     const want = sectionSlug(one ? sectionOfStep(one) : '');
     const heading = [...(scroller.current?.querySelectorAll<HTMLElement>('.doc [data-section]') ?? [])].find((one) => (one.dataset.section ?? '').startsWith(want));
-    heading?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    heading?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: animationsOff() ? 'auto' : 'smooth' });
     setViewing(step);
   };
   return (

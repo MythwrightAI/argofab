@@ -1,8 +1,9 @@
-// Turn off animations, the panel's one setting so far (in the menu's Settings, Alt+A, the palette). Off, every motion
+// Turn off animations, the panel's one setting so far (in Help and settings, Alt+A, the palette). Off, every motion
 // is instant (`data-motion="calm"` on the root, which presence, the slides and moon glass's own motion follow) and
 // the bubbles are gone, not slowed: no layer, no frames, no device kept. Until the person flips it, it follows the
-// system's reduced-motion setting; a flip is kept in this browser, and flipping back to what the system says forgets
-// it, so the system is followed again.
+// system's reduced-motion setting. A flip is kept in this browser as what it says, on or off, and wins over the
+// system from then on: a system that asks for reduced motion (Windows' "Animation effects" off) never takes back an
+// "on" the person chose. Only "Follow the system" in Help and settings forgets the choice.
 
 const KEY = 'panel.animations';
 const system = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -14,12 +15,28 @@ export function animationsOff(): boolean {
   return kept === 'off' ? true : kept === 'on' ? false : Boolean(system?.matches);
 }
 
-/** Flips it; a flip that lands where the system is forgets the choice, so the system is followed again. */
+/** Flips it, and keeps what it now says, on or off, over whatever the system asks. */
 export function toggleAnimations(): void {
-  const off = !animationsOff();
-  if (off === Boolean(system?.matches)) localStorage.removeItem(KEY);
-  else localStorage.setItem(KEY, off ? 'off' : 'on');
+  localStorage.setItem(KEY, animationsOff() ? 'on' : 'off');
   heard.forEach((one) => one());
+}
+
+/** Whether no choice is kept, so the system's reduced-motion setting is followed. */
+export function followingSystem(): boolean {
+  const kept = localStorage.getItem(KEY);
+  return kept !== 'off' && kept !== 'on';
+}
+
+/** Follow the system (true: the choice forgotten), or stop following it (false: what it says now kept as a choice). */
+export function followSystem(follow: boolean): void {
+  if (follow) localStorage.removeItem(KEY);
+  else localStorage.setItem(KEY, animationsOff() ? 'off' : 'on');
+  heard.forEach((one) => one());
+}
+
+/** Whether the system asks for reduced motion, for Help and settings to say. */
+export function systemReduces(): boolean {
+  return Boolean(system?.matches);
 }
 
 /** Hears every change: the person's flip, and the system's setting while it is followed. */

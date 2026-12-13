@@ -40,7 +40,8 @@ changing how the panel looks, look at the shots, and commit them. Both share `te
 `test/browser-*.mjs`: the plan and the team (`-plan`), a prototype from a template and the slides held in place through
 many round trips under the views' pill, the stage holding still (`-template`, `-slides`), the column's one left edge
 and top row (`-column`), bubbles that go round new content without jitter (`-jitter`), the glass field's letters on its
-middle (`-field`) and the pill's gliding pane (`-glide`).
+middle (`-field`), the pill's gliding pane (`-glide`) and animations and the background kept as the person chose them
+over a system that asks for reduced motion (`-motion`).
 
 ## The wizard
 

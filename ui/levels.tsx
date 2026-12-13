@@ -24,6 +24,7 @@ import type { Board, Layout, PlanCard } from '../shared/plan.ts';
 import { CARD_H, CARD_W, criticalPath, layout, wouldCircle } from '../shared/plan.ts';
 import type { Marks } from './plan.tsx';
 import { Chips } from './plan.tsx';
+import { animationsOff } from './motion.ts';
 
 interface Props {
   app: MoonGlass;
@@ -45,7 +46,7 @@ export function levelOf(cards: readonly PlanCard[], parent: string): PlanCard[] 
 }
 
 /** Whether the movement is left out: the person asks for less motion, or the tier is a plainer one. */
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || ['reduced', 'flat'].includes(document.documentElement.dataset.tier ?? '');
+const still = () => animationsOff() || ['reduced', 'flat'].includes(document.documentElement.dataset.tier ?? '');
 
 interface Leaving {
   cards: PlanCard[];

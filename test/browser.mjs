@@ -18,6 +18,7 @@ import { fromTemplate } from './browser-template.mjs';
 import { oneEdge, oneTopRow } from './browser-column.mjs';
 import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
+import { motionKept } from './browser-motion.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -172,6 +173,7 @@ try {
   await page.keyboard.press('Alt+a');
   await page.waitForSelector('.mg-backdrop-layer', { timeout: 5_000 }).catch(() => {});
   said((await page.evaluate(() => document.documentElement.dataset.motion)) === 'eased' && (await layer()) === 'visible', 'Alt+A turns animations on again: motion eased, the bubbles back');
+  await motionKept({ browser, url, said });
   // The person's field as it is on the front screen: the same glass on every screen after it.
   const glassOf = (row) =>
     page.evaluate((row) => {

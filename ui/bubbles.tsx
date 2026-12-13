@@ -129,5 +129,7 @@ export function Bubbles({ stage, frames }: { stage: string; frames: FrameSchedul
   // Animations off: no bubbles at all (the layer, its frames and its device let go), not a slower drift.
   const chosen = background();
   const shown = chosen !== 'none' && !animationsOff() && (stage === 'front' || (stage === 'session' && chosenView() === 'interview'));
-  return shown ? <Backdrop scene={SCENES[chosen]} frames={frames} handle={onLayer} /> : null;
+  // Calm is the person's word, never the system's alone: a system that asks for reduced motion does not slow bubbles
+  // the person turned on (moon glass's layer reads the system's setting itself where it is not told).
+  return shown ? <Backdrop scene={SCENES[chosen]} frames={frames} handle={onLayer} calm={animationsOff} /> : null;
 }

@@ -329,6 +329,11 @@
   text-align: left;
 }
 
+.help-follow small {
+  margin-left: auto;
+  font-size: 11px;
+}
+
 .help-switch kbd,
 .help-guide kbd {
   margin-left: auto;

@@ -11,7 +11,7 @@ import { ShortcutGroups, shortcutGroups, useAsked } from './keys.tsx';
 import type { Meta } from './live.ts';
 import { send, useFollowing } from './live.ts';
 import { Markdown } from './markdown.tsx';
-import { animationsOff, listenAnimations, toggleAnimations } from './motion.ts';
+import { animationsOff, followSystem, followingSystem, listenAnimations, systemReduces, toggleAnimations } from './motion.ts';
 import { background, chooseBackground, listenBackground } from './bubbles.tsx';
 
 /** A duration as the settings write it, from milliseconds: "45s", "2m". */
@@ -34,6 +34,11 @@ function Settings({ meta }: { meta: Meta }) {
         <span class="mg-knob" aria-hidden="true" />
         <span>Turn off animations</span>
         <kbd>{mac ? '⌥A' : 'Alt+A'}</kbd>
+      </button>
+      <button type="button" class="mg-switch help-switch help-follow" role="switch" aria-checked={followingSystem()} onClick={() => followSystem(!followingSystem())}>
+        <span class="mg-knob" aria-hidden="true" />
+        <span>Follow the system</span>
+        <small class="dim">{systemReduces() ? 'It asks for reduced motion now' : 'It asks for no less motion now'}</small>
       </button>
       <div class="help-field" role="radiogroup" aria-label="Background">
         <span>Background</span>

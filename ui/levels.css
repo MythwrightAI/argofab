@@ -35,11 +35,9 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .plan-level .plan-node {
-    transition: none;
-    animation: none;
-  }
+:root[data-motion='calm'] .plan-level .plan-node {
+  transition: none;
+  animation: none;
 }
 
 :root[data-tier='flat'] .plan-level .plan-node,
