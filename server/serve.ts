@@ -17,6 +17,7 @@ import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, VISUAL_NAME } from 
 import { Doors } from './auth.ts';
 import type { BuildTold } from './building.ts';
 import { BuildRefused, Building } from './building.ts';
+import { ChannelInterview } from './channelled.ts';
 import { Factory } from './factory.ts';
 import { isPicture, keep, kept, PICTURES, setNudgeAfter, settings } from './uploads.ts';
 import { spawnSync } from 'node:child_process';
@@ -58,6 +59,10 @@ export interface Told {
   figured: number;
   /** From the approved spec on: the Mythwright project and its board as Mythwright says it is. */
   making: BuildTold | null;
+  /** Where a new interview is held (`interview` in the settings, decision 0030), and where the open one is: the
+   *  Mythwright project and channel of one held in a channel, or none. */
+  interview: 'files' | 'channel';
+  channel: { project: string; channel: string } | null;
 }
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.svg': 'image/svg+xml' };
@@ -134,6 +139,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     settingsFile: join(store.dir, 'settings.toml'),
   });
   const building = new Building(store, factory, () => changed());
+  const channelled = new ChannelInterview(store, factory, () => changed());
   // The page is told when the panel is built again with the server running (a change to the page alone): it reloads
   // itself at once rather than at the next thing that happens. The system says so; nothing looks.
   let served = buildOf(dist);
@@ -158,11 +164,14 @@ export async function serve(options: Options): Promise<{ port: number; server: S
 
   const told = (): Told => {
     const session = store.open();
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: settings(store.dir).nudgeAfterMs, front: { line: settings(store.dir).frontLine, examples: settings(store.dir).frontExamples }, read: session ? store.cursor(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured };
+    const said = settings(store.dir);
+    const held = session && store.channelOf(session);
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: held ? { project: held.project, channel: held.channel } : null };
   };
 
   const changed = () => {
     building.watch(store.open());
+    channelled.watch(store.open());
     const data = `event: state\ndata: ${JSON.stringify(told())}\n\n`;
     for (const stream of streams) stream.write(data);
     for (const wake of [...waiters]) wake();
@@ -330,7 +339,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const session = openSession();
       // An agent joining has nothing to hear of the interview having been started: what the person wrote first, and
       // anything after, it reads as usual.
-      const started = session.entries.findLast((one) => one.kind === 'started');
+      const started = session.local.findLast((one) => one.kind === 'started');
       if (started && store.cursor(session) < started.seq) store.setCursor(session, started.seq);
       store.write(session, { kind: 'connected', from: 'system', agent: doors.agent()!.name });
       changed();
@@ -340,7 +349,10 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       asAgent(request);
       const what = path.slice('/api/agent/'.length);
       if (what === 'instructions') return send(response, 200, instructions(`http://127.0.0.1:${port}`));
-      if (what === 'session') return send(response, 200, { agent: doors.agent(), session: openSession(), unread: store.unread(openSession()).length });
+      if (what === 'session') {
+        const held = store.channelOf(openSession());
+        return send(response, 200, { agent: doors.agent(), session: openSession(), unread: store.unread(openSession()).length, channel: held && { project: held.project, channel: held.channel } });
+      }
       if (what === 'wait') {
         const seconds = Math.max(0, Math.min(MOST_WAIT_S, Number(url.searchParams.get('timeout') ?? 110) || 0));
         return wait(request, response, seconds);
@@ -420,6 +432,10 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', reask: 'reask', drop: 'drop', title: 'title', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan', team: 'team', setup: 'setup' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
+      const held = store.channelOf(openSession());
+      if (held && (kind === 'ask' || kind === 'reword' || kind === 'reask' || kind === 'say' || kind === 'unsay')) {
+        throw new Answer(409, `This interview is held in the Mythwright channel ${held.channel} of project ${held.project} (decision 0030): ask and say things there, as yourself, with a question's choices in a \`decide\` block (two to four of them; more in a \`choices\` block, answered in its thread). ${CLI} instructions says how.`);
+      }
       if (kind === 'ask' || kind === 'reword' || kind === 'reask') {
         // A question shows only what was sent before it: each visual it names is there.
         const folder = join(store.dir, 'sessions', openSession().id, 'visuals');
@@ -468,6 +484,14 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       doors.leave();
       changed();
       return send(response, 200, {});
+    }
+    if (path === '/api/begin' && settings(store.dir).interview === 'channel') {
+      // Held in a channel (decision 0030): the factory's project and channel made, the brief said there as the person.
+      const open = store.open();
+      const files = open && body.files !== undefined ? filesFor(open, body.files) : [];
+      const session = await built(() => channelled.begin(open, String(body.text ?? ''), files));
+      changed();
+      return send(response, 200, { entry: session.entries.find((one) => one.kind === 'brief') ?? null, session: session.id });
     }
     if (path === '/api/begin') {
       // What the person wants to build, from the front screen: the first thing in a fresh interview, or in a new one.
@@ -542,6 +566,14 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     const kind = kinds[path.slice('/api/'.length)];
     if (!kind) throw new Answer(404, `There is nothing at ${path}.`);
     const files = body.files === undefined ? undefined : filesFor(openSession(), body.files);
+    if (store.channelOf(openSession()) && (kind === 'answer' || kind === 'revise' || kind === 'message')) {
+      // Held in a channel: said there as the person, and read back from it.
+      const session = openSession();
+      if (kind === 'message') await built(() => channelled.message(session, String(body.text ?? ''), files ?? []));
+      else await built(() => channelled.answer(session, { ...body, files, kind } as Extract<Asked, { kind: 'answer' | 'revise' }>));
+      changed();
+      return send(response, 200, { entry: session.entries.at(-1) ?? null });
+    }
     if (kind === 'pin' && body.target === 'plan' && !building.told(openSession())?.board?.cards.some((one) => one.id === body.figure)) throw new Answer(409, `The board has no card ${String(body.figure)} to pin a comment to.`);
     const entry = add({ ...body, files, kind } as Asked);
     changed();
@@ -591,6 +623,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     close: () =>
       new Promise((done) => {
         building.stop();
+        channelled.stop();
         rebuilt?.close();
         clearTimeout(settle);
         // Listening as it stops (a wait held, or within the grace): kept as when it last listened, as it stops.
@@ -615,7 +648,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
 function slim(session: Session): Session {
   const entries = session.entries.map((one) => (one.kind === 'prototype' ? { ...one, html: '' } : one.kind === 'spec' ? { ...one, text: '' } : one));
   const state = { ...session.state, prototype: session.state.prototype && { ...session.state.prototype, html: '' } };
-  return { ...session, entries, state };
+  // The transcript's own and what the channel said are in the entries already: not sent twice.
+  return { ...session, entries, state, local: [], heard: session.heard && [] };
 }
 
 /**

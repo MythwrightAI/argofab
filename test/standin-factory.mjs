@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A stand-in for a Mythwright factory's HTTP API and its event stream, for the checks: the routes the wizard asks
 // (decision 0020), answering as the real one does (test/factory.ts runs the same against a real factory of its own,
-// to keep the two alike), held to one credential. Its state is written whole to a JSON file after each change, for a
+// to keep the two alike), held to the person's credential and those of agents it gives (`agentToken`). Its state is written whole to a JSON file after each change, for a
 // check to read. Never the person's factory: it answers on a free port of its own.
 //
 //   import { standinFactory } from './standin-factory.mjs';   const factory = await standinFactory({ file, token });
@@ -10,6 +10,7 @@
 import { renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { readToml } from '../shared/toml.ts';
+import { channelRoutes } from './standin-channels.mjs';
 
 const KINDS = [
   { title: 'Feature', colour: 'purple', description: 'A new capability or request' },
@@ -91,9 +92,13 @@ export async function standinFactory({ file, token }) {
     card.more[key] = value;
   };
 
-  const route = async (method, path, query, body) => {
+  const tokens = new Map([[token, 'user:standin']]);
+  const channels = channelRoutes({ state, emit: (topic, data) => emit(topic, data), Refused, projectOf, idOf });
+  const route = async (method, path, query, body, who) => {
     let found;
-    if (method === 'GET' && path === '/api/me') return { account: { name: 'Stand-in', role: 'owner' } };
+    const said = channels(method, path, query, body, who);
+    if (said !== undefined) return said;
+    if (method === 'GET' && path === '/api/me') return { actor: who, account: { id: who.split(':')[1], name: 'Stand-in', role: 'owner' } };
     if (method === 'GET' && path === '/api/meta') return { project_starts: [{ name: 'board', on: true }, { name: 'fleet', on: true }, { name: 'docs', on: true }, { name: 'ab', on: false }] };
     if (method === 'POST' && path === '/api/projects') {
       const id = slug(String(body.name ?? ''));
@@ -113,7 +118,7 @@ export async function standinFactory({ file, token }) {
         ],
         running: [`in_${id}_board`, `in_${id}_fleet`],
       };
-      for (const role of ['architect', 'worker']) state.agents.push({ name: `${id}-${role}-1`, project: id, adapter: 'builtin', role, active: true });
+      if ((body.set_up ?? []).includes('fleet')) for (const role of ['architect', 'worker']) state.agents.push({ name: `${id}-${role}-1`, project: id, adapter: 'builtin', role, active: true });
       return { id, name: body.name };
     }
     if ((found = path.match(/^\/api\/projects\/([^/]+)$/))) {
@@ -236,7 +241,6 @@ export async function standinFactory({ file, token }) {
       state.agents.push({ name: body.name, project: idOf(body.project), adapter: 'external', role: '', active: true });
       return { agent: { name: body.name }, invitation: `enrol_standin_${body.name}` };
     }
-    if (method === 'GET' && path === '/api/channels') return { channels: Object.keys(state.projects).map((id) => ({ id: `ch_${id}`, name: id })) };
     if ((found = path.match(/^\/api\/channels\/([^/]+)\/members$/)) && method === 'POST') return { ok: true, actor: body.actor };
     if (method === 'GET' && path === '/api/processes') {
       const project = query.get('project');
@@ -251,7 +255,8 @@ export async function standinFactory({ file, token }) {
 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://here');
-    if (request.headers.authorization !== `Bearer ${token}`) {
+    const who = tokens.get(String(request.headers.authorization ?? '').replace(/^Bearer /, ''));
+    if (!who) {
       response.writeHead(401, { 'content-type': 'application/json' });
       return response.end(JSON.stringify({ error: { kind: 'unauthenticated', message: 'sign in first' } }));
     }
@@ -265,9 +270,11 @@ export async function standinFactory({ file, token }) {
     let body = {};
     const parts = [];
     for await (const part of request) parts.push(part);
-    if (parts.length) body = JSON.parse(Buffer.concat(parts).toString('utf8'));
     try {
-      const answer = await route(request.method ?? 'GET', url.pathname, url.searchParams, body);
+      // What is attached is sent as it is; everything else is JSON.
+      if (parts.length) body = (request.headers['content-type'] ?? '').startsWith('application/json') ? JSON.parse(Buffer.concat(parts).toString('utf8')) : Buffer.concat(parts);
+      if (!(request.headers['content-type'] ?? 'application/json').startsWith('application/json') && !url.pathname.endsWith('/attachments')) throw new Refused(415, 'send JSON');
+      const answer = await route(request.method ?? 'GET', url.pathname, url.searchParams, body, who);
       save();
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(JSON.stringify(answer));
@@ -282,6 +289,12 @@ export async function standinFactory({ file, token }) {
   return {
     url: `http://127.0.0.1:${server.address().port}`,
     state,
+    /** A credential an agent of that name signs in with, as an external agent's join gives one. */
+    agentToken: (name) => {
+      const made = `standin_agent_${name}_${tokens.size}`;
+      tokens.set(made, `agent:${name}`);
+      return made;
+    },
     close: () =>
       new Promise((done) => {
         for (const stream of streams) stream.end();

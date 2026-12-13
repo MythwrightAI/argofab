@@ -11,6 +11,10 @@
 //   team.toml          the build team as proposed and changed, until the build starts (then Mythwright's)
 //   setup.toml         what Mythwright sets up for the application, likewise
 //   cursor.json        how far the agent has read what the person said
+//   channel.json       an interview held in a Mythwright channel (decision 0030): the project, the channel, the person
+//                      as Mythwright knows them, and the files kept here of each message there
+//   heard.json         what the channel said, as entries, as last read from it: the channel is the record, this the
+//                      copy the panel shows while the factory is out of reach
 //
 // `<data>/open.json` names the session open now. Everything but the transcript is written from it again, so a folder
 // can be read, copied or deleted with nothing else to keep in step. The build plan is not here: its cards are the
@@ -19,7 +23,9 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import type { Asked, Entry, Folded, Said } from '../shared/session.ts';
+import type { Asked, Attached, Entry, Folded, Said } from '../shared/session.ts';
+import type { FromChannel } from '../shared/fromchannel.ts';
+import { merged } from '../shared/fromchannel.ts';
 import { admit, begun, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
 
 /** Where a project stands, in a word or two, as Load project lists it. */
@@ -40,8 +46,25 @@ import { writeSetup } from '../shared/setup.ts';
 export interface Session {
   id: string;
   created: string;
+  /** Everything said, in order: the transcript's entries, and in a channel's interview what the channel said among
+   *  them, numbered again as one. */
   entries: Entry[];
   state: Folded;
+  /** The transcript's own entries, as numbered there (what the agent's cursor counts). */
+  local: Entry[];
+  /** What the channel said, where the interview is held in one; null where it is not. */
+  heard: FromChannel[] | null;
+}
+
+/** Where a session's interview is held in a Mythwright channel. */
+export interface Channelled {
+  project: string;
+  channel: string;
+  /** The person as Mythwright knows them (`user:<id>`): whose messages are theirs. */
+  person: string;
+  /** The files the person attached, kept in the session's folder, by the message (or `<message>#<nth>`, an answer
+   *  kept beside a question) they went with. */
+  files: Record<string, Attached[]>;
 }
 
 export { writeWhole };
@@ -82,7 +105,10 @@ export class Store {
       .filter((line) => line.trim())
       .map((line) => JSON.parse(line) as Entry);
     const created = entries[0]?.at ?? this.now().toISOString();
-    const session = { id, created, entries, state: fold(entries) };
+    const cache = join(folder, 'heard.json');
+    const heard = existsSync(join(folder, 'channel.json')) ? (existsSync(cache) ? (JSON.parse(readFileSync(cache, 'utf8')) as FromChannel[]) : []) : null;
+    const session: Session = { id, created, entries, state: fold(entries), local: entries, heard };
+    this.refold(session);
     this.kept.set(id, session);
     return session;
   }
@@ -99,7 +125,7 @@ export class Store {
     let id = `${stamp}-${randomBytes(2).toString('hex')}`;
     while (existsSync(this.folder(id))) id = `${stamp}-${randomBytes(2).toString('hex')}`;
     mkdirSync(this.folder(id), { recursive: true, mode: 0o700 });
-    const session: Session = { id, created: at.toISOString(), entries: [], state: fold([]) };
+    const session: Session = { id, created: at.toISOString(), entries: [], state: fold([]), local: [], heard: null };
     this.kept.set(id, session);
     this.write(session, { kind: 'started', from: by });
     this.write(session, { kind: 'steps', from: 'system', steps: [...steps], change: steps.length ? 'began with the steps given' : 'began with no objectives' });
@@ -140,13 +166,51 @@ export class Store {
 
   /** Writes an entry already admitted (or one the system says) and everything read from the transcript. */
   write(session: Session, said: Said): Entry {
-    const entry = { ...said, seq: session.state.last + 1, at: this.now().toISOString() } as Entry;
+    const entry = { ...said, seq: (session.local.at(-1)?.seq ?? 0) + 1, at: this.now().toISOString() } as Entry;
     const folder = this.folder(session.id);
     appendFileSync(join(folder, 'transcript.jsonl'), `${JSON.stringify(entry)}\n`, { mode: 0o600 });
-    session.entries.push(entry);
-    session.state = fold(session.entries);
+    session.local = [...session.local, entry];
+    this.refold(session);
     this.render(session);
-    return entry;
+    return session.heard ? (session.entries.find((one) => one.own === entry.seq) ?? entry) : entry;
+  }
+
+  /** The session's entries and state again, from its own and (in a channel's interview) what the channel said. */
+  private refold(session: Session): void {
+    session.entries = session.heard ? merged(session.local, session.heard, this.channelOf(session)?.files ?? {}) : session.local;
+    session.state = fold(session.entries);
+  }
+
+  /** Where a session's interview is held in a channel, or none. */
+  channelOf(session: Session): Channelled | null {
+    const path = join(this.folder(session.id), 'channel.json');
+    return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Channelled) : null;
+  }
+
+  /** Holds a session's interview in a channel from now on, or says what more is kept of it. */
+  setChannel(session: Session, channelled: Channelled): void {
+    writeWhole(join(this.folder(session.id), 'channel.json'), `${JSON.stringify(channelled, null, 2)}\n`);
+    session.heard ??= [];
+    this.refold(session);
+    this.render(session);
+  }
+
+  /** What the channel says now, read into the session. */
+  hear(session: Session, heard: FromChannel[]): void {
+    writeWhole(join(this.folder(session.id), 'heard.json'), `${JSON.stringify(heard)}\n`);
+    session.heard = heard;
+    this.refold(session);
+    this.render(session);
+  }
+
+  /** How far the agent has read, counted as the panel's entries are: in a channel's interview, the transcript's
+   *  cursor where it stands among them, and anything said before the agent's last word there. */
+  readOf(session: Session): number {
+    const seen = this.cursor(session);
+    if (!session.heard) return seen;
+    const own = session.entries.findLast((one) => one.own !== undefined && one.own <= seen)?.seq ?? 0;
+    const spoke = session.entries.findLast((one) => one.from === 'agent')?.seq ?? 0;
+    return Math.max(own, spoke);
   }
 
   private render(session: Session): void {
@@ -197,6 +261,6 @@ export class Store {
   /** What the person said that the agent has not read yet. */
   unread(session: Session): Entry[] {
     const seen = this.cursor(session);
-    return session.entries.filter((one) => one.seq > seen && one.from === 'person');
+    return session.local.filter((one) => one.seq > seen && one.from === 'person');
   }
 }

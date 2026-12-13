@@ -102,15 +102,16 @@ export class Factory {
   }
 
   /**
-   * A new project for the build: made under the id asked (or with a number after, where it is taken), then given its
-   * title; its id.
+   * A new project for the build (or, in a channel's interview, for the interview from its first message): made under
+   * the id asked (or with a number after, where it is taken), then given its title; its id.
    */
-  async project(id: string, title: string): Promise<string> {
+  async project(id: string, title: string, leave: readonly string[] = []): Promise<string> {
     let last: unknown;
     // Set up as `mw project create` sets one up: with what the factory starts a project with (its board, fleet and
-    // library, as its meta says which are on).
+    // library, as its meta says which are on), but what is left out (an interview's project has no fleet until its
+    // team is made, decision 0030).
     const starts = await this.ask(() => this.api.get('/api/meta'));
-    const setUp = (starts.project_starts ?? []).filter((one: any) => one.on === true).map((one: any) => String(one.name));
+    const setUp = (starts.project_starts ?? []).filter((one: any) => one.on === true && !leave.includes(String(one.name))).map((one: any) => String(one.name));
     for (const tried of [id, `${id}-2`, `${id}-3`]) {
       try {
         const made = String((await this.api.post('/api/projects', { name: tried, set_up: setUp })).id);

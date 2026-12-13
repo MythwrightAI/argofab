@@ -144,7 +144,14 @@ export type Said =
 export type About = 'spec' | 'prototype' | 'both';
 export const ABOUTS: readonly About[] = ['spec', 'prototype', 'both'];
 
-export type Entry = Said & { seq: number; at: string };
+export type Entry = Said & {
+  seq: number;
+  at: string;
+  /** In an interview held in a channel (decision 0030): the transcript's own number of an entry of its own, and the
+   *  channel's message an entry read from there was said in. */
+  own?: number;
+  message?: string;
+};
 
 export interface Question {
   id: string;

@@ -92,15 +92,15 @@ export class Api {
   }
 
   /** One request of the API; what it answered, or a sentence saying why not. */
-  async call(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<any> {
+  async call(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown, bytes?: { data: Buffer; type: string }): Promise<any> {
     const { url, token } = reach(this.options.url());
     if (!token) throw new MythwrightRefused(`${brand.name} is not signed in to the Mythwright factory at ${url}: sign in there (mw login, or mw up for the factory you start), and it uses that sign-in.`, 401, 'unauthenticated');
     let response: Response;
     try {
       response = await fetch(url + path, {
         method,
-        headers: { authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: { authorization: `Bearer ${token}`, ...(bytes ? { 'content-type': bytes.type } : body === undefined ? {} : { 'content-type': 'application/json' }) },
+        body: bytes ? new Uint8Array(bytes.data) : body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(60_000),
       });
     } catch (error) {
@@ -126,6 +126,8 @@ export class Api {
   patch = (path: string, body: unknown) => this.call('PATCH', path, body);
   put = (path: string, body: unknown) => this.call('PUT', path, body);
   delete = (path: string) => this.call('DELETE', path);
+  /** A file sent as it is (an attachment), its type said. */
+  send = (path: string, data: Buffer, type: string) => this.call('POST', path, undefined, { data, type: type || 'application/octet-stream' });
 
   /**
    * Follows the event stream for `topics`: `heard` for each event, `connected` each time the stream is open (the first

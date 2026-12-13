@@ -60,7 +60,8 @@ export class Building {
 
   told(session: Session | null): BuildTold | null {
     const project = session?.state.project ?? null;
-    if (!session || (!session.state.spec && !project)) return null;
+    // Nothing to show before the spec (an interview held in a channel has its project from the first message).
+    if (!session || !session.state.spec) return null;
     return { project, factory: this.factory.where(), board: project && this.board?.project === project ? this.board : null, programs: this.programs, gone: Boolean(project) && this.gone, error: this.error };
   }
 

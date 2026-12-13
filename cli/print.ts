@@ -127,6 +127,8 @@ export interface Seen {
   agent: { name: string; joined: string } | null;
   session: { id: string; entries: Entry[]; state: Folded };
   unread: number;
+  /** Where the interview is held in a Mythwright channel (decision 0030), or none. */
+  channel?: { project: string; channel: string } | null;
 }
 
 /** Where the session stands, as `session` prints it. */
@@ -137,6 +139,7 @@ export function standing(seen: Seen, name: string): string {
   const steps = state.steps;
   lines.push(`Session ${id}: ${steps.length ? `objective ${stepName(state.step, steps)} (${stepIndex(state.step, steps) + 1} of ${steps.length})` : 'no objectives yet'}, ${phase}.`);
   if (seen.agent) lines.push(`Connected as ${seen.agent.name}.`);
+  if (seen.channel) lines.push(`Held in the Mythwright channel ${seen.channel.channel} of project ${seen.channel.project}: ask and say things there, as yourself (mw read ${seen.channel.channel}; mw post ${seen.channel.channel} "<words>"), as the instructions' *When the interview is held in a channel* says.`);
   lines.push(
     steps.length
       ? `Objectives: ${steps.map((one) => (one.id === state.step ? `[${one.id}]` : one.id)).join(' → ')}  (${name} objectives says what to learn or do at each)`

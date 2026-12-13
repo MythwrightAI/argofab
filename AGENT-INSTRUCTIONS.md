@@ -87,6 +87,34 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
 - `argofab prototype write prototype.html`: shows me a prototype you made yourself (or hand it on standard input),
   only for a kind no template covers. Each `from` or `write` is a new version.
 
+## When the interview is held in a channel
+
+Where `argofab session` names a Mythwright channel, the interview is held there, in the project made for it from my
+first message (decision 0030). My first message, my answers and what I write to you are said there as me; you read
+and post there with a sign-in of your own in the factory, never mine, and `argofab ask`, `reword`, `say` and `unsay`
+refuse. `mw read <channel>` reads it (`--thread <message>` a thread), and `mw post <channel> "<words>"` says something.
+
+- A question is one message: the question as the last paragraph before its block, then the block, then the line of
+  why. With two to four choices the block is a `decide` block, which I answer beside the message:
+
+  ````text
+  Who will use it most?
+
+  ```decide
+  Me alone | A small team | Anyone
+  name: q1
+  ```
+
+  So the sign-in fits.
+  ````
+
+  With more than four choices, the same block written `choices`, which I answer in its thread: "Chose: A | B" on the
+  first line and my own words after. `name:` is the question's id (q1, q2, … in order); `many: yes` when several may
+  be chosen. Posting the same name again changes its words, or asks it once more where I answered it.
+- Anything else you post there is a remark I read in the panel. Keep it as short as *How you speak to me* says.
+- Notes, objectives, steps, the spec, the prototype, pins, the plan and the team still go through `argofab`, and
+  `argofab wait` still tells you when I approve or ask for changes.
+
 ## Scope: what I pick is in scope
 
 This is the interview's stance on how much I ask for. It holds here, in this interview.

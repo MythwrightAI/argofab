@@ -1,8 +1,9 @@
 // The build's door to Mythwright against a real factory of its own (decision 0019): the program `mw` is, started on
 // a free port with a home and data under target/, never the person's factory. A session approved beforehand, its
 // project made, a plan written by the agent (a circle refused first), the person's edits from the panel, a card
-// changed in Mythwright itself and seen by the panel through its events, and a card taken away. It keeps the stand-in
-// mw (test/standin-mw.mjs) honest: the same commands, answered by the real thing.
+// changed in Mythwright itself and seen by the panel through its events, and a card taken away; then an interview held
+// in a channel (test/factory-channel.ts). It keeps the stand-ins (test/standin-mw.mjs, test/standin-factory.mjs)
+// honest: the same commands and routes, answered by the real thing.
 //
 //   node test/factory.ts
 //
@@ -16,6 +17,7 @@ import { join } from 'node:path';
 import { serve } from '../server/serve.ts';
 import { Store } from '../server/store.ts';
 import { ROOT } from '../shared/brand.ts';
+import { channelled } from './factory-channel.ts';
 
 const which = spawnSync('sh', ['-c', 'command -v mw'], { encoding: 'utf8' }).stdout.trim();
 const program = process.env.MW_PROGRAM ?? (which ? realpathSync(which) : '');
@@ -203,7 +205,8 @@ try {
   said('Start building makes the team in Mythwright (rows, routing by workstream, a brought agent invited), checks it, then moves only the card that waits on nothing');
   // Another session's draft: named by its spec's title, renamed from the panel to the name its plan then gives (the
   // factory starts again to carry the new id; the old answers as an alias), then forgotten from the panel.
-  assert.equal((await call('/api/sessions', {})).status, 200);
+  // A new interview, begun from the front screen (a spec comes after what the person wants made).
+  assert.equal((await call('/api/begin', { text: 'A draft of a thing' })).status, 200);
   assert.equal((await call('/api/agent/spec', { text: '# Draft thing\n' }, credential)).status, 200);
   assert.equal((await call('/api/agent/plan', { cards: [{ title: 'One' }] }, credential)).status, 200);
   assert.equal((await state()).session.state.project, 'draft-thing');
@@ -218,8 +221,10 @@ try {
   const forgot = await call('/api/project/forget', {});
   assert.equal(forgot.status, 200, JSON.stringify(forgot.body));
   assert.ok(!mw('project', 'list').projects.some((one: any) => one.id === 'drafted'));
-  assert.equal(mw('processes').instances.filter((one: any) => one.project === 'drafted').length, 0, 'nothing runs for it');
+  const left = mw('processes').instances.filter((one: any) => one.project === 'drafted');
+  assert.equal(left.length, 0, `nothing runs for it: ${JSON.stringify(left)}`);
   said('a draft forgotten from the panel: what ran for it stopped, the project into the Trash');
+  await channelled(factory, scratch, program, said);
   console.log('factory check passed');
 } catch (error) {
   console.error(`failed ${(error as Error).stack ?? error}`);

@@ -84,6 +84,13 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   `ui/setup.tsx`: each item an `mw` command the person keeps or leaves, held to the commands that make or set
   something of the project (`MAY_RUN`) and never a word that takes something away; what Mythwright offers is read
   from `mw help` when asked (`argofab offers`), never written here.
+- An interview held in a Mythwright channel (decision 0030; `interview = "channel"` in `<data>/settings.toml`, `files`
+  the default): `server/channelled.ts` makes the project (with no fleet) and its channel from the first message, says
+  the person's brief, answers and messages there as them, and reads the channel again on each `channel.message` and
+  `channel.decided` event; `shared/fromchannel.ts` reads the channel's messages as the session's entries (a question a
+  message with a `decide` block, or a `choices` block answered in its thread past four choices), put among the
+  transcript's own by `Store` (`heard.json` the copy kept). `test/standin-channels.mjs` is the stand-in factory's
+  channels, driven by `test/channel.test.ts`.
 - `test/standin.mjs`: a stand-in agent. Never start a real agent's program in a check. `test/standin-factory.mjs`: a
   stand-in factory over HTTP, and `test/standin-mw.mjs` a stand-in `mw` for what is left; `node test/factory.ts` runs the same door against a real factory of its own on a free port, never
   the person's: run it after changing how the wizard talks to Mythwright.
