@@ -108,20 +108,38 @@ export function useAnswer(question: Question, revising?: Revising) {
 
 export type Answering = ReturnType<typeof useAnswer>;
 
+/** The size a prototype is drawn at beside a question, before it is made small to fit: a laptop's window. */
+const SCREEN = { w: 1440, h: 900 };
+
 /**
  * What a question shows beside its choices (decision 0026): the visual the agent sent, or its prototype at an anchor,
  * each in its own sandboxed frame, loaded once and shown as it is pointed at. A picture is drawn as one.
  */
 export function Visuals({ showing, all }: { showing: string | null; all: string[] }) {
   const told = useTold();
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const at = box.current;
+    if (!at) return;
+    const seen = new ResizeObserver(() => setSize({ w: at.clientWidth, h: at.clientHeight }));
+    seen.observe(at);
+    return () => seen.disconnect();
+  }, []);
   const session = told?.session;
   if (!session) return null;
   const src = (one: string) => (one.startsWith('visual:') ? `/visual/${session.id}/${encodeURIComponent(one.slice('visual:'.length))}` : `/prototype/${session.id}/${session.state.prototype?.version ?? 1}${one.includes('#') ? one.slice(one.indexOf('#')) : ''}`);
+  // The prototype is a whole screen: drawn at a screen's size and made small to fit, so it is laid out as it would
+  // be, never squeezed into the box; one not shown keeps its size, hidden, so it never runs at none.
+  const scale = Math.min(size.w / SCREEN.w, size.h / SCREEN.h) || 0;
+  const fitted = (one: string) => ({ width: `${SCREEN.w}px`, height: `${SCREEN.h}px`, transform: `scale(${scale})`, left: `${(size.w - SCREEN.w * scale) / 2}px`, top: `${(size.h - SCREEN.h * scale) / 2}px`, visibility: one === showing ? 'visible' : 'hidden' });
   return (
-    <div class="q-visual" aria-live="polite">
+    <div class="q-visual" aria-live="polite" ref={box}>
       {all.map((one) =>
         /\.(png|jpe?g|webp|gif)$/i.test(one) ? (
           <img key={one} src={src(one)} alt="" hidden={one !== showing} data-visual={one} />
+        ) : one.startsWith('prototype') ? (
+          <iframe key={one} class="q-visual-screen" src={src(one)} title="What this question shows" sandbox="allow-scripts" referrerpolicy="no-referrer" style={fitted(one)} aria-hidden={one !== showing} tabIndex={one === showing ? 0 : -1} data-visual={one} />
         ) : (
           <iframe key={one} src={src(one)} title="What this question shows" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden={one !== showing} data-visual={one} />
         ),

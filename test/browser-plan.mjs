@@ -17,17 +17,25 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
     .then(() => true, () => false);
   said(marked, `the two cards that wait on nothing are marked as able to start${marked ? '' : ` (${await page.locator(`${shown} .plan-card .plan-ready`).count()} are)`}`);
   // The card has the keyboard before the key is pressed: the board may be drawn again under it as the plan arrives.
-  // Focused again until it holds: a card drawn anew as the board settles takes the keyboard with the element it was.
-  for (let tries = 0; tries < 10; tries++) {
-    await page.locator(`${shown} .plan-card`).filter({ has: page.locator('.plan-card-title', { hasText: 'Tile canvas' }) }).focus();
-    const held = await page.waitForFunction(() => document.activeElement?.matches('.plan-card') && document.activeElement.textContent.includes('Tile canvas'), null, { timeout: 1_000 }).then(() => true, () => false);
-    if (held) break;
-  }
-  await page.keyboard.press('Alt+ArrowRight');
-  await page.waitForSelector(`${shown} .plan-column:nth-child(2) .plan-card-title:has-text("Tile canvas")`, { timeout: 15_000 }).catch(async (error) => {
+  // Focused again until it holds: a card drawn anew as the board settles takes the keyboard with the element it was,
+  // and the key then goes to the page (which moves to the next view): the Plan is brought back and it is tried again.
+  const moved = `${shown} .plan-column:nth-child(2) .plan-card-title:has-text("Tile canvas")`;
+  for (let round = 0; ; round++) {
+    for (let tries = 0; tries < 10; tries++) {
+      await page.locator(`${shown} .plan-card`).filter({ has: page.locator('.plan-card-title', { hasText: 'Tile canvas' }) }).focus();
+      const held = await page.waitForFunction(() => document.activeElement?.matches('.plan-card') && document.activeElement.textContent.includes('Tile canvas'), null, { timeout: 1_000 }).then(() => true, () => false);
+      if (held) break;
+    }
+    await page.keyboard.press('Alt+ArrowRight');
+    const went = await page.waitForSelector(moved, { timeout: round < 2 ? 5_000 : 15_000 }).then(() => true, () => false);
+    if (went) break;
     const seen = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 100));
-    throw new Error(`${error.message}; ${seen} had the keyboard, and the plan said ${await page.locator(`${shown} .plan-error`).textContent().catch(() => 'nothing')}`);
-  });
+    if (round >= 2) throw new Error(`the card did not move; ${seen} had the keyboard, and the plan said ${await page.locator(`${shown} .plan-error`).textContent().catch(() => 'nothing')}`);
+    if (!(await page.isVisible('#pane-plan'))) {
+      await page.click('#seg-plan');
+      await page.waitForSelector('#seg-plan[aria-selected="true"]');
+    }
+  }
   said(true, 'Alt+→ moves a card to the next column, in Mythwright, and it comes back drawn there');
   await page.locator(`${shown} .plan-group select`).selectOption('lane');
   said((await page.locator(`${shown} .plan-column:first-child .plan-group-head`).allTextContents()).includes('panels'), 'the cards group by workstream');

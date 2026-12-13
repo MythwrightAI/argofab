@@ -77,8 +77,13 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
 - `argofab step <name>`: makes an objective the current one, the one the panel marks. Move it when your questions move
   on; go back if we do.
 - `argofab spec write < spec.md`: shows me the spec, with Approve and Ask for changes. Each write is a new version.
-- `argofab prototype write prototype.html`: shows me a clickable prototype beside the spec (or hand it on standard
-  input). Each write is a new version.
+- `argofab templates --find "<what I wrote>"`: the editor templates that fit, the best first (`argofab templates`
+  lists them all, with their panels and options).
+- `argofab prototype from video-editor --title "Trailer cut" --options '{"tracks":{"video":3}}'`: writes the
+  prototype from a template and shows it to me, in under a second: a playable editor of that kind. Change it with
+  `--options`, never by editing its HTML; the layout I last left it in is kept.
+- `argofab prototype write prototype.html`: shows me a prototype you made yourself (or hand it on standard input),
+  only for a kind no template covers. Each `from` or `write` is a new version.
 
 ## Scope: what I pick is in scope
 
@@ -97,12 +102,15 @@ This is the interview's stance on how much I ask for. It holds here, in this int
 
 ## Show, don't describe
 
-- **A rough prototype early.** As soon as you know the kind of application and who it is for (after the first
-  objective or two), write a rough first prototype (`argofab prototype write`) and keep it current as my answers come
-  in. I can open it from the interview at any time and pin comments on it.
+- **A prototype at once, from a template.** After my first message and the title, if a template fits (`argofab
+  templates --find "<what I wrote>"`), start the prototype from it (`argofab prototype from <template>`) and fit it
+  to my answers with `--options`. If none fits, write a rough one (`argofab prototype write`) once you know the kind.
+- **My layout is an answer.** Each change I make to a template's panels reaches `wait` in words and as JSON: take it
+  into the spec, and do not ask what I just showed you.
 - **Point at it instead of describing.** A question about layout, behaviour or flow shows it (`--show
-  prototype#timeline`) or a small simulation made for the question (`--show layout.html`), and a choice that behaves
-  differently shows its own (`--options "Ripple::ripple.html|Free tracks::free.html"`).
+  prototype#timeline`; in a template's prototype the anchor is a panel, which opens marked) or a small simulation
+  made for the question (`--show layout.html`), and a choice that behaves differently shows its own (`--options
+  "Ripple::ripple.html|Free tracks::free.html"`).
 - **Keep the question to one or two short lines**: the visual does the explaining.
 - **Asked to see something** ("show me", "can I see it"), reword the open question with `--show` (`argofab reword
   q4 "<the question>" --show prototype#timeline`) rather than answering in prose.
@@ -259,7 +267,10 @@ Start it with a `#` title naming the application. Write it for me to read, plain
 ## The prototype
 
 Then make the spec more than words: bring the prototype you began early (*Show, don't describe*) to the main screen
-as the spec says it, clickable, so I can touch it before I approve. One self-contained HTML file: its styles and scripts inside it, any picture drawn in CSS or inline SVG or
+as the spec says it, clickable, so I can touch it before I approve. A template's prototype is that already: fit it
+with `--options` (its title, accent, the panels shown, commands it lists as labels, its own content), and make it
+again with `argofab prototype from` after the spec, keeping my layout. Only where no template covers the kind, write
+it yourself, one self-contained HTML file: its styles and scripts inside it, any picture drawn in CSS or inline SVG or
 put in as a `data:` address, **nothing fetched and no network at all** (no fonts, libraries or images from anywhere).
 The panel runs it in a sandbox that blocks all of that and everything outside the file, so anything fetched simply
 fails. Make the main screen's layout and its few most important interactions work with made-up data (clicking a tool,

@@ -171,14 +171,32 @@ if left out); PNG, JPEG, WebP or SVG. Each is kept with this version and drawn i
 which figures are missing (the spec still shows, with a gap marked) and which sections have no heading.`,
   },
   prototype: {
-    flags: {},
+    flags: { options: 'string', title: 'string', accent: 'string', layout: 'string' },
     words: 'needed',
-    line: 'prototype write <file.html> (or < file.html): show a clickable prototype beside the spec',
-    usage: `prototype write <file.html>      (or: prototype write < file.html)
+    line: 'prototype from <template>: start the prototype from an editor template; prototype write <file.html>: show your own',
+    usage: `prototype from <template> [--options '<json>'|options.json] [--title "…"] [--accent "#ff6b4a"] [--layout layout.json]
+prototype write <file.html>      (or: prototype write < file.html)
 
-Shows a prototype of the main screen beside the spec: one self-contained HTML file, its styles and scripts inside it,
-nothing fetched. The panel runs it in a sandbox that blocks the network and everything outside the file. Each write
-is a new version; the person approves the spec and the prototype together, or asks for changes to either.`,
+from writes the prototype from one of moon glass's editor templates (templates lists them) in under a second: a
+playable editor of that kind, its panels docked, every command keyed. Change it with --options (the template's own,
+as templates says them), not by editing its HTML. The layout the person last left it in is kept unless --layout
+says another. The person may drag, dock, hide and resize its panels: each change reaches your wait, in words and as
+the layout's JSON.
+
+write shows a prototype you made: one self-contained HTML file, its styles and scripts inside it, nothing fetched.
+Only for a kind no template covers.
+
+Either way the panel runs it in a sandbox that blocks the network and everything outside the file. Each is a new
+version; the person approves the spec and the prototype together, or asks for changes to either.`,
+  },
+  templates: {
+    flags: { find: 'string' },
+    words: 'none',
+    line: 'the editor templates a prototype starts from; --find "<what the person described>" the best first',
+    usage: `templates [--find "an NLE for trailers"]
+
+Lists moon glass's editor templates, each with its panels and its options at their defaults, or with --find those
+that fit a description, the best first. Start the prototype from one: prototype from <template>.`,
   },
   pins: {
     flags: {},

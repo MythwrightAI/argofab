@@ -540,7 +540,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       changed();
       return send(response, 200, { session: session.id });
     }
-    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', rebrief: 'rebrief', title: 'title', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve', plan: 'plan', team: 'team', setup: 'setup' };
+    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', layout: 'layout', rebrief: 'rebrief', title: 'title', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve', plan: 'plan', team: 'team', setup: 'setup' };
     const kind = kinds[path.slice('/api/'.length)];
     if (!kind) throw new Answer(404, `There is nothing at ${path}.`);
     const files = body.files === undefined ? undefined : filesFor(openSession(), body.files);
@@ -672,9 +672,10 @@ const PROTOTYPE_POLICY = [
 /**
  * What the panel adds to a prototype it serves: a few lines that answer the panel's "what is at x, y" (a postMessage)
  * with the element there (its role, label and text, and a short path) and the view the prototype says it shows
- * (body data-view, the address's hash, or its title). Nothing else: no network, nothing kept.
+ * (body data-view, the address's hash, or its title); and, in a template's prototype, opens and marks the panel the hash
+ * names (`prototype#inspector` beside a question). Nothing else: no network, nothing kept.
  */
-const HELPER = `<script>(()=>{const roles={BUTTON:'button',A:'link',INPUT:'input',SELECT:'select',TEXTAREA:'textbox',IMG:'image',H1:'heading',H2:'heading',H3:'heading',LI:'item',CANVAS:'canvas'};const say=(e)=>{if(!e)return null;const label=e.getAttribute('aria-label')||e.getAttribute('alt')||e.getAttribute('title')||'';const text=(e.innerText||e.textContent||'').trim().replace(/\\s+/g,' ').slice(0,80);const path=[];for(let n=e;n&&n!==document.body&&path.length<4;n=n.parentElement)path.unshift(n.tagName.toLowerCase()+(n.id?'#'+n.id:'')+(n.classList.length?'.'+[...n.classList].slice(0,2).join('.'):''));return{role:e.getAttribute('role')||roles[e.tagName]||e.tagName.toLowerCase(),label:label.slice(0,80),text,path:path.join(' > ')}};addEventListener('message',(m)=>{const q=m.data;if(!q||q.type!=='argofab:at')return;parent.postMessage({type:'argofab:at',id:q.id,spot:say(document.elementFromPoint(q.x*innerWidth,q.y*innerHeight)),view:(document.body&&document.body.dataset.view)||location.hash.slice(1)||document.title||''},'*')})})();</script>`;
+const HELPER = `<script>(()=>{const roles={BUTTON:'button',A:'link',INPUT:'input',SELECT:'select',TEXTAREA:'textbox',IMG:'image',H1:'heading',H2:'heading',H3:'heading',LI:'item',CANVAS:'canvas'};const say=(e)=>{if(!e)return null;const label=e.getAttribute('aria-label')||e.getAttribute('alt')||e.getAttribute('title')||'';const text=(e.innerText||e.textContent||'').trim().replace(/\\s+/g,' ').slice(0,80);const path=[];for(let n=e;n&&n!==document.body&&path.length<4;n=n.parentElement)path.unshift(n.tagName.toLowerCase()+(n.id?'#'+n.id:'')+(n.classList.length?'.'+[...n.classList].slice(0,2).join('.'):''));return{role:e.getAttribute('role')||roles[e.tagName]||e.tagName.toLowerCase(),label:label.slice(0,80),text,path:path.join(' > ')}};addEventListener('message',(m)=>{const q=m.data;if(!q||q.type!=='argofab:at')return;parent.postMessage({type:'argofab:at',id:q.id,spot:say(document.elementFromPoint(q.x*innerWidth,q.y*innerHeight)),view:(document.body&&document.body.dataset.view)||location.hash.slice(1)||document.title||''},'*')});addEventListener('load',()=>{const h=decodeURIComponent(location.hash.slice(1)),t=window.moonglassTemplate;if(!h||!t||!t.app||!t.app.views.get(h))return;t.app.openView(h);requestAnimationFrame(()=>{const v=document.querySelector('[data-view="'+CSS.escape(h)+'"]'),g=v&&v.closest('.mg-group');if(g){g.style.outline='2px solid var(--mg-accent,#e8a33d)';g.style.outlineOffset='-2px';g.dataset.shown='1'}})})})();</script>`;
 
 /** A prototype with the helper added at its end. */
 export function withHelper(html: string): string {

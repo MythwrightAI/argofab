@@ -55,6 +55,10 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   `session.tsx`; the objectives bar `steprail.tsx` and the Objectives table
   `stepstable.tsx` (decision 0018; each session's `steps.toml` by `server/stepsfile.ts`); every key and the `?` sheet `keys.tsx` (decision 0016: every action
   has a key, and the browser check fails on a palette command with none).
+- The prototype may start from one of moon glass's editor templates (decision 0027): `cli/templates.ts` runs moon
+  glass's own `scripts/template.mjs` for `templates` and `prototype from`; the panel hears the template's layout from
+  its frame (`ui/layout.tsx`) and the person's changes go to the agent as the entry `layout`, said in words by
+  `shared/layout.ts`. `test/standin-template.mjs` is the stand-in that does so, driven by `test/browser-template.mjs`.
 - `AGENT-INSTRUCTIONS.md`: everything the person's agent is told, printed by `connect` and `instructions` with its
   version at the top (the person pastes only four lines, decision 0023, the last to keep a wait running). It is the heart of the interview: change how
   the agent is asked to behave there, not in code.

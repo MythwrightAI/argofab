@@ -8,6 +8,8 @@ import type { Team } from './team.ts';
 import { checkTeam, teamChange, TeamRefused } from './team.ts';
 import type { SetupItem } from './setup.ts';
 import { checkSetup, setupChange, SetupRefused } from './setup.ts';
+import type { Layout } from './layout.ts';
+import { layoutChange, readLayout } from './layout.ts';
 
 /** A file the person attached: kept in the session's files/ folder, where the agent reads it (it runs as them). */
 export interface Attached {
@@ -104,7 +106,12 @@ export type Said =
   /** The spec: its text, and the names of the figures it carries (pictures handed after it, kept with this version). */
   | { kind: 'spec'; from: 'agent'; version: number; text: string; figures?: string[] }
   /** A clickable prototype of the main screen: one self-contained HTML file, versioned as the spec is. */
-  | { kind: 'prototype'; from: 'agent'; version: number; html: string }
+  | { kind: 'prototype'; from: 'agent'; version: number; html: string; template?: string }
+  /**
+   * The prototype's layout as the person left it, heard from a template's frame (moon glass's `moonglass:layout`):
+   * the layout whole and what changed, in words, for the agent to take into the spec.
+   */
+  | { kind: 'layout'; from: 'person'; version: number; template: string; layout: Layout; change: string }
   /** The Mythwright project the spec is built in, made for it (decision 0020). */
   | { kind: 'project'; from: 'system'; project: string; name: string }
   /** The project's id and title as the agent names the application, with the plan: `photo-editor`, "Photo editor". */
@@ -189,7 +196,9 @@ export interface Folded {
   queue: string[];
   /** The objectives with a question asked again and not yet answered: reopened, not done. */
   reopened: string[];
-  prototype: { version: number; html: string; seq: number } | null;
+  prototype: { version: number; html: string; seq: number; template?: string } | null;
+  /** The prototype's layout as the person last left it, where it is a template's. */
+  layout: { version: number; template: string; layout: Layout; change: string; seq: number } | null;
   approved: number | null;
   /** The prototype's version approved with the spec. */
   approvedPrototype: number | null;
@@ -229,7 +238,7 @@ function nextAsked(state: Folded): Question | null {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, briefBefore: [], queue: [], reopened: [], prototype: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, briefBefore: [], queue: [], reopened: [], prototype: null, layout: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
   // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
   const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
   const left: string[] = [];
@@ -355,12 +364,15 @@ export function fold(entries: readonly Entry[]): Folded {
         state.phase = 'spec';
         break;
       case 'prototype':
-        state.prototype = { version: entry.version, html: entry.html, seq: entry.seq };
+        state.prototype = { version: entry.version, html: entry.html, seq: entry.seq, ...(entry.template ? { template: entry.template } : {}) };
         // A new prototype answers changes asked of it: the spec and it wait on the person again.
         if (state.spec) state.phase = 'spec';
         break;
       case 'changes':
         state.phase = 'changes';
+        break;
+      case 'layout':
+        state.layout = { version: entry.version, template: entry.template, layout: entry.layout, change: entry.change, seq: entry.seq };
         break;
       case 'project':
         state.project = entry.project;
@@ -435,7 +447,8 @@ export type Asked =
   | { kind: 'note'; text: string; step?: string; replaces?: string }
   | { kind: 'step'; step: string }
   | { kind: 'spec'; text: string; figures?: string[] }
-  | { kind: 'prototype'; html: string }
+  | { kind: 'prototype'; html: string; template?: string }
+  | { kind: 'layout'; version: number; layout: unknown; before?: unknown }
   | { kind: 'project'; project: string; name: string }
   | { kind: 'naming'; name: string; title?: string }
   | { kind: 'title'; text: string; by?: 'person' | 'agent' }
@@ -690,7 +703,25 @@ export function admit(state: Folded, asked: Asked): Said {
       stopped();
       const html = words(asked.html, 'The prototype', MAX_PROTOTYPE);
       if (!html.includes('<')) throw new Refused('The prototype is not HTML; write one self-contained HTML file.');
-      return { kind: 'prototype', from: 'agent', version: (state.prototype?.version ?? 0) + 1, html };
+      const template = asked.template === undefined ? undefined : String(asked.template);
+      if (template !== undefined && !/^[a-z0-9][a-z0-9-]{0,59}$/.test(template)) throw new Refused('A template is named by its id, as video-editor.');
+      return { kind: 'prototype', from: 'agent', version: (state.prototype?.version ?? 0) + 1, html, ...(template ? { template } : {}) };
+    }
+    case 'layout': {
+      stopped();
+      if (!state.prototype || asked.version !== state.prototype.version) throw new Refused('That layout is of a prototype that is not the one shown now.');
+      let layout: Layout;
+      let before: Layout | null;
+      try {
+        layout = readLayout(asked.layout);
+        // What it changed from: the layout last heard of this version, else what the panel saw as the frame opened.
+        before = state.layout?.version === state.prototype.version && state.layout.template === layout.template ? state.layout.layout : asked.before ? readLayout(asked.before) : null;
+      } catch (error) {
+        throw new Refused((error as Error).message);
+      }
+      const change = layoutChange(before, layout);
+      if (!change) throw new Refused('The layout is as it was.');
+      return { kind: 'layout', from: 'person', version: state.prototype.version, template: layout.template, layout, change };
     }
     case 'project':
       drafting(state);

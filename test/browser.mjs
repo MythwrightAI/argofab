@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rig, root, settled } from './rig.mjs';
 import { planAndTeam } from './browser-plan.mjs';
+import { fromTemplate } from './browser-template.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -30,7 +31,9 @@ const { url, browser, standin, cli, end, data } = await rig();
 let agent = null;
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  page.on('pageerror', (error) => said(false, `the page threw: ${error.message}`));
+  // A prototype's own script is the agent's (or its template's), run in a sandboxed frame: what it throws is said, and
+  // is not the panel's fault.
+  page.on('pageerror', (error) => (/\/(prototype|visual)\/\d{8}-\d{6}-/.test(error.stack ?? '') ? console.log(`note   a prototype's own script threw: ${error.message} (${(error.stack ?? '').split('\n')[1]?.trim() ?? ''})`) : said(false, `the page threw: ${error.message}\n${error.stack ?? ''}`)));
   page.setDefaultTimeout(30_000);
   await page.goto(url);
   const shown = '.pane:not([hidden])';
@@ -907,6 +910,7 @@ try {
   const unkeyed = await page.evaluate(() => [...document.querySelectorAll('.mg-palette li')].filter((one) => !one.querySelector('kbd')).map((one) => one.textContent));
   said(unkeyed.length === 0, `every command in the palette has a key${unkeyed.length ? `; these have none: ${unkeyed.join(', ')}` : ''}`);
   await page.keyboard.press('Escape');
+  agent = await fromTemplate({ page, said, shown, url, shots, standin });
   said(true, `screenshots in ${shots}`);
 } catch (error) {
   await browser.contexts()[0]?.pages()[0]?.screenshot({ path: join(shots, 'failed.png') }).catch(() => undefined);

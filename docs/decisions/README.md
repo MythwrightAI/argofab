@@ -74,3 +74,4 @@ that exists, and this index to every entry with its status and date.
 | [0024](0024-answers-change-and-the-interview-is-slides.md) | Any answer may be changed, the agent reconsiders what follows, and the interview is slides | accepted | 2026-12-12 |
 | [0025](0025-what-the-person-picks-is-in-scope.md) | What the person picks is in scope; the plan breaks it down | accepted | 2026-12-12 |
 | [0026](0026-questions-show-rather-than-describe.md) | Questions show rather than describe, with a rough prototype from early on | accepted | 2026-12-12 |
+| [0027](0027-a-prototype-starts-from-a-template.md) | A prototype starts from an editor template, and the layout the person leaves is an answer | accepted | 2026-12-12 |

@@ -17,6 +17,7 @@ import { mac } from '../../moonglass/src/preact/index.ts';
 import { useAsked } from './keys.tsx';
 import { StepRail } from './steprail.tsx';
 import { choose } from './views.ts';
+import { useLayoutHeard } from './layout.tsx';
 
 export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   const session = told.session;
@@ -203,6 +204,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   const prototype = session?.state.prototype;
   const [commenting, setCommenting] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
+  const layoutTold = useLayoutHeard(frame, prototype?.version ?? 0, Boolean(prototype?.template) && session?.state.phase !== 'approved');
   if (!session || !prototype) return <div class="spec empty">No prototype yet. Your agent makes one beside the spec, for you to try before approving.</div>;
   const pins = session.state.pins.filter((one) => one.target === 'prototype');
   return (
@@ -227,6 +229,9 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
           referrerpolicy="no-referrer"
         />
       </PinsOn>
+      <p class="layout-told" role="status" aria-live="polite" hidden={!layoutTold}>
+        {layoutTold && `Your agent was told: ${layoutTold}.`}
+      </p>
     </div>
   );
 }

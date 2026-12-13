@@ -78,10 +78,10 @@ test('the instructions have the agent name the project at once, in a few words, 
   for (const rule of ['argofab title "Video Editor"', 'one to three words naming what is being made, in title case', 'no "I want…", no typing carried over and no punctuation', 'never once I have named it myself']) assert.ok(text.includes(rule), rule);
 });
 
-test('the instructions hold a short rule to show, not describe: an early prototype, visuals beside questions, short questions', () => {
+test('the instructions hold a short rule to show, not describe: a prototype at once from a template, the layout as an answer, visuals beside questions, short questions', () => {
   const { text } = instructions('http://127.0.0.1:1');
   const section = text.slice(text.indexOf("## Show, don't describe"), text.indexOf('## How to run the interview'));
   assert.ok(section.length > 0 && section.length < 1400, 'one short section, beside the scope');
-  for (const rule of ['A rough prototype early', 'prototype write', '--show\n  prototype#timeline', 'Ripple::ripple.html', 'one or two short lines', 'Asked to see something', 'reword the open question with `--show`']) assert.ok(section.includes(rule), rule);
+  for (const rule of ['A prototype at once, from a template', 'prototype from <template>', 'prototype write', 'My layout is an answer', '--show\n  prototype#timeline', 'Ripple::ripple.html', 'one or two short lines', 'Asked to see something', 'reword the open question with `--show`']) assert.ok(section.includes(rule), rule);
   assert.ok(text.includes('`--show <file>` draws something beside the choices'), 'and ask says how');
 });

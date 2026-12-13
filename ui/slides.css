@@ -553,3 +553,10 @@
 .slides-step.is-after .slides-chevron {
   translate: -0.6px 0;
 }
+
+/* The prototype beside a question: drawn at a screen's size, made small to fit (Visuals sets its scale). */
+.q-visual iframe.q-visual-screen {
+  position: absolute;
+  transform-origin: 0 0;
+  max-width: none;
+}

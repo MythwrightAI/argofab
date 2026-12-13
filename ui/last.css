@@ -613,3 +613,29 @@
 .mg-pin.is-draft {
   background: color-mix(in srgb, var(--w-fill) 60%, transparent);
 }
+
+/* What the agent was told of a layout the person changed in the prototype: a quiet line over the frame's foot. */
+.prototype {
+  position: relative;
+}
+
+.layout-told {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  max-width: min(640px, calc(100% - 32px));
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--w-raised);
+  color: var(--w-ink);
+  border: 1px solid var(--w-rule-strong);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 35%);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.layout-told[hidden] {
+  display: none;
+}

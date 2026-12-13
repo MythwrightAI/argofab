@@ -19,6 +19,7 @@ import { readTeam } from '../shared/team.ts';
 import { readSetup } from '../shared/setup.ts';
 import type { Board } from '../shared/plan.ts';
 import { readPlan } from '../shared/plan.ts';
+import { listTemplates, writeTemplate } from './templates.ts';
 
 const NAME = brand.id;
 const WAIT_S = 110;
@@ -146,6 +147,28 @@ async function waitFor(url: string, seconds: number, forever = false): Promise<v
       await new Promise((done) => setTimeout(done, 1_000));
     }
   }
+}
+
+/**
+ * The prototype written from an editor template and shown, in under a second: the person's layout kept where they
+ * left one of the same template, unless --layout says another.
+ */
+async function prototypeFrom(url: string, id: string, flags: Asked['flags']): Promise<void> {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Said(`Name the template: ${NAME} prototype from video-editor (${NAME} templates lists them).`);
+  const seen = await call(url, 'GET', '/api/agent/session');
+  const kept = (seen.session?.state as Folded | undefined)?.layout;
+  const layout = typeof flags.layout === 'string' ? flags.layout : kept?.template === id ? kept.layout : undefined;
+  if (typeof layout === 'string' && !existsSync(layout)) throw new Said(`There is no layout file ${layout}.`);
+  let written: { html: string; warned: string };
+  try {
+    written = writeTemplate(id, { options: typeof flags.options === 'string' ? flags.options : undefined, title: typeof flags.title === 'string' ? flags.title : undefined, accent: typeof flags.accent === 'string' ? flags.accent : undefined, layout });
+  } catch (error) {
+    throw new Said((error as Error).message);
+  }
+  const answer = await call(url, 'POST', '/api/agent/prototype', { html: written.html, template: id });
+  console.log(`Prototype version ${answer.entry.version} is the ${id} template, shown to the person in the Prototype view${layout !== undefined && typeof flags.layout !== 'string' ? ', in the layout they left it in' : ''}.`);
+  if (written.warned) console.log(`Left out: ${written.warned.split('\n').map((one) => one.replace(/^template: /, '')).join('; ')}.`);
+  console.log(`Change it with --options, not by hand. Show a panel of it beside a question with --show prototype#<panel>. Each layout change the person makes reaches your wait. Next: ${NAME} wait.`);
 }
 
 async function run(argv: string[]): Promise<void> {
@@ -364,9 +387,18 @@ async function run(argv: string[]): Promise<void> {
       console.log(`Next: ${NAME} wait for the person to approve it or ask for changes.`);
       return;
     }
+    case 'templates':
+      try {
+        console.log(listTemplates(typeof flags.find === 'string' ? flags.find : undefined));
+      } catch (error) {
+        throw new Said((error as Error).message);
+      }
+      console.log(`\nStart the prototype from one: ${NAME} prototype from <template> [--options '<json>'] [--title "…"]`);
+      return;
     case 'prototype': {
       const [verb, ...rest] = words.split(' ');
-      if (verb !== 'write') throw new Said(`prototype takes the word write: ${NAME} prototype write <file.html>`);
+      if (verb === 'from') return prototypeFrom(url, rest.join(' ').trim(), flags);
+      if (verb !== 'write') throw new Said(`prototype takes the word from or write: ${NAME} prototype from video-editor, or ${NAME} prototype write <file.html>`);
       const path = rest.join(' ').trim();
       let html: string;
       if (path) {

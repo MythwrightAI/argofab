@@ -58,9 +58,9 @@ export async function rig() {
   const browser = await chromium.launch({ executablePath: browserPath(), env: browserEnv });
   const agents = [];
 
-  /** Starts the stand-in agent with an invitation; what it printed so far, and a promise of its exit code. */
-  const standin = (code) => {
-    const agent = spawn(process.execPath, [join(root, 'test', 'standin.mjs'), '--url', url], { env, stdio: ['pipe', 'pipe', 'pipe'] });
+  /** Starts the stand-in agent (or another of test/) with an invitation; what it printed so far, and a promise of its exit code. */
+  const standin = (code, script = 'standin.mjs') => {
+    const agent = spawn(process.execPath, [join(root, 'test', script), '--url', url], { env, stdio: ['pipe', 'pipe', 'pipe'] });
     agents.push(agent);
     const said = { printed: '' };
     agent.stdout.on('data', (part) => (said.printed += part));

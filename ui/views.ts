@@ -37,15 +37,25 @@ export function isNew(view: ViewId): boolean {
 }
 
 /** What counts as new in each view: something the agent said or asked; a new version. */
+let trackedSession = '';
+
 export function track(told: Told | null): void {
   const session = told?.session;
   if (!session) return;
+  // A prototype that comes before any spec (one started from a template, as the interview begins) is put in front
+  // as it comes, for the person to try; one that comes after the spec waits as a marked segment.
+  const first = session.id === trackedSession && latest.prototype === 0 && (session.state.prototype?.version ?? 0) > 0 && !session.state.spec;
+  trackedSession = session.id;
   latest.interview = session.entries.filter((one) => one.from === 'agent' && (one.kind === 'ask' || one.kind === 'say')).length;
   latest.spec = session.state.spec?.version ?? 0;
   latest.prototype = session.state.prototype?.version ?? 0;
   latest.plan = session.state.plan?.version ?? 0;
   latest.setup = session.entries.filter((one) => one.kind === 'setup' && one.from === 'agent').length;
   latest.team = session.entries.filter((one) => one.kind === 'team' && one.from === 'agent').length;
+  if (first) {
+    seen[chosen] = latest[chosen];
+    chosen = 'prototype';
+  }
   seen[chosen] = latest[chosen];
   tell();
 }
