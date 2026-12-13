@@ -5,6 +5,7 @@
 // the window and its buttons do not.
 
 import { settled } from './rig.mjs';
+import { clearOfTop } from './browser-column.mjs';
 
 /** What the window would put in a page before its own script. */
 const windowSays = () => {
@@ -48,6 +49,7 @@ export async function inWindow({ browser, url, said }) {
     const now = await drawn(page);
     const close = now.buttons.at(-1)?.box;
     said(now.root && now.strip === 1 && now.buttons.map((one) => one.label).join() === 'Minimise,Maximise,Close' && close && Math.abs(close.right - 1440) < 0.5 && Math.abs(close.top) < 0.5, `given the top, the three buttons end the header flush with the top right corner (${now.buttons.map((one) => one.label).join(', ')}; close at ${close?.right}, ${close?.top})`);
+    await clearOfTop(page, said, 'in the window, on the front screen');
     // An empty part of the header moves the window; the column's items and the buttons do not.
     await page.mouse.move(1000, 20);
     await page.mouse.down();

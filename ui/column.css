@@ -7,6 +7,8 @@
   --rail-gap: 24px;
   --chevron-room: calc(var(--mg-stage-nav-gap, 14px) + 36px);
   --front-w: 720px;
+  /* The strip at the window's top that moves the window (moonglass-window only). */
+  --window-top-h: 44px;
 }
 
 /* The left column's head and foot around the steps bar (column.tsx), the front screen's column, the agent's popover,
@@ -121,7 +123,7 @@
   width: var(--rail-w);
   display: flex;
   flex-direction: column;
-  padding: 8px 8px 18px 12px;
+  padding: var(--column-top) 8px 18px 12px;
 }
 
 
@@ -707,7 +709,7 @@
   right: 0;
   left: 0;
   z-index: 1;
-  height: 44px;
+  height: var(--window-top-h);
 }
 
 :root[data-desktop-chrome] .bar {
@@ -726,10 +728,19 @@
   margin-right: 0;
 }
 
-/* The column's first item level with the views' pill, one top row (the browser check holds their words' middles). */
+/* The column's first item a little down from the page's top (the owner, 2026-12-13: "move the sidebar contents down a
+   bit"); in the window, under the strip that moves it, so the two never overlap. */
+:root {
+  --column-top: 24px;
+}
+
+:root[data-desktop-chrome] {
+  --column-top: calc(var(--window-top-h) + 8px);
+}
+
 .steprail,
 .interview-rail > .steprail {
-  padding-top: 8px;
+  padding-top: var(--column-top);
 }
 
 /* The views other than the interview start below the pill, which stands over the top of the page. */

@@ -39,7 +39,7 @@ test/shots.mjs` shoots the front screen and an interview at 1920×1080, 1275×80
 changing how the panel looks, look at the shots, and commit them. Both share `test/rig.mjs`. `test/browser.mjs` calls its parts in
 `test/browser-*.mjs`: the plan and the team (`-plan`), a prototype from a template and the slides held in place through
 many round trips under the views' pill, the stage holding still (`-template`, `-slides`), the column's one left edge
-and top row (`-column`), bubbles that go round new content without jitter (`-jitter`), the glass field's letters on its
+and its first item clear of the page's top and of the window's strip (`-column`), bubbles that go round new content without jitter (`-jitter`), the glass field's letters on its
 middle (`-field`), the pill's gliding pane (`-glide`) and animations and the background kept as the person chose them
 over a system that asks for reduced motion (`-motion`), and Help and settings' Profile, reached by the keyboard and kept
 in `profile.toml` (`-profile`), look.toml taken up by an open page with no reload (`-look`), and the column's groups folding by click and keys, kept per session and folded once at approval (`-groups`).

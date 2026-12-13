@@ -34,13 +34,18 @@ export async function oneEdge(page, said, scope, where, expect) {
   said(edges.length > 1 && !off.length && !missing.length, `${where}, every text in the column starts on one left edge (${edges.length} texts${off.length ? `; off it: ${off.map((one) => `${one.what} at ${one.left} against ${first}`).join(', ')}` : ''}${missing.length ? `; none measured of ${missing.join(', ')}` : ''})`);
 }
 
-/** Says whether the column's first item and the views' pill stand as one top row: their middles level within 1 px. */
-export async function oneTopRow(page, said, where) {
+/**
+ * Says whether the column's first item stands clear of the page's top (the owner, 2026-12-13: "move the sidebar contents
+ * down a bit"): its words 24 px or more below it, and in the window under the strip that moves it, never over it.
+ */
+export async function clearOfTop(page, said, where) {
   const seen = await page.evaluate(() => {
-    const middle = (one) => { if (!one) return null; const box = one.getBoundingClientRect(); return box.top + box.height / 2; };
-    const words = (one) => { if (!one) return null; const range = document.createRange(); range.selectNodeContents(one); const box = range.getBoundingClientRect(); return box.top + box.height / 2; };
-    return { item: words(document.querySelector('.pane:not([hidden]) .steprail .column-item .column-label, .front-column .column-item .column-label')), pill: words(document.querySelector('.session-head .segment[aria-selected="true"] .segment-name')), button: middle(document.querySelector('.session-head .segment')) };
+    const item = document.querySelector('.pane:not([hidden]) .steprail .column-item, .front-column .column-item');
+    const words = item?.querySelector('.column-label');
+    const range = document.createRange();
+    if (words) range.selectNodeContents(words);
+    const strip = document.querySelector('.window-top')?.getBoundingClientRect();
+    return { words: words ? Math.round(range.getBoundingClientRect().top) : null, item: item ? Math.round(item.getBoundingClientRect().top) : null, strip: strip ? Math.round(strip.bottom) : null };
   });
-  said(seen.item !== null && seen.pill !== null && Math.abs(seen.item - seen.pill) <= 1, `${where}, the column's first item stands level with the views' pill, one top row (its words' middle at ${seen.item?.toFixed(1)}, the pill's at ${seen.pill?.toFixed(1)})`);
+  said(seen.words !== null && seen.words >= 24 && (seen.strip === null || seen.item >= seen.strip), `${where}, the column's first item stands clear of the page's top: its words ${seen.words} px down${seen.strip === null ? '' : `, the item at ${seen.item} under the window's strip (its foot at ${seen.strip})`}`);
 }
-

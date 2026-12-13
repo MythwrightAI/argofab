@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { rig, root, settled } from './rig.mjs';
 import { planAndTeam } from './browser-plan.mjs';
 import { fromTemplate } from './browser-template.mjs';
-import { oneEdge, oneTopRow } from './browser-column.mjs';
+import { clearOfTop, oneEdge } from './browser-column.mjs';
 import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
 import { motionKept } from './browser-motion.mjs';
@@ -266,7 +266,7 @@ try {
   said((await page.locator('.hamburger, .mg-drawer').count()) === 0, 'there is no menu button and no drawer');
   said((await page.locator('.front-column .column-load').count()) === 0 && (await page.locator('.front-column .column-help').count()) === 1 && (await page.locator('.front-column .column-new').count()) === 0, 'before any project, the column holds no Load project and no New project, and Help and settings at its foot');
   const untitled = await page.evaluate(() => { const name = document.querySelector('.front-column .column-name'); return { text: name?.textContent, dim: name?.classList.contains('is-untitled'), top: Math.round(name?.getBoundingClientRect().top ?? -1) }; });
-  said(untitled.text === 'Untitled project' && untitled.dim && untitled.top >= 8 && untitled.top <= 26, `the new project is there from the start: Untitled project, dim, at the column's top, level with the pill (${JSON.stringify(untitled)})`);
+  said(untitled.text === 'Untitled project' && untitled.dim && untitled.top >= 24 && untitled.top <= 42, `the new project is there from the start: Untitled project, dim, at the column's top, 24 px or more down (${JSON.stringify(untitled)})`);
   await scrollsNowhere('the front screen with its column', '.front');
 
   // Connecting first, before anything is written: Connect your agent (Alt+Shift+C), the few lines to paste.
@@ -433,7 +433,7 @@ try {
     const seen = await place();
     said(Math.abs(seen.centre) <= 1 && seen.inline === inline && seen.button === (inline ? 0 : 1) && (inline || seen.badge === '2'), `at ${width}x${height}, the interview centred on the window (${seen.centre} px), the column ${inline ? 'inline' : 'folded into its button, badge 2'} (${JSON.stringify(seen)})`);
     if (inline) await oneEdge(page, said, '.pane:not([hidden]) .interview-rail > .steprail', `in a session at ${width}x${height}`, ['column-label', 'column-name', 'steprail-start', 'steprail-name', 'steprail-edit']);
-    if (inline) await oneTopRow(page, said, `in a session at ${width}x${height}`);
+    if (inline) await clearOfTop(page, said, `in a session at ${width}x${height}`);
     if (!inline) {
       await page.click('.rail-button');
       await page.waitForSelector('#mg-drawer-column.is-shown .column-help');
