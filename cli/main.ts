@@ -90,22 +90,27 @@ function printWaited(answer: { entries: Entry[]; state: Folded }, seconds: numbe
   if (then) console.log(then);
 }
 
-async function waitFor(url: string, seconds: number): Promise<void> {
+async function waitFor(url: string, seconds: number, forever = false): Promise<void> {
   // The panel's server may be starting again (a new version of the panel): a wait goes on through it, asking again
-  // for half a minute at most, a second apart, before it says nothing answers.
+  // for half a minute at most, a second apart, before it says nothing answers. --forever asks again each time the
+  // server's longest wait runs out, so it ends only when the person says something: one command left running in the
+  // background wakes the agent with it, however long the pause.
   const until = Date.now() + seconds * 1000;
-  for (let tries = 0; ; tries++) {
+  let tries = 0;
+  for (;;) {
     try {
-      const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      const left = forever ? MOST_WAIT_S : Math.max(0, Math.ceil((until - Date.now()) / 1000));
       const answer = await call(url, 'GET', `/api/agent/wait?timeout=${left}`);
       // The server stopped while it held the wait: ask again once it is back, within the same time.
-      if (answer.stopping && left > 0 && tries < 30) {
+      if (answer.stopping && left > 0 && tries++ < 30) {
         await new Promise((done) => setTimeout(done, 1_000));
         continue;
       }
+      tries = 0;
+      if (forever && !answer.entries.length) continue;
       return printWaited(answer, seconds);
     } catch (error) {
-      if (!(error instanceof Said) || !error.message.startsWith('Nothing answers at') || tries >= 30) throw error;
+      if (!(error instanceof Said) || !error.message.startsWith('Nothing answers at') || tries++ >= 30) throw error;
       await new Promise((done) => setTimeout(done, 1_000));
     }
   }
@@ -235,7 +240,7 @@ async function run(argv: string[]): Promise<void> {
       return;
     }
     case 'wait':
-      return waitFor(url, secondsOf(flags.timeout, WAIT_S, MOST_WAIT_S));
+      return waitFor(url, secondsOf(flags.timeout, WAIT_S, MOST_WAIT_S), flags.forever === true);
     case 'note': {
       const body: Record<string, string> = { text: words };
       if (typeof flags.step === 'string') body.step = flags.step;

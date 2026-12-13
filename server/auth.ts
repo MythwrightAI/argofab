@@ -16,6 +16,8 @@ export interface Agent {
   joined: string;
   /** The model it runs on, as the agent said it (never guessed); empty where it said none. */
   model: string;
+  /** When it last listened: the moment its last `wait` ended, kept once it stopped listening; null before then. */
+  lastListening: string | null;
 }
 
 const modelOf = (said: string) => said.replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -73,7 +75,14 @@ export class Doors {
   /** The agent joined, or none. */
   agent(): Agent | null {
     const kept = this.read<Agent & { credential: string }>('agent.json');
-    return kept ? { name: kept.name, joined: kept.joined, model: kept.model ?? '' } : null;
+    return kept ? { name: kept.name, joined: kept.joined, model: kept.model ?? '', lastListening: kept.lastListening ?? null } : null;
+  }
+
+  /** When the agent last listened (its last `wait` ended), kept as it stops listening, as Mythwright keeps
+   *  `last_connected` for an external agent. */
+  setLastListening(at: string): void {
+    const kept = this.read<Agent & { credential: string }>('agent.json');
+    if (kept) writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify({ ...kept, lastListening: at })}\n`);
   }
 
   /** The model the joined agent runs on, as it says it now (empty: none said). */

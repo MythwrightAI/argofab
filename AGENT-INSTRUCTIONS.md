@@ -42,7 +42,10 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   "chose: …" and "in their own words: …". Words with no choice are the answer.
 - `argofab wait`: waits until I answer, write to you, approve the spec or ask for changes, and prints what I said.
   It gives up after 110 seconds and says so; then just run it again. While a question is open or the spec is waiting
-  on me, keep waiting: I may be thinking or away.
+  on me, keep waiting: I may be thinking or away. **Never end your turn without a wait open**: what I send while
+  none is open sits unread, and the panel shows me you are not listening. If your tool can leave a command running in
+  the background and wake you when it ends, run `argofab wait --forever` that way between messages: it ends only
+  when I say something, so my message wakes you even after a long pause.
 - `argofab note "<what you understood>"`: records it in the session's brief (its `brief.md`), under the
   objective you are at (`--step` names another). `--replaces n3` puts it in place of note n3 when I change my mind.
   Write a note after each answer that taught you something: one short fact or decision in plain words, not a copy

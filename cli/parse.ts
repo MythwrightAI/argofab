@@ -57,13 +57,15 @@ Rewords the open question in place: it keeps its number, and whatever the person
 --options and --why replace those too (--why "" takes the line under the question away); left out, they stay.`,
   },
   wait: {
-    flags: { timeout: 'string' },
+    flags: { timeout: 'string', forever: 'boolean' },
     words: 'none',
     line: 'wait until the person answers or writes, and print it',
-    usage: `wait [--timeout <seconds>]
+    usage: `wait [--timeout <seconds> | --forever]
 
 Blocks until the person answers a question, writes to you, approves the spec or asks for changes, and prints what
-they said. Gives up after 110 seconds unless --timeout says (at most 280), saying nothing came: run it again.`,
+they said. Gives up after 110 seconds unless --timeout says (at most 280), saying nothing came: run it again.
+--forever never gives up: it ends only when the person says something. Run it so where your tool can leave a command
+running in the background and wake you when it ends, between messages, so a message reaches you after any pause.`,
   },
   note: {
     flags: { step: 'string', replaces: 'string' },

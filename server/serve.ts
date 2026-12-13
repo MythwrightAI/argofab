@@ -31,15 +31,20 @@ export interface Options {
   mw?: string;
   /** The factory it asks: `ARGOFAB_MW_URL`, else `factory_url` in the settings, else the one mw finds. */
   mwUrl?: string;
+  /** The grace between one `wait` and the next: how long after a `wait` ends the agent still counts as listening. */
+  listenMs?: number;
 }
 
 /** What the page is told, whole, each time anything changes. */
 export interface Told {
-  agent: { name: string; joined: string; model: string } | null;
+  agent: { name: string; joined: string; model: string; lastListening: string | null } | null;
   /** Which build of the page the server serves: a page built before reloads itself when it sees another. */
   build: string;
   /** The agent is waiting on the person (a `wait` is held open). */
   waiting: boolean;
+  /** The agent is listening: a `wait` is held open under its credential, or one ended within the grace (its next is
+   *  on the way). Inactive otherwise: what the person sends sits unread until the agent runs `wait` again. */
+  listening: boolean;
   /** How far the agent has read what the person said: the number of the last entry `wait` handed it. */
   read: number;
   session: (Session & { brief: string }) | null;
@@ -99,6 +104,23 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   const waiters = new Set<() => void>();
   let port = options.port;
   let figured = 0;
+  // Listening is Mythwright's "connected or away" for an external agent, by the connection's lifetime: the agent
+  // listens while a `wait` is held open under its credential. A `wait` is a long poll, answered and asked again, so
+  // one short grace (ten seconds) lies between one and the next; only when it runs out with none held is the agent
+  // inactive, and the moment its last `wait` ended kept as when it last listened.
+  const listenMs = options.listenMs ?? 10_000;
+  let lastWaited = -Infinity;
+  let quiet: ReturnType<typeof setTimeout> | undefined;
+  const waitEnded = () => {
+    lastWaited = Date.now();
+    clearTimeout(quiet);
+    quiet = setTimeout(() => {
+      if (waiters.size > 0) return;
+      doors.setLastListening(new Date(lastWaited).toISOString());
+      changed();
+    }, listenMs + 20);
+    quiet.unref?.();
+  };
   const factory = new Factory({
     program: options.mw ?? env('MW') ?? 'mw',
     url: () => options.mwUrl ?? env('MW_URL') ?? settings(store.dir).factoryUrl,
@@ -108,7 +130,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
 
   const told = (): Told => {
     const session = store.open();
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, read: session ? store.cursor(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured };
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, read: session ? store.cursor(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured };
   };
 
   const changed = () => {
@@ -145,7 +167,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       send(response, 200, { session: from.id, entries, state: from.state, ...(stopping ? { stopping: true } : {}) });
     };
     const now = store.unread(session);
-    if (now.length || seconds <= 0) return deliver(now, session);
+    if (now.length || seconds <= 0) {
+      waitEnded();
+      deliver(now, session);
+      return changed();
+    }
     let done = false;
     const finish = (entries: Entry[], from: Session, stopping = false) => {
       if (done) return;
@@ -153,6 +179,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       ending.delete(early);
       clearTimeout(timer);
       waiters.delete(check);
+      waitEnded();
       deliver(entries, from, stopping);
       changed();
     };
@@ -171,6 +198,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       done = true;
       clearTimeout(timer);
       waiters.delete(check);
+      waitEnded();
       changed();
     });
     waiters.add(check);
@@ -247,6 +275,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // The agent's door.
     if (path === '/api/agent/join') {
       const body = await json(request);
+      lastWaited = -Infinity;
       const credential = doors.join(String(body.invitation ?? ''), String(body.name ?? ''), String(body.model ?? ''));
       if (!credential) throw new Answer(401, 'That invitation lets nobody in: it is mistyped, used already or more than an hour old. Ask the person for a new one from the panel.');
       const session = openSession();
@@ -481,7 +510,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     close: () =>
       new Promise((done) => {
         building.stop();
+        // Listening as it stops (a wait held, or within the grace): kept as when it last listened, as it stops.
+        const listened = waiters.size > 0 || Date.now() - lastWaited < listenMs;
         for (const early of [...ending]) early();
+        clearTimeout(quiet);
+        if (listened) doors.setLastListening(new Date().toISOString());
         for (const stream of streams) stream.end();
         // What the waits were answered has a moment to go out before the connections are let go.
         setTimeout(() => {
