@@ -12,7 +12,7 @@ import type { Told } from './live.ts';
 import { useFollowing } from './live.ts';
 import type { ViewId } from './views.ts';
 import { choose, chosenView, isNew, listenViews } from './views.ts';
-import { Glide } from './glide.tsx';
+import { Glide } from '../../moonglass/src/preact/index.ts';
 
 const ICONS: Record<ViewId, string> = {
   interview: 'M4 5h16v10H9l-5 4z',
@@ -62,7 +62,7 @@ export function Segments({ told, views }: { told: Told; views: ViewId[] }) {
   };
   return (
     <div class="segments" role="tablist" aria-label="Views of this session" ref={holder} onKeyDown={onKeyDown}>
-      <Glide />
+      <Glide class="glide" />
       {views.map((view) => {
         const selected = view === now;
         const fresh = isNew(view);

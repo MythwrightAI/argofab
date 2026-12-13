@@ -127,7 +127,6 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     later(() => document.querySelector<HTMLElement>('.pane:not([hidden]) .slides-foot .mg-composer-field')?.focus());
   });
   add('motion.toggle', 'Turn off animations (or on again)', () => toggleAnimations());
-  add('help.open', 'Help and settings', () => ask('help'));
   add(
     'answers.edit',
     'Edit an earlier answer',
@@ -223,8 +222,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         t: 'steps.edit',
         e: 'answers.edit',
         'alt+a': 'motion.toggle',
-        f1: 'help.open',
-        'alt+,': 'help.open',
+        'alt+,': 'dialog.help',
         'mod+1': 'view.interview',
         'mod+2': 'view.spec',
         'mod+3': 'view.prototype',

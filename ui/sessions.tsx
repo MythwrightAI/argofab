@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import { mac } from '../../moonglass/src/preact/index.ts';
-import { Modal } from './modal.tsx';
+import { Dialog } from '../../moonglass/src/preact/index.ts';
 import { ago } from './agentline.tsx';
 import { useAsked } from './keys.tsx';
 import { send } from './live.ts';
@@ -61,10 +61,7 @@ export function Interviews() {
     to.focus();
   };
   return (
-    <Modal open={open} close={shut} label="Load a project">
-      <div class="sheet-head">
-        <h2>Load a project</h2>
-      </div>
+    <Dialog open={open} onClose={shut} label="Load a project" size="medium" class="projects-modal">
       {all.length > 8 && <input class="field projects-search" type="search" placeholder="Find a project" aria-label="Find a project" value={query} onInput={(event) => setQuery((event.target as HTMLInputElement).value)} data-autofocus />}
       {error && <p class="error">{error}</p>}
       {!list ? (
@@ -91,7 +88,7 @@ export function Interviews() {
           ))}
         </ul>
       )}
-    </Modal>
+    </Dialog>
   );
 }
 
@@ -100,24 +97,31 @@ export function NewProject({ start }: { start: () => void }) {
   const [open, setOpen] = useState(false);
   useAsked('new', () => setOpen(true));
   return (
-    <Modal open={open} close={() => setOpen(false)} label="Start a new project" class="confirm">
-      <h2>Start a new project?</h2>
+    <Dialog
+      open={open}
+      onClose={() => setOpen(false)}
+      label="Start a new project?"
+      size="small"
+      class="projects-modal confirm"
+      footer={
+        <div class="confirm-actions">
+          <button
+            class="mg-button primary"
+            data-autofocus
+            onClick={() => {
+              setOpen(false);
+              start();
+            }}
+          >
+            Start new project
+          </button>
+          <button class="mg-button quiet" onClick={() => setOpen(false)}>
+            Cancel
+          </button>
+        </div>
+      }
+    >
       <p class="dim">This one is kept; you can come back to it from Load project ({mac ? '⌥I' : 'Alt+I'}).</p>
-      <div class="confirm-actions">
-        <button
-          class="mg-button primary"
-          data-autofocus
-          onClick={() => {
-            setOpen(false);
-            start();
-          }}
-        >
-          Start new project
-        </button>
-        <button class="mg-button quiet" onClick={() => setOpen(false)}>
-          Cancel
-        </button>
-      </div>
-    </Modal>
+    </Dialog>
   );
 }

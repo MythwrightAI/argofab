@@ -1,22 +1,14 @@
 /*
  * Square corners (the owner, 2026-12-13: "let's try to avoid these curved borders; they're overused in AI apps").
  * Every box, pane, tile, card, dialog, menu, tooltip and button is 2 px at most, through one token, --w-radius, which
- * moon glass's own --mg-radius (squared in its 0.11.0) takes over; moon glass's parts that write their corners in
- * pixels are squared here until then. Kept round, by the owner's name: the views' pill, the ‹ › chevrons and the folded
+ * is moon glass's own --mg-radius (moon glass squares its own parts, and keeps the glass field's 14 px). Kept round, by the owner's name: the views' pill, the ‹ › chevrons and the folded
  * column's round button, the glass field (its 14 px corners back, the owner's word the same day); and true circles
  * (a dot, a step's mark). Selected and hovered are flat fills or a straight
  * accent bar, never a rounded outline.
  */
 
-:root {
-  --mg-radius: var(--w-radius);
-  --mg-radius-small: var(--w-radius);
-}
-
 /* The panel's own corners that were written in pixels. */
 .agent-pop,
-.tip,
-.tip kbd,
 .rail-badge,
 .help-choice,
 .segments,
@@ -43,40 +35,6 @@
 .option-key,
 ::-webkit-scrollbar-thumb {
   border-radius: var(--w-radius);
-}
-
-/* moon glass's parts as the panel shows them, until moon glass squares them itself. */
-.mg-palette,
-.mg-palette-list li,
-kbd,
-.mg-composer-row,
-.mg-composer-button,
-.mg-composer-chip,
-.mg-composer-chip button,
-.mg-composer-file,
-.mg-composer-menu,
-.mg-composer-menu li,
-.mg-drawer-close,
-.mg-pin-dialog,
-.mg-pins-resolved,
-.mg-pin-thread .is-other .mg-pin-text,
-.mg-search,
-.mg-segmented,
-.mg-segmented button,
-.mg-segments button,
-.mg-sheet,
-.mg-sheet-field,
-.mg-tree li,
-.mg-knob {
-  border-radius: var(--w-radius);
-}
-
-.mg-drawer-bottom {
-  border-radius: var(--w-radius) var(--w-radius) 0 0;
-}
-
-.mg-pin {
-  border-radius: var(--w-radius) var(--w-radius) var(--w-radius) 0;
 }
 
 /* The column's items: hovered, a flat fill with no edge; reached by the keyboard, the focus ring alone, never a fill;
@@ -113,9 +71,3 @@ kbd,
   border-color: var(--w-rule-strong);
   box-shadow: inset 3px 0 0 var(--w-accent);
 }
-
-/* The glass field keeps its rounded corners (the owner, 2026-12-13: "please return the composer to its rounded shape"). */
-.glass .mg-composer-row {
-  border-radius: 14px;
-}
-

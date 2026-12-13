@@ -231,39 +231,13 @@
   font-size: 11px;
 }
 
-/* The projects' dialogs: Load project, and New project's confirmation. */
-.projects-modal {
-  position: fixed;
-  top: 14vh;
-  left: 50%;
-  z-index: 101;
-  width: min(560px, calc(100vw - 32px));
-  max-height: 72vh;
-  margin-left: calc(min(560px, calc(100vw - 32px)) / -2);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
+/* The projects' dialogs (moon glass's Dialog): Load project, and New project's confirmation. */
 .projects-modal .interviews-list {
   overflow-y: auto;
 }
 
 .projects-search {
   margin: 0 0 8px;
-}
-
-.projects-modal.confirm {
-  top: 26vh;
-  width: min(420px, calc(100vw - 32px));
-  margin-left: calc(min(420px, calc(100vw - 32px)) / -2);
-  gap: 10px;
-  padding: 18px 20px;
-}
-
-.projects-modal.confirm h2 {
-  margin: 0;
-  font-size: 16px;
 }
 
 .projects-modal.confirm p {
@@ -336,105 +310,7 @@
   background: var(--w-raised);
 }
 
-/* The tooltip: a small pane of glass beside a column item, or under anything else, its key as a chip. */
-.tip {
-  position: fixed;
-  z-index: 200;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 280px;
-  padding: 4px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
-  background: rgba(27, 28, 31, 0.84);
-  -webkit-backdrop-filter: blur(10px) saturate(1.4);
-  backdrop-filter: blur(10px) saturate(1.4);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-  color: var(--w-ink);
-  font-size: 12px;
-  line-height: 1.35;
-  pointer-events: none;
-}
-
-.tip.is-right {
-  translate: 0 -50%;
-}
-
-.tip.is-below {
-  translate: -50% 0;
-}
-
-.tip.is-left {
-  translate: -100% -50%;
-}
-
-.tip kbd {
-  padding: 0 5px;
-  border: 1px solid var(--w-rule-strong);
-  border-radius: 4px;
-  color: var(--w-dim);
-  font-size: 11px;
-}
-
-:root[data-tier='flat'] .tip {
-  background: var(--w-panel);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-/* Help and settings: its sections down the left, the one chosen beside them; only its body scrolls. */
-.projects-modal.help-modal {
-  top: 10vh;
-  width: min(820px, calc(100vw - 32px));
-  height: min(600px, 80vh);
-  max-height: none;
-  margin-left: calc(min(820px, calc(100vw - 32px)) / -2);
-}
-
-.help {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-}
-
-.help-tabs {
-  display: grid;
-  align-content: start;
-  gap: 2px;
-  padding: 14px 8px;
-  border-right: 1px solid var(--w-rule);
-}
-
-.help-tab {
-  padding: 7px 10px;
-  border: 0;
-  border-radius: var(--w-radius);
-  background: transparent;
-  color: var(--w-dim);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.help-tab:hover,
-.help-tab[aria-selected='true'] {
-  color: var(--w-ink);
-  background: color-mix(in srgb, var(--w-raised) 70%, transparent);
-}
-
-.help-panel {
-  min-height: 0;
-  overflow-y: auto;
-  padding: 16px 22px 22px;
-}
-
-.help-panel h2 {
-  margin: 0 0 14px;
-  font-size: 16px;
-}
-
+/* Help and settings' sections (moon glass's dialog draws the list and the panel). */
 .help-settings,
 .help-guides {
   display: grid;
@@ -534,7 +410,7 @@
   margin: 0;
 }
 
-.help-panel .sheet-groups {
+.mg-dialog-body .sheet-groups {
   padding: 0;
 }
 
@@ -857,4 +733,14 @@
 /* The name being renamed: its text where the name's was, as measured (the browser check holds it). */
 .column-name-field {
   padding-left: calc(var(--column-text) + 1px);
+}
+
+/* Something new in a view: a dot at its segment's corner, taking no room, so the segment keeps its width as it is
+   chosen (the chosen pane glides to a box that does not move). */
+.session-head .segment-dot {
+  position: absolute;
+  top: 3px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
 }

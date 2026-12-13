@@ -56,7 +56,7 @@ const cancelling = (cancel: () => void) => (event: KeyboardEvent) => {
 /** The person's words as the glass field showed them, read only. */
 function Field({ text, empty }: { text: string; empty: string }) {
   return (
-    <div class="glass past-field">
+    <div class="glass past-field mg-composer" data-look="glass">
       <div class="mg-composer-row">
         <span class={`past-field-text ${text ? '' : 'is-empty'}`}>{text || empty}</span>
       </div>
@@ -153,7 +153,7 @@ function Began({ state, line }: { state: Folded; line: string }) {
       <h2 class="card-question">{line}</h2>
       {changing ? (
         <div class="past-editing glass" onKeyDown={cancelling(() => setChanging(false))}>
-          <Composer label="What you want to build" initial={state.brief} rows={10} onSend={change} />
+          <Composer look="glass" label="What you want to build" initial={state.brief} rows={10} onSend={change} />
           {error && <p class="error">{error}</p>}
           <button type="button" class="link past-cancel" onClick={() => setChanging(false)}>
             Cancel

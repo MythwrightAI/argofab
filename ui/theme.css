@@ -26,8 +26,8 @@
   --w-font: system-ui, 'Segoe UI', Inter, -apple-system, Roboto, Ubuntu, 'Helvetica Neue', Arial, sans-serif;
   --w-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, 'Ubuntu Mono', 'DejaVu Sans Mono', monospace;
   /* Square corners, 2 px at most (square.css says why and what keeps its round). */
-  --w-radius: 2px;
-  --w-radius-round: 999px;
+  --w-radius: var(--mg-radius, 2px);
+  --w-radius-round: var(--mg-radius-round, 999px);
   --w-q-size: clamp(22px, 1rem + 0.9vw, 28px);
 
   --mg-bg: var(--w-page);

@@ -1,10 +1,9 @@
-// Help and settings (F1, Alt+,, the column's foot): one dialog, its sections listed down the left and registered by
-// name (`addHelpSection`), so an editor made later can take the same shell with sections of its own. The panel's are
+// Help and settings (F1, Alt+,, the column's foot): moon glass's dialog (`app.dialogs`), its sections listed down the
+// left and registered by name, so an editor made later can take the same shell with sections of its own. The panel's are
 // Settings (Turn off animations, the nudge's wait, the data folder), Keyboard shortcuts (the ? sheet's, inline),
 // Guides (docs/guides, and everything the agent is told) and About (the commit, the moon glass checked with, the
 // repositories and licences, as text: nothing is fetched).
 
-import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
@@ -12,25 +11,8 @@ import { ShortcutGroups, shortcutGroups, useAsked } from './keys.tsx';
 import type { Meta } from './live.ts';
 import { send, useFollowing } from './live.ts';
 import { Markdown } from './markdown.tsx';
-import { Modal } from './modal.tsx';
 import { animationsOff, listenAnimations, toggleAnimations } from './motion.ts';
 import { background, chooseBackground, listenBackground } from './bubbles.tsx';
-
-/** A section of Help and settings: its name in the list, and what it draws. */
-export interface HelpSection {
-  id: string;
-  title: string;
-  body: (context: { app: MoonGlass; meta: Meta }) => ComponentChildren;
-}
-
-const sections: HelpSection[] = [];
-
-/** Adds a section, after those there; one of the same id takes its place. */
-export function addHelpSection(section: HelpSection): void {
-  const at = sections.findIndex((one) => one.id === section.id);
-  if (at >= 0) sections[at] = section;
-  else sections.push(section);
-}
 
 /** A duration as the settings write it, from milliseconds: "45s", "2m". */
 const durationOf = (ms: number) => (ms % 60_000 === 0 ? `${ms / 60_000}m` : `${Math.round(ms / 1000)}s`);
@@ -150,51 +132,22 @@ function About({ meta }: { meta: Meta }) {
   );
 }
 
-addHelpSection({ id: 'settings', title: 'Settings', body: ({ meta }) => <Settings meta={meta} /> });
-addHelpSection({ id: 'keys', title: 'Keyboard shortcuts', body: ({ app }) => <ShortcutGroups groups={shortcutGroups(app)} /> });
-addHelpSection({ id: 'guides', title: 'Guides', body: () => <Guides /> });
-addHelpSection({ id: 'about', title: 'About', body: ({ meta }) => <About meta={meta} /> });
-
-/** The dialog: its sections down the left (↑ ↓ move along them), the one chosen beside them; its body scrolls. */
+/**
+ * Registers Help and settings in moon glass's dialogs (its command `dialog.help` and F1; Alt+, too, keys.tsx) with the
+ * panel's sections, and opens it when asked (the column's foot). It draws nothing itself: the dialogs are drawn by
+ * moon glass (`AppDialogs`).
+ */
 export function Help({ app, meta }: { app: MoonGlass; meta: Meta }) {
-  const [open, setOpen] = useState(false);
-  const [at, setAt] = useState(sections[0]?.id ?? '');
-  useAsked('help', () => setOpen(true));
-  const section = sections.find((one) => one.id === at) ?? sections[0];
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    const here = sections.findIndex((one) => one.id === at);
-    const next = sections[Math.max(0, Math.min(sections.length - 1, here + (event.key === 'ArrowDown' ? 1 : -1)))]!;
-    event.preventDefault();
-    setAt(next.id);
-    requestAnimationFrame(() => document.getElementById(`help-tab-${next.id}`)?.focus());
-  };
-  return (
-    <Modal open={open} close={() => setOpen(false)} label="Help and settings" class="help-modal">
-      <div class="help">
-        <div class="help-tabs" role="tablist" aria-orientation="vertical" aria-label="Help and settings" onKeyDown={onKeyDown}>
-          {sections.map((one) => (
-            <button
-              key={one.id}
-              id={`help-tab-${one.id}`}
-              type="button"
-              role="tab"
-              class="help-tab"
-              aria-selected={one.id === section?.id}
-              aria-controls="help-panel"
-              tabIndex={one.id === section?.id ? 0 : -1}
-              data-autofocus={one.id === section?.id ? true : undefined}
-              onClick={() => setAt(one.id)}
-            >
-              {one.title}
-            </button>
-          ))}
-        </div>
-        <section id="help-panel" class="help-panel" role="tabpanel" aria-labelledby={section ? `help-tab-${section.id}` : undefined}>
-          <h2>{section?.title}</h2>
-          {section?.body({ app, meta })}
-        </section>
-      </div>
-    </Modal>
-  );
+  useEffect(() => {
+    const gone = [
+      app.dialogs.add({ id: 'help', title: 'Help and settings', key: 'f1', size: 'large' }),
+      app.dialogs.addSection('help', { id: 'settings', title: 'Settings', body: () => <Settings meta={meta} /> }),
+      app.dialogs.addSection('help', { id: 'keys', title: 'Keyboard shortcuts', body: () => <ShortcutGroups groups={shortcutGroups(app)} /> }),
+      app.dialogs.addSection('help', { id: 'guides', title: 'Guides', body: () => <Guides /> }),
+      app.dialogs.addSection('help', { id: 'about', title: 'About', body: () => <About meta={meta} /> }),
+    ];
+    return () => gone.forEach((one) => one());
+  }, [app, meta]);
+  useAsked('help', () => app.dialogs.show('help'));
+  return null;
 }

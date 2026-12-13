@@ -132,13 +132,13 @@ try {
   said((await page.locator('.front-column .column-help').count()) === 1 && (await page.locator('.front-column .column-help[title], .front-column [title]').count()) === 0, 'Help and settings is the column\'s foot, with no native tooltip');
   await page.hover('.front-column .column-help');
   await page.waitForTimeout(700);
-  said((await page.locator('.tip').count()) === 0 && (await page.locator('.front-column .column-help kbd').textContent()) === 'F1', 'pointed at, it shows its key itself and no tooltip repeats it');
+  said((await page.locator('.mg-tip').count()) === 0 && (await page.locator('.front-column .column-help kbd').textContent()) === 'F1', 'pointed at, it shows its key itself and no tooltip repeats it');
   await page.screenshot({ path: join(shots, '0-column-hover.png') });
   await page.click('.front-column .column-help');
-  await page.waitForSelector('.help-modal .help-tab[aria-selected="true"]');
+  await page.waitForSelector('.mg-dialog .mg-dialog-section[aria-selected="true"]');
   const tabs = [];
   for (let at = 0; at < 4; at++) {
-    tabs.push(`${await page.locator('.help-tab[aria-selected="true"]').textContent()}: ${(await page.locator('.help-panel').textContent()).slice(0, 40)}`);
+    tabs.push(`${await page.locator('.mg-dialog-section[aria-selected="true"]').textContent()}: ${(await page.locator('.mg-dialog-body').textContent()).slice(0, 40)}`);
     await page.keyboard.press('ArrowDown');
   }
   said(['Settings', 'Keyboard shortcuts', 'Guides', 'About'].every((one, at) => tabs[at]?.startsWith(`${one}: ${one}`)) && tabs[1].includes('Anywhere'), `every section is reached by the keyboard, the shortcuts inline (${tabs.map((one) => one.split(':')[0]).join(', ')})`);
@@ -147,7 +147,7 @@ try {
   await page.waitForSelector('.help-guide:has-text("works")');
   await page.click('.help-guide:has-text("works")');
   said((await page.locator('.help-guide-text').textContent()).includes('The interview'), 'a guide opens in place');
-  await page.click('.help-tab:has-text("Settings")');
+  await page.click('.mg-dialog-section:has-text("Settings")');
   said((await page.getAttribute('.help-choice[aria-checked="true"]', 'role')) === 'radio' && (await page.locator('.help-choice[aria-checked="true"]').textContent()) === 'Bubbles', 'Settings offers the background, bubbles to start');
   await page.click('.help-choice:has-text("None")');
   said(await page.waitForSelector('.mg-backdrop-layer', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'None takes the background away');
@@ -159,11 +159,11 @@ try {
   said((await page.getAttribute('.help-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm', 'flipped on, the root\'s motion is calm');
   said(await page.waitForSelector('.mg-backdrop-layer', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'and the bubbles are gone, not slowed');
   await page.keyboard.press('Escape');
-  said(await page.waitForSelector('.help-modal', { state: 'detached', timeout: 5_000 }).then(() => true, () => false) && (await page.evaluate(() => document.activeElement?.matches('.column-help'))), 'Esc closes it and gives the keyboard back to Help and settings');
+  said(await page.waitForSelector('.mg-dialog', { state: 'detached', timeout: 5_000 }).then(() => true, () => false) && (await page.evaluate(() => document.activeElement?.matches('.column-help'))), 'Esc closes it and gives the keyboard back to Help and settings');
   await page.keyboard.press('F1');
-  said(await page.waitForSelector('.help-modal', { timeout: 5_000 }).then(() => true, () => false), 'F1 opens it too');
+  said(await page.waitForSelector('.mg-dialog', { timeout: 5_000 }).then(() => true, () => false), 'F1 opens it too');
   await page.keyboard.press('Escape');
-  await page.waitForSelector('.help-modal', { state: 'detached' });
+  await page.waitForSelector('.mg-dialog', { state: 'detached' });
   await page.reload();
   await page.waitForSelector('.front-line');
   said((await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm' && (await page.locator('.mg-backdrop-layer').count()) === 0, 'it is kept across a reload');
@@ -299,8 +299,8 @@ try {
   });
   said(pill.names.join(', ') === 'Instructions, Design (dim), Prototype (dim)' && Math.abs(pill.centre) <= 2 && pill.bottom <= 49 && pill.title === 0, `a pill at the top centre, level with the header: ${pill.names.join(', ')}`);
   await page.hover('#seg-prototype');
-  await page.waitForSelector('.tip:has-text("The prototype appears once your agent starts one")', { timeout: 3_000 }).catch(() => {});
-  said((await page.locator('.tip').textContent().catch(() => '')).includes('The prototype appears once your agent starts one'), 'a dim one says in its tooltip when it comes');
+  await page.waitForSelector('.mg-tip:has-text("The prototype appears once your agent starts one")', { timeout: 3_000 }).catch(() => {});
+  said((await page.locator('.mg-tip').textContent().catch(() => '')).includes('The prototype appears once your agent starts one'), 'a dim one says in its tooltip when it comes');
   await page.click('#seg-prototype', { force: true });
   said((await page.getAttribute('#seg-interview', 'aria-selected')) === 'true', 'and cannot be chosen yet');
   await page.mouse.move(700, 500);
@@ -343,11 +343,11 @@ try {
   said((await page.locator(`${shown} .steprail [title]`).count()) === 0 && (await page.locator(`${shown} .column-load svg[aria-hidden="true"]`).count()) === 1 && (await page.locator(`${shown} .column-new svg[aria-hidden="true"]`).count()) === 1, 'its items have their icons, and none a native tooltip');
   await page.hover(`${shown} .column-new`);
   await page.waitForTimeout(700);
-  said((await page.locator('.tip').count()) === 0, 'pointed at, a column item shows no tooltip: its label and key are there');
+  said((await page.locator('.mg-tip').count()) === 0, 'pointed at, a column item shows no tooltip: its label and key are there');
   said(await page.evaluate(() => { const hud = window.__bubbles?.inspected?.(); return !hud || hud.id === null || hud.phase === 'none'; }), 'and the bubbles\' inspect display never comes over it');
   await page.hover(`${shown} .slides-step.is-after`);
-  await page.waitForSelector('.tip', { timeout: 3_000 }).catch(() => {});
-  said((await page.locator('.tip kbd').textContent().catch(() => '')) === '→', 'a chevron, an icon alone, has its glass tooltip with its key');
+  await page.waitForSelector('.mg-tip', { timeout: 3_000 }).catch(() => {});
+  said((await page.locator('.mg-tip kbd').textContent().catch(() => '')) === '→', 'a chevron, an icon alone, has its glass tooltip with its key');
   await page.screenshot({ path: join(shots, '2-chevron-tooltip.png') });
   await page.mouse.move(700, 500);
   const projectWas = (await (await fetch(`${url}/api/state`)).json()).session.id;

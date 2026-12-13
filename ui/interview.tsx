@@ -224,6 +224,7 @@ export function AnswerField({ a }: { a: Answering }) {
       <div class="glass" ref={a.field} onKeyDown={a.onKeyDown}>
         <AgentLine />
         <Composer
+          look="glass"
           key={question.id}
           initial={a.revising?.text ?? ''}
           label="Your answer, in your own words"
@@ -311,7 +312,7 @@ function Talk({ name }: { name: string }) {
   return (
     <div class="talk glass">
       <AgentLine />
-      <Composer label={`Write to ${name}`} placeholder={`Write to ${name}: a question, a thought, a change of mind`} onSend={say} />
+      <Composer look="glass" label={`Write to ${name}`} placeholder={`Write to ${name}: a question, a thought, a change of mind`} onSend={say} />
       {error && <p class="error">{error}</p>}
     </div>
   );

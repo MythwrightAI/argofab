@@ -67,8 +67,9 @@
    carries on from where it is (a transition retargets). The local timing stands in for a slow motion token moon glass
    does not have yet. */
 .slides {
-  --slide-ms: 560ms;
-  --slide-ease: cubic-bezier(0.65, 0, 0.35, 1);
+  /* moon glass's slow motion: 560 ms, eased in and out. */
+  --slide-ms: var(--mg-motion-slow, 560ms);
+  --slide-ease: var(--mg-motion-slow-ease, cubic-bezier(0.65, 0, 0.35, 1));
   --slide-drift: 48px;
 }
 

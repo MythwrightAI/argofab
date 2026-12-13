@@ -59,9 +59,10 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   `session.tsx`; the objectives bar `steprail.tsx` and the Objectives table
   `stepstable.tsx` (decision 0018; each session's `steps.toml` by `server/stepsfile.ts`); every key and the `?` sheet `keys.tsx` (decision 0016: every action
   has a key, and the browser check fails on a palette command with none). The slides are a fixed stage
-  (`carousel.tsx`); the views' pill glides its chosen pane (`glide.tsx`, its plain parts `glide.ts`, to lift into moon
-  glass); `square.css` keeps every corner square but those the owner named; `fieldfull.ts` keeps the glass field's
-  letters on its middle whatever the font.
+  (`carousel.tsx`); `square.css` keeps the panel's own corners square. What any editor would want is moon glass's
+  (its docs/parts.md): the glass composer (`look="glass"`), the tooltip (`Tips`, `data-tip`), the pill's gliding pane
+  (`Glide`), Help and settings and the projects' dialogs (`app.dialogs`, `Dialog`), the slow motion and the corners'
+  tokens.
 - The prototype may start from one of moon glass's editor templates (decisions 0027, 0028): `cli/templates.ts` runs moon
   glass's own `scripts/template.mjs` for `templates` and `prototype from`; the panel hears the template's layout from
   its frame (`ui/layout.tsx`) and the person's changes go to the agent as the entry `layout`, said in words by

@@ -8,7 +8,7 @@ import { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Dock } from '../../moonglass/src/core/dock.ts';
 import { dock, group } from '../../moonglass/src/core/dock.ts';
 import { applyTier, chooseTier } from '../../moonglass/src/core/tiers.ts';
-import { hearKeys, Palette, Workbench } from '../../moonglass/src/preact/index.ts';
+import { AppDialogs, hearKeys, Palette, Tips, Workbench } from '../../moonglass/src/preact/index.ts';
 import { Connect } from './connect.tsx';
 import { Front } from './front.tsx';
 import { begun, purposeAsked } from '../shared/session.ts';
@@ -19,10 +19,8 @@ import { ask, Sheet, wireKeys } from './keys.tsx';
 import { Interviews, NewProject } from './sessions.tsx';
 import { FrontColumn } from './column.tsx';
 import { Help } from './help.tsx';
-import { Tips } from './tips.tsx';
 import { disconnectAgent, TookOver } from './agentline.tsx';
 import { Bubbles } from './bubbles.tsx';
-import { markFullFields } from './fieldfull.ts';
 import { animationsOff, chosenTier, listenAnimations } from './motion.ts';
 import { StepsTable } from './stepstable.tsx';
 import { Pane, SessionHead } from './session.tsx';
@@ -288,13 +286,15 @@ function Shell() {
           <Dock />
         </Guard>
       )}
+      {/* moon glass's Workbench draws the dialogs and the tooltip; with none drawn (the front screen), they are here. */}
+      {stage !== 'connect' && stage !== 'session' && <AppDialogs dialogs={app.dialogs} />}
+      <Tips />
       <Guard>
         <Palette app={app} />
         <Sheet app={app} />
         <Interviews />
         <NewProject start={() => void startNew()} />
         <Help app={app} meta={meta} />
-        <Tips />
           {told && <StepsTable told={told} />}
       </Guard>
     </div>
@@ -302,6 +302,5 @@ function Shell() {
 }
 
 hearKeys(app);
-markFullFields();
 follow();
 render(<Shell />, document.getElementById('root')!);

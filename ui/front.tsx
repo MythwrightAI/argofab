@@ -133,6 +133,7 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
         <div class="front-composer glass" onFocusIn={() => setFocused(true)} onFocusOut={() => setFocused(false)}>
           <AgentLine />
           <Composer
+            look="glass"
             label={`${line}. Enter to start, Shift and Enter for a new line`}
             placeholder={placeholder}
             rows={10}
