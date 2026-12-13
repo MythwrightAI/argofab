@@ -70,7 +70,7 @@ that exists, and this index to every entry with its status and date.
 | [0020](0020-the-plan-is-drafted-with-the-spec-on-the-real-board.md) | The plan is drafted with the spec, on the real board, and approved with it | superseded by [0030](0030-a-factory-from-the-first-message.md) | 2026-12-12 |
 | [0021](0021-mythwright-through-its-http-api.md) | ArgoFab talks to Mythwright through its HTTP API and its event stream | accepted | 2026-12-12 |
 | [0022](0022-a-few-lines-pasted-everything-through-the-command-line.md) | The person pastes a few lines; everything else the agent is told comes through the command line | superseded by [0023](0023-the-agent-keeps-listening-between-messages.md) | 2026-12-12 |
-| [0023](0023-the-agent-keeps-listening-between-messages.md) | The agent keeps listening between messages, and the panel says when it does not | accepted | 2026-12-12 |
+| [0023](0023-the-agent-keeps-listening-between-messages.md) | The agent keeps listening between messages, and the panel says when it does not | superseded by [0031](0031-the-agents-door-is-the-factorys.md) | 2026-12-12 |
 | [0024](0024-answers-change-and-the-interview-is-slides.md) | Any answer may be changed, the agent reconsiders what follows, and the interview is slides | accepted | 2026-12-12 |
 | [0025](0025-what-the-person-picks-is-in-scope.md) | What the person picks is in scope; the plan breaks it down | accepted | 2026-12-12 |
 | [0026](0026-questions-show-rather-than-describe.md) | Questions show rather than describe, with a rough prototype from early on | accepted | 2026-12-12 |
@@ -78,3 +78,4 @@ that exists, and this index to every entry with its status and date.
 | [0028](0028-the-prototype-fitted-to-the-first-version.md) | The prototype is fitted to the first version, and the person hears nothing of the tools behind it | accepted | 2026-12-13 |
 | [0029](0029-every-interview-ends-with-the-fleet.md) | Every interview ends with the agent fleet, the plan, the workspace's setup and the start | accepted | 2026-12-13 |
 | [0030](0030-a-factory-from-the-first-message.md) | A factory from the first message: the interview is the project's channel | accepted | 2026-12-13 |
+| [0031](0031-the-agents-door-is-the-factorys.md) | In a channel's interview the agent's door is the factory's | accepted | 2026-12-13 |

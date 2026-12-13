@@ -89,8 +89,12 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   the person's brief, answers and messages there as them, and reads the channel again on each `channel.message` and
   `channel.decided` event; `shared/fromchannel.ts` reads the channel's messages as the session's entries (a question a
   message with a `decide` block, or a `choices` block answered in its thread past four choices), put among the
-  transcript's own by `Store` (`heard.json` the copy kept). `test/standin-channels.mjs` is the stand-in factory's
-  channels, driven by `test/channel.test.ts`.
+  transcript's own by `Store` (`heard.json` the copy kept). The agent's door there is the factory's (decision 0031):
+  the panel starts it on a package Mythwright finds on the path, or invites the person's own, from the template
+  `argofab-interviewer` it writes once, and writes `INTERVIEWER.md` as the project's page of what the agent is told;
+  `argofab` sends the agent's Mythwright credential (`cli/asagent.ts`), which the server asks the factory about.
+  `test/standin-channels.mjs` is the stand-in factory's channels, driven by `test/channel.test.ts`;
+  `test/factory-channel.ts` plays the same against a real factory of its own.
 - `test/standin.mjs`: a stand-in agent. Never start a real agent's program in a check. `test/standin-factory.mjs`: a
   stand-in factory over HTTP, and `test/standin-mw.mjs` a stand-in `mw` for what is left; `node test/factory.ts` runs the same door against a real factory of its own on a free port, never
   the person's: run it after changing how the wizard talks to Mythwright.

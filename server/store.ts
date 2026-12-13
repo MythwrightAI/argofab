@@ -65,6 +65,11 @@ export interface Channelled {
   /** The files the person attached, kept in the session's folder, by the message (or `<message>#<nth>`, an answer
    *  kept beside a question) they went with. */
   files: Record<string, Attached[]>;
+  /** The agents of the interview (decision 0031): started by the factory, or the person's own invited into the
+   *  project; connected or away as the factory says it. */
+  agents: { name: string; how: 'started' | 'invited'; adapter?: string; since: string; connected: boolean; joined?: string; left?: string }[];
+  /** The project's page that is everything the agent is told, once made. */
+  page: string | null;
 }
 
 export { writeWhole };
@@ -184,7 +189,7 @@ export class Store {
   /** Where a session's interview is held in a channel, or none. */
   channelOf(session: Session): Channelled | null {
     const path = join(this.folder(session.id), 'channel.json');
-    return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Channelled) : null;
+    return existsSync(path) ? { ...({ agents: [], page: null } as Pick<Channelled, 'agents' | 'page'>), ...(JSON.parse(readFileSync(path, 'utf8')) as Partial<Channelled>) } as Channelled : null;
   }
 
   /** Holds a session's interview in a channel from now on, or says what more is kept of it. */

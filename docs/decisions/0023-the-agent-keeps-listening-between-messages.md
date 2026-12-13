@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+superseded by [0031](0031-the-agents-door-is-the-factorys.md)
 
 ## Date
 

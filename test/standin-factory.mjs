@@ -93,6 +93,8 @@ export async function standinFactory({ file, token }) {
   };
 
   const tokens = new Map([[token, 'user:standin']]);
+  state.templates = {};
+  state.pages = [];
   const channels = channelRoutes({ state, emit: (topic, data) => emit(topic, data), Refused, projectOf, idOf });
   const route = async (method, path, query, body, who) => {
     let found;
@@ -238,8 +240,33 @@ export async function standinFactory({ file, token }) {
     if (method === 'GET' && path === '/api/agents') return { agents: state.agents, adapters: ['builtin', 'claude'] };
     if (method === 'POST' && path === '/api/agent/invite') {
       projectOf(body.project);
-      state.agents.push({ name: body.name, project: idOf(body.project), adapter: 'external', role: '', active: true });
+      if (body.template && !state.templates[body.template] && body.template !== 'helper') throw new Refused(400, `there is no template \`${body.template}\``, 'not_found');
+      state.agents.push({ name: body.name, project: idOf(body.project), adapter: 'external', role: '', active: true, template: body.template ?? null });
       return { agent: { name: body.name }, invitation: `enrol_standin_${body.name}` };
+    }
+    if (method === 'POST' && path === '/api/agents') {
+      // An agent the factory starts: nothing is started here, the slot is only written down.
+      projectOf(body.project);
+      if (!['builtin', 'claude'].includes(body.adapter)) throw new Refused(400, `there is no adapter \`${body.adapter}\``);
+      if (body.template && !state.templates[body.template]) throw new Refused(400, `there is no template \`${body.template}\``, 'not_found');
+      const slot = { name: body.name, project: idOf(body.project), adapter: body.adapter, role: body.role ?? '', active: true, template: body.template ?? null, channel: body.channel ?? null, instructions: body.instructions ?? null };
+      state.agents.push(slot);
+      return slot;
+    }
+    if ((found = path.match(/^\/api\/agent\/templates\/([^/]+)$/))) {
+      const name = decodeURIComponent(found[1]);
+      if (method === 'PUT') {
+        if (!/holds\s*=/.test(String(body.text ?? ''))) throw new Refused(400, 'a template says what its agents hold');
+        state.templates[name] = String(body.text);
+      }
+      if (!state.templates[name]) throw new Refused(404, `there is no template \`${name}\``, 'not_found');
+      return { template: { name, text: state.templates[name] } };
+    }
+    if (method === 'POST' && path === '/api/pages') {
+      if (!body.title) throw new Refused(400, 'a page is called something: say its `title`');
+      const page = { id: `page_${state.pages.length + 1}`, title: body.title, body: body.body ?? '', project: body.project ?? null };
+      state.pages.push(page);
+      return { page };
     }
     if ((found = path.match(/^\/api\/channels\/([^/]+)\/members$/)) && method === 'POST') return { ok: true, actor: body.actor };
     if (method === 'GET' && path === '/api/processes') {
@@ -255,6 +282,19 @@ export async function standinFactory({ file, token }) {
 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://here');
+    if (url.pathname === '/api/agent/join' && request.method === 'POST') {
+      // Let in by its invitation alone, as Mythwright lets one in: its credential answered once.
+      const parts = [];
+      for await (const part of request) parts.push(part);
+      const asked = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');
+      const name = String(asked.invitation ?? '').match(/^enrol_standin_(.+)$/)?.[1];
+      const slot = name && state.agents.find((one) => one.name === name && one.adapter === 'external');
+      response.writeHead(slot ? 200 : 401, { 'content-type': 'application/json' });
+      if (!slot) return response.end(JSON.stringify({ error: { kind: 'unauthenticated', message: 'that invitation lets nobody in' } }));
+      const made = `standin_agent_${name}_${tokens.size}`;
+      tokens.set(made, `agent:${name}`);
+      return response.end(JSON.stringify({ agent: name, token: made, project: slot.project, scopes: [] }));
+    }
     const who = tokens.get(String(request.headers.authorization ?? '').replace(/^Bearer /, ''));
     if (!who) {
       response.writeHead(401, { 'content-type': 'application/json' });
@@ -264,7 +304,13 @@ export async function standinFactory({ file, token }) {
       response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
       response.write(`id: at-${state.seq}\n\n`);
       streams.add(response);
-      request.on('close', () => streams.delete(response));
+      // An agent the factory does not start is connected while a stream of its own is open, and away once none is.
+      const external = who.startsWith('agent:') && state.agents.find((one) => `agent:${one.name}` === who && one.adapter === 'external');
+      if (external) emit('agent.slot.connected', { name: external.name, project: external.project, since: Date.now() });
+      request.on('close', () => {
+        streams.delete(response);
+        if (external) emit('agent.slot.away', { name: external.name, project: external.project, since: Date.now(), left: Date.now() });
+      });
       return;
     }
     let body = {};

@@ -17,7 +17,7 @@ import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, VISUAL_NAME } from 
 import { Doors } from './auth.ts';
 import type { BuildTold } from './building.ts';
 import { BuildRefused, Building } from './building.ts';
-import { ChannelInterview } from './channelled.ts';
+import { ChannelInterview, interviewerPage } from './channelled.ts';
 import { Factory } from './factory.ts';
 import { isPicture, keep, kept, PICTURES, setNudgeAfter, settings } from './uploads.ts';
 import { spawnSync } from 'node:child_process';
@@ -166,7 +166,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     const session = store.open();
     const said = settings(store.dir);
     const held = session && store.channelOf(session);
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: held ? { project: held.project, channel: held.channel } : null };
+    // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
+    // connected or away as the factory says.
+    const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.adapter ?? '', lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel } };
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null };
   };
 
   const changed = () => {
@@ -189,7 +193,14 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   };
 
   const credentialOf = (request: IncomingMessage) => (request.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
-  const asAgent = (request: IncomingMessage) => {
+  /** The agent asking: the panel's own credential, or (an interview held in a channel) its Mythwright one. */
+  const asAgent = async (request: IncomingMessage) => {
+    const said = request.headers.authorization ?? '';
+    if (/^Mythwright\s+/i.test(said)) {
+      const name = await channelled.agentOf(openSession(), said.replace(/^Mythwright\s+/i, ''));
+      if (!name) throw new Answer(401, 'The factory does not know this credential as an agent of this interview: the person brings you in from the panel (an invitation, or the factory starting you).');
+      return;
+    }
     if (!doors.holds(credentialOf(request))) throw new Answer(401, 'This credential lets nobody in: the person disconnected you, or another agent joined since. Ask them for a new invitation from the panel and run connect again.');
   };
 
@@ -307,7 +318,12 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (method === 'GET' && !path.startsWith('/api/')) return file(response, dist, path);
     if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir, commit: COMMIT, moonglass: MOONGLASS, nudgeAfter: settings(store.dir).nudgeAfterMs });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
-    if (method === 'GET' && path === '/api/instructions') return send(response, 200, instructions(`http://127.0.0.1:${port}`));
+    if (method === 'GET' && path === '/api/instructions') {
+      // Held in a channel: what the agent is told is the project's page, as it was first written here.
+      const held = store.open() && store.channelOf(store.open()!);
+      if (held) return send(response, 200, { version: held.page ? `page ${held.page}` : 'not yet written', text: interviewerPage({ url: `http://127.0.0.1:${port}`, factory: factory.where(), project: held.project, channel: held.channel, agent: `${held.project}-interviewer` }) });
+      return send(response, 200, instructions(`http://127.0.0.1:${port}`));
+    }
     if (method === 'GET' && path === '/api/guides') return send(response, 200, { guides: guides() });
     if (method === 'GET' && path === '/api/sessions') return send(response, 200, { sessions: store.summaries(), open: store.open()?.id ?? null });
     const commented = method === 'GET' && path.match(/^\/api\/comments\/([A-Za-z0-9][A-Za-z0-9_-]{0,79})$/);
@@ -346,7 +362,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       return send(response, 200, { credential, session: session.id });
     }
     if (path.startsWith('/api/agent/')) {
-      asAgent(request);
+      await asAgent(request);
       const what = path.slice('/api/agent/'.length);
       if (what === 'instructions') return send(response, 200, instructions(`http://127.0.0.1:${port}`));
       if (what === 'session') {
@@ -474,6 +490,20 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       } catch (error) {
         throw new Answer(409, (error as Error).message);
       }
+    }
+    if (path === '/api/invitation' && store.open() && store.channelOf(store.open()!)) {
+      // Held in a channel: the person's own agent invited into the project, and what the factory could start instead.
+      const session = store.open()!;
+      const [made, start] = await built(() => Promise.all([channelled.invite(session, `http://127.0.0.1:${port}`), channelled.programs()]));
+      changed();
+      return send(response, 200, { code: made.invitation, instructions: made.lines, version: `page ${made.page}`, agent: made.name, start });
+    }
+    if (path === '/api/agent-start') {
+      const session = store.open();
+      if (!session || !store.channelOf(session)) throw new Answer(409, 'Only an interview held in a channel has its agent started by the factory; this one is not.');
+      const started = await built(() => channelled.start(session, `http://127.0.0.1:${port}`, String(body.adapter ?? '')));
+      changed();
+      return send(response, 200, started);
     }
     if (path === '/api/invitation') {
       const code = doors.invite();

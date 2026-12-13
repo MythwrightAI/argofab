@@ -8,8 +8,10 @@
 // folder as a copy (`heard.json`), so the panel shows it while the factory is out of reach. The files the person
 // attaches are kept in the session's folder too, as in an interview of files, and sent with what they went with.
 
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { brand } from '../shared/brand.ts';
+import { join } from 'node:path';
+import { brand, CLI, ROOT } from '../shared/brand.ts';
 import type { ChannelMessage, FromChannel } from '../shared/fromchannel.ts';
 import { askedIn, entriesFromChannel, SKIPPED } from '../shared/fromchannel.ts';
 import type { Asked, Attached } from '../shared/session.ts';
@@ -24,6 +26,37 @@ import type { Channelled, Session, Store } from './store.ts';
 const at = (part: string) => encodeURIComponent(part);
 /** Words a project's first name does not end on. */
 const SMALL = new Set(['a', 'an', 'the', 'for', 'my', 'our', 'your', 'of', 'to', 'and', 'or', 'with', 'in', 'on', 'that', 'which', 'i', 'we']);
+/** The factory's template the interviewing agent is made from (decision 0031). */
+export const TEMPLATE = `${brand.id}-interviewer`;
+/** The title of the project's page that is everything the interviewing agent is told. */
+export const PAGE_TITLE = 'Interviewer instructions';
+/** What the agent holds: its project's channel, pages (records), board and records, and its own box. No settings, no
+ *  secrets, no agents. */
+export const HOLDS = ['projects:read', 'channels:read', 'channels:write', 'board:read', 'board:write', 'records:read', 'records:write', 'inbox:read', 'inbox:write'];
+/** What it is told as a slot: where its instructions are; the page itself is the person's to change. */
+const TOLD = `You interview the person about an application they want made, in this project's channel, and build none of it. Everything you are told is the project's page "${PAGE_TITLE}": read it first, and again when it changes.`;
+
+/** The template as Mythwright keeps it: written once, when the factory has none; the person's to change after. */
+export function templateText(): string {
+  const quoted = (said: string) => JSON.stringify(said);
+  return [
+    '# An agent template: where a new agent starts (written by the panel once, when the factory had none).',
+    `title = ${quoted(`${brand.name} interviewer`)}`,
+    `says = ${quoted("Interviews the person in its project's channel about an application they want made, and builds none of it.")}`,
+    'project = "ask"',
+    `holds = [${HOLDS.map(quoted).join(', ')}]`,
+    'permission = "edit"',
+    `told = ${quoted(TOLD)}`,
+    '',
+  ].join('\n');
+}
+
+/** The instructions page's words: INTERVIEWER.md, its opening comment left out and its blanks filled. */
+export function interviewerPage(blanks: { url: string; factory: string; project: string; channel: string; agent: string }): string {
+  const text = readFileSync(join(ROOT, 'INTERVIEWER.md'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '');
+  return text.replaceAll('{{cli}}', CLI).replaceAll('{{url}}', blanks.url).replaceAll('{{factory}}', blanks.factory).replaceAll('{{project}}', blanks.project).replaceAll('{{channel}}', blanks.channel).replaceAll('{{agent}}', blanks.agent);
+}
+
 /** How many of a channel's messages are read at a time, going back. */
 const PAGE = 100;
 
@@ -53,6 +86,7 @@ export class ChannelInterview {
   private reading = new Map<string, Promise<void>>();
   private again = new Set<string>();
   private closed = false;
+  private known = new Map<string, string>();
 
   constructor(store: Store, factory: Factory, changed: () => void) {
     this.store = store;
@@ -77,7 +111,7 @@ export class ChannelInterview {
       // An interview opened and never begun (the panel opened, nothing said) is the one begun now.
       const fresh = open && !open.heard && !open.local.some((one) => one.kind !== 'started' && one.kind !== 'steps') ? open : null;
       const session = fresh ?? this.store.create('person');
-      this.store.setChannel(session, { project, channel, person, files: {} });
+      this.store.setChannel(session, { project, channel, person, files: {}, agents: [], page: null });
       this.store.write(session, { kind: 'project', from: 'system', project, name: named.title });
       await this.post(session, { body: text }, files);
       await this.read(session);
@@ -143,14 +177,139 @@ export class ChannelInterview {
       const now = this.store.get(id);
       if (now) void this.read(now).catch(() => undefined);
     };
-    const stop = this.factory.api.follow('channel.message,channel.decided', {
+    const stop = this.factory.api.follow('channel.message,channel.decided,agent.slot.connected,agent.slot.away', {
       heard: (event: Heard) => {
+        if (event.topic.startsWith('agent.slot.')) return this.presence(id, event);
         if (event.data.channel === where.channel) again();
       },
       connected: again,
       behind: again,
     });
     this.following = { session: id, stop };
+  }
+
+  /** An agent of the interview connected or away, as the factory says it. */
+  private presence(id: string, event: Heard): void {
+    const session = this.store.get(id);
+    const where = session && this.store.channelOf(session);
+    const name = String(event.data.name ?? event.data.slot ?? '');
+    if (!session || !where || !where.agents.some((one) => one.name === name)) return;
+    const connected = event.topic === 'agent.slot.connected';
+    const at = new Date(Number(event.data.left ?? event.data.since ?? Date.now())).toISOString();
+    this.store.setChannel(session, { ...where, agents: where.agents.map((one) => (one.name === name ? { ...one, connected, ...(connected ? { joined: one.joined ?? at } : { left: at }) } : one)) });
+    this.changed();
+  }
+
+  /** The agent programs the factory could start for the person: its packages for agents whose program is found on
+   *  this machine's path (Mythwright looks; nothing is run). */
+  async programs(): Promise<{ name: string; title: string }[]> {
+    try {
+      const said = await this.factory.api.get('/api/packages');
+      return ((said.packages ?? []) as any[]).filter((one) => one.agent && one.available).map((one) => ({ name: String(one.name), title: String(one.title ?? one.name) }));
+    } catch (error) {
+      return refused(error);
+    }
+  }
+
+  /** The agent's name in the interview's project. */
+  private nameIn(where: Channelled): string {
+    return `${where.project}-interviewer`.slice(0, 60);
+  }
+
+  /** The template, written where the factory has none (one the person changed is left as it is). */
+  private async template(): Promise<void> {
+    const api = this.factory.api;
+    try {
+      await api.get(`/api/agent/templates/${at(TEMPLATE)}`);
+    } catch (error) {
+      if (!(error instanceof MythwrightRefused) || error.status !== 404) throw error;
+      await api.put(`/api/agent/templates/${at(TEMPLATE)}`, { text: templateText() });
+    }
+  }
+
+  /** The instructions page of the interview's project, made the first time an agent is brought in. */
+  private async page(session: Session, panel: string, agent: string): Promise<string> {
+    const where = this.store.channelOf(session)!;
+    if (where.page) return where.page;
+    const body = interviewerPage({ url: panel, factory: this.factory.where(), project: where.project, channel: where.channel, agent });
+    const made = await this.factory.api.post('/api/pages', { title: PAGE_TITLE, body, project: where.project });
+    const page = String(made.page?.id ?? made.id);
+    this.store.setChannel(session, { ...this.store.channelOf(session)!, page });
+    return page;
+  }
+
+  /**
+   * The person's own agent, invited into the project as an agent the factory does not start: its invitation (once),
+   * and the lines the person pastes to it.
+   */
+  async invite(session: Session, panel: string): Promise<{ name: string; invitation: string; lines: string; page: string }> {
+    try {
+      const where = this.store.channelOf(session)!;
+      const name = this.nameIn(where);
+      await this.template();
+      const page = await this.page(session, panel, name);
+      const made = await this.factory.api.post('/api/agent/invite', { name, project: where.project, template: TEMPLATE });
+      await this.bringIn(session, name, 'invited');
+      const factory = this.factory.where();
+      const lines = [
+        `Interview me about an application I want made, in a Mythwright channel, and do not build any of it.`,
+        `Join the factory as the agent ${name} (the invitation works once): printf '%s' '${made.invitation}' | mw agent join --url ${factory} --program "<the program you are>"`,
+        `Then read everything you are told: mw --as ${name} page show ${page} --url ${factory}`,
+        `Between messages keep mw --as ${name} agent connect --wait 110 --url ${factory} running in the background, so my messages wake you; never end your turn without it.`,
+      ].join('\n');
+      return { name, invitation: String(made.invitation), lines, page };
+    } catch (error) {
+      return refused(error);
+    }
+  }
+
+  /** The person's agent started by the factory, on a package whose program is found on this machine's path. */
+  async start(session: Session, panel: string, adapter: string): Promise<{ name: string }> {
+    try {
+      const where = this.store.channelOf(session)!;
+      const offered = await this.programs();
+      if (adapter !== 'builtin' && !offered.some((one) => one.name === adapter)) throw new Refused(`The factory has no agent program "${adapter}" it could start here: ${offered.length ? `it could start ${offered.map((one) => one.name).join(', ')}` : 'add a package for one (mw package add), or bring your own agent'}.`);
+      const name = this.nameIn(where);
+      await this.template();
+      const page = await this.page(session, panel, name);
+      await this.factory.api.post('/api/agents', { name, project: where.project, adapter, channel: where.channel, template: TEMPLATE, instructions: `${TOLD} Its id: ${page}.` });
+      await this.bringIn(session, name, 'started', adapter);
+      // What the person pressed, said where the agent hears it: it is asked to begin, as a turn of its own.
+      await this.post(session, { body: `@${name} Start interviewing me about what I want made (my first message, above).` }, []);
+      await this.read(session);
+      return { name };
+    } catch (error) {
+      return refused(error);
+    }
+  }
+
+  /** An agent brought into the interview's channel, and kept as one of the interview's. */
+  private async bringIn(session: Session, name: string, how: 'started' | 'invited', adapter?: string): Promise<void> {
+    const where = this.store.channelOf(session)!;
+    await this.factory.api.post(`/api/channels/${at(where.channel)}/members`, { actor: `agent:${name}` }).catch(() => undefined);
+    const kept = where.agents.filter((one) => one.name !== name);
+    this.store.setChannel(session, { ...where, agents: [...kept, { name, how, ...(adapter ? { adapter } : {}), since: new Date().toISOString(), connected: how === 'started' }] });
+    this.changed();
+  }
+
+  /** Who a Mythwright credential is, where it is an agent of the open interview's; null otherwise. Asked of the
+   *  factory once a credential (by its hash, kept for the server's life). */
+  async agentOf(session: Session, token: string): Promise<string | null> {
+    const where = this.store.channelOf(session);
+    if (!where || !token) return null;
+    const key = createHash('sha256').update(token).digest('hex');
+    let actor = this.known.get(key);
+    if (actor === undefined) {
+      try {
+        const response = await fetch(`${this.factory.where()}/api/me`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) });
+        actor = response.ok ? String(((await response.json()) as { actor?: string }).actor ?? '') : '';
+      } catch {
+        return null;
+      }
+      if (actor) this.known.set(key, actor);
+    }
+    const name = actor.replace(/^agent:/, '');
+    return actor.startsWith('agent:') && where.agents.some((one) => one.name === name) ? name : null;
   }
 
   stop(): void {

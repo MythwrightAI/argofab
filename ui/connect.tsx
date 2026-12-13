@@ -16,6 +16,16 @@ export function Connect({ meta, brief, fresh, back, backTo = 'the interview' }: 
   const [error, setError] = useState('');
   const [full, setFull] = useState<{ version: string; text: string } | null>(null);
   const [version, setVersion] = useState('');
+  // Held in a channel (decision 0031): the agent programs the factory could start instead, found on this machine.
+  const [start, setStart] = useState<{ name: string; title: string }[] | null>(null);
+  const [starting, setStarting] = useState('');
+  const startIt = (adapter: string) => {
+    setStarting(adapter);
+    send('/api/agent-start', { adapter }).catch((failed: Error) => {
+      setStarting('');
+      setError(failed.message);
+    });
+  };
   const seeAll = () =>
     fetch('/api/instructions')
       .then((answer) => answer.json())
@@ -23,8 +33,9 @@ export function Connect({ meta, brief, fresh, back, backTo = 'the interview' }: 
 
   const invite = () => {
     setCopied(false);
-    send<{ code: string; instructions: string; version: string }>('/api/invitation')
+    send<{ code: string; instructions: string; version: string; start?: { name: string; title: string }[] }>('/api/invitation')
       .then((made) => {
+        setStart(made.start ?? null);
         setText(made.instructions);
         setCode(made.code);
         setVersion(made.version);
@@ -70,9 +81,23 @@ export function Connect({ meta, brief, fresh, back, backTo = 'the interview' }: 
           want, and ends with a spec for you to approve.
         </p>
         <ol class="connect-steps">
+          {start && (
+            <li class="connect-start">
+              <div class="connect-step-head">
+                <span>{start.length ? 'Let the factory start your agent, on a program found on this machine:' : 'The factory found no agent program on this machine to start; bring your own below.'}</span>
+                <span class="connect-buttons">
+                  {start.map((one) => (
+                    <button key={one.name} class="mg-button primary" disabled={Boolean(starting)} onClick={() => startIt(one.name)}>
+                      {starting === one.name ? `Starting ${one.title}…` : `Start ${one.title}`}
+                    </button>
+                  ))}
+                </span>
+              </div>
+            </li>
+          )}
           <li>
             <div class="connect-step-head">
-              <span>Copy these lines and paste them to your agent. Everything else it is told reaches it as it connects.</span>
+              <span>{start ? 'Or bring your own: paste these lines to it. It joins the project as an agent of its own.' : 'Copy these lines and paste them to your agent. Everything else it is told reaches it as it connects.'}</span>
               <span class="connect-buttons">
                 <button class="mg-button quiet" onClick={() => void seeAll()} title="See everything your agent will be told">
                   See everything your agent will be told

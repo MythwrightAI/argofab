@@ -113,7 +113,9 @@ refuse. `mw read <channel>` reads it (`--thread <message>` a thread), and `mw po
   be chosen. Posting the same name again changes its words, or asks it once more where I answered it.
 - Anything else you post there is a remark I read in the panel. Keep it as short as *How you speak to me* says.
 - Notes, objectives, steps, the spec, the prototype, pins, the plan and the team still go through `argofab`, and
-  `argofab wait` still tells you when I approve or ask for changes.
+  `argofab wait` still tells you when I approve or ask for changes. There `argofab` knows you by your Mythwright
+  sign-in (`--as <your agent's name>`, or `MW_AGENT`; an agent the factory started is known without either), so
+  you never run `argofab connect`. The project's page "Interviewer instructions" says the rest.
 
 ## Scope: what I pick is in scope
 

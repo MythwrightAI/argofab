@@ -290,7 +290,8 @@ it says in .serve.log; --stop stops the one started so.`,
   help: { flags: {}, words: 'optional', line: 'every command, or one in full', usage: 'help [<command>]' },
 };
 
-const EVERYWHERE: Record<string, Kind> = { url: 'string', help: 'boolean' };
+// `--as <agent>`: in an interview held in a channel, the Mythwright agent the command is sent as (decision 0031).
+const EVERYWHERE: Record<string, Kind> = { url: 'string', help: 'boolean', as: 'string' };
 
 export interface Asked {
   command: string;

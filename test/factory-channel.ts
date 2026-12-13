@@ -5,12 +5,28 @@
 // stand-in's channels (test/standin-channels.mjs) honest.
 
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serve } from '../server/serve.ts';
 import { reach } from '../server/mythwright.ts';
 import { settings } from '../server/uploads.ts';
 import { questionBody } from '../shared/fromchannel.ts';
+import { mythwrightAgent } from '../cli/asagent.ts';
+
+/** The credential `mw agent join` kept for an agent, read as `argofab --as` reads it. */
+function mythwrightAgentOf(name: string, factory: string): string {
+  const was = process.env.MW_URL;
+  process.env.MW_URL = factory;
+  try {
+    const token = mythwrightAgent(name);
+    assert.ok(token, `mw agent join kept no credential for ${name} where argofab looks`);
+    return token;
+  } finally {
+    if (was === undefined) delete process.env.MW_URL;
+    else process.env.MW_URL = was;
+  }
+}
 
 export async function channelled(factory: string, scratch: string, program: string, said: (line: string) => void): Promise<void> {
   const data = join(scratch, 'channel-data');
@@ -53,13 +69,42 @@ export async function channelled(factory: string, scratch: string, program: stri
     assert.deepEqual(first.map((one: any) => [one.author, one.body]), [[me, 'A tile map editor for my game']]);
     said(`the first message makes project ${project} with no fleet and its channel, and is said there as the person`);
 
-    // The agent, brought in by an invitation of the project's, asks as itself.
-    const invited = await as(person, 'POST', '/api/agent/invite', { name: 'interviewer', project, template: 'helper' });
+    // The agent, brought in from the panel: the template written, the instructions page made, the agent invited; it
+    // joins with mw as itself, and listens with connect --wait.
+    const invited = await post('/api/invitation', {});
     assert.equal(invited.status, 200, JSON.stringify(invited.body));
-    const joined = await as('', 'POST', '/api/agent/join', { invitation: invited.body.invitation, program: 'check' });
-    assert.equal(joined.status, 200, JSON.stringify(joined.body));
-    const agent = joined.body.token as string;
-    await as(person, 'POST', `/api/channels/${channel}/members`, { actor: `agent:${joined.body.agent}` });
+    const name = invited.body.agent as string;
+    const template = (await as(person, 'GET', `/api/agent/templates/argofab-interviewer`)).body.template;
+    assert.ok(template, 'the template is the factory’s');
+    const env = { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: process.env.HOME ?? '' };
+    const run = (args: string[], input?: string) =>
+      new Promise<{ code: number; out: string; err: string }>((done) => {
+        const child = spawn(program, args, { env, stdio: ['pipe', 'pipe', 'pipe'] });
+        let out = '';
+        let err = '';
+        child.stdout.on('data', (part: Buffer) => (out += part.toString()));
+        child.stderr.on('data', (part: Buffer) => (err += part.toString()));
+        child.on('close', (code) => done({ code: code ?? 1, out, err }));
+        child.stdin.end(input ?? '');
+      });
+    const joinedBy = await run(['agent', 'join', '--url', factory, '--program', 'check'], invited.body.code);
+    assert.equal(joinedBy.code, 0, joinedBy.err);
+    const page = await run(['--as', name, 'page', 'show', invited.body.version.replace(/^page /, ''), '--url', factory]);
+    assert.equal(page.code, 0, page.err);
+    assert.match(page.out, new RegExp(`read ${channel}`), 'the instructions page names its channel');
+    said('the panel writes the template and the instructions page, and the agent joins with mw agent join and reads it');
+    const agent = mythwrightAgentOf(name, factory);
+    // Listening: connect --wait hears what the person says next, and the panel says it is connected meanwhile.
+    const listening = run(['--as', name, 'agent', 'connect', '--wait', '30', '--url', factory]);
+    await until('the agent connected', (one) => one.agent?.name === name && one.listening);
+    assert.equal((await post('/api/message', { text: 'Are you there?' })).status, 200);
+    const heard = await listening;
+    assert.equal(heard.code, 0, heard.err);
+    assert.match(heard.out, /Are you there\?/);
+    said('mw agent connect --wait hears the person, and the panel says the agent is connected while it listens');
+    // The panel's own door knows it by its Mythwright credential.
+    const noted = await fetch(`${url}/api/agent/note`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Mythwright ${agent}` }, body: JSON.stringify({ text: 'One person, a tile map.' }) });
+    assert.equal(noted.status, 200, await noted.text());
     const asked = await as(agent, 'POST', `/api/channels/${channel}/messages`, { body: questionBody('Who will use it most?', ['Me alone', 'A small team', 'Anyone'], { name: 'q1', why: 'So the sign-in fits.' }) });
     assert.equal(asked.status, 200, JSON.stringify(asked.body));
     assert.equal((await as(agent, 'POST', `/api/messages/${asked.body.id}/decide`, { block: 'q1', choice: 'Anyone' })).status, 403, 'an agent never answers for a person');
@@ -83,6 +128,16 @@ export async function channelled(factory: string, scratch: string, program: stri
     await as(agent, 'POST', `/api/channels/${channel}/messages`, { body: 'Painting first, then.' });
     await until('the remark', (one) => one.session.state.says.some((each: any) => each.text === 'Painting first, then.'));
     said('a question of more choices is answered in its thread, and a remark is heard, each as the factory says it');
+
+    // Or the factory starts it, on its built-in assistant (no agent's real program): a slot of the project, in its
+    // channel, from the template, asked to begin by the press.
+    assert.equal((await post('/api/begin', { text: 'A sound editor' })).status, 200);
+    const second = (await until('the second channel', (one) => one.channel && one.channel.channel !== channel)).channel;
+    const started = await post('/api/agent-start', { adapter: 'builtin' });
+    assert.equal(started.status, 200, JSON.stringify(started.body));
+    const slot = (await as(person, 'GET', '/api/agents')).body.agents.find((one: any) => one.name === started.body.name);
+    assert.ok(slot && slot.project === second.project, JSON.stringify(slot));
+    said('the factory starts the agent as a slot of the project, from the template, in its channel');
   } finally {
     await served.close();
   }

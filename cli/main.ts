@@ -21,6 +21,10 @@ import type { Board } from '../shared/plan.ts';
 import { readPlan } from '../shared/plan.ts';
 import { listTemplates, writeTemplate } from './templates.ts';
 import { teamSvg } from '../shared/teamsvg.ts';
+import { mythwrightAgent } from './asagent.ts';
+
+/** The agent named with `--as`, as `mw --as` names one. */
+let asFlag: unknown;
 
 const NAME = brand.id;
 const WAIT_S = 110;
@@ -42,6 +46,16 @@ function credentialFile(url: string): string {
   return join(configDir(), `agent-${where.hostname}-${where.port || '80'}.token`);
 }
 
+/** What a command is sent with: the credential connect kept, else (an interview held in a channel) the agent's own
+ *  Mythwright credential, which the panel asks the factory about. */
+function authorization(url: string): string {
+  if (!existsSync(credentialFile(url))) {
+    const theirs = mythwrightAgent(typeof asFlag === 'string' ? asFlag : undefined);
+    if (theirs) return `Mythwright ${theirs}`;
+  }
+  return `Bearer ${credential(url)}`;
+}
+
 function credential(url: string): string {
   const file = credentialFile(url);
   if (!existsSync(file)) throw new Said(`Not connected to ${url}. Ask the person for a new invitation from the panel (the lines they paste carry it), and run ${NAME} connect.`);
@@ -51,7 +65,7 @@ function credential(url: string): string {
 
 async function call(url: string, method: 'GET' | 'POST', path: string, body?: unknown, signed = true): Promise<any> {
   const headers: Record<string, string> = {};
-  if (signed) headers.authorization = `Bearer ${credential(url)}`;
+  if (signed) headers.authorization = authorization(url);
   if (body !== undefined) headers['content-type'] = 'application/json';
   let response: Response;
   try {
@@ -112,7 +126,7 @@ async function visualOf(url: string, said: string): Promise<string> {
   const name = basename(path);
   const response = await fetch(`${url}/api/agent/visual?name=${encodeURIComponent(name)}`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${credential(url)}`, 'content-type': 'application/octet-stream' },
+    headers: { authorization: authorization(url), 'content-type': 'application/octet-stream' },
     body: readFileSync(path),
   });
   if (!response.ok) throw new Said(((await response.json().catch(() => ({}))) as { error?: string }).error ?? `The panel refused ${name} (${response.status}).`);
@@ -177,6 +191,7 @@ async function prototypeFrom(url: string, id: string, flags: Asked['flags']): Pr
 async function run(argv: string[]): Promise<void> {
   const asked = parse(argv, NAME);
   const { flags, words } = asked;
+  asFlag = flags.as;
   const url = urlOf(flags);
   switch (asked.command) {
     case 'help':
@@ -380,7 +395,7 @@ async function run(argv: string[]): Promise<void> {
       for (const one of found) {
         const response = await fetch(`${url}/api/agent/figure?version=${version}&name=${encodeURIComponent(one.name)}`, {
           method: 'POST',
-          headers: { authorization: `Bearer ${credential(url)}`, 'content-type': 'application/octet-stream' },
+          headers: { authorization: authorization(url), 'content-type': 'application/octet-stream' },
           body: readFileSync(one.path),
         });
         if (!response.ok) missing.push(`${one.name} (${((await response.json().catch(() => ({}))) as { error?: string }).error ?? response.status})`);

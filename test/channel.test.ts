@@ -5,6 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { serve } from '../server/serve.ts';
@@ -28,7 +29,7 @@ test('an interview held in a channel: the brief, the questions and the answers a
   const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
   const url = `http://127.0.0.1:${served.port}`;
   const post = async (path: string, body: unknown = {}, credential?: string) => {
-    const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: `Bearer ${credential}` } : {}) }, body: JSON.stringify(body) });
+    const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: credential } : {}) }, body: JSON.stringify(body) });
     return { status: response.status, body: (await response.json()) as any };
   };
   // The agent, as itself in the factory: never through the panel's server.
@@ -124,8 +125,10 @@ test('an interview held in a channel: the brief, the questions and the answers a
     assert.deepEqual(now.session.entries.filter((one: any) => one.kind === 'message').map((one: any) => one.text), ['It should work offline too.']);
 
     // Through the panel's own door the agent asks nothing: the channel is where it asks.
+    // (It is known there by its Mythwright credential: the next test says how it comes by one.)
     const { code } = (await post('/api/invitation')).body;
-    const { credential } = (await post('/api/agent/join', { invitation: code, name: 'Check' })).body;
+    const joined = (await (await fetch(`${factory.url}/api/agent/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invitation: code }) })).json()) as any;
+    const credential = `Mythwright ${joined.token}`;
     const refused = await post('/api/agent/ask', { question: 'Anything else?', options: ['Yes', 'No'] }, credential);
     assert.equal(refused.status, 409);
     assert.match(refused.body.error, /held in the Mythwright channel/);
@@ -165,6 +168,113 @@ test('an interview of files needs no factory, as before, and is the default', ()
     writeFileSync(file, readFileSync(file, 'utf8').replace(/^interview = .*$/m, ''));
     assert.equal(settings(scratch).interview, 'files', 'a settings file from before says files');
   } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('the agent’s door is the factory’s: invited as an agent of its own, or started by it on a program found here', { timeout: 60_000 }, async () => {
+  mkdirSync(join(ROOT, 'target'), { recursive: true });
+  const scratch = mkdtempSync(join(ROOT, 'target', 'channel-'));
+  process.env.MW_TOKEN = 'standin-token';
+  const factory = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
+  const data = join(scratch, 'data');
+  mkdirSync(data, { recursive: true });
+  settings(data);
+  const file = join(data, 'settings.toml');
+  writeFileSync(file, readFileSync(file, 'utf8').replace('interview = "files"', 'interview = "channel"'));
+  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
+  const url = `http://127.0.0.1:${served.port}`;
+  const post = async (path: string, body: unknown = {}, authorization?: string) => {
+    const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(authorization ? { authorization } : {}) }, body: JSON.stringify(body) });
+    return { status: response.status, body: (await response.json()) as any };
+  };
+  const told = async () => (await (await fetch(`${url}/api/state`)).json()) as any;
+  // What the panel is told is read again once the factory's event reached it: asked until it holds, briefly.
+  const until = async (what: string, holds: (one: any) => boolean) => {
+    for (let tries = 0; tries < 200; tries++) {
+      const now = await told();
+      if (holds(now)) return now;
+      await new Promise((done) => setImmediate(done));
+      await fetch(`${url}/api/meta`);
+    }
+    throw new Error(`The panel was never told ${what}.`);
+  };
+  const mw = () => factory.state as any;
+  let stream: AbortController | null = null;
+  try {
+    assert.equal((await post('/api/begin', { text: 'A level editor' })).status, 200);
+    const { project, channel } = (await told()).channel;
+
+    // Bring your own: the template written once, the instructions page made, the agent invited into the project.
+    const invited = await post('/api/invitation');
+    assert.equal(invited.status, 200, JSON.stringify(invited.body));
+    const name = `${project}-interviewer`;
+    assert.equal(invited.body.agent, name);
+    assert.deepEqual(invited.body.start, [{ name: 'claude', title: 'Claude Code' }], 'what the factory could start, found on this machine');
+    assert.match(invited.body.instructions, /mw agent join --url http:\/\/127\.0\.0\.1:\d+/);
+    assert.match(invited.body.instructions, /agent connect --wait 110/);
+    assert.ok(!invited.body.instructions.includes('standin-token'), 'the person’s credential is in no line');
+    const template = mw().templates['argofab-interviewer'];
+    assert.match(template, /holds = \["projects:read", "channels:read", "channels:write", "board:read", "board:write", "records:read", "records:write", "inbox:read", "inbox:write"\]/);
+    assert.doesNotMatch(template, /admin|secrets|agents:write|settings/);
+    const page = mw().pages[0];
+    assert.deepEqual([page.title, page.project], ['Interviewer instructions', project]);
+    assert.ok(page.body.includes(`mw --as ${name} read ${channel}`), 'its blanks filled');
+    mw().templates['argofab-interviewer'] = template.replace('Interviews', 'Kindly interviews');
+    assert.equal((await post('/api/invitation')).status, 200);
+    assert.match(mw().templates['argofab-interviewer'], /Kindly/, 'a template the person changed is left as it is');
+    assert.equal(mw().pages.length, 1, 'the page is made once');
+
+    // It joins as itself; while its stream is open it is connected, and the panel says so.
+    const joined = await fetch(`${factory.url}/api/agent/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invitation: invited.body.code }) });
+    const { token } = (await joined.json()) as any;
+    stream = new AbortController();
+    const events = await fetch(`${factory.url}/api/events`, { headers: { authorization: `Bearer ${token}` }, signal: stream.signal });
+    assert.equal(events.status, 200);
+    let now = await until('the agent connected', (one) => one.agent?.name === name && one.listening);
+    // The panel's own door knows it by its Mythwright credential, and nobody else by one.
+    const noted = await post('/api/agent/note', { text: 'A level editor for one person.' }, `Mythwright ${token}`);
+    assert.equal(noted.status, 200, JSON.stringify(noted.body));
+    assert.equal((await post('/api/agent/note', { text: 'x' }, 'Mythwright standin-token')).status, 401, 'the person’s own credential is no agent’s');
+    assert.equal((await post('/api/agent/note', { text: 'x' }, 'Mythwright nonsense')).status, 401);
+    // The command line sends it as the factory gave it: the file of an agent it starts, or the one mw agent join kept.
+    const config = join(scratch, 'config');
+    mkdirSync(join(config, 'mythwright', 'agents', name), { recursive: true });
+    const slug = factory.url.toLowerCase().replace('://', '-').replace(/[^a-z0-9.]/g, '-');
+    writeFileSync(join(config, 'mythwright', 'agents', name, `${slug}.json`), JSON.stringify({ agent: name, url: factory.url, token }), { mode: 0o600 });
+    // (Run beside the server, which answers it in this same process.)
+    const cli = (extra: Record<string, string>) =>
+      new Promise<{ status: number; stdout: string; stderr: string }>((done) =>
+        execFile(process.execPath, [join(ROOT, 'cli', 'main.ts'), 'session', '--url', url], { encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: scratch, ARGOFAB_CONFIG_DIR: join(scratch, 'argofab'), XDG_CONFIG_HOME: config, ...extra } }, (error, stdout, stderr) => done({ status: error ? Number((error as { code?: number }).code ?? 1) : 0, stdout, stderr })),
+      );
+    const asJoined = await cli({ MW_AGENT: name, MW_URL: factory.url });
+    assert.equal(asJoined.status, 0, asJoined.stderr);
+    assert.match(asJoined.stdout, new RegExp(`Held in the Mythwright channel ${channel}`));
+    writeFileSync(join(scratch, 'token'), token, { mode: 0o600 });
+    assert.equal((await cli({ MW_TOKEN_FILE: join(scratch, 'token') })).status, 0);
+    stream.abort();
+    now = await until('the agent away', (one) => !one.listening);
+    assert.ok(now.agent.lastListening, 'with when it left');
+
+    // Or the factory starts it: a slot on a program found here, in the channel, asked to begin by the press.
+    assert.equal((await post('/api/begin', { text: 'A sound editor' })).status, 200);
+    const second = (await told()).channel;
+    const refused = await post('/api/agent-start', { adapter: 'kimi' });
+    assert.equal(refused.status, 409);
+    assert.match(refused.body.error, /could start claude/);
+    const started = await post('/api/agent-start', { adapter: 'claude' });
+    assert.equal(started.status, 200, JSON.stringify(started.body));
+    const slot = mw().agents.find((one: any) => one.name === started.body.name);
+    assert.deepEqual([slot.adapter, slot.project, slot.channel, slot.template], ['claude', second.project, second.channel, 'argofab-interviewer']);
+    assert.match(slot.instructions, /Interviewer instructions/);
+    assert.equal(mw().messages.at(-1).body.startsWith(`@${started.body.name} `), true);
+    now = await told();
+    assert.deepEqual([now.agent.name, now.listening], [started.body.name, true]);
+  } finally {
+    stream?.abort();
+    await served.close().catch(() => undefined);
+    await factory.close().catch(() => undefined);
+    delete process.env.MW_TOKEN;
     rmSync(scratch, { recursive: true, force: true });
   }
 });
