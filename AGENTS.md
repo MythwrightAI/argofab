@@ -135,8 +135,10 @@ says its own topic and fields, not the build-times contract's, and keeps no hist
 
 ## Rules of the repository
 
-- It works with no factory (decision 0001); the package in `mythwright/` never ships with Mythwright (0002) and uses
-  only what any package may use.
+- An interview needs a factory from its first message once its panel's `interview` setting is `channel` (decision
+  0030, which supersedes 0001's "works with no factory" there); with `files`, the default until the person switches,
+  it works with none, as before. The package in `mythwright/` never ships with Mythwright (0002) and uses only what
+  any package may use.
 - Recipes say what a stack is, never when to use it: that judgment is the interviewing agent's (0003).
 - Never download or install anything without the owner's word; cargo is run `--offline`.
 - Written as if public: nothing personal in a commit or a file. Keys go in `~/.config`, never here (`*.key` is

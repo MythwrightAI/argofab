@@ -28,8 +28,9 @@ The end goal is that something as large as a software factory with a web
 client, a daemon and a canvas could be started this way, from a few
 mockups.
 
-It runs on its own. Mythwright is one door to it, through the package in
-`mythwright/`.
+Its interview is becoming the project's own Mythwright channel, made at the first message (decision 0030): a panel
+whose `interview` setting is `channel` needs a factory from then on; with `files`, the default until you switch, it
+runs on its own as before. Mythwright is also a door to it, through the package in `mythwright/`.
 
 ## How far it has come
 

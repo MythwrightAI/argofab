@@ -2,7 +2,7 @@
 
 ## Status
 
-proposed
+superseded by [0030](0030-a-factory-from-the-first-message.md)
 
 ## Date
 

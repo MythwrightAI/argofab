@@ -61,13 +61,13 @@ that exists, and this index to every entry with its status and date.
 | [0011](0011-renamed-argofab-the-name-written-once.md) | Renamed ArgoFab, and the name written once | accepted | 2026-12-11 |
 | [0012](0012-the-factory-project-is-argofab.md) | The factory project is argofab | accepted | 2026-12-11 |
 | [0013](0013-the-persons-agent-connects-through-a-command-line.md) | The person's own agent connects through a small command line, as an external agent joins Mythwright | superseded by [0022](0022-a-few-lines-pasted-everything-through-the-command-line.md) | 2026-12-11 |
-| [0014](0014-interview-sessions-are-plain-files.md) | Interview sessions are plain files, the transcript the one read back | proposed | 2026-12-11 |
+| [0014](0014-interview-sessions-are-plain-files.md) | Interview sessions are plain files, the transcript the one read back | superseded by [0030](0030-a-factory-from-the-first-message.md) | 2026-12-11 |
 | [0015](0015-prototypes-beside-the-spec-in-a-sandbox.md) | A clickable prototype beside the spec, run with no origin and no network | proposed | 2026-12-11 |
 | [0016](0016-every-app-has-keys-for-every-command.md) | Every application ArgoFab ships has a key for every command, and the standard navigation set | accepted | 2026-12-11 |
 | [0017](0017-the-steps-are-a-table-the-person-edits.md) | The interview's steps are a table the person edits, kept as a file shaped like a Mythwright table | superseded by [0018](0018-objectives-proposed-by-the-agent-after-the-first-answer.md) | 2026-12-11 |
 | [0018](0018-objectives-proposed-by-the-agent-after-the-first-answer.md) | Objectives, proposed by the agent after the first answer, in place of fixed steps | proposed | 2026-12-11 |
 | [0019](0019-from-approval-on-the-build-is-made-with-mythwright.md) | From the approved spec on, the build is made with Mythwright, and the plan is its board | superseded by [0020](0020-the-plan-is-drafted-with-the-spec-on-the-real-board.md) | 2026-12-12 |
-| [0020](0020-the-plan-is-drafted-with-the-spec-on-the-real-board.md) | The plan is drafted with the spec, on the real board, and approved with it | accepted | 2026-12-12 |
+| [0020](0020-the-plan-is-drafted-with-the-spec-on-the-real-board.md) | The plan is drafted with the spec, on the real board, and approved with it | superseded by [0030](0030-a-factory-from-the-first-message.md) | 2026-12-12 |
 | [0021](0021-mythwright-through-its-http-api.md) | ArgoFab talks to Mythwright through its HTTP API and its event stream | accepted | 2026-12-12 |
 | [0022](0022-a-few-lines-pasted-everything-through-the-command-line.md) | The person pastes a few lines; everything else the agent is told comes through the command line | superseded by [0023](0023-the-agent-keeps-listening-between-messages.md) | 2026-12-12 |
 | [0023](0023-the-agent-keeps-listening-between-messages.md) | The agent keeps listening between messages, and the panel says when it does not | accepted | 2026-12-12 |
@@ -77,3 +77,4 @@ that exists, and this index to every entry with its status and date.
 | [0027](0027-a-prototype-starts-from-a-template.md) | A prototype starts from an editor template, and the layout the person leaves is an answer | superseded by [0028](0028-the-prototype-fitted-to-the-first-version.md) | 2026-12-12 |
 | [0028](0028-the-prototype-fitted-to-the-first-version.md) | The prototype is fitted to the first version, and the person hears nothing of the tools behind it | accepted | 2026-12-13 |
 | [0029](0029-every-interview-ends-with-the-fleet.md) | Every interview ends with the agent fleet, the plan, the workspace's setup and the start | accepted | 2026-12-13 |
+| [0030](0030-a-factory-from-the-first-message.md) | A factory from the first message: the interview is the project's channel | accepted | 2026-12-13 |
