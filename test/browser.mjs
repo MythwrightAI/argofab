@@ -29,7 +29,7 @@ process.env.STANDIN_HOLD = hold;
 const { url, browser, standin, cli, end, data } = await rig();
 let agent = null;
 try {
-  const page = await browser.newPage({ viewport: { width: 1360, height: 860 } });
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   page.on('pageerror', (error) => said(false, `the page threw: ${error.message}`));
   page.setDefaultTimeout(30_000);
   await page.goto(url);
@@ -163,7 +163,7 @@ try {
     await settled(page);
     frontTop[`${width}x${height}`] = await page.evaluate(() => document.querySelector('.front .mg-composer-row').getBoundingClientRect().top);
   }
-  await page.setViewportSize({ width: 1360, height: 860 });
+  await page.setViewportSize({ width: 1920, height: 1080 });
 
   // Connect agent: the lines to paste pop from the field's top right (moon glass's presence) over the page, moving
   // nothing, and leave softly however they are put away (Esc, a click outside, Connect agent again), kept in the page
@@ -223,7 +223,9 @@ try {
   // No menu: the left column holds what it held. Before any project there is nothing to load, so the front screen's
   // column holds its foot alone: Help and settings.
   said((await page.locator('.hamburger, .mg-drawer').count()) === 0, 'there is no menu button and no drawer');
-  said((await page.locator('.front-column .column-load').count()) === 0 && (await page.locator('.front-column .column-help').count()) === 1, 'before any project, the column holds Help and settings alone');
+  said((await page.locator('.front-column .column-load').count()) === 0 && (await page.locator('.front-column .column-help').count()) === 1 && (await page.locator('.front-column .column-new').count()) === 0, 'before any project, the column holds no Load projects and no New project, and Help and settings at its foot');
+  const untitled = await page.evaluate(() => { const name = document.querySelector('.front-column .column-name'); return { text: name?.textContent, dim: name?.classList.contains('is-untitled'), top: Math.round(name?.getBoundingClientRect().top ?? -1) }; });
+  said(untitled.text === 'Untitled project' && untitled.dim && untitled.top >= 8 && untitled.top <= 26, `the new project is there from the start: Untitled project, dim, at the column's top, level with the pill (${JSON.stringify(untitled)})`);
   await scrollsNowhere('the front screen with its column', '.front');
 
   // Connecting first, before anything is written: Connect your agent (Alt+Shift+C), the few lines to paste.
@@ -284,7 +286,7 @@ try {
   await settled(page);
   await discsClear('a question in a 938×543 window');
   await page.screenshot({ path: join(shots, '2-question-938.png') });
-  await page.setViewportSize({ width: 1360, height: 860 });
+  await page.setViewportSize({ width: 1920, height: 1080 });
   const cardGlass = await glassOf(`${shown} .slides-foot .mg-composer-row`);
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot, ${shown} .slides-nav`).count()) === 0, 'the interview is slides side by side, the current question\'s (home) in view, and no dots: the steps bar says where');
@@ -301,12 +303,16 @@ try {
     const moved = frontTop[`${width}x${height}`] === undefined ? 0 : Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`]));
     said(moved <= 40 && placed.gap >= 20 && placed.gap <= 32 && placed.centred <= 8 && placed.outside, `at ${width}x${height}, the field stays where the front screen had it (${moved} px from it), a notch under the last choice, and ‹ sits outside the content, centred on it (${JSON.stringify(placed)})`);
   }
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await settled(page);
   said((await page.locator(`${shown} .slide.stage .past-q`).count()) === 0, 'home shows the open question alone, no earlier answers above it');
 
   // The left column, top to bottom: Load projects, New project, the project's name, Initial instructions and the
   // objectives; at its foot, Turn off animations and ?.
   const order = await page.evaluate(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail .column-load, .pane:not([hidden]) .steprail .column-new, .pane:not([hidden]) .steprail .column-name, .pane:not([hidden]) .steprail .steprail-start, .pane:not([hidden]) .steprail .steprail-list, .pane:not([hidden]) .steprail .column-help')].map((one) => one.className.split(' ').find((name) => /^(column-(load|new|name|help)|steprail-(start|list))$/.test(name))));
   said(order.join(',') === 'column-load,column-new,column-name,steprail-start,steprail-list,column-help', `the left column holds Load projects, New project, the name, Initial instructions, the objectives, and at its foot Help and settings (${order.join(', ')})`);
+  const firstTop = await page.evaluate(() => Math.round(document.querySelector('.pane:not([hidden]) .steprail .column-load').getBoundingClientRect().top));
+  said(firstTop >= 8 && firstTop <= 26, `its first item starts level with the pill, near the top (${firstTop} px)`);
   said((await page.locator(`${shown} .steprail [title]`).count()) === 0 && (await page.locator(`${shown} .column-load svg[aria-hidden="true"]`).count()) === 1 && (await page.locator(`${shown} .column-new svg[aria-hidden="true"]`).count()) === 1, 'its items have their icons, and none a native tooltip');
   await page.hover(`${shown} .column-new`);
   await page.waitForTimeout(700);
@@ -345,12 +351,39 @@ try {
   await page.keyboard.press('Escape');
   said(await page.waitForSelector('.agent-pop', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'and Esc puts it away');
   await scrollsNowhere('the question screen with its column', `${shown} .interview`);
+
+  // The interview centred on the window at every size; the column inline where it clears the centred content on both
+  // sides, else folded into one round button whose drawer holds the same items in the same order, its badge the
+  // objective's number.
+  const place = () =>
+    page.evaluate(() => {
+      const at = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`);
+      const foot = at('.slides-foot').getBoundingClientRect();
+      const rail = at('.interview-rail > .steprail');
+      return { centre: Math.round((foot.left + foot.width / 2 - innerWidth / 2) * 10) / 10, inline: Boolean(rail && rail.getBoundingClientRect().width > 0), button: document.querySelectorAll('.rail-button').length, badge: document.querySelector('.rail-button .rail-badge')?.textContent ?? '' };
+    });
+  for (const [width, height, inline] of [[1901, 955, true], [1275, 800, false], [808, 559, false], [390, 844, false]]) {
+    await page.setViewportSize({ width, height });
+    await settled(page);
+    const seen = await place();
+    said(Math.abs(seen.centre) <= 1 && seen.inline === inline && seen.button === (inline ? 0 : 1) && (inline || seen.badge === '2'), `at ${width}x${height}, the interview centred on the window (${seen.centre} px), the column ${inline ? 'inline' : 'folded into its button, badge 2'}`);
+    if (!inline) {
+      await page.click('.rail-button');
+      await page.waitForSelector('#mg-drawer-column.is-shown .column-help');
+      const items = await page.evaluate(() => [...document.querySelectorAll('#mg-drawer-column .column-load, #mg-drawer-column .column-new, #mg-drawer-column .column-name, #mg-drawer-column .steprail-start, #mg-drawer-column .steprail-list, #mg-drawer-column .steprail-edit, #mg-drawer-column .column-help')].map((one) => one.className.split(' ').find((name) => /^(column-(load|new|name|help)|steprail-(start|list|edit))$/.test(name))));
+      said(items.join(',') === 'column-load,column-new,column-name,steprail-start,steprail-list,steprail-edit,column-help', `its drawer holds the column's items in order (${items.join(', ')})`);
+      if (width === 390) said((await page.getAttribute('#mg-drawer-column', 'data-side')) === 'bottom', 'on a phone it comes from the bottom');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#mg-drawer-column', { state: 'detached' });
+    }
+  }
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.keyboard.press('Alt+a');
   const instant = await page.evaluate(() => getComputedStyle(document.querySelector('.pane:not([hidden]) .slides-track > .slide')).transitionDuration);
   said(instant.split(',').every((one) => parseFloat(one) === 0), `with animations off, the slides move at once (${instant})`);
   await page.keyboard.press('Alt+a');
   said((await page.evaluate(() => document.documentElement.dataset.motion)) === 'eased', 'and on again');
-  await page.setViewportSize({ width: 1360, height: 860 });
+  await page.setViewportSize({ width: 1920, height: 1080 });
   // Loaded again (a hard reload) on a question: the keyboard is in the answer's field, never on the menu button.
   await page.reload();
   await page.waitForSelector(`${shown} .slide.stage .card-question`);
@@ -584,7 +617,7 @@ try {
       said(!short.scrolls && short.field <= 559 && short.line <= 30, `at 808×559, twelve choices with a remark above fit: nothing scrolls, the field within the window, the remark one line (${JSON.stringify(short)})`);
       await page.click(`${shown} .slide.stage .remark.agent`);
       said((await page.getAttribute(`${shown} .slide.stage .remark.agent`, 'aria-expanded')) === 'true', 'and the remark opens in place on a click');
-      await page.setViewportSize({ width: 1360, height: 860 });
+      await page.setViewportSize({ width: 1920, height: 1080 });
       await page.focus('.card button.option >> nth=0');
       await page.keyboard.press('0');
       said((await page.locator('.card button.option >> nth=9').getAttribute('aria-checked')) === 'true', '0 chooses the tenth');
@@ -626,7 +659,7 @@ try {
       await page.setViewportSize({ width: 1144, height: 739 });
       await settled(page);
       await page.screenshot({ path: join(shots, '2-visual.png') });
-      await page.setViewportSize({ width: 1360, height: 860 });
+      await page.setViewportSize({ width: 1920, height: 1080 });
     }
     if (asked === 4) {
       // Asked to see it, the agent shows it: the open question reworded in place with a visual beside its choices.
@@ -822,7 +855,7 @@ try {
   await page.waitForSelector('.front-line');
   said((await page.locator('.front-line').textContent()) === 'What kind of editor do you need?', 'New project, confirmed, goes to the front screen, with nothing of the old one');
   await page.waitForSelector('.front-column .column-load');
-  said(true, 'with Load projects in the column now that there are projects');
+  said((await page.locator('.front-column .column-load + .column-name').textContent()) === 'Untitled project' && (await page.locator('.front-column .column-new').count()) === 0, 'with Load projects in the column now that there are projects, the new one Untitled project beneath it, and no New project');
   await page.click('.front-column .column-load');
   await page.waitForSelector('.projects-modal .interviews-one');
   said((await page.locator('.projects-modal .interviews-one:has-text("Tile Forge")').textContent()).includes('building'), 'Load projects lists the earlier one by its name, building');

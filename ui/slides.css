@@ -238,7 +238,7 @@
 
 .options.cols-2,
 .options.cols-3 {
-  --options-wide: min(1080px, 100cqw - 2 * clamp(18px, 3vw, 40px) - 104px);
+  --options-wide: min(var(--slides-max, 1080px), 100cqw - 2 * clamp(18px, 3vw, 40px) - 2 * var(--chevron-room, 52px));
   width: var(--options-wide);
   margin-left: calc((100% - var(--options-wide)) / 2);
   gap: 6px 8px;
@@ -429,7 +429,7 @@
 
 @container (min-width: 760px) {
   .q-shows {
-    --shows-wide: min(1080px, 100cqw - 2 * clamp(18px, 3vw, 40px) - 104px);
+    --shows-wide: min(var(--slides-max, 1080px), 100cqw - 2 * clamp(18px, 3vw, 40px) - 2 * var(--chevron-room, 52px));
     width: var(--shows-wide);
     margin-left: calc((100% - var(--shows-wide)) / 2);
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);

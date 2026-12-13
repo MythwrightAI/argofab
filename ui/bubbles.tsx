@@ -40,6 +40,7 @@ const CONTENT = [
   '.glass .mg-composer-row',
   '.front-line',
   '.session-head .segments',
+  '.rail-button',
 ].join(', ');
 const content = () => document.querySelectorAll<HTMLElement>(CONTENT);
 

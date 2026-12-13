@@ -17,6 +17,7 @@ import { SlideOf, under } from './history.tsx';
 import { useAsked } from './keys.tsx';
 import { ColumnFoot, ProjectHead } from './column.tsx';
 import { refreshClear } from './bubbles.tsx';
+import { Folded as FoldedColumn, useFolded } from './fold.tsx';
 
 
 type Revising = { chosen: string[]; text: string; done: () => void };
@@ -297,7 +298,7 @@ function Talk({ name }: { name: string }) {
  * The view is as tall as the slide in view (measured); a slide taller than the room above moves the field down only
  * as far as it needs, smoothly, and a short one leaves it where it is.
  */
-function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, back }: { ids: string[]; names: Record<string, string>; at: number; homeId: string; home: ComponentChildren; slide: (id: string) => ComponentChildren; foot: ComponentChildren; go: (id: string) => void; question: Question | null; back: string }) {
+function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, back, heading }: { ids: string[]; names: Record<string, string>; at: number; homeId: string; home: ComponentChildren; slide: (id: string) => ComponentChildren; foot: ComponentChildren; go: (id: string) => void; question: Question | null; back: string; heading: (id: string) => string | null }) {
   const here = ids[at];
   const track = useRef<HTMLDivElement>(null);
   const [tall, setTall] = useState<number | null>(null);
@@ -342,7 +343,14 @@ function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, bac
           <div class="slides-track" ref={track} onTransitionEnd={(event) => event.propertyName === 'opacity' && refreshClear()}>
             {ids.map((id, index) => (
               <section key={id} class={`slide ${id === homeId ? 'stage' : ''} ${index === at ? 'is-here' : index < at ? 'is-before' : 'is-after'}`} id={id === 'now' ? undefined : `obj-${id}`} data-slide={id} aria-hidden={id !== here} inert={id !== here} aria-live={id === homeId ? 'polite' : undefined}>
-                {id === homeId ? home : <div class="stage-inner slide-inner">{slide(id)}</div>}
+                {id === homeId ? (
+                  home
+                ) : (
+                  <div class="stage-inner slide-inner">
+                    {heading(id) && <p class="slide-objective">{heading(id)}</p>}
+                    {slide(id)}
+                  </div>
+                )}
               </section>
             ))}
           </div>
@@ -404,6 +412,7 @@ function Asking({ question, frame }: { question: Question; frame: (home: Compone
 export function Interview({ told, name, openSpec, openPrototype }: { told: Told; name: string; openSpec: () => void; openPrototype: () => void }) {
   const session = told.session;
   const root = useRef<HTMLDivElement>(null);
+  const folded = useFolded('interview');
   // Drawn again once what was sent has sat unread long enough to say so (one timer, for that moment alone).
   const [, again] = useState(0);
   const pending = session ? owed(told, session.entries) : null;
@@ -466,6 +475,12 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     // An objective's first slide: its first past question, else its own.
     go(objective ? (pastUnder(objective)[0] ?? step) : step);
   };
+  // With the column folded, each slide's heading says the objective it belongs to, as the steps bar would.
+  const heading = (id: string) => {
+    const objective = id === 'start' ? null : objectiveOf(id === 'now' ? state.step : id);
+    const at = steps.findIndex((one) => one.id === objective);
+    return at >= 0 ? `${at + 1} · ${steps[at]!.name}` : null;
+  };
   const unsaid = new Set(state.says.filter((one) => state.unsaid.includes(one.id)).map((one) => one.seq));
   const lately = sinceLast(session.entries).filter((one) => !unsaid.has(one.seq));
   const now = headline(told, state, name, session.entries, Date.now());
@@ -483,9 +498,11 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
       question={question}
       back={question ? 'Back to the current question' : 'Back to where the interview stands'}
       slide={(id) => <SlideOf told={told} id={id} />}
+      heading={heading}
       foot={foot}
       home={
         <div class="stage-inner arrive" key={stageKey}>
+          {heading(homeId) && <p class="slide-objective">{heading(homeId)}</p>}
           {said}
           {main}
         </div>
@@ -525,9 +542,30 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
       )}
     </div>
   );
+  const rail = (close?: () => void) => (
+    <StepRail
+      state={state}
+      viewing={viewing === homeId ? null : viewing === 'start' ? 'start' : objectiveOf(viewing)}
+      jump={(step) => {
+        jump(step);
+        close?.();
+      }}
+      label="Steps of the interview"
+      start
+      head={<ProjectHead state={state} />}
+      foot={<ColumnFoot />}
+    />
+  );
+  const number = steps.findIndex((one) => one.id === state.step) + 1;
   return (
-    <div class="with-rail">
-      <StepRail state={state} viewing={viewing === homeId ? null : viewing === 'start' ? 'start' : objectiveOf(viewing)} jump={jump} label="Steps of the interview" start head={<ProjectHead state={state} />} foot={<ColumnFoot />} />
+    <div class={`with-rail interview-rail ${folded ? 'is-folded' : ''}`}>
+      {folded ? (
+        <FoldedColumn label="The project and its objectives" badge={number > 0 ? String(number) : undefined}>
+          {(close) => <div onClick={(event) => (event.target as Element).closest('.column-item') && close()}>{rail(close)}</div>}
+        </FoldedColumn>
+      ) : (
+        rail()
+      )}
       <div class="interview is-slides" ref={root}>
         {open ? <Asking key={open.id} question={open} frame={frame} /> : frame(status, state.phase !== 'approved' && told.agent ? <Talk name={told.agent.name} /> : null, null)}
       </div>

@@ -8,8 +8,9 @@ import type { Folded } from '../shared/session.ts';
 import { titleOf, UNTITLED } from '../shared/session.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { ask } from './keys.tsx';
-import { send } from './live.ts';
+import { send, useTold } from './live.ts';
 import { readProjects } from './sessions.tsx';
+import { Folded as FoldedColumn, useFolded } from './fold.tsx';
 
 const alt = (key: string) => (mac ? `⌥${key}` : `Alt+${key}`);
 
@@ -105,7 +106,7 @@ export function ProjectHead({ state }: { state: Folded }) {
   );
 }
 
-/** The column's foot: Help and settings (F1), where the panel's settings, its keys, its guides and its About are. */
+/** Help and settings (F1), the column's last item, where the panel's settings, its keys, its guides and its About are. */
 export function ColumnFoot() {
   return (
     <div class="column-foot">
@@ -123,10 +124,19 @@ export function FrontColumn() {
       () => setAny(false),
     );
   }, []);
-  return (
+  const folded = useFolded('front');
+  const told = useTold();
+  const name = told?.session ? titleOf(told.session.state) : UNTITLED;
+  const column = (
     <nav class="front-column" aria-label="Projects">
-      <div class="column-head">{any && <Item name="load" label="Load projects" keys={alt('I')} aria="Alt+I" run={() => ask('interviews')} />}</div>
+      <div class="column-head">
+        {any && <Item name="load" label="Load projects" keys={alt('I')} aria="Alt+I" run={() => ask('interviews')} />}
+        {/* The new project is a thing from the start: Untitled project until the agent or the person names it. */}
+        <h2 class={`column-name ${name === UNTITLED ? 'is-untitled' : ''}`}>{name}</h2>
+      </div>
       <ColumnFoot />
     </nav>
   );
+  // Where the window is too narrow for it beside the front screen's field, it folds into the round button.
+  return folded ? <FoldedColumn label="Projects, help and settings">{(close) => <div onClick={(event) => (event.target as Element).closest('.column-item') && close()}>{column}</div>}</FoldedColumn> : column;
 }
