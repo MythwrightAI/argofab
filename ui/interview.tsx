@@ -7,7 +7,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Entry, Folded, Question } from '../shared/session.ts';
 import type { Told } from './live.ts';
-import { send, upload } from './live.ts';
+import { send, upload, useTold } from './live.ts';
 import { Composer } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
 import { NudgeCopy, Unheard } from './unheard.tsx';
@@ -105,9 +105,69 @@ export function useAnswer(question: Question, revising?: Revising) {
 
 export type Answering = ReturnType<typeof useAnswer>;
 
-/** The question, why it matters and its choices. */
+/**
+ * What a question shows beside its choices (decision 0026): the visual the agent sent, or its prototype at an anchor,
+ * each in its own sandboxed frame, loaded once and shown as it is pointed at. A picture is drawn as one.
+ */
+function Visuals({ showing, all }: { showing: string | null; all: string[] }) {
+  const told = useTold();
+  const session = told?.session;
+  if (!session) return null;
+  const src = (one: string) => (one.startsWith('visual:') ? `/visual/${session.id}/${encodeURIComponent(one.slice('visual:'.length))}` : `/prototype/${session.id}/${session.state.prototype?.version ?? 1}${one.includes('#') ? one.slice(one.indexOf('#')) : ''}`);
+  return (
+    <div class="q-visual" aria-live="polite">
+      {all.map((one) =>
+        /\.(png|jpe?g|webp|gif)$/i.test(one) ? (
+          <img key={one} src={src(one)} alt="" hidden={one !== showing} data-visual={one} />
+        ) : (
+          <iframe key={one} src={src(one)} title="What this question shows" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden={one !== showing} data-visual={one} />
+        ),
+      )}
+      {!showing && <p class="q-visual-hint">Point at a choice to see it.</p>}
+    </div>
+  );
+}
+
+/** The question, why it matters and its choices; beside them, what it shows, where it shows something. */
 export function Choices({ a }: { a: Answering }) {
   const { question, chosen } = a;
+  // What is shown: the choice pointed at (hovered or focused), else the last chosen with a visual of its own, else
+  // the question's own.
+  const [pointed, setPointed] = useState<number | null>(null);
+  const shows = question.shows ?? [];
+  const chosenShow = chosen.map((one) => shows[question.options.indexOf(one)]).filter(Boolean).at(-1) ?? null;
+  const showing = (pointed !== null ? shows[pointed] : null) || chosenShow || question.show || null;
+  const all = [...new Set([question.show, ...shows].filter((one): one is string => Boolean(one)))];
+  const options = question.options.length > 0 && (
+    // A long list is a grid of compact tiles, wider than the column: one column up to four, two up to eight, three
+    // past that, as the room allows (slides.css).
+    <div class={`options cols-${question.options.length <= 4 ? 1 : question.options.length <= 8 ? 2 : 3}`} role={question.multi ? 'group' : 'radiogroup'} aria-labelledby={`q-${question.id}`}>
+      {question.options.map((option, at) => {
+        const key = chosen.includes(option) ? '✓' : at < 9 ? String(at + 1) : at === 9 ? '0' : '';
+        return (
+          <button
+            key={option}
+            class="option"
+            role={question.multi ? 'checkbox' : 'radio'}
+            aria-checked={chosen.includes(option)}
+            disabled={a.sending}
+            onClick={() => a.choose(option)}
+            onMouseEnter={() => setPointed(at)}
+            onMouseLeave={() => setPointed(null)}
+            onFocus={() => setPointed(at)}
+            onBlur={() => setPointed(null)}
+          >
+            {key && (
+              <span class="option-key" aria-hidden="true">
+                {key}
+              </span>
+            )}
+            <span class="option-text">{option}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
   return (
     <div class="card-choices" ref={a.choices} onKeyDown={a.onKeyDown}>
       <h1 class="card-question" id={`q-${question.id}`}>
@@ -115,24 +175,13 @@ export function Choices({ a }: { a: Answering }) {
       </h1>
       {question.reasked && <p class="card-reasked">Asked again: {question.reasked}</p>}
       {question.why && <p class="card-why">{question.why}</p>}
-      {question.options.length > 0 && (
-        // A long list is a grid of compact tiles, wider than the column: one column up to four, two up to eight, three
-        // past that, as the room allows (slides.css).
-        <div class={`options cols-${question.options.length <= 4 ? 1 : question.options.length <= 8 ? 2 : 3}`} role={question.multi ? 'group' : 'radiogroup'} aria-labelledby={`q-${question.id}`}>
-          {question.options.map((option, at) => {
-            const key = chosen.includes(option) ? '✓' : at < 9 ? String(at + 1) : at === 9 ? '0' : '';
-            return (
-              <button key={option} class="option" role={question.multi ? 'checkbox' : 'radio'} aria-checked={chosen.includes(option)} disabled={a.sending} onClick={() => a.choose(option)}>
-                {key && (
-                  <span class="option-key" aria-hidden="true">
-                    {key}
-                  </span>
-                )}
-                <span class="option-text">{option}</span>
-              </button>
-            );
-          })}
+      {all.length > 0 ? (
+        <div class="q-shows">
+          <Visuals showing={showing} all={all} />
+          {options}
         </div>
+      ) : (
+        options
       )}
       {question.multi && <div class="card-hint">Choose any that apply.</div>}
     </div>
@@ -241,42 +290,46 @@ function Talk({ name }: { name: string }) {
 }
 
 /**
- * The slides: ‹ dots › at the top; then one slide in view, side by side and slid to, and the field under it, held
- * where the front screen's field stood: the slide sits above the field and grows upward, a notch above it. The view is
- * as tall as the slide in view (measured); a slide taller than the room above moves the field down only as far as it
- * needs, smoothly, and a short one leaves it where it is.
+ * The slides: one in view, side by side and slid to, with ‹ and › just outside it and centred on it; the field under
+ * it, held where the front screen's field stood: the slide sits above the field and grows upward, a notch above it.
+ * The view is as tall as the slide in view (measured); a slide taller than the room above moves the field down only
+ * as far as it needs, smoothly, and a short one leaves it where it is.
  */
 function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, back }: { ids: string[]; names: Record<string, string>; at: number; homeId: string; home: ComponentChildren; slide: (id: string) => ComponentChildren; foot: ComponentChildren; go: (id: string) => void; question: Question | null; back: string }) {
   const here = ids[at];
   const track = useRef<HTMLDivElement>(null);
   const [tall, setTall] = useState<number | null>(null);
+  // How wide the slide's content stands (its column, or a wider grid of choices or a visual beside them): the
+  // chevrons stand just outside it.
+  const [wide, setWide] = useState(720);
   useLayoutEffect(() => {
     const shown = track.current?.querySelector<HTMLElement>(`:scope > [data-slide="${CSS.escape(here ?? '')}"]`);
     if (!shown) return;
-    setTall(shown.offsetHeight);
-    const watch = new ResizeObserver(() => setTall(shown.offsetHeight));
+    const measure = () => {
+      setTall(shown.offsetHeight);
+      const widest = [...shown.querySelectorAll<HTMLElement>('.card-question, .options, .q-shows, .past, .status')].reduce((most, one) => Math.max(most, one.getBoundingClientRect().width), 0);
+      setWide(Math.max(widest, 320));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
     watch.observe(shown);
     return () => watch.disconnect();
   }, [here]);
   return (
     <div class={`slides ${question ? 'card' : ''}`} role={question ? 'group' : undefined} aria-labelledby={question ? `q-${question.id}` : undefined}>
-      <nav class="slides-nav" aria-label="The interview's slides">
-        {ids.length > 1 && (
-          <>
-            <button type="button" class="slides-step" disabled={at === 0} onClick={() => go(ids[at - 1]!)} aria-label="The slide before (←)" title="The slide before (←)">
-              ‹
-            </button>
-            {ids.map((id, index) => (
-              <button key={id} type="button" class={`slides-dot ${index === at ? 'is-at' : ''} ${id === homeId ? 'is-home' : ''}`} aria-current={index === at ? 'true' : undefined} aria-label={names[id]} title={names[id]} onClick={() => go(id)} />
-            ))}
-            <button type="button" class="slides-step" disabled={at === ids.length - 1} onClick={() => go(ids[at + 1]!)} aria-label="The slide after (→)" title="The slide after (→)">
-              ›
-            </button>
-          </>
-        )}
-      </nav>
       <div class="slides-body">
         <div class="slides-upper">
+        <div class="slides-frame" style={{ '--slides-wide': `${wide}px` }}>
+        {at > 0 && (
+          <button type="button" class="slides-step is-before" onClick={() => go(ids[at - 1]!)} aria-label={`The slide before: ${names[ids[at - 1]!]} (←)`} title={`${names[ids[at - 1]!]} (←)`}>
+            ‹
+          </button>
+        )}
+        {at < ids.length - 1 && (
+          <button type="button" class="slides-step is-after" onClick={() => go(ids[at + 1]!)} aria-label={`The slide after: ${names[ids[at + 1]!]} (→)`} title={`${names[ids[at + 1]!]} (→)`}>
+            ›
+          </button>
+        )}
         <div class="slides-view" style={tall === null ? undefined : { height: `${tall}px` }}>
           <div class="slides-track" ref={track} style={{ transform: `translateX(${-at * 100}%)` }}>
             {ids.map((id) => (
@@ -285,6 +338,7 @@ function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, bac
               </section>
             ))}
           </div>
+        </div>
         </div>
         </div>
         <div class="slides-foot">
@@ -381,6 +435,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   moves.current = { by: (by: number) => go(ids[Math.max(0, Math.min(ids.length - 1, at + by))]!), home: () => setVisit(null) };
   // An objective in the steps bar slides to it; "Approve the spec", to the spec once there is one.
   const jump = (step: string) => {
+    if (step === 'start') return go('start');
     const objective = steps.find((one) => one.id === step);
     if (objective && /approve( the)? spec/i.test(objective.name) && state.spec) return openSpec();
     go(step);
@@ -456,7 +511,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   );
   return (
     <div class="with-rail">
-      <StepRail state={state} viewing={viewing === homeId || viewing === `was-${homeId}` ? null : viewing} jump={jump} label="Steps of the interview" />
+      <StepRail state={state} viewing={viewing === homeId ? null : viewing} jump={jump} label="Steps of the interview" start />
       <div class="interview is-slides" ref={root}>
         {open ? <Asking key={open.id} question={open} frame={frame} /> : frame(status, state.phase !== 'approved' && told.agent ? <Talk name={told.agent.name} /> : null, null)}
       </div>

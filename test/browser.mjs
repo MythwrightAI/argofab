@@ -118,7 +118,7 @@ try {
   const frontGlass = await glassOf('.front .mg-composer-row');
   // Where the front screen's field stands at the owner's size and in their window: the interview holds it there.
   const frontTop = {};
-  for (const [width, height] of [[1920, 1080], [1275, 800], [1110, 928]]) {
+  for (const [width, height] of [[1920, 1080], [1275, 800], [1110, 928], [1000, 605]]) {
     await page.setViewportSize({ width, height });
     await settled(page);
     frontTop[`${width}x${height}`] = await page.evaluate(() => document.querySelector('.front .mg-composer-row').getBoundingClientRect().top);
@@ -264,19 +264,19 @@ try {
   said((await layer()) === 'visible', 'the bubbles drift behind the questions too');
   const cardGlass = await glassOf(`${shown} .card .mg-composer-row`);
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
-  said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot.is-home.is-at`).count()) === 1, 'the interview is slides side by side, the current question\'s (home) in view, its dot marked');
-  // The dots at the top, above the slide, level with the steps bar; the field where it stood on the front screen,
-  // the five choices ending a notch above it.
-  for (const [width, height] of [[1920, 1080], [1275, 800]]) {
+  said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot, ${shown} .slides-nav`).count()) === 0, 'the interview is slides side by side, the current question\'s (home) in view, and no dots: the steps bar says where');
+  // The field where it stood on the front screen, the five choices ending a notch above it; ‹ (and › where there is a
+  // slide after) just outside the content, centred on it.
+  for (const [width, height] of [[1920, 1080], [1275, 800], [1144, 739]]) {
     await page.setViewportSize({ width, height });
     await settled(page);
     const placed = await page.evaluate(() => {
       const box = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`)?.getBoundingClientRect();
-      const dots = box('.slides-nav'), last = box('.slide.stage .option:last-child'), field = box('.slides-foot .mg-composer-row'), first = box('.steprail-list li');
-      return { above: dots.bottom <= box('.slide.stage').top, top: Math.round(field.top), gap: Math.round(field.top - last.bottom), level: Math.abs((dots.top + dots.bottom) / 2 - (first.top + first.bottom) / 2) };
+      const last = box('.slide.stage .option:last-child'), field = box('.slides-foot .mg-composer-row'), before = box('.slides-step.is-before'), content = box('.slides-view'), column = box('.slide.stage .options');
+      return { top: Math.round(field.top), gap: Math.round(field.top - last.bottom), centred: Math.round(Math.abs((before.top + before.bottom) / 2 - (content.top + content.bottom) / 2)), outside: before.right <= column.left };
     });
-    const moved = Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`]));
-    said(placed.above && placed.level < 6 && moved <= 40 && placed.gap >= 20 && placed.gap <= 32, `at ${width}x${height}, the dots sit at the top, level with the steps bar, and the field stays where the front screen had it (${moved} px from it), a notch under the last choice (${JSON.stringify(placed)})`);
+    const moved = frontTop[`${width}x${height}`] === undefined ? 0 : Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`]));
+    said(moved <= 40 && placed.gap >= 20 && placed.gap <= 32 && placed.centred <= 8 && placed.outside, `at ${width}x${height}, the field stays where the front screen had it (${moved} px from it), a notch under the last choice, and ‹ sits outside the content, centred on it (${JSON.stringify(placed)})`);
   }
   said((await page.locator(`${shown} .slide.stage .past-q`).count()) === 0, 'home shows the open question alone, no earlier answers above it');
   await page.keyboard.press('Alt+a');
@@ -397,7 +397,8 @@ try {
   said((await page.locator('.log, .log-rows, .row').count()) === 0, 'no history below the question: only the question, its choices and the composer');
 
   // A done objective in the steps bar slides to its own slide: its question, the answer with its words; the field
-  // gives way to Back to the current question. ← → (nothing focused), ‹ › and the dots slide; Esc comes home.
+  // gives way to Back to the current question. ← → (nothing focused) and ‹ › slide, the steps bar following; Esc comes
+  // home.
   await page.click(`${shown} .steprail-list button[data-step="users"]`);
   await slidTo(`${shown} #obj-users`, 'an objective in the steps bar slides to its slide');
   const users = await page.locator(`${shown} #obj-users`).textContent();
@@ -410,10 +411,17 @@ try {
   await slidTo(`${shown} [data-slide="must-haves"]`, '→ slides to the objective after');
   await page.keyboard.press('ArrowLeft');
   await slidTo(`${shown} #obj-users`, '← back to the one before');
-  await page.click(`${shown} .slides-step >> nth=0`);
+  said((await page.locator(`${shown} .steprail-list .is-viewing button[data-step="users"]`).count()) === 1, 'the steps bar follows the arrows');
+  await page.click(`${shown} .slides-step.is-before`);
   await slidTo(`${shown} [data-slide="purpose"]`, '‹ slides to the one before');
-  await page.click(`${shown} .slides-dot >> nth=0`);
-  await slidTo(`${shown} [data-slide="start"]`, 'a dot slides to its slide: What you asked for first');
+  said((await page.locator(`${shown} .steprail-list .is-viewing button[data-step="purpose"]`).count()) === 1, 'and the steps bar follows ‹');
+  await page.click(`${shown} .slides-step.is-before`);
+  await slidTo(`${shown} [data-slide="start"]`, 'What you asked for comes first');
+  said((await page.locator(`${shown} .steprail-start.is-viewing`).count()) === 1 && (await page.locator(`${shown} .slides-step.is-before`).count()) === 0, 'marked in the steps bar above the objectives, with no ‹ before it');
+  await page.click(`${shown} .slides-step.is-after`);
+  await slidTo(`${shown} [data-slide="purpose"]`, '› slides to the one after');
+  await page.click(`${shown} .steprail-start`);
+  await slidTo(`${shown} [data-slide="start"]`, 'and What you asked for in the steps bar slides back to it');
   await page.keyboard.press('Escape');
   await slidTo(`${shown} .slide.stage`, 'Esc comes home, to the question open now');
   said((await page.locator(`${shown} .slides-foot .mg-composer`).count()) === 1, 'with the field below again');
@@ -492,6 +500,31 @@ try {
       said(await page.locator('.card .mg-composer-send').isEnabled(), 'with choices selected and nothing written, send is enabled');
       await page.click('.card .mg-composer-send');
       continue;
+    }
+    if (asked === 3) {
+      // The look, shown: the question's page beside its choices; pointing at a choice shows that choice's own.
+      const visible = () => page.evaluate(() => document.querySelector('.pane:not([hidden]) .slide.stage .q-visual iframe:not([hidden])')?.dataset.visual ?? '');
+      await page.waitForSelector(`${shown} .slide.stage .q-visual iframe`);
+      said((await visible()).endsWith('look.html'), `the question shows its visual in a frame beside its choices (${await visible()})`);
+      said((await page.getAttribute(`${shown} .slide.stage .q-visual iframe:not([hidden])`, 'sandbox')) === 'allow-scripts', 'sandboxed, as the prototype is');
+      await page.hover('.card .option >> nth=1');
+      said((await visible()).endsWith('other.html'), `pointing at a choice shows its own (${await visible()})`);
+      await page.mouse.move(5, 5);
+      for (const [width, height] of [[1000, 605], [1920, 1080]]) {
+        await page.setViewportSize({ width, height });
+        await settled(page);
+        const placed = await page.evaluate(() => {
+          const at = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`);
+          const body = at('.slides-body');
+          return { top: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().top), scrolls: body.scrollHeight > body.clientHeight, beside: at('.q-visual').getBoundingClientRect().right <= at('.slide.stage .options').getBoundingClientRect().left + 1 };
+        });
+        const moved = Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`]));
+        said(moved <= 40 && !placed.scrolls && placed.beside, `at ${width}x${height}, the visual beside the choices, nothing scrolling, the field ${moved} px from the front screen's`);
+      }
+      await page.setViewportSize({ width: 1144, height: 739 });
+      await settled(page);
+      await page.screenshot({ path: join(shots, '2-visual.png') });
+      await page.setViewportSize({ width: 1360, height: 860 });
     }
     await page.focus('.card .option >> nth=0');
     await page.keyboard.press('1');

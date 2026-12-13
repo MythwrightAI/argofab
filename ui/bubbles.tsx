@@ -1,7 +1,7 @@
-// The bubbles behind the front screen and the interview (moon glass's backdrop, its first scene): soap bubbles drifting
-// behind the page, fading behind the person's field. moon glass keeps their manners: they follow the page's tier
-// (fewer at reduced, none at flat) and calm motion, and rest while the tab is hidden or the window left. The density,
-// speed and pops are moon glass's defaults until the owner chooses calm or lively.
+// The bubbles behind the front screen and the interview (moon glass's backdrop, its first scene): soap bubbles
+// drifting behind the page, fading behind what is read (CLEAR, below). moon glass keeps their manners: they follow
+// the page's tier (fewer at reduced, none at flat) and calm motion, and rest while the tab is hidden or the window
+// left. The density, speed and pops are moon glass's defaults until the owner chooses calm or lively.
 
 import { Backdrop } from '../../moonglass/src/preact/index.ts';
 import { bubbles } from '../../moonglass/src/backdrop/index.ts';
@@ -10,9 +10,11 @@ import { useFollowing } from './live.ts';
 import { chosenView, listenViews } from './views.ts';
 import { animationsOff, listenAnimations } from './motion.ts';
 
-/** The person's field, where the bubbles fade: every glass composer on the page, as it stands. */
+/** Where the bubbles fade, so nothing is read through them: the person's field, the question in view, its choices
+ *  and what it shows, and the steps bar's entries. */
+const CLEAR = ['.glass .mg-composer-row', '.slide.stage .card-question', '.slide.stage .option', '.q-visual', '.steprail-list button', '.steprail-start', '.front-line'].join(', ');
 const keepClear = () =>
-  [...document.querySelectorAll<HTMLElement>('.glass .mg-composer-row')]
+  [...document.querySelectorAll<HTMLElement>(CLEAR)]
     .map((one) => one.getBoundingClientRect())
     .filter((box) => box.width > 0 && box.height > 0)
     .map((box) => ({ x: box.left, y: box.top, width: box.width, height: box.height }));

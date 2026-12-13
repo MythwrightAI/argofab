@@ -1,5 +1,5 @@
-/* The interview as slides (interview.tsx): ‹ dots › at the top; one slide in view, side by side, slid to with moon
-   glass's motion; the field directly under it. Reduced motion, calm motion and the flat tier move at once. */
+/* The interview as slides (interview.tsx): one slide in view, side by side, slid to with moon glass's motion, ‹ and ›
+   beside it; the field under it. The steps bar says which slide is in view. Reduced motion, calm motion and the flat tier move at once. */
 
 .interview.is-slides {
   overflow: hidden;
@@ -20,17 +20,6 @@
   gap: 0;
 }
 
-/* ‹ dots › at the top, centred, level with the steps bar's first objective. */
-.slides-nav {
-  flex: none;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 4px;
-  height: 36px;
-  margin-top: 18px;
-}
-
 /* The slide in view and the field under it. The field is held where the front screen's field stands (its top a
    little below the middle of the space under the header, the front screen's line centred with it): the room above it
    is at least that tall, and the slide sits at its foot, a notch above the field. A taller slide grows the room, and
@@ -46,7 +35,7 @@
 
 .slides-upper {
   flex: none;
-  min-height: calc(50% - 39px + 1vh);
+  min-height: calc(50% - 12px + 1vh);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -141,59 +130,6 @@
   font-size: 13px;
 }
 
-.slides-dot {
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-}
-
-.slides-dot::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--w-rule-strong);
-  transition: background-color 0.2s ease, transform 0.2s ease;
-}
-
-.slides-dot.is-home::before {
-  box-shadow: 0 0 0 1px var(--w-accent);
-}
-
-.slides-dot.is-at::before {
-  background: var(--w-ink);
-  transform: scale(1.25);
-}
-
-.slides-step {
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--w-dim);
-  font: inherit;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.slides-step:hover:not(:disabled) {
-  color: var(--w-ink);
-  background: var(--w-raised);
-}
-
-.slides-step:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-
 /* The field under the slide, in the column the front screen's field is as wide as. */
 .slides-foot {
   flex: none;
@@ -256,17 +192,14 @@
 
 /* A phone: the steps bar folded above, so the dots and the group sit close under it. */
 @media (max-width: 760px) {
-  .slides-nav {
-    margin-top: 0;
-  }
-
   .slides-upper {
     min-height: 0;
     padding-top: 12px;
   }
 }
 
-/* A long list of choices: compact tiles in a grid, wider than the 720 px column (up to 1080 px, never past the slide),
+/* A long list of choices: compact tiles in a grid, wider than the 720 px column (up to 1080 px, never past the slide
+   less room for ‹ and › beside it),
    centred under the question; the question and the field keep the column. Two columns from five choices, three from
    nine, fewer where the room is narrow. */
 .slides-track > .slide {
@@ -275,7 +208,7 @@
 
 .options.cols-2,
 .options.cols-3 {
-  --options-wide: min(1080px, 100cqw - 2 * clamp(18px, 3vw, 40px));
+  --options-wide: min(1080px, 100cqw - 2 * clamp(18px, 3vw, 40px) - 104px);
   width: var(--options-wide);
   margin-left: calc((100% - var(--options-wide)) / 2);
   gap: 6px 8px;
@@ -315,4 +248,131 @@
   .options.cols-3 {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ‹ and ›: just outside the slide's content, centred on it, quiet until pointed at or focused, a large target; on a
+   narrow window they tuck inside its edge. None before the first slide or after the last. */
+.slides-frame {
+  position: relative;
+}
+
+.slides-step {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 40px;
+  height: 64px;
+  margin-top: -32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: none;
+  color: var(--w-faint);
+  font: inherit;
+  font-size: 28px;
+  line-height: 1;
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.slides-step.is-before {
+  left: max(4px, calc(50% - var(--slides-wide, 720px) / 2 - 52px));
+}
+
+.slides-step.is-after {
+  right: max(4px, calc(50% - var(--slides-wide, 720px) / 2 - 52px));
+}
+
+.slides-step:hover,
+.slides-step:focus-visible {
+  opacity: 1;
+  color: var(--w-ink);
+  background: color-mix(in srgb, var(--w-raised) 70%, transparent);
+}
+
+/* What a question shows: beside its choices where the slide is wide enough (the visual left, the choices right),
+   above them where it is not; sized so the field keeps its place. */
+.q-shows {
+  display: grid;
+  gap: 12px;
+}
+
+.q-visual {
+  position: relative;
+  height: max(120px, min(360px, 50vh - 140px));
+  border: 1px solid var(--w-rule-strong);
+  border-radius: var(--w-radius);
+  background: var(--w-panel);
+  overflow: hidden;
+}
+
+.q-visual iframe,
+.q-visual img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: contain;
+}
+
+.q-visual-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--w-faint);
+  font-size: 13px;
+}
+
+@container (min-width: 760px) {
+  .q-shows {
+    --shows-wide: min(1080px, 100cqw - 2 * clamp(18px, 3vw, 40px) - 104px);
+    width: var(--shows-wide);
+    margin-left: calc((100% - var(--shows-wide)) / 2);
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.q-shows .options {
+  width: auto;
+  margin-left: 0;
+}
+
+.q-shows .options.cols-3 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* The steps bar as where the slides stand: "What you asked for" above the objectives, small and dim; the objective in
+   view marked, and "answered so far" beside the current one while its earlier answers are in view. */
+.steprail-start {
+  display: block;
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 4px 10px 4px 42px;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: transparent;
+  color: var(--w-faint);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.steprail-start:hover {
+  color: var(--w-ink);
+}
+
+.steprail-start.is-viewing {
+  color: var(--w-ink);
+  background: var(--w-raised);
+}
+
+.steprail-sofar {
+  margin-left: 6px;
+  color: var(--w-faint);
+  font-size: 11px;
 }

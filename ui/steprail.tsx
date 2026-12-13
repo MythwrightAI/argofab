@@ -10,7 +10,7 @@ import type { Folded } from '../shared/session.ts';
 import { DEFAULT_STEPS, stepIndex } from '../shared/steps.ts';
 import { ask } from './keys.tsx';
 
-export function StepRail({ state, viewing, jump, label }: { state: Folded; viewing?: string | null; jump: (step: string) => void; label: string }) {
+export function StepRail({ state, viewing, jump, label, start = false }: { state: Folded; viewing?: string | null; jump: (step: string) => void; label: string; start?: boolean }) {
   const list = useRef<HTMLOListElement>(null);
   // Objectives there as the bar first drew stand still; one added after (the agent's revision, or the person's) comes
   // in quietly where it belongs. One taken away simply leaves.
@@ -33,23 +33,33 @@ export function StepRail({ state, viewing, jump, label }: { state: Folded; viewi
     event.preventDefault();
     focusAt(Math.max(0, Math.min(buttons.length - 1, to)));
   };
+  // In the interview, the bar says which slide is in view: an objective's, "What you asked for" above them (`start`),
+  // or what was answered so far under the current one (`was-<objective>`, marked on that objective).
+  const sofar = viewing?.startsWith('was-') ? viewing.slice('was-'.length) : null;
+  const seen = sofar ?? viewing;
   // One stop in the Tab order: the step being viewed, else the one the interview is at.
-  const stop = Math.max(0, viewing ? stepIndex(viewing, steps) : at);
+  const stop = Math.max(0, seen && seen !== 'start' ? stepIndex(seen, steps) : at);
   return (
     <nav class="steprail" aria-label={label}>
+      {start && state.brief !== null && (
+        <button type="button" class={`steprail-start ${viewing === 'start' ? 'is-viewing' : ''}`} aria-current={viewing === 'start' ? 'true' : undefined} data-step="start" onClick={() => jump('start')}>
+          What you asked for
+        </button>
+      )}
       <ol class="steprail-list" ref={list} onKeyDown={onKeyDown}>
         {steps.map((step, index) => {
           const done = finished || (index !== at && (state.done ?? []).includes(step.id));
           // Reopened: a question under it asked again after the person changed an earlier answer.
           const reopened = !finished && (state.reopened ?? []).includes(step.id);
           return (
-            <li key={step.id} class={`${done ? 'is-done' : ''} ${reopened ? 'is-reopened' : ''} ${index === at && !finished ? 'is-now' : ''} ${viewing === step.id ? 'is-viewing' : ''} ${first.current!.has(step.id) ? '' : 'is-new'}`}>
+            <li key={step.id} class={`${done ? 'is-done' : ''} ${reopened ? 'is-reopened' : ''} ${index === at && !finished ? 'is-now' : ''} ${seen === step.id ? 'is-viewing' : ''} ${first.current!.has(step.id) ? '' : 'is-new'}`}>
               <button type="button" tabIndex={index === stop ? 0 : -1} aria-current={index === at ? 'step' : undefined} data-step={step.id} onClick={() => jump(step.id)}>
                 <span class="steprail-mark" aria-hidden="true">
                   {done ? '✓' : index + 1}
                 </span>
                 <span class="steprail-name">{step.name}</span>
                 {reopened && <span class="steprail-reopened">reopened</span>}
+                {sofar === step.id && <span class="steprail-sofar">answered so far</span>}
                 {done && <span class="visually-hidden">, done</span>}
                 {index === at && !finished && <span class="visually-hidden">, where the interview is</span>}
               </button>
