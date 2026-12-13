@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+superseded by [0023](0023-the-agent-keeps-listening-between-messages.md)
 
 ## Date
 

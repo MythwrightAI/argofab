@@ -10,7 +10,7 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
-import { brand, CLI, env, ROOT } from '../shared/brand.ts';
+import { brand, CLI, env, keepWaiting, ROOT } from '../shared/brand.ts';
 import { writePlan } from '../shared/plan.ts';
 import type { Asked, Entry } from '../shared/session.ts';
 import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused } from '../shared/session.ts';
@@ -45,6 +45,8 @@ export interface Told {
   /** The agent is listening: a `wait` is held open under its credential, or one ended within the grace (its next is
    *  on the way). Inactive otherwise: what the person sends sits unread until the agent runs `wait` again. */
   listening: boolean;
+  /** How long what the person sent may sit unread before the panel offers a nudge (`nudge_after` in the settings). */
+  nudgeAfterMs: number;
   /** How far the agent has read what the person said: the number of the last entry `wait` handed it. */
   read: number;
   session: (Session & { brief: string }) | null;
@@ -85,6 +87,7 @@ export function message(url: string, code: string, version: string): string {
     `Interview me through ${brand.name} about an application I want made, and do not build any of it.`,
     `Connect with the command below (its invitation works once, within an hour); it prints your full instructions, version ${version}, and \`${CLI} instructions\` prints them again.`,
     `printf '%s' '${code}' | ${CLI} connect --url ${url} --name "<your name>" --model "<the model you run on, as you name it>"`,
+    keepWaiting(CLI),
   ].join('\n');
 }
 
@@ -130,7 +133,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
 
   const told = (): Told => {
     const session = store.open();
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, read: session ? store.cursor(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured };
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: settings(store.dir).nudgeAfterMs, read: session ? store.cursor(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured };
   };
 
   const changed = () => {
@@ -357,7 +360,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         return send(response, 200, { left: true });
       }
       const body = await json(request);
-      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan', team: 'team', setup: 'setup' };
+      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', reask: 'reask', drop: 'drop', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan', team: 'team', setup: 'setup' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
       const entry = add({ ...body, kind, ...(kind === 'steps' || kind === 'pin-reply' || kind === 'plan' || kind === 'team' || kind === 'setup' ? { by: 'agent' } : {}) } as Asked);
@@ -457,7 +460,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       changed();
       return send(response, 200, { session: session.id });
     }
-    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve', plan: 'plan', team: 'team', setup: 'setup' };
+    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', rebrief: 'rebrief', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve', plan: 'plan', team: 'team', setup: 'setup' };
     const kind = kinds[path.slice('/api/'.length)];
     if (!kind) throw new Answer(404, `There is nothing at ${path}.`);
     const files = body.files === undefined ? undefined : filesFor(openSession(), body.files);

@@ -3,7 +3,8 @@
 // message, or first words) it came with. The agent reads them from disk, since it runs as the person.
 //
 // How large a file may be is a setting: `max_file_mb` in `<data>/settings.toml` (20 to start). The same file says
-// which Mythwright factory the spec is built in (`factory_url`).
+// which Mythwright factory the spec is built in (`factory_url`), and how long what the person sent may sit unread
+// before the panel offers a nudge for their agent (`nudge_after`, 45 seconds to start).
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
@@ -14,19 +15,31 @@ export interface Settings {
   maxFileMb: number;
   /** The Mythwright factory the approved spec is built in, where `mw` would not find it by itself; empty: as mw finds it. */
   factoryUrl: string;
+  /** How long what the person sent may sit unread before the panel offers a nudge to paste to the agent. */
+  nudgeAfterMs: number;
+}
+
+const NUDGE_AFTER_MS = 45_000;
+
+/** A duration as the settings write it ("45s", "1m", "500ms"), in milliseconds; null where it is not one. */
+export function durationMs(said: string): number | null {
+  const found = said.trim().match(/^(\d+(?:\.\d+)?)\s*(ms|s|m)$/);
+  if (!found) return null;
+  return Math.round(Number(found[1]) * { ms: 1, s: 1000, m: 60_000 }[found[2] as 'ms' | 's' | 'm']);
 }
 
 /** The data folder's settings, written with their defaults the first time they are read. */
 export function settings(data: string): Settings {
   const file = join(data, 'settings.toml');
   if (!existsSync(file)) {
-    writeWhole(file, `# What the panel's server holds to. Read each time it is needed, so a change holds at once.\n\n# How large one attached file may be, in megabytes.\nmax_file_mb = 20\n\n# The Mythwright factory the approved spec is built in (decision 0019), as http://127.0.0.1:7700; empty: the one\n# \`mw\` finds by itself.\nfactory_url = ""\n`);
-    return { maxFileMb: 20, factoryUrl: '' };
+    writeWhole(file, `# What the panel's server holds to. Read each time it is needed, so a change holds at once.\n\n# How large one attached file may be, in megabytes.\nmax_file_mb = 20\n\n# The Mythwright factory the approved spec is built in (decision 0019), as http://127.0.0.1:7700; empty: the one\n# \`mw\` finds by itself.\nfactory_url = ""\n\n# How long what you sent may sit unread by your agent before the panel offers a nudge to paste to it.\nnudge_after = "45s"\n`);
+    return { maxFileMb: 20, factoryUrl: '', nudgeAfterMs: NUDGE_AFTER_MS };
   }
   const text = readFileSync(file, 'utf8');
   const found = text.match(/^\s*max_file_mb\s*=\s*(\d+(?:\.\d+)?)/m);
   const factory = text.match(/^\s*factory_url\s*=\s*"([^"]*)"/m);
-  return { maxFileMb: found ? Number(found[1]) : 20, factoryUrl: factory?.[1]?.trim() ?? '' };
+  const nudge = text.match(/^\s*nudge_after\s*=\s*"([^"]*)"/m);
+  return { maxFileMb: found ? Number(found[1]) : 20, factoryUrl: factory?.[1]?.trim() ?? '', nudgeAfterMs: (nudge && durationMs(nudge[1]!)) ?? NUDGE_AFTER_MS };
 }
 
 /** Pictures the panel shows as thumbnails, and the types they are served as; anything else is a download. */

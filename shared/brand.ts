@@ -45,3 +45,7 @@ export function configDir(): string {
 
 /** The agent's command line, as the instructions name it. */
 export const CLI = join(ROOT, brand.id);
+
+/** The one rule that keeps the agent listening (decision 0023): pasted, first in the instructions, and printed last
+ *  by `connect` and by a `wait` that found nothing. */
+export const keepWaiting = (cli: string) => `Between messages, keep \`${cli} wait --forever\` running in the background so my messages wake you.`;

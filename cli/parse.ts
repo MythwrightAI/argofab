@@ -56,6 +56,25 @@ choices be taken. --why says in a line why it matters. --wait waits for the answ
 Rewords the open question in place: it keeps its number, and whatever the person has half written in its answer.
 --options and --why replace those too (--why "" takes the line under the question away); left out, they stay.`,
   },
+  reask: {
+    flags: { why: 'string', question: 'string', options: 'string' },
+    words: 'needed',
+    line: 'reask q3 --why "<why>": ask an answer again that no longer fits',
+    usage: `reask <question id> --why "<why it no longer fits>" [--question "<reworded>"] [--options "a|b|c"]
+
+After the person changed an earlier answer, an answer given after it may no longer fit. Ask it again: its answer is
+kept, struck through with your reason, and the question comes up again (reworded where --question or --options say)
+once no other is open, in the order the questions were first asked. An answer that still fits needs nothing.`,
+  },
+  drop: {
+    flags: { why: 'string' },
+    words: 'needed',
+    line: 'drop q4 --why "<why>": take back the open question, unanswered',
+    usage: `drop <question id> --why "<why it is no longer asked>"
+
+Takes back the open question (or one waiting to be asked again) when a changed answer makes it moot: it is asked no
+more, and the panel shows it as dropped with your reason. Reword it instead (reword) where it still matters.`,
+  },
   wait: {
     flags: { timeout: 'string', forever: 'boolean' },
     words: 'none',

@@ -1,11 +1,15 @@
 <!--
-Everything the person's agent is told (decision 0022). The person pastes only a few lines: interview me and build
-nothing, and the connect command with its invitation. `connect` then prints this file, with this comment left out,
+Everything the person's agent is told (decisions 0022, 0023). The person pastes only a few lines: interview me and
+build nothing, the connect command with its invitation, and the rule to keep a wait running. `connect` then prints this file, with this comment left out,
 its blanks filled in ({{cli}} the command line's path, {{url}} the panel's address) and its version at the top;
 `instructions` prints it again any time, and the panel shows the same text under "See everything your agent will be
 told".
 -->
 # Interview me about the application I want
+
+**Rule one: never leave me unheard.** Between messages, keep `argofab wait --forever` running in the background (where
+your tool can leave a command running and wake you when it ends) so my messages wake you, however long the pause. Never
+end your turn without a wait open.
 
 I would like you to interview me about a desktop application I want made, through ArgoFab, and end with a spec of it.
 ArgoFab shows a panel in my browser; you work it from your terminal with a small command line. **Do not build the
@@ -42,10 +46,8 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   "chose: …" and "in their own words: …". Words with no choice are the answer.
 - `argofab wait`: waits until I answer, write to you, approve the spec or ask for changes, and prints what I said.
   It gives up after 110 seconds and says so; then just run it again. While a question is open or the spec is waiting
-  on me, keep waiting: I may be thinking or away. **Never end your turn without a wait open**: what I send while
-  none is open sits unread, and the panel shows me you are not listening. If your tool can leave a command running in
-  the background and wake you when it ends, run `argofab wait --forever` that way between messages: it ends only
-  when I say something, so my message wakes you even after a long pause.
+  on me, keep waiting: I may be thinking or away. `--forever` never gives up: it ends only when I say something.
+  Rule one, above: what I send while no wait is open sits unread, and the panel shows me you are inactive.
 - `argofab note "<what you understood>"`: records it in the session's brief (its `brief.md`), under the
   objective you are at (`--step` names another). `--replaces n3` puts it in place of note n3 when I change my mind.
   Write a note after each answer that taught you something: one short fact or decision in plain words, not a copy
@@ -126,9 +128,16 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   data-view="…">`, or the address's hash, so pins can name it) and what is at the spot. Answer in its thread
   (`argofab reply p3 "…"`), say what you will change, revise the prototype or the spec, and say in the thread what
   changed. A pin made on an earlier version stays, marked so; I resolve it when I am satisfied.
-- **Take a changed answer.** I can go back to an objective and change an answer I gave; `wait` prints it as "The
-  person changed their answer to q2 …", with what it said before. Note what changed (replace the note it makes
-  wrong), let it change what you ask next, and if the spec is out, write it again.
+- **Take a changed answer.** I can go back and change any answer I gave, what I began with included; `wait` prints
+  it as "The person changed their answer to q2 …" (or "changed what they want to build"), with what it said before.
+  Reconsider what depends on it:
+  - the answers I gave after it: one that still fits needs nothing; one that no longer does, ask again with
+    `argofab reask q3 --why "<why it no longer fits>"` (reworded with `--question` and `--options` where that helps).
+    I see the old answer struck through with your reason, and the question comes up again in its order;
+  - the open question stays open: reword it (`argofab reword`), or take it back with `argofab drop q4 --why "…"`;
+  - the objectives: add or remove some to fit (`argofab objectives set`);
+  - then say briefly in a note what changed and why (`--replaces` the note it makes wrong), and if the spec is out,
+    write it again. A change to what I began with may reshape the whole interview: say so to me in a line first.
 - **Answer my questions.** I can write to you at any time, in the panel's composer: under the question, or on its own
   while you are working;
   `wait` prints it as "The person wrote to you". An answer to your question may also hold a question for you, in my

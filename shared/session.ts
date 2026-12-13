@@ -62,6 +62,8 @@ export type Said =
   | { kind: 'connected'; from: 'system'; agent: string }
   /** What the person wants to build, written on the front screen: the purpose question, answered before it is asked. */
   | { kind: 'brief'; from: 'person'; text: string; files?: Attached[] }
+  /** What the person began with, changed later from the interview so far; `was` is what it said before. */
+  | { kind: 'rebrief'; from: 'person'; text: string; files?: Attached[]; was: string }
   /**
    * The session's objectives (its steps), whole: none as it begins; then the list the agent proposes after the first
    * answer, and each revision, the agent's or the person's. A session from before objectives began with the seven.
@@ -73,6 +75,13 @@ export type Said =
   | { kind: 'answer'; from: 'person'; question: string; chosen: string[]; text: string; skipped: boolean; files?: Attached[] }
   /** An answer the person changed later, from the objective it was asked under; `was` is what it said before. */
   | { kind: 'revise'; from: 'person'; question: string; chosen: string[]; text: string; files?: Attached[]; was: { chosen: string[]; text: string; skipped: boolean } }
+  /**
+   * An answer the agent finds no longer fits, after the person changed an earlier one: asked again (reworded where
+   * `text` or `options` say), its earlier answer kept with the agent's reason. It comes up once no other is open.
+   */
+  | { kind: 'reask'; from: 'agent'; question: string; why: string; text: string | null; options: string[] | null; was: { chosen: string[]; text: string; skipped: boolean } }
+  /** The open question (or one waiting to be asked again) taken back by the agent, with why: it is asked no more. */
+  | { kind: 'drop'; from: 'agent'; question: string; why: string }
   | { kind: 'message'; from: 'person'; text: string; files?: Attached[] }
   /** A comment the person pinned to a spot: of the prototype (with the view it showed and what was there), or of a figure. */
   | { kind: 'pin'; from: 'person'; id: string; target: PinTarget; figure: string; version: number; x: number; y: number; view: string; spot: Spot | null; text: string }
@@ -132,6 +141,12 @@ export interface Question {
   step: string;
   asked: number;
   answer: { chosen: string[]; text: string; skipped: boolean; seq: number } | null;
+  /** Its earlier answers, oldest first: changed by the person, or asked again by the agent with its reason. */
+  before?: { chosen: string[]; text: string; skipped: boolean; seq: number; by: 'person' | 'agent'; why: string }[];
+  /** Why the agent asked it again, while it waits for its new answer; none otherwise. */
+  reasked?: string | null;
+  /** Why the agent took it back, unanswered; none otherwise. */
+  dropped?: string | null;
 }
 
 export interface Note {
@@ -157,8 +172,13 @@ export interface Folded {
   open: Question | null;
   notes: Note[];
   spec: { version: number; text: string; seq: number; figures: string[] } | null;
-  /** What the person wrote first, on the front screen, or none. */
+  /** What the person wrote first, on the front screen, or none; and what it said before each change, oldest first. */
   brief: string | null;
+  briefBefore: { text: string; seq: number }[];
+  /** Questions asked again while another was open: each comes up in the order it was first asked. */
+  queue: string[];
+  /** The objectives with a question asked again and not yet answered: reopened, not done. */
+  reopened: string[];
   prototype: { version: number; html: string; seq: number } | null;
   approved: number | null;
   /** The prototype's version approved with the spec. */
@@ -188,9 +208,16 @@ export interface Folded {
   last: number;
 }
 
+/** The next question asked again, in the order the questions were first asked, taken from the queue; none if none. */
+function nextAsked(state: Folded): Question | null {
+  const next = state.questions.filter((one) => state.queue.includes(one.id)).sort((a, b) => a.asked - b.asked)[0];
+  state.queue = state.queue.filter((one) => one !== next?.id);
+  return next ?? null;
+}
+
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, prototype: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, briefBefore: [], queue: [], reopened: [], prototype: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
   // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
   const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
   const left: string[] = [];
@@ -198,7 +225,7 @@ export function fold(entries: readonly Entry[]): Folded {
     state.last = entry.seq;
     switch (entry.kind) {
       case 'ask': {
-        const asked: Question = { id: entry.id, question: entry.question, options: entry.options, why: entry.why, multi: entry.multi, step: state.step, asked: entry.seq, answer: null };
+        const asked: Question = { id: entry.id, question: entry.question, options: entry.options, why: entry.why, multi: entry.multi, step: state.step, asked: entry.seq, answer: null, before: [], reasked: null };
         state.questions.push(asked);
         state.open = asked;
         break;
@@ -214,16 +241,46 @@ export function fold(entries: readonly Entry[]): Folded {
       }
       case 'revise': {
         const asked = state.questions.find((one) => one.id === entry.question);
+        if (asked?.answer) (asked.before ??= []).push({ ...asked.answer, by: 'person', why: '' });
         if (asked) asked.answer = { chosen: entry.chosen, text: entry.text, skipped: false, seq: entry.seq };
+        break;
+      }
+      case 'reask': {
+        const asked = state.questions.find((one) => one.id === entry.question);
+        if (!asked) break;
+        if (asked.answer) (asked.before ??= []).push({ ...asked.answer, by: 'agent', why: entry.why });
+        asked.answer = null;
+        asked.reasked = entry.why;
+        if (entry.text) asked.question = entry.text;
+        if (entry.options) asked.options = entry.options;
+        if (!state.open) state.open = asked;
+        else if (state.open.id !== asked.id && !state.queue.includes(asked.id)) state.queue.push(asked.id);
+        break;
+      }
+      case 'drop': {
+        const asked = state.questions.find((one) => one.id === entry.question);
+        if (asked) {
+          asked.dropped = entry.why;
+          asked.reasked = null;
+        }
+        state.queue = state.queue.filter((one) => one !== entry.question);
+        if (state.open?.id === entry.question) state.open = nextAsked(state);
         break;
       }
       case 'answer': {
         const asked = state.questions.find((one) => one.id === entry.question);
-        if (asked) asked.answer = { chosen: entry.chosen, text: entry.text, skipped: entry.skipped, seq: entry.seq };
-        if (state.open?.id === entry.question) state.open = null;
+        if (asked) {
+          asked.answer = { chosen: entry.chosen, text: entry.text, skipped: entry.skipped, seq: entry.seq };
+          asked.reasked = null;
+        }
+        if (state.open?.id === entry.question) state.open = nextAsked(state);
         break;
       }
       case 'brief':
+        state.brief = entry.text;
+        break;
+      case 'rebrief':
+        if (state.brief !== null) state.briefBefore.push({ text: state.brief, seq: entry.seq });
         state.brief = entry.text;
         break;
       case 'say':
@@ -327,7 +384,10 @@ export function fold(entries: readonly Entry[]): Folded {
   // name its id ever had (so a revision that changed ids keeps what was done); never the current one.
   const worked = new Set([...left, ...state.questions.filter((one) => one.answer).map((one) => one.step), ...state.notes.map((one) => one.step)].filter(Boolean));
   const workedNames = new Set([...worked].map((id) => names.get(id)).filter(Boolean));
-  state.done = state.steps.filter((one) => one.id !== state.step && (worked.has(one.id) || workedNames.has(one.name.toLowerCase()))).map((one) => one.id);
+  // Reopened: an objective with a question asked again and not yet answered; it is not done until that is answered.
+  const reopened = new Set(state.questions.filter((one) => one.reasked && !one.answer).map((one) => one.step));
+  state.reopened = state.steps.filter((one) => reopened.has(one.id) || [...reopened].some((id) => names.get(id) === one.name.toLowerCase())).map((one) => one.id);
+  state.done = state.steps.filter((one) => one.id !== state.step && !state.reopened.includes(one.id) && (worked.has(one.id) || workedNames.has(one.name.toLowerCase()))).map((one) => one.id);
   state.aliases = Object.fromEntries(names);
   return state;
 }
@@ -339,6 +399,9 @@ export type Asked =
   | { kind: 'answer'; question: string; chosen?: string[]; text?: string; skipped?: boolean; files?: Attached[] }
   | { kind: 'revise'; question: string; chosen?: string[]; text?: string; files?: Attached[] }
   | { kind: 'brief'; text: string; files?: Attached[] }
+  | { kind: 'rebrief'; text: string; files?: Attached[] }
+  | { kind: 'reask'; question: string; why: string; text?: string; options?: string[] }
+  | { kind: 'drop'; question: string; why: string }
   | { kind: 'steps'; steps: { id?: string; name: string; learn?: string }[]; by?: 'person' | 'agent'; clear?: boolean }
   | { kind: 'message'; text: string; files?: Attached[] }
   | { kind: 'say'; text: string }
@@ -392,7 +455,7 @@ export function admit(state: Folded, asked: Asked): Said {
   // The person opens the interview on the panel's front screen: until their first message has come, the agent asks,
   // notes and moves nothing (an interview from before this, whose agent asked the purpose itself, goes on as it was).
   const opened = state.brief !== null || state.questions.length > 0 || state.spec !== null;
-  const agentWaits = asked.kind === 'ask' || asked.kind === 'reword' || asked.kind === 'note' || asked.kind === 'step' || asked.kind === 'spec' || asked.kind === 'prototype' || (asked.kind === 'steps' && asked.by === 'agent');
+  const agentWaits = asked.kind === 'ask' || asked.kind === 'reword' || asked.kind === 'reask' || asked.kind === 'drop' || asked.kind === 'note' || asked.kind === 'step' || asked.kind === 'spec' || asked.kind === 'prototype' || (asked.kind === 'steps' && asked.by === 'agent');
   if (agentWaits && !opened) throw new Refused('The person opens the interview on the panel\'s front screen; wait for it with `argofab wait`.');
   switch (asked.kind) {
     case 'ask': {
@@ -430,6 +493,35 @@ export function admit(state: Folded, asked: Asked): Said {
       if (!chosen.length && !text && !files) throw new Refused('Choose an answer or write one.');
       const was = { chosen: question.answer.chosen, text: question.answer.text, skipped: question.answer.skipped };
       return { kind: 'revise', from: 'person', question: question.id, chosen, text, ...(files ? { files } : {}), was };
+    }
+    case 'rebrief': {
+      stopped();
+      if (state.brief === null) throw new Refused('There is nothing begun with to change yet: write it on the front screen.');
+      const files = attachments(asked.files);
+      const text = files && !String(asked.text ?? '').trim() ? '(see what is attached)' : words(asked.text, 'What you want to build');
+      return { kind: 'rebrief', from: 'person', text, ...(files ? { files } : {}), was: state.brief };
+    }
+    case 'reask': {
+      stopped();
+      const given = asked;
+      const question = state.questions.find((one) => one.id === String(given.question ?? '').trim());
+      if (!question) throw new Refused(`There is no question ${String(given.question ?? '')}; ${state.questions.length ? `they are q1 to q${state.questions.length}` : 'none has been asked'}.`);
+      if (!question.answer) throw new Refused(`${question.id} has no answer to ask again: ${state.open?.id === question.id ? 'it is the open question' : 'it is waiting to be asked again'}.`);
+      const why = words(given.why, 'Why it no longer fits (--why)', 300);
+      const text = String(given.text ?? '').trim() || null;
+      if (text && text.length > MAX_TEXT) throw new Refused(`The question is ${text.length} characters long; keep it under ${MAX_TEXT}.`);
+      const options = given.options?.length ? given.options.map((one) => one.trim()).filter(Boolean) : null;
+      if (options && options.length > MAX_OPTIONS) throw new Refused(`That is ${options.length} choices; give at most ${MAX_OPTIONS}.`);
+      if (options && new Set(options).size !== options.length) throw new Refused('Two choices say the same thing; give each once.');
+      if (options && question.multi && options.length < 2) throw new Refused('A question where several may be chosen needs at least two choices.');
+      const was = { chosen: question.answer.chosen, text: question.answer.text, skipped: question.answer.skipped };
+      return { kind: 'reask', from: 'agent', question: question.id, why, text, options, was };
+    }
+    case 'drop': {
+      stopped();
+      const id = String(asked.question ?? '').trim();
+      if (state.open?.id !== id && !state.queue.includes(id)) throw new Refused(`Only the open question${state.queue.length ? ' or one waiting to be asked again' : ''} can be dropped${state.open ? `; the open one is ${state.open.id}` : '; none is open'}.`);
+      return { kind: 'drop', from: 'agent', question: id, why: words(asked.why, 'Why it is dropped (--why)', 300) };
     }
     case 'answer': {
       const open = state.open;

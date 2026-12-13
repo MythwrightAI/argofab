@@ -53,7 +53,7 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.notEqual(second.session, first.session);
     const { code, instructions } = await post('/api/invitation');
     assert.ok(instructions.includes(code) && instructions.includes(url) && !instructions.includes('{{'), 'the lines to paste carry the invitation and the address');
-    assert.ok(instructions.split('\n').length <= 4 && /do not build any of it/.test(instructions), 'and are a few lines: interview me, build nothing, and the connect command');
+    assert.ok(instructions.split('\n').length <= 4 && /do not build any of it/.test(instructions) && /wait --forever` running in the background/.test(instructions), 'and are a few lines: interview me, build nothing, the connect command, and to keep a wait running');
     const everything = (await (await fetch(`${url}/api/instructions`)).json()) as { version: string; text: string };
     assert.ok(everything.text.startsWith(`${brand.name}'s instructions, version ${everything.version}`) && everything.text.includes('## The commands') && !everything.text.includes('{{'), 'everything the agent is told, with its version at the top');
     assert.ok(instructions.includes(`version ${everything.version}`), 'the lines pasted name the version the agent is told');

@@ -6,7 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve as resolvePath } from 'node:path';
 import { createInterface } from 'node:readline';
-import { brand, CLI, configDir, dataDir, env, PORT, ROOT } from '../shared/brand.ts';
+import { brand, CLI, configDir, dataDir, env, keepWaiting, PORT, ROOT } from '../shared/brand.ts';
 import type { Entry, Folded } from '../shared/session.ts';
 import { FIGURE_NAME } from '../shared/session.ts';
 import { missingSections, stepIndex, stepName } from '../shared/steps.ts';
@@ -76,13 +76,13 @@ async function invitationIn(): Promise<string> {
   return line.trim();
 }
 
-function printWaited(answer: { entries: Entry[]; state: Folded }, seconds: number): void {
+function printWaited(answer: { entries: Entry[]; state: Folded }, _seconds: number): void {
   if (!answer.entries.length) {
     // Before the person's first message there is nothing for the agent to do but wait: it says so plainly, so the
     // agent does not fill the silence with a question of its own (which the server would refuse anyway).
     if (answer.state && answer.state.brief === null) {
-      console.log(`The person has not written what they want to build yet; the panel's front screen asks them. Run ${NAME} wait again now; do not ask anything yourself.`);
-    } else console.log(`Nothing yet after ${seconds} s: the person has not said anything. Run ${NAME} wait again.`);
+      console.log(`The person has not written what they want to build yet; the panel's front screen asks them. Do not ask anything yourself: run \`${CLI} wait --forever\` in the background now, so their first message wakes you.`);
+    } else console.log(`Nothing yet. Run \`${CLI} wait --forever\` in the background now, so my next message wakes you.`);
     return;
   }
   for (const entry of answer.entries) console.log(describe(entry, answer.state, NAME));
@@ -138,6 +138,7 @@ async function run(argv: string[]): Promise<void> {
       const told = await call(url, 'GET', '/api/agent/instructions');
       console.log(`\n${told.text}\n`);
       console.log(`Next: follow the instructions above: ${NAME} session to see where it stands, then begin the interview.`);
+      console.log(keepWaiting(CLI));
       return;
     }
     case 'model': {
@@ -237,6 +238,25 @@ async function run(argv: string[]): Promise<void> {
       if (typeof flags.why === 'string') body.why = flags.why;
       await call(url, 'POST', '/api/agent/reword', body);
       console.log(`Reworded ${id} in place; the person's half-written answer stays. Next: ${NAME} wait for the answer.`);
+      return;
+    }
+    case 'reask': {
+      const id = words.trim();
+      if (!/^q\d+$/.test(id) || typeof flags.why !== 'string') throw new Said(`Name the question and say why it no longer fits: ${NAME} reask q3 --why "they now want video, not photos"`);
+      const body: Record<string, unknown> = { question: id, why: flags.why };
+      if (typeof flags.question === 'string') body.text = flags.question;
+      if (typeof flags.options === 'string') body.options = optionsOf(flags.options);
+      const answer = await call(url, 'POST', '/api/agent/reask', body);
+      const open = (answer.state as Folded).open;
+      console.log(`Asked ${id} again; its earlier answer is kept with your reason. ${open?.id === id ? `It is the open question now: ${NAME} wait for its answer.` : `It comes up once ${open?.id ?? 'the open question'} is answered.`}`);
+      return;
+    }
+    case 'drop': {
+      const id = words.trim();
+      if (!/^q\d+$/.test(id) || typeof flags.why !== 'string') throw new Said(`Name the question and say why it is no longer asked: ${NAME} drop q4 --why "moot now that it is a video editor"`);
+      const answer = await call(url, 'POST', '/api/agent/drop', { question: id, why: flags.why });
+      const open = (answer.state as Folded).open;
+      console.log(`Dropped ${id}.${open ? ` ${open.id} is open now: ${NAME} wait for its answer.` : ` No question is open: ask the next, or ${NAME} wait.`}`);
       return;
     }
     case 'wait':
