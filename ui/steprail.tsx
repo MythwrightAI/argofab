@@ -6,13 +6,22 @@
 // Steps table (stepstable.tsx), which opens from it with "Edit steps".
 
 import type { ComponentChildren } from 'preact';
-import { useRef } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import type { Folded } from '../shared/session.ts';
 import { DEFAULT_STEPS, stepIndex } from '../shared/steps.ts';
 import { ask } from './keys.tsx';
 
 export function StepRail({ state, viewing, jump, label, start = false, head, foot }: { state: Folded; viewing?: string | null; jump: (step: string) => void; label: string; start?: boolean; head?: ComponentChildren; foot?: ComponentChildren }) {
   const list = useRef<HTMLOListElement>(null);
+  const bar = useRef<HTMLElement>(null);
+  // The drawer that holds the bar (folded) gives the keyboard to the one in view as it opens (`data-autofocus`), and
+  // the keyboard follows the slide in view: an objective clicked keeps the keyboard, and moving on by the keys would
+  // leave its focus pane lit beside the new one's; it goes to the one in view instead, so one is ever highlighted.
+  useEffect(() => {
+    const had = document.activeElement;
+    if (!viewing || !bar.current || !(had instanceof HTMLElement) || !bar.current.contains(had) || had.dataset.step === undefined || had.dataset.step === viewing) return;
+    bar.current.querySelector<HTMLElement>(`[data-step="${CSS.escape(viewing)}"]`)?.focus({ preventScroll: true });
+  }, [viewing]);
   // Objectives there as the bar first drew stand still; one added after (the agent's revision, or the person's) comes
   // in quietly where it belongs. One taken away simply leaves.
   const first = useRef<Set<string> | null>(null);
@@ -48,10 +57,10 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
   // One stop in the Tab order: the step being viewed, else the one the interview is at.
   const stop = Math.max(0, seen && seen !== 'start' ? stepIndex(seen, steps) : at);
   return (
-    <nav class="steprail" aria-label={label}>
+    <nav class="steprail" aria-label={label} ref={bar}>
       {head}
       {start && state.brief !== null && (
-        <button type="button" class={`steprail-start ${viewing === 'start' ? 'is-viewing' : ''}`} aria-current={viewing === 'start' ? 'true' : undefined} data-step="start" onClick={() => jump('start')}>
+        <button type="button" class={`steprail-start ${viewing === 'start' ? 'is-viewing' : ''}`} aria-current={viewing === 'start' ? 'true' : undefined} data-step="start" data-autofocus={viewing === 'start' ? '' : undefined} onClick={() => jump('start')}>
           Initial instructions
         </button>
       )}
@@ -62,7 +71,7 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
           const reopened = !finished && (state.reopened ?? []).includes(step.id);
           return (
             <li key={step.id} class={`${done ? 'is-done' : ''} ${reopened ? 'is-reopened' : ''} ${index === at && !finished ? 'is-now' : ''} ${seen === step.id ? 'is-viewing' : ''} ${first.current!.has(step.id) ? '' : 'is-new'}`}>
-              <button type="button" tabIndex={index === stop ? 0 : -1} aria-current={index === at ? 'step' : undefined} data-step={step.id} onClick={() => jump(step.id)}>
+              <button type="button" tabIndex={index === stop ? 0 : -1} aria-current={index === at ? 'step' : undefined} data-step={step.id} data-autofocus={seen === step.id ? '' : undefined} onClick={() => jump(step.id)}>
                 <span class="steprail-mark" aria-hidden="true">
                   {done ? '✓' : index + 1}
                 </span>

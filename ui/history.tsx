@@ -11,7 +11,7 @@ import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Told } from './live.ts';
 import { send, upload } from './live.ts';
-import { Card, Visuals } from './interview.tsx';
+import { Card, More, Visuals } from './interview.tsx';
 
 /** Whether something asked under `id` (an id its objective may have had before) belongs to `objective`. */
 export function under(state: Folded, objective: { id: string; name: string }, id: string): boolean {
@@ -97,6 +97,7 @@ function PastQuestion({ question }: { question: Question }) {
   return (
     <div class="card-choices past-card" data-question={question.id}>
       <h2 class="card-question">{question.question}</h2>
+      <More />
       {question.why && <p class="card-why">{question.why}</p>}
       {all.length > 0 ? (
         <div class="q-shows">
@@ -107,7 +108,12 @@ function PastQuestion({ question }: { question: Question }) {
         options
       )}
       {answer ? (
-        <Field text={answer.skipped ? '' : answer.text} empty={answer.skipped ? 'Skipped' : chosen.length ? 'No words of your own' : ''} />
+        // The person's own words, where they wrote any: no empty field where they only chose.
+        answer.skipped ? (
+          <p class="past-open">Skipped</p>
+        ) : (
+          answer.text && <Field text={answer.text} empty="" />
+        )
       ) : question.dropped ? (
         <p class="past-open">Dropped: {question.dropped}</p>
       ) : (

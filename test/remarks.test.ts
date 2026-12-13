@@ -1,0 +1,24 @@
+// How the agent speaks to the person (the owner, 2026-12-12, of a remark that apologised for the prototype and named
+// its template): one or two short sentences about their work, never the tools behind the panel, no invented product
+// name. The instructions say so, and the command line warns, never refuses.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { instructions } from '../server/serve.ts';
+import { LONG_REMARK, remarkWarnings } from '../cli/print.ts';
+
+test('the instructions hold the stance: short remarks, no caveats, nothing of the tools behind the panel, no invented name, the prototype fitted', () => {
+  const { text } = instructions('http://127.0.0.1:1');
+  const section = text.slice(text.indexOf('## How you speak to me'), text.indexOf('## How to run the interview'));
+  for (const rule of ['One or two short sentences', 'No caveats, disclaimers or "honest" notes', 'At approval the screen\'s own heading is enough', 'Never name what is behind the panel', 'No product name I did not ask for']) assert.ok(section.includes(rule), rule);
+  for (const rule of ["Fit the prototype, don't apologise for it", '--out prototype.html', 'never a template\'s defaults', '`argofab templates` prints each template\'s options', "an image editor's tools, each with its key"]) assert.ok(text.includes(rule), rule);
+});
+
+test('a long remark, and one that names what is behind the panel, are warned of; a short plain one is not', () => {
+  assert.deepEqual(remarkWarnings('Here is the spec: approve it, or ask for changes.', 'argofab'), []);
+  const long = remarkWarnings('x '.repeat(LONG_REMARK), 'argofab');
+  assert.equal(long.length, 1);
+  assert.match(long[0]!, /two lines of it with "more"/);
+  const named = remarkWarnings("One honest caveat: it's built from moon glass's image-editor template; see prototype.html, or run argofab plan.", 'argofab');
+  assert.match(named.at(-1)!, /It names moon glass, template, argofab, a file name/);
+});

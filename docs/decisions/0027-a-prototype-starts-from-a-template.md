@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+superseded by [0028](0028-the-prototype-fitted-to-the-first-version.md)
 
 ## Date
 

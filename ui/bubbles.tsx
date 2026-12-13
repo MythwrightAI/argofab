@@ -7,7 +7,7 @@
 import { useEffect } from 'preact/hooks';
 import { Backdrop } from '../../moonglass/src/preact/index.ts';
 import { bubbles, flowers, rectsOf, watchClear } from '../../moonglass/src/backdrop/index.ts';
-import type { BackdropHandle, ClearWatch } from '../../moonglass/src/backdrop/index.ts';
+import type { BackdropHandle, ClearWatch, Rect } from '../../moonglass/src/backdrop/index.ts';
 import type { FrameScheduler } from '../../moonglass/src/core/frames.ts';
 import { listen, useFollowing } from './live.ts';
 import { chosenView, listenViews } from './views.ts';
@@ -66,9 +66,37 @@ export function listenBackground(one: () => void): () => void {
   return () => void heardBackground.delete(one);
 }
 
+/**
+ * The places kept clear, a box in a slide still crossfading in read without its slide's drift (the slide's sideways
+ * move), so the new slide is kept clear where it comes to rest across. The slide going out is hidden from the start
+ * (CONTENT), so it is never read.
+ */
+function settledClear(): Rect[] {
+  const out: Rect[] = [];
+  for (const element of content()) {
+    const [box] = rectsOf([element]);
+    if (!box) continue;
+    const slide = element.closest<HTMLElement>('.slides-track > .slide');
+    const moved = slide ? getComputedStyle(slide).transform : 'none';
+    const drift = moved === 'none' ? 0 : new DOMMatrixReadOnly(moved).m41;
+    out.push(drift ? { ...box, x: box.x - drift } : box);
+  }
+  return out;
+}
+
+let layerNow: BackdropHandle | null = null;
+
+/**
+ * The page's content is animating for `ms` (a slide's crossfade, a new question coming in): moon glass's layer reads
+ * the places once it has come to rest and the bubbles morph round them there, rather than following every frame.
+ */
+export function holdClear(ms: number): void {
+  layerNow?.holdClear(ms);
+}
+
 const SCENES = {
-  bubbles: bubbles({ density: 1, speed: 1, pops: 0.5, keepClear: () => rectsOf(content()) }),
-  flowers: flowers({ keepClear: () => rectsOf(content()) }),
+  bubbles: bubbles({ density: 1, speed: 1, pops: 0.5, keepClear: settledClear }),
+  flowers: flowers({ keepClear: settledClear }),
 };
 
 let watch: ClearWatch | null = null;
@@ -79,10 +107,14 @@ export function refreshClear(): void {
 }
 
 /** The layer as it is drawn, for a check to read its discs (`window.__bubbles.probe()`); none while it is not. */
-const held = (layer: BackdropHandle | null) => {
+const onLayer = (layer: BackdropHandle | null) => {
   watch?.stop();
-  watch = layer ? watchClear(layer, content) : null;
+  layerNow = layer;
+  // A size that changes many times as content animates is told once, 120 ms after it has settled.
+  watch = layer ? watchClear(layer, content, { settle: 120 }) : null;
   (window as unknown as { __bubbles?: BackdropHandle | null }).__bubbles = layer;
+  // And what they are told to keep clear, for a check to read as the slides move.
+  (window as unknown as { __clear?: () => Rect[] }).__clear = settledClear;
 };
 
 /** Behind the front screen, and behind the interview while it is the view shown; nothing behind the others, and
@@ -97,5 +129,5 @@ export function Bubbles({ stage, frames }: { stage: string; frames: FrameSchedul
   // Animations off: no bubbles at all (the layer, its frames and its device let go), not a slower drift.
   const chosen = background();
   const shown = chosen !== 'none' && !animationsOff() && (stage === 'front' || (stage === 'session' && chosenView() === 'interview'));
-  return shown ? <Backdrop scene={SCENES[chosen]} frames={frames} handle={held} /> : null;
+  return shown ? <Backdrop scene={SCENES[chosen]} frames={frames} handle={onLayer} /> : null;
 }

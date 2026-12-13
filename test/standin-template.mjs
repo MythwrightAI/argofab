@@ -24,6 +24,8 @@ function run(args, input) {
   return said;
 }
 
+const LONG = 'When a trailer is cut, the music usually leads: the cuts land on its beats, the loud parts carry the action and the quiet parts hold the titles, so the editor could listen to the track and propose where each cut goes, or leave every cut to you on the timeline as a classic editor does, or do both and let you accept its suggestions one by one. Which way should cutting work?';
+
 run(['connect', '--name', 'Template agent', '--model', 'Stand-in 1.0'], readFileSync(0, 'utf8'));
 let began = run(['session']).match(/The person began: "(.*)" \(the purpose/)?.[1];
 for (let round = 0; !began && round < 200; round++) {
@@ -40,10 +42,25 @@ run(['prototype', 'from', template, '--title', 'Trailer cut', '--options', '{"tr
 run(['objectives', 'set'], ['Purpose | What it is for', 'Layout | Where each panel goes', 'Approve the spec | Have it approved'].join('\n'));
 run(['step', 'layout']);
 run(['ask', 'Is the inspector where you want it?', '--options', 'Yes|Move it', '--show', 'prototype#inspector']);
-for (let round = 0; round < 200; round++) {
-  const said = run(['wait', '--timeout', '30']);
-  if (said.includes('You were replaced')) break;
-  const change = said.match(/changed the prototype's layout \([a-z0-9-]+\): (.*)\./)?.[1];
-  if (change) run(['note', `Layout: ${change}`]);
-  if (said.includes('The person answered') || said.includes('The person skipped')) break;
+/** Waits for an answer, taking in each layout change meanwhile; false where it was replaced. */
+function answered() {
+  for (let round = 0; round < 200; round++) {
+    const said = run(['wait', '--timeout', '30']);
+    if (said.includes('You were replaced')) return false;
+    const change = said.match(/changed the prototype's layout \([a-z0-9-]+\): (.*)\./)?.[1];
+    if (change) run(['note', `Layout: ${change}`]);
+    if (said.includes('The person answered') || said.includes('The person skipped')) return true;
+  }
+  return false;
+}
+// Then a long question with three choices, and a last one: the person clicks through the slides between them.
+if (answered()) {
+  run(['ask', LONG, '--options', 'Cut by hand on the timeline|Let it suggest cuts from the music|Both, with suggestions I accept one by one']);
+  if (answered()) {
+    run(['step', 'approve the spec']);
+    // A remark too long for the panel's two lines: it is drawn clamped, with "more".
+    run(['say', 'Cutting by hand with suggestions you accept one by one keeps you in charge of every cut while the editor listens to the track, so the timeline shows where the beats fall and proposes cuts there, and nothing moves until you accept it.']);
+    run(['ask', 'Anything else before I write the spec?']);
+    answered();
+  }
 }

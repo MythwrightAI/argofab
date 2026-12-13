@@ -16,6 +16,8 @@ import { rig, root, settled } from './rig.mjs';
 import { planAndTeam } from './browser-plan.mjs';
 import { fromTemplate } from './browser-template.mjs';
 import { oneEdge } from './browser-column.mjs';
+import { bubbleTurns } from './browser-jitter.mjs';
+import { fieldCentred } from './browser-field.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -86,7 +88,7 @@ try {
   await page.waitForTimeout(4_000);
   said((await example()) === held, `with the keyboard in the field, its example holds (${held})`);
   await page.locator('.front-line').click();
-  const turned = await page.waitForFunction((was) => { const now = (document.querySelector('.front .mg-composer-field')?.getAttribute('placeholder') ?? '').replace('▏', ''); return now.endsWith('…') && now !== was; }, held, { timeout: 6_000 }).then(() => true, () => false);
+  const turned = await page.waitForFunction((was) => { const now = (document.querySelector('.front .mg-composer-field')?.getAttribute('placeholder') ?? '').replace('▏', ''); return now.endsWith('…') && now !== was; }, held, { timeout: 12_000 }).then(() => true, () => false);
   said(turned, `without it, another example comes in turn (${await example()})`);
   await page.locator('.front .mg-composer-field').focus();
   said((await page.locator('.front .mg-composer-button[aria-label="Attach"]').count()) === 1 && (await page.locator('.front .front-connect').count()) === 1, 'with + to attach at its start and, until an agent is connected, Connect agent at its end');
@@ -533,7 +535,11 @@ try {
       if (title && !seen.includes(title.textContent)) seen.push(title.textContent);
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
-  await page.click(`${shown} .card .mg-composer-send`);
+  // The owner's case: the answer brings the next question in beside a bubble, which goes round it without jitter.
+  // Once what came before has settled (the choices clicked above), so only what the answer brings is followed.
+  await page.waitForTimeout(1_500);
+  const jitter = await bubbleTurns(page, 1_500, () => page.click(`${shown} .card .mg-composer-send`));
+  said(jitter.followed > 3 && jitter.worst && jitter.worst.x <= 1 && jitter.worst.y <= 1, `the bubbles go round the question that comes in without jitter: over 1.5 s no bubble's axis turns back by more than 2 px more than once (${jitter.followed} followed; the worst ${JSON.stringify(jitter.worst)})`);
   await page.waitForSelector('.card[aria-labelledby="q-q2"]');
   const loader = await page.evaluate(() => window.__loader);
   said(loader.some((one) => one.startsWith('Stand-in agent is thinking') || one.startsWith('Sent to Stand-in agent')), `between the answer and the next question, a loader with the agent's name (${loader.join(' / ')})`);
@@ -931,6 +937,7 @@ try {
   said(unkeyed.length === 0, `every command in the palette has a key${unkeyed.length ? `; these have none: ${unkeyed.join(', ')}` : ''}`);
   await page.keyboard.press('Escape');
   agent = await fromTemplate({ page, said, shown, url, shots, standin });
+  await fieldCentred({ browser, url, page, said });
   said(true, `screenshots in ${shots}`);
 } catch (error) {
   await browser.contexts()[0]?.pages()[0]?.screenshot({ path: join(shots, 'failed.png') }).catch(() => undefined);

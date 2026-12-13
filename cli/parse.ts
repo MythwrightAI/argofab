@@ -171,17 +171,18 @@ if left out); PNG, JPEG, WebP or SVG. Each is kept with this version and drawn i
 which figures are missing (the spec still shows, with a gap marked) and which sections have no heading.`,
   },
   prototype: {
-    flags: { options: 'string', title: 'string', accent: 'string', layout: 'string' },
+    flags: { options: 'string', title: 'string', accent: 'string', layout: 'string', out: 'string' },
     words: 'needed',
     line: 'prototype from <template>: start the prototype from an editor template; prototype write <file.html>: show your own',
-    usage: `prototype from <template> [--options '<json>'|options.json] [--title "…"] [--accent "#ff6b4a"] [--layout layout.json]
+    usage: `prototype from <template> [--options '<json>'|options.json] [--title "…"] [--accent "#ff6b4a"] [--layout layout.json] [--out prototype.html]
 prototype write <file.html>      (or: prototype write < file.html)
 
 from writes the prototype from one of moon glass's editor templates (templates lists them) in under a second: a
 playable editor of that kind, its panels docked, every command keyed. Change it with --options (the template's own,
 as templates says them), not by editing its HTML. The layout the person last left it in is kept unless --layout
 says another. The person may drag, dock, hide and resize its panels: each change reaches your wait, in words and as
-the layout's JSON.
+the layout's JSON. --out keeps the file too: where options cannot say what the spec does, edit it (add what is
+missing beside the template's own) and show it with prototype write.
 
 write shows a prototype you made: one self-contained HTML file, its styles and scripts inside it, nothing fetched.
 Only for a kind no template covers.

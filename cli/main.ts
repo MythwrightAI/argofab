@@ -13,7 +13,7 @@ import { missingSections, stepIndex, stepName } from '../shared/steps.ts';
 import type { Asked } from './parse.ts';
 import { help, Misread, optionsOf, parse, secondsOf } from './parse.ts';
 import type { Seen } from './print.ts';
-import { describe, extensionsSection, filesTable, next, pinsTable, planTable, programsTable, setupTable, standing, stepsTable, teamTable } from './print.ts';
+import { describe, extensionsSection, filesTable, next, pinsTable, planTable, programsTable, remarkWarnings, setupTable, standing, stepsTable, teamTable } from './print.ts';
 import type { Program } from '../shared/team.ts';
 import { readTeam } from '../shared/team.ts';
 import { readSetup } from '../shared/setup.ts';
@@ -165,10 +165,12 @@ async function prototypeFrom(url: string, id: string, flags: Asked['flags']): Pr
   } catch (error) {
     throw new Said((error as Error).message);
   }
+  if (typeof flags.out === 'string') writeFileSync(flags.out, written.html);
   const answer = await call(url, 'POST', '/api/agent/prototype', { html: written.html, template: id });
   console.log(`Prototype version ${answer.entry.version} is the ${id} template, shown to the person in the Prototype view${layout !== undefined && typeof flags.layout !== 'string' ? ', in the layout they left it in' : ''}.`);
   if (written.warned) console.log(`Left out: ${written.warned.split('\n').map((one) => one.replace(/^template: /, '')).join('; ')}.`);
-  console.log(`Change it with --options, not by hand. Show a panel of it beside a question with --show prototype#<panel>. Each layout change the person makes reaches your wait. Next: ${NAME} wait.`);
+  if (typeof flags.out === 'string') console.log(`The file is kept as ${flags.out}: edit it where options cannot say what the spec does, then ${NAME} prototype write ${flags.out}.`);
+  console.log(`Change it with --options first. Show a panel of it beside a question with --show prototype#<panel>. Each layout change the person makes reaches your wait. Next: ${NAME} wait.`);
 }
 
 async function run(argv: string[]): Promise<void> {
@@ -336,11 +338,13 @@ async function run(argv: string[]): Promise<void> {
       const entry = answer.entry as Extract<Entry, { kind: 'note' }>;
       const under = entry.step ? `under ${stepName(entry.step, (answer.state as Folded).steps)}` : 'at the start, before any objective';
       console.log(`Noted ${entry.id} ${under}${entry.replaces ? `, in place of ${entry.replaces}` : ''}.`);
+      for (const one of remarkWarnings(words, NAME)) console.log(`Note: ${one}`);
       return;
     }
     case 'say': {
       const answer = await call(url, 'POST', '/api/agent/say', { text: words });
       console.log(`Said ${answer.entry.id}; the panel shows it. (${NAME} unsay ${answer.entry.id} takes it back.)`);
+      for (const one of remarkWarnings(words, NAME)) console.log(`Note: ${one}`);
       return;
     }
     case 'unsay':
@@ -393,7 +397,7 @@ async function run(argv: string[]): Promise<void> {
       } catch (error) {
         throw new Said((error as Error).message);
       }
-      console.log(`\nStart the prototype from one: ${NAME} prototype from <template> [--options '<json>'] [--title "…"]`);
+      console.log(`\nStart the prototype from one: ${NAME} prototype from <template> [--options '<json>'] [--title "…"]. Fit it to the spec with the options each lists (its tools, panels, effects, …), as JSON with only the ones you change.`);
       return;
     case 'prototype': {
       const [verb, ...rest] = words.split(' ');

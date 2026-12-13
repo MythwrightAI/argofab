@@ -88,9 +88,12 @@ export async function rig() {
   const end = async () => {
     await browser.close();
     for (const agent of agents) if (agent.exitCode === null) agent.kill();
+    // The server and the factory gone before their folder is: one still writing as it stops would leave it not empty.
+    const gone = (child) => (child.exitCode !== null || child.signalCode !== null ? Promise.resolve() : new Promise((done) => child.once('exit', done)));
     server.kill();
     factory.kill();
-    rmSync(scratch, { recursive: true, force: true });
+    await Promise.all([gone(server), gone(factory)]);
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   };
   return { url, browser, standin, post, cli, end, data: join(scratch, 'data') };
 }

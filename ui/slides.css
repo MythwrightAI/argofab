@@ -33,13 +33,16 @@
   padding: 0 0 24px;
 }
 
+/* Its top padding is the floor (the views' pill, at the top, and 24 px under it): a slide taller than the room grows
+   the room downward from there, never up under the pill. The anchor (padding and min-height together) is where it was. */
 .slides-upper {
+  --pill-floor: 62px;
   flex: none;
   min-height: calc(50% - 12px + 1vh);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding-top: 12px;
+  padding-top: var(--pill-floor);
   /* A notch above the field: with the agent's line over it, about 28 px from the slide to the field. */
   padding-bottom: 8px;
   transition: min-height calc(var(--mg-motion-enter, 180ms) * 1.8) ease;
@@ -224,7 +227,6 @@
 @media (max-width: 760px) {
   .slides-upper {
     min-height: 0;
-    padding-top: 12px;
   }
 }
 
@@ -559,4 +561,54 @@
   position: absolute;
   transform-origin: 0 0;
   max-width: none;
+}
+
+/* A slide too tall for the room between the floor under the pill and the window's foot (Carousel): its question a type
+   step smaller, then clamped to three lines with "more", which opens it whole. "more" shows only then. */
+.slides.is-cramped .slide.is-here .card-question {
+  font-size: calc(var(--w-q-size) * 0.86);
+}
+
+.slides.is-clamped:not(.is-expanded) .slide.is-here .card-question {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.q-more {
+  display: none;
+}
+
+.slides.is-clamped:not(.is-expanded) .slide.is-here .q-more {
+  display: block;
+  justify-self: center;
+  margin: -4px auto 4px;
+  font-size: 13px;
+}
+
+/* A long remark (interview.tsx): two lines and "more" until it is opened, in any window. */
+.slides .remark.is-long:not(.is-open) {
+  cursor: pointer;
+}
+
+.slides .remark.is-long:not(.is-open) .remark-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.remark-more {
+  display: block;
+  margin-top: 2px;
+  color: var(--w-accent);
+  font-size: 12px;
+}
+
+@media (max-height: 640px) {
+  /* A short window has its own one line and ▸ for every remark. */
+  .slides .remark:not(.is-open) .remark-more {
+    display: none;
+  }
 }

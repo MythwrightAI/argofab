@@ -4,6 +4,7 @@
 // words; the question beside it shows the template open at the Inspector, marked.
 
 import { join } from 'node:path';
+import { slidesHold } from './browser-slides.mjs';
 
 export async function fromTemplate({ page, said, shown, url, shots, standin }) {
   await page.click('.away button:has-text("New project")');
@@ -75,6 +76,23 @@ export async function fromTemplate({ page, said, shown, url, shots, standin }) {
     .then(() => true, () => false);
   said(marked, 'a question with --show prototype#inspector shows the template with the Inspector open and marked');
   await page.locator(`${shown} .slide.stage button.option:has-text("Yes")`).click();
+  await page.keyboard.press('Enter');
+
+  // A long question with three choices, answered with a choice and words; then the slides clicked through.
+  await page.waitForSelector(`${shown} .slide.stage .card-question:has-text("When a trailer is cut")`, { timeout: 15_000 });
+  await page.locator(`${shown} .slide.stage button.option >> nth=2`).click();
+  await page.locator(`${shown} .slides-foot .mg-composer-field`).fill('and show me the beats');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(`${shown} .slide.stage .card-question:has-text("Anything else")`, { timeout: 15_000 });
+  // The agent's long remark above it: two lines and "more", which opens it whole.
+  const remark = page.locator(`${shown} .slide.stage .remark.is-long`).first();
+  const clamped = await remark.evaluate((one) => { const text = one.querySelector('.remark-text'); const style = getComputedStyle(text); const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.25; return { lines: Math.round(text.getBoundingClientRect().height / line), more: Boolean(one.querySelector('.remark-more')) }; }).catch(() => null);
+  await remark.click().catch(() => {});
+  const opened = await remark.evaluate((one) => one.classList.contains('is-open') && !one.querySelector('.remark-more')).catch(() => false);
+  said(clamped?.lines === 2 && clamped.more && opened, `a remark longer than 200 characters stands as two lines with "more", and opens whole on a click (${JSON.stringify(clamped)})`);
+  await slidesHold({ page, said, shown, shots });
+  await page.keyboard.press('Escape');
+  await page.locator(`${shown} .slides-foot .mg-composer-field`).fill('No, go ahead');
   await page.keyboard.press('Enter');
   said((await Promise.race([agent.ended, new Promise((done) => setTimeout(() => done('still running'), 20_000))])) === 0, 'the agent, answered, ends');
   return agent;

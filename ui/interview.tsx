@@ -16,7 +16,7 @@ import { StepRail } from './steprail.tsx';
 import { SlideOf, under } from './history.tsx';
 import { useAsked } from './keys.tsx';
 import { ColumnFoot, ProjectHead } from './column.tsx';
-import { refreshClear } from './bubbles.tsx';
+import { holdClear, refreshClear } from './bubbles.tsx';
 import { Folded as FoldedColumn, useFolded } from './fold.tsx';
 
 
@@ -108,6 +108,24 @@ export function useAnswer(question: Question, revising?: Revising) {
 
 export type Answering = ReturnType<typeof useAnswer>;
 
+/** How long the bubbles hold their places after an answer is sent, for the agent's next question to come in. */
+const ANSWERED_HOLD_MS = 1500;
+
+/**
+ * "more" under a question clamped to a few lines (a slide too tall for the window, Carousel): it opens the question
+ * whole, and the slides may then scroll. Shown by slides.css only where the slide in view is clamped.
+ */
+export function More() {
+  return (
+    <button type="button" class="link q-more" onClick={(event) => event.currentTarget.dispatchEvent(new CustomEvent('slides-expand', { bubbles: true }))}>
+      more
+    </button>
+  );
+}
+
+/** A remark longer than this is drawn as two lines with "more" (the agent's command line warns it, too). */
+const LONG_REMARK = 200;
+
 /** A window short enough that what was said stands as one line that opens (slides.css holds the same). */
 const SHORT = '(max-height: 640px)';
 
@@ -197,6 +215,7 @@ export function Choices({ a }: { a: Answering }) {
       <h1 class="card-question" id={`q-${question.id}`}>
         {question.question}
       </h1>
+      <More />
       {question.reasked && <p class="card-reasked">Asked again: {question.reasked}</p>}
       {question.why && <p class="card-why">{question.why}</p>}
       {all.length > 0 ? (
@@ -322,7 +341,36 @@ function Talk({ name }: { name: string }) {
 function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, back, heading }: { ids: string[]; names: Record<string, string>; at: number; homeId: string; home: ComponentChildren; slide: (id: string) => ComponentChildren; foot: ComponentChildren; go: (id: string) => void; question: Question | null; back: string; heading: (id: string) => string | null }) {
   const here = ids[at];
   const track = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const [tall, setTall] = useState<number | null>(null);
+  // A slide taller than the room between the floor under the pill and the window's foot: its question goes a type
+  // step smaller (1), then is clamped to a few lines with "more" (2); "more" opens it whole (and the slides scroll).
+  const [fit, setFit] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  useLayoutEffect(() => {
+    setFit(0);
+    setExpanded(false);
+  }, [here]);
+  useEffect(() => {
+    const again = () => setFit(0);
+    window.addEventListener('resize', again);
+    const at = body.current;
+    const open = () => setExpanded(true);
+    at?.addEventListener('slides-expand', open);
+    return () => {
+      window.removeEventListener('resize', again);
+      at?.removeEventListener('slides-expand', open);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const at = body.current;
+    const upper = at?.querySelector<HTMLElement>('.slides-upper');
+    const foot = at?.querySelector<HTMLElement>('.slides-foot');
+    if (!at || !upper || !foot || tall === null || fit >= 2) return;
+    const px = (element: Element, what: 'paddingTop' | 'paddingBottom') => parseFloat(getComputedStyle(element)[what]) || 0;
+    const room = at.clientHeight - px(at, 'paddingBottom') - foot.offsetHeight - px(upper, 'paddingTop') - px(upper, 'paddingBottom');
+    if (tall > room + 1) setFit(fit + 1);
+  }, [tall, fit, here]);
   // How wide the slide's content stands (its column, or a wider grid of choices or a visual beside them): the
   // chevrons stand just outside it.
   const [wide, setWide] = useState(720);
@@ -339,11 +387,20 @@ function Carousel({ ids, names, at, homeId, home, slide, foot, go, question, bac
     watch.observe(shown);
     return () => watch.disconnect();
   }, [here]);
-  // A slide gone to is content the bubbles flow round from now on: they are told as it comes and once it has.
-  useEffect(() => refreshClear(), [here]);
+  // A slide gone to, or a new question come in, is content the bubbles flow round from now on: the bubbles hold through
+  // the crossfade and go round it once it has come to rest (moon glass's holdClear), never frame by frame.
+  // A question just answered gives way to the agent's loader for a moment before the next comes: the bubbles hold for
+  // a while longer then, so they move once, round the next question, rather than into the gap and out again.
+  const asked = useRef(question?.id ?? null);
+  useEffect(() => {
+    const ms = parseFloat(getComputedStyle(track.current ?? document.body).getPropertyValue('--slide-ms')) || 560;
+    const answered = asked.current !== null && !question;
+    asked.current = question?.id ?? null;
+    holdClear(answered ? ANSWERED_HOLD_MS : ms);
+  }, [here, question?.id]);
   return (
-    <div class={`slides ${question ? 'card' : ''}`} role={question ? 'group' : undefined} aria-labelledby={question ? `q-${question.id}` : undefined}>
-      <div class="slides-body">
+    <div class={`slides ${question ? 'card' : ''} ${fit >= 1 ? 'is-cramped' : ''} ${fit >= 2 ? 'is-clamped' : ''} ${expanded ? 'is-expanded' : ''}`} role={question ? 'group' : undefined} aria-labelledby={question ? `q-${question.id}` : undefined}>
+      <div class="slides-body" ref={body}>
         <div class="slides-upper">
         <div class="slides-frame" style={{ '--slides-wide': `${wide}px` }}>
         {at > 0 && (
@@ -408,22 +465,26 @@ function Remark({ who, text, kind }: { who: string; text: string; kind: 'agent' 
     query.addEventListener('change', heard);
     return () => query.removeEventListener('change', heard);
   }, []);
+  // A long remark (over LONG_REMARK characters) stands as two lines with "more", in any window.
+  const long = text.length > LONG_REMARK;
+  const opens = short || long;
   return (
     <p
-      class={`remark said ${kind} ${open ? 'is-open' : ''}`}
-      role={short ? 'button' : undefined}
-      tabIndex={short ? 0 : undefined}
-      onClick={() => short && setOpen(!open)}
+      class={`remark said ${kind} ${open ? 'is-open' : ''} ${long ? 'is-long' : ''}`}
+      role={opens ? 'button' : undefined}
+      tabIndex={opens ? 0 : undefined}
+      onClick={() => opens && setOpen(!open)}
       onKeyDown={(event) => {
-        if (short && (event.key === 'Enter' || event.key === ' ')) {
+        if (opens && (event.key === 'Enter' || event.key === ' ')) {
           event.preventDefault();
           setOpen(!open);
         }
       }}
-      aria-expanded={short ? open : undefined}
+      aria-expanded={opens ? open : undefined}
     >
       <span class="remark-who">{who}</span>
       <span class="remark-text">{text}</span>
+      {long && !open && <span class="remark-more">more</span>}
     </p>
   );
 }

@@ -80,7 +80,7 @@ test('the instructions have the agent name the project at once, in a few words, 
 
 test('the instructions hold a short rule to show, not describe: a prototype at once from a template, the layout as an answer, visuals beside questions, short questions', () => {
   const { text } = instructions('http://127.0.0.1:1');
-  const section = text.slice(text.indexOf("## Show, don't describe"), text.indexOf('## How to run the interview'));
+  const section = text.slice(text.indexOf("## Show, don't describe"), text.indexOf('## How you speak to me'));
   assert.ok(section.length > 0 && section.length < 1400, 'one short section, beside the scope');
   for (const rule of ['A prototype at once, from a template', 'prototype from <template>', 'prototype write', 'My layout is an answer', '--show\n  prototype#timeline', 'Ripple::ripple.html', 'one or two short lines', 'Asked to see something', 'reword the open question with `--show`']) assert.ok(section.includes(rule), rule);
   assert.ok(text.includes('`--show <file>` draws something beside the choices'), 'and ask says how');

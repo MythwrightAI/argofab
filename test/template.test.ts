@@ -96,6 +96,10 @@ test('prototype from writes a template as the prototype in under a second; the l
     assert.match(waited, /changed the prototype's layout \(video-editor\): moved Inspector to the left/);
     assert.ok(waited.includes('"template":"video-editor"') && waited.includes('"tabs":["inspector"]'), 'with the layout as JSON');
 
+    // A remark that names the tools behind the panel is said, with a warning.
+    const said = await cli(['say', 'It is built from the video-editor template.']);
+    assert.ok(said.ok && /Note: It names template/.test(said.out), said.out);
+
     // Made again, the prototype keeps the person's layout.
     const again = await cli(['prototype', 'from', 'video-editor', '--title', 'Trailer cut']);
     assert.match(again.out, /Prototype version 2 .* in the layout they left it in/);

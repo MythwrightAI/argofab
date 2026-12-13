@@ -256,3 +256,25 @@ export function setupTable(state: Folded, name: string): string {
     ...state.setup.map((one) => `  [${state.setUp.includes(one.name) ? 'set up' : one.keep ? 'kept' : 'left'}] ${one.name} (${one.kind}): ${one.gives || 'no line said'}\n      mw ${line(one.run)}`),
   ].join('\n');
 }
+
+/** A message to the person longer than this is drawn as two lines with "more"; the command line says so. */
+export const LONG_REMARK = 200;
+
+/**
+ * What the command line warns of in a message to the person (`say`, `note`): one that is long, or one that names
+ * what is behind the panel (its kit, templates, commands, files), which the person never sees. A warning, not a refusal.
+ */
+export function remarkWarnings(text: string, name: string): string[] {
+  const said: string[] = [];
+  if (text.length > LONG_REMARK) said.push(`That is ${text.length} characters; the panel shows two lines of it with "more". Keep it to one or two short sentences, and put what matters in the spec as a fact.`);
+  const internal = [
+    [/moon ?glass/i, 'moon glass'],
+    [/\btemplates?\b/i, 'template'],
+    [new RegExp(`\\b${name}\\b`, 'i'), name],
+    [/\b[\w-]+\.(html|toml|md|json)\b/i, 'a file name'],
+  ] as const;
+  const named = internal.filter(([pattern]) => pattern.test(text)).map(([, word]) => word);
+  if (named.length) said.push(`It names ${named.join(', ')}: the person never sees what is behind the panel. To them it is "the prototype", "the spec", "the plan".`);
+  return said;
+}
+

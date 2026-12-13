@@ -22,6 +22,7 @@ import { Help } from './help.tsx';
 import { Tips } from './tips.tsx';
 import { disconnectAgent, TookOver } from './agentline.tsx';
 import { Bubbles } from './bubbles.tsx';
+import { markFullFields } from './fieldfull.ts';
 import { animationsOff, chosenTier, listenAnimations } from './motion.ts';
 import { StepsTable } from './stepstable.tsx';
 import { Pane, SessionHead } from './session.tsx';
@@ -301,5 +302,6 @@ function Shell() {
 }
 
 hearKeys(app);
+markFullFields();
 follow();
 render(<Shell />, document.getElementById('root')!);
