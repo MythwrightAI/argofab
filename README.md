@@ -55,7 +55,7 @@ small command line (decision 0013), the way an external agent joins Mythwright.
    ```
 
    From Windows with this checkout in WSL, open the same address in a Windows browser: WSL forwards localhost.
-2. The front screen asks **What kind of editor do you need?** Write it (Enter sends, Shift+Enter makes a new line).
+2. The front screen asks you to **Describe your next workspace** Write it (Enter sends, Shift+Enter makes a new line).
    That answers the interview's first question, so your agent goes on from there.
 3. If no agent is connected, the panel shows **Connect your agent** next. Copy the three lines it shows and paste
    them to your agent: interview me and build nothing, and the connect command with an invitation that lets one agent

@@ -9,11 +9,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Composer, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
 import type { Presented, Sent } from '../../moonglass/src/preact/index.ts';
-import { send, upload } from './live.ts';
+import { send, upload, useTold } from './live.ts';
+import { EXAMPLES } from '../shared/examples.ts';
+import { animationsOff } from './motion.ts';
 import { Everything } from './connect.tsx';
 
-/** Kinds of editor the front screen's field types out in turn, in an order shuffled on each load. */
-const EXAMPLES = ['photo editor', 'video editor', 'bloomberg terminal', 'game engine workbench'];
 
 function shuffled<T>(list: readonly T[]): T[] {
   const out = [...list];
@@ -25,52 +25,67 @@ function shuffled<T>(list: readonly T[]): T[] {
 }
 
 /**
- * A placeholder that types each example a letter at a time, holds it with a blinking caret, backspaces it and types
- * the next, round the shuffled order, for as long as `running`. With reduced motion, one example, still.
+ * A placeholder that writes out an example every 3.5 seconds, in a shuffled order with no repeat until every one has
+ * shown, then a new order. It writes only while the field is empty and does not have the keyboard: given the keyboard,
+ * it holds the one it shows; with animations off, each comes whole.
  */
-function useTypewriter(running: boolean): string {
-  const order = useRef(shuffled(EXAMPLES));
-  const calm = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [shown, setShown] = useState(calm.current ? order.current[0]! : '');
+function useTypewriter(empty: boolean, focused: boolean, examples: readonly string[]): string {
+  const order = useRef(shuffled(examples));
+  const at = useRef(0);
+  // Other examples set in Help and settings: taken up at once, in a new order.
+  if ([...order.current].sort().join('|') !== [...examples].sort().join('|')) {
+    order.current = shuffled(examples);
+    at.current = 0;
+  }
+  const [shown, setShown] = useState(order.current[0] ?? '');
+  const running = empty && !focused;
   useEffect(() => {
-    if (!running || calm.current) return;
-    let word = 0;
+    if (!running) return;
     let letters = 0;
-    let caret = true;
     let timer = 0;
-    const draw = () => setShown(order.current[word]!.slice(0, letters) + (caret ? '▏' : ''));
-    const typing = () => {
-      const full = order.current[word]!;
-      if (letters < full.length) {
-        letters += 1;
-        draw();
-        timer = window.setTimeout(typing, 60 + Math.random() * 30);
-      } else holding(0);
-    };
-    const holding = (blinks: number) => {
-      caret = blinks % 2 === 0;
-      draw();
-      if (blinks < 4) timer = window.setTimeout(() => holding(blinks + 1), 300);
-      else {
-        caret = true;
-        timer = window.setTimeout(deleting, 60);
+    const next = () => {
+      at.current += 1;
+      if (at.current >= order.current.length) {
+        order.current = shuffled(order.current);
+        at.current = 0;
       }
     };
-    const deleting = () => {
-      if (letters > 0) {
-        letters -= 1;
-        draw();
-        timer = window.setTimeout(deleting, 35);
-      } else {
-        word = (word + 1) % order.current.length;
-        timer = window.setTimeout(typing, 320);
+    const write = () => {
+      const full = order.current[at.current] ?? '';
+      if (animationsOff() || letters >= full.length) {
+        setShown(full);
+        timer = window.setTimeout(() => {
+          next();
+          letters = 0;
+          write();
+        }, animationsOff() ? 3500 : Math.max(800, 3500 - full.length * 24));
+        return;
       }
+      letters += 1;
+      setShown(`${full.slice(0, letters)}▏`);
+      timer = window.setTimeout(write, 24);
     };
-    draw();
-    timer = window.setTimeout(typing, 400);
+    write();
     return () => window.clearTimeout(timer);
   }, [running]);
-  return running ? shown : '';
+  return empty ? shown.replace('▏', running ? '▏' : '') : '';
+}
+
+/** The line written out a letter at a time as the front screen opens, then kept; at once with animations off. */
+function useHeadline(line: string): string {
+  const [shown, setShown] = useState(animationsOff() ? line : '');
+  useEffect(() => {
+    if (animationsOff()) return setShown(line);
+    let at = 0;
+    setShown('');
+    const timer = window.setInterval(() => {
+      at += 1;
+      setShown(line.slice(0, at));
+      if (at >= line.length) window.clearInterval(timer);
+    }, 45);
+    return () => window.clearInterval(timer);
+  }, [line]);
+  return shown;
 }
 
 export function Front({ connected, connect: _connect }: { connected: boolean; connect: () => void }) {
@@ -85,7 +100,11 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
   // While the field is empty, focused or not, its placeholder types kinds of editor, so the line does not read as
   // drawing alone; it stops the moment the person types. A screen reader hears the field's steady label instead.
   const [empty, setEmpty] = useState(true);
-  const placeholder = useTypewriter(empty);
+  const told = useTold();
+  const line = told?.front?.line ?? 'Describe your next workspace';
+  const [focused, setFocused] = useState(true);
+  const placeholder = useTypewriter(empty, focused, told?.front?.examples ?? EXAMPLES.map((one) => one.text));
+  const typed = useHeadline(line);
   const holder = useRef<HTMLDivElement>(null);
   useEffect(() => holder.current?.querySelector<HTMLElement>('textarea')?.focus(), []);
   const begin = async ({ text, files }: Sent): Promise<boolean> => {
@@ -108,13 +127,13 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
     <main class="front">
       <div class="front-art" aria-hidden="true" />
       <div class="front-inner" ref={holder}>
-        <h1 class="front-line" id="front-line">
-          What kind of editor do you need?
+        <h1 class="front-line" id="front-line" aria-label={line}>
+          <span aria-hidden="true">{typed}</span>
         </h1>
-        <div class="front-composer glass">
+        <div class="front-composer glass" onFocusIn={() => setFocused(true)} onFocusOut={() => setFocused(false)}>
           <AgentLine />
           <Composer
-            label="What kind of editor do you need? Enter to start, Shift and Enter for a new line"
+            label={`${line}. Enter to start, Shift and Enter for a new line`}
             placeholder={placeholder}
             rows={10}
             onText={(text) => setEmpty(!text)}

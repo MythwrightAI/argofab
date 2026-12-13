@@ -10,7 +10,7 @@ import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { ShortcutGroups, shortcutGroups, useAsked } from './keys.tsx';
 import type { Meta } from './live.ts';
-import { send, useFollowing } from './live.ts';
+import { send, useFollowing, useTold } from './live.ts';
 import { Markdown } from './markdown.tsx';
 import { Modal } from './modal.tsx';
 import { animationsOff, listenAnimations, toggleAnimations } from './motion.ts';
@@ -77,6 +77,7 @@ function Settings({ meta }: { meta: Meta }) {
           {said || 'As 45s, 90s or 2m; kept in the data folder’s settings.toml.'}
         </small>
       </label>
+      <Front meta={meta} />
       <div class="help-field">
         <span>The data folder: every project, its files and the settings</span>
         <div class="help-path">
@@ -87,6 +88,32 @@ function Settings({ meta }: { meta: Meta }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The front screen's line and the examples its field types out: wordings to try, written to settings.toml. */
+function Front({ meta: _meta }: { meta: Meta }) {
+  const told = useTold();
+  const [line, setLine] = useState(told?.front?.line ?? '');
+  const [examples, setExamples] = useState((told?.front?.examples ?? []).join('\n'));
+  const [said, setSaid] = useState('');
+  const save = () =>
+    send('/api/settings', { front_line: line, front_examples: examples.split('\n') }).then(
+      () => setSaid('Kept: the front screen shows them from now on.'),
+      (failed: Error) => setSaid(failed.message),
+    );
+  return (
+    <>
+      <label class="help-field">
+        <span>The front screen's line</span>
+        <input class="field help-front-line" value={line} onInput={(event) => setLine((event.target as HTMLInputElement).value)} onKeyDown={(event) => event.key === 'Enter' && void save()} onBlur={() => void save()} />
+      </label>
+      <label class="help-field">
+        <span>The examples its field types out, one a line</span>
+        <textarea class="field help-front-examples" rows={3} value={examples} onInput={(event) => setExamples((event.target as HTMLTextAreaElement).value)} onBlur={() => void save()} />
+        <small class="dim">{said || 'Kept in the data folder\u2019s settings.toml.'}</small>
+      </label>
+    </>
   );
 }
 

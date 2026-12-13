@@ -10,7 +10,7 @@
 // ./build borrows, and runs the Chromium named by BROWSER, or else the newest headless shell in Playwright's cache.
 // BROWSER_LIBS names directories of shared libraries it needs, colon-separated, where the system lacks them.
 
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rig, root, settled } from './rig.mjs';
 import { planAndTeam } from './browser-plan.mjs';
@@ -68,13 +68,23 @@ try {
 
   // The front screen: the line, the field focused, and nothing else.
   await page.waitForSelector('.front-line');
-  said((await page.locator('.front-line').textContent()) === 'What kind of editor do you need?', 'the front screen asks what kind of editor the person needs');
+  await page.waitForFunction(() => document.querySelector('.front-line')?.textContent === 'Describe your next workspace', null, { timeout: 5_000 }).catch(() => {});
+  said((await page.locator('.front-line').textContent()) === 'Describe your next workspace' && (await page.getAttribute('.front-line', 'aria-label')) === 'Describe your next workspace', 'the front screen writes out its line: Describe your next workspace');
   await page.waitForFunction(() => (document.querySelector('.front .mg-composer-field')?.getAttribute('placeholder') ?? '').replace('▏', '').length >= 3);
-  said(true, 'its field types out a kind of editor while empty');
-  said((await page.getAttribute('.front .mg-composer-field', 'aria-label'))?.startsWith('What kind of editor do you need?'), 'a screen reader hears a steady label, not the typing');
+  said(/^An? /.test((await page.getAttribute('.front .mg-composer-field', 'placeholder')) ?? ''), 'its field shows an example while empty ("A video editor to manage my video channel…", …)');
+  said((await page.getAttribute('.front .mg-composer-field', 'aria-label'))?.startsWith('Describe your next workspace'), 'a screen reader hears a steady label, not the typing');
   await page.waitForFunction(() => document.activeElement?.matches('.front .mg-composer-field'));
   said(await page.evaluate(() => !document.querySelector('.hamburger')?.matches(':focus')), 'and the menu button does not: no ring on it as the page loads');
   said(true, 'its field (moon glass\'s composer) has the keyboard as the page opens');
+  // With the keyboard, the example holds; without it, another is written out every few seconds.
+  const example = () => page.evaluate(() => (document.querySelector('.front .mg-composer-field')?.getAttribute('placeholder') ?? '').replace('▏', ''));
+  const held = await example();
+  await page.waitForTimeout(4_000);
+  said((await example()) === held, `with the keyboard in the field, its example holds (${held})`);
+  await page.locator('.front-line').click();
+  const turned = await page.waitForFunction((was) => { const now = (document.querySelector('.front .mg-composer-field')?.getAttribute('placeholder') ?? '').replace('▏', ''); return now.endsWith('…') && now !== was; }, held, { timeout: 6_000 }).then(() => true, () => false);
+  said(turned, `without it, another example comes in turn (${await example()})`);
+  await page.locator('.front .mg-composer-field').focus();
   said((await page.locator('.front .mg-composer-button[aria-label="Attach"]').count()) === 1 && (await page.locator('.front .front-connect').count()) === 1, 'with + to attach at its start and, until an agent is connected, Connect agent at its end');
   said((await page.locator('.mg-group, .segments, .steprail').count()) === 0 && (await page.locator('.hamburger').count()) === 0 && (await page.locator('.bar-name').count()) === 0, 'and nothing else but the header and the column is drawn: no menu button, panels, views or objectives');
   said((await page.locator('.front .front-connect').textContent()).trim() === 'Connect agent' && (await page.locator('.front .mg-composer-send').count()) === 0 , 'Connect agent stands where Send is until an agent is connected');
@@ -137,6 +147,13 @@ try {
   said(await page.waitForSelector('.mg-backdrop-layer', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'None takes the background away');
   await page.click('.help-choice:has-text("Bubbles")');
   await page.waitForSelector('.mg-backdrop-layer', { timeout: 5_000 });
+  said((await page.inputValue('.help-front-line')) === 'Describe your next workspace' && (await page.inputValue('.help-front-examples')).split('\n').length === 40, 'Settings has the front screen\'s line and its examples, as they stand');
+  await page.fill('.help-front-line', 'What will you make today');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.front-line')?.getAttribute('aria-label') === 'What will you make today', null, { timeout: 5_000 }).catch(() => {});
+  said((await page.getAttribute('.front-line', 'aria-label')) === 'What will you make today' && readFileSync(join(data, 'settings.toml'), 'utf8').includes('front_line = "What will you make today"'), 'a new line, kept in settings.toml, is on the front screen at once');
+  await page.fill('.help-front-line', 'Describe your next workspace');
+  await page.keyboard.press('Enter');
   said((await page.getAttribute('.help-switch', 'aria-checked')) === 'false', 'Settings has Turn off animations, off while the system asks for motion');
   await page.click('.help-switch');
   said((await page.getAttribute('.help-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => document.documentElement.dataset.motion)) === 'calm', 'flipped on, the root\'s motion is calm');
@@ -873,7 +890,8 @@ try {
   await page.click('.away button:has-text("New project")');
   await page.click('.projects-modal.confirm button:has-text("Start new project")');
   await page.waitForSelector('.front-line');
-  said((await page.locator('.front-line').textContent()) === 'What kind of editor do you need?', 'New project, confirmed, goes to the front screen, with nothing of the old one');
+  await page.waitForFunction(() => document.querySelector('.front-line')?.textContent === 'Describe your next workspace', null, { timeout: 5_000 }).catch(() => {});
+  said((await page.locator('.front-line').textContent()) === 'Describe your next workspace', 'New project, confirmed, goes to the front screen, with nothing of the old one');
   await page.waitForSelector('.front-column .column-load');
   said((await page.locator('.front-column .column-load + .column-name').textContent()) === 'Untitled project' && (await page.locator('.front-column .column-new').count()) === 0, 'with Load project in the column now that there are projects, the new one Untitled project beneath it, and no New project');
   await page.click('.front-column .column-load');

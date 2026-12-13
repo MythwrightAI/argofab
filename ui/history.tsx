@@ -124,7 +124,7 @@ function PastQuestion({ question }: { question: Question }) {
 }
 
 /** The initial instructions, as the front screen had them: its line and the glass field with what was written. */
-function Began({ state }: { state: Folded }) {
+function Began({ state, line }: { state: Folded; line: string }) {
   const [changing, setChanging] = useState(false);
   const [error, setError] = useState('');
   if (state.brief === null) return null;
@@ -143,7 +143,7 @@ function Began({ state }: { state: Folded }) {
   const before = state.briefBefore ?? [];
   return (
     <div class="card-choices past-card past-began" data-question="brief">
-      <h2 class="card-question">What kind of editor do you need?</h2>
+      <h2 class="card-question">{line}</h2>
       {changing ? (
         <div class="past-editing glass" onKeyDown={cancelling(() => setChanging(false))}>
           <Composer label="What you want to build" initial={state.brief} rows={10} onSend={change} />
@@ -180,7 +180,7 @@ function Began({ state }: { state: Folded }) {
  */
 export function SlideOf({ told, id }: { told: Told; id: string }) {
   const state = told.session!.state;
-  if (id === 'start') return <Began state={state} />;
+  if (id === 'start') return <Began state={state} line={told.front?.line ?? 'Describe your next workspace'} />;
   if (id.startsWith('q-')) {
     const question = state.questions.find((one) => one.id === id.slice(2));
     return question ? <PastQuestion question={question} /> : null;

@@ -18,7 +18,7 @@ import { Doors } from './auth.ts';
 import type { BuildTold } from './building.ts';
 import { BuildRefused, Building } from './building.ts';
 import { Factory } from './factory.ts';
-import { isPicture, keep, kept, PICTURES, setNudgeAfter, settings } from './uploads.ts';
+import { isPicture, keep, kept, PICTURES, setFront, setNudgeAfter, settings } from './uploads.ts';
 import { spawnSync } from 'node:child_process';
 import type { Session } from './store.ts';
 import { Store } from './store.ts';
@@ -48,6 +48,8 @@ export interface Told {
   listening: boolean;
   /** How long what the person sent may sit unread before the panel offers a nudge (`nudge_after` in the settings). */
   nudgeAfterMs: number;
+  /** The front screen's line and the examples its field types (`front_line`, `front_examples` in the settings). */
+  front: { line: string; examples: string[] };
   /** How far the agent has read what the person said: the number of the last entry `wait` handed it. */
   read: number;
   session: (Session & { brief: string }) | null;
@@ -156,7 +158,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
 
   const told = (): Told => {
     const session = store.open();
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: settings(store.dir).nudgeAfterMs, read: session ? store.cursor(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured };
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: settings(store.dir).nudgeAfterMs, front: { line: settings(store.dir).frontLine, examples: settings(store.dir).frontExamples }, read: session ? store.cursor(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured };
   };
 
   const changed = () => {
@@ -450,7 +452,9 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (path === '/api/settings') {
       // The panel's Help and settings: the nudge's wait, written to <data>/settings.toml.
       try {
-        const ms = setNudgeAfter(store.dir, String(body.nudge_after ?? ''));
+        // The front screen's line and examples, and the nudge's wait: each where it is sent.
+        if (body.front_line !== undefined || body.front_examples !== undefined) setFront(store.dir, body.front_line === undefined ? undefined : String(body.front_line), Array.isArray(body.front_examples) ? body.front_examples.map(String) : undefined);
+        const ms = body.nudge_after === undefined ? settings(store.dir).nudgeAfterMs : setNudgeAfter(store.dir, String(body.nudge_after));
         changed();
         return send(response, 200, { nudgeAfterMs: ms });
       } catch (error) {

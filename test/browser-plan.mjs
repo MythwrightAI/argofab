@@ -17,8 +17,12 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
     .then(() => true, () => false);
   said(marked, `the two cards that wait on nothing are marked as able to start${marked ? '' : ` (${await page.locator(`${shown} .plan-card .plan-ready`).count()} are)`}`);
   // The card has the keyboard before the key is pressed: the board may be drawn again under it as the plan arrives.
-  await page.locator(`${shown} .plan-card`).filter({ has: page.locator('.plan-card-title', { hasText: 'Tile canvas' }) }).focus();
-  await page.waitForFunction(() => document.activeElement?.matches('.plan-card') && document.activeElement.textContent.includes('Tile canvas'), null, { timeout: 10_000 });
+  // Focused again until it holds: a card drawn anew as the board settles takes the keyboard with the element it was.
+  for (let tries = 0; tries < 10; tries++) {
+    await page.locator(`${shown} .plan-card`).filter({ has: page.locator('.plan-card-title', { hasText: 'Tile canvas' }) }).focus();
+    const held = await page.waitForFunction(() => document.activeElement?.matches('.plan-card') && document.activeElement.textContent.includes('Tile canvas'), null, { timeout: 1_000 }).then(() => true, () => false);
+    if (held) break;
+  }
   await page.keyboard.press('Alt+ArrowRight');
   await page.waitForSelector(`${shown} .plan-column:nth-child(2) .plan-card-title:has-text("Tile canvas")`, { timeout: 15_000 }).catch(async (error) => {
     const seen = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 100));
