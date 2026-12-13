@@ -171,6 +171,33 @@ says its own topic and fields, not the build-times contract's, and keeps no hist
 - Written as if public: nothing personal in a commit or a file. Keys go in `~/.config`, never here (`*.key` is
   ignored all the same).
 
+## Security
+
+Mythwright is the only authority (its decision 0043): it alone decides who may do what. ArgoFab is an app on the
+runtime, and may hold one Mythwright key with only the scopes it needs, granted once, revocable, and named in
+Mythwright's record as ArgoFab. It keeps no rule of its own about who may do what in a factory.
+
+- **The panel server** (`server/serve.ts`) listens on 127.0.0.1 alone. It answers only a `Host` of
+  `127.0.0.1:<port>` or `localhost:<port>` (421 otherwise), so a name made to resolve here reaches nothing. It refuses
+  an `Origin` other than its own (403). The person's routes take JSON alone, which a page elsewhere cannot send
+  without asking first, and nothing here answers that asking.
+- **What it shows that runs.** A prototype (one made from a template too) and a question's visual are pages of no
+  origin: `sandbox allow-scripts` without `allow-same-origin`, `default-src 'none'`, framed only by the panel
+  (`PROTOTYPE_POLICY`). They fetch nothing and reach neither the panel nor its API, and talk to the panel by
+  `postMessage`, which carries no credential. An attached file and a spec's figure are sandboxed and run nothing.
+- **The agent's door** (`server/auth.ts`). An invitation is shown once, works once and lasts an hour. It is traded
+  for a credential, and only hashes of either are kept, compared in constant time. One agent holds the door at a
+  time, and leaving ends its credential. The command line keeps it in the person's settings, one file per address.
+- **In a channel's interview** the agent's credential is its own Mythwright one (`cli/asagent.ts`), which the server
+  asks the factory about. ArgoFab never makes or keeps it.
+- **The known gap: the person's session.** `server/mythwright.ts` reads `MW_TOKEN_FILE` or `MW_TOKEN` first, else the
+  person's saved Mythwright session, and then acts as them with everything they may do. That breaks decision 0043.
+  The fix, a key of its own, is item 2 of [docs/queue.md](docs/queue.md). Until it lands, `MW_TOKEN_FILE` can name a
+  narrower key.
+- **What guards it.** `./check`'s tests: the loop (`test/loop.test.ts`: a wrong host is refused, a page of no origin
+  is refused, the prototype's policy), the visuals (`test/visuals.test.ts`), and the invitation and credential
+  (`test/store.test.ts`). `node test/browser.mjs` drives the panel through all of it in a browser.
+
 ## Renaming
 
 The name is written once, in `brand.toml` (`name`, and `id` for the repository and the package); scripts read it
