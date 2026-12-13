@@ -2,8 +2,10 @@
 // it (+ to attach mockups and references, an inline send). Nothing
 // else is drawn; a layer behind the line is kept for a visual later. What is sent becomes the answer to the purpose
 // question of a new interview; the panel then shows the next screen (Connect your agent, or the interview). Until an
-// agent is connected, Connect agent stands where Send is, and Enter opens the same lines rather than moving on; pressed, it shows below the composer the lines that are pasted
-// to the agent (a fresh invitation each time it opens), with Copy and the whole of what the agent is told.
+// agent is connected, Connect agent stands where Send is, and Enter opens the same lines rather than moving on, with
+// nothing typed too (the owner, 2026-12-13); pressed, it shows below the composer the lines that are pasted to the agent
+// (a fresh invitation each time it opens), with Copy and the whole of what the agent is told. Once open they hold the
+// keyboard: ↑ ↓ and Tab move between their options, Enter or Space acts, Esc gives the field back with what was typed.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Composer, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
@@ -95,9 +97,29 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
   // The lines pop from Connect agent at the field's top right and leave the same way, however they are dismissed (Esc,
   // a click outside, Connect agent again, the agent connecting); moon glass's presence decides whether they move.
   const lines = usePresence(asking && !connected, { kind: 'pop', origin: 'top right' });
+  // Each opening (Enter, Connect agent) puts the keyboard on the lines' first option, again if they are open already.
+  const [opened, setOpened] = useState(0);
+  const open = () => {
+    setAsking(true);
+    setOpened((times) => times + 1);
+  };
+  // Put away: the keyboard, if it was in them, goes back to the field, whose words were never touched.
+  const putAway = () => {
+    setAsking(false);
+    if (document.activeElement?.closest('.front-lines')) holder.current?.querySelector<HTMLElement>('textarea')?.focus();
+  };
   useEffect(() => {
-    if (connected) setAsking(false);
+    if (connected) putAway();
   }, [connected]);
+  // Enter in the field with no agent connected opens the lines, whether or not anything is written (Shift+Enter is still
+  // a new line); heard before the composer, which would send nothing from an empty field.
+  const enterOpens = (event: KeyboardEvent) => {
+    if (connected || event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (!(event.target as Element | null)?.matches?.('.mg-composer-field')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    open();
+  };
   // While the field is empty, focused or not, its placeholder types kinds of editor, so the line does not read as
   // drawing alone; it stops the moment the person types. A screen reader hears the field's steady label instead.
   const [empty, setEmpty] = useState(true);
@@ -113,7 +135,7 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
     // With no agent connected, sending goes nowhere yet: the lines to connect one open below the field, and what was
     // written stays in it, to be sent once the agent has connected.
     if (!connected) {
-      setAsking(true);
+      open();
       return false;
     }
     try {
@@ -132,7 +154,7 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
         <h1 class="front-line" id="front-line" aria-label={line}>
           <span aria-hidden="true">{typed}</span>
         </h1>
-        <div class="front-composer glass" onFocusIn={() => setFocused(true)} onFocusOut={() => setFocused(false)}>
+        <div class="front-composer glass" onKeyDownCapture={enterOpens} onFocusIn={() => setFocused(true)} onFocusOut={() => setFocused(false)}>
           <AgentLine />
           <Composer
             look="glass"
@@ -143,13 +165,13 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
             onSend={begin}
             end={
               connected ? undefined : (
-                <button type="button" class="front-connect" onMouseDown={(event) => event.preventDefault()} onClick={() => setAsking((open) => !open)} aria-expanded={asking}>
+                <button type="button" class="front-connect" onMouseDown={(event) => event.preventDefault()} onClick={() => (asking ? putAway() : open())} aria-expanded={asking}>
                   Connect agent
                 </button>
               )
             }
           />
-          {lines.rendered && <ConnectLines shown={lines} close={() => setAsking(false)} />}
+          {lines.rendered && <ConnectLines shown={lines} opened={opened} close={putAway} />}
         </div>
         {error && (
           <p class="front-error" role="alert">
@@ -163,15 +185,24 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
 
 /**
  * Below the composer, as Connect agent is pressed: the lines pasted to the agent, with Copy and the whole text. Floating
- * over the page, so nothing moves as they appear or leave.
+ * over the page, so nothing moves as they appear or leave. Their options, in order, are Copy, Everything it is told and
+ * the lines themselves; the keyboard goes round them and no further until Esc.
  */
-function ConnectLines({ shown, close }: { shown: Presented; close: () => void }) {
+function ConnectLines({ shown, opened, close }: { shown: Presented; opened: number; close: () => void }) {
   const [text, setText] = useState('');
   const [version, setVersion] = useState('');
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
   const [full, setFull] = useState<{ version: string; text: string } | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const options = () => [...(box.current?.querySelectorAll<HTMLElement>('[data-option]') ?? [])];
+  useLayoutEffect(() => options()[0]?.focus(), [opened]);
+  // Everything it is told put away: the keyboard back on the option that opened it.
+  const wasFull = useRef(false);
+  useEffect(() => {
+    if (wasFull.current && !full) box.current?.querySelector<HTMLElement>('.front-lines-all')?.focus();
+    wasFull.current = !!full;
+  }, [full]);
   useEffect(() => {
     send<{ code: string; instructions: string; version: string }>('/api/invitation')
       .then((made) => {
@@ -203,6 +234,7 @@ function ConnectLines({ shown, close }: { shown: Presented; close: () => void })
     };
   }, [full]);
   const copy = () =>
+    text &&
     navigator.clipboard.writeText(text).then(
       () => setCopied(true),
       () => setError('The browser would not copy; select the lines and copy them yourself.'),
@@ -211,17 +243,37 @@ function ConnectLines({ shown, close }: { shown: Presented; close: () => void })
     fetch('/api/instructions')
       .then((answer) => answer.json())
       .then(setFull, () => setError('The instructions could not be read; try again.'));
+  // The lines themselves act as Copy does, selected as they go, so what is copied is seen.
+  const copyLines = (lines: HTMLElement) => {
+    getSelection()?.selectAllChildren(lines);
+    void copy();
+  };
+  const keys = (event: KeyboardEvent) => {
+    if (full || event.altKey || event.ctrlKey || event.metaKey) return;
+    const all = options();
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    const step = event.key === 'ArrowDown' || (event.key === 'Tab' && !event.shiftKey) ? 1 : event.key === 'ArrowUp' || (event.key === 'Tab' && event.shiftKey) ? -1 : 0;
+    if (step && all.length) {
+      event.preventDefault();
+      all[(at + step + all.length) % all.length]?.focus();
+    } else if ((event.key === 'Enter' || event.key === ' ') && at >= 0 && !event.repeat) {
+      event.preventDefault();
+      const option = all[at]!;
+      if (option.matches('pre')) copyLines(option);
+      else option.click();
+    }
+  };
   return (
-    <div {...presenceProps(shown, 'front-lines')} ref={box} role="dialog" aria-label="Lines to paste to your agent">
+    <div {...presenceProps(shown, 'front-lines')} ref={box} role="dialog" aria-label="Lines to paste to your agent" onKeyDown={keys}>
       <div class="front-lines-head">
-        <button class="front-lines-copy" onClick={() => void copy()} disabled={!text}>
+        <button class="front-lines-copy" data-option onClick={() => void copy()} aria-disabled={!text || undefined}>
           {copied ? 'Copied' : 'Copy'}
         </button>
-        <button class="front-lines-all" onClick={() => void seeAll()}>
+        <button class="front-lines-all" data-option onClick={() => void seeAll()}>
           Everything it is told
         </button>
       </div>
-      <pre class="front-lines-text" tabIndex={0}>
+      <pre class="front-lines-text" data-option tabIndex={0}>
         {text || 'Making an invitation…'}
       </pre>
       {error && <p class="error">{error}</p>}
