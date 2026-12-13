@@ -90,6 +90,24 @@ function printWaited(answer: { entries: Entry[]; state: Folded }, _seconds: numb
   if (then) console.log(then);
 }
 
+/**
+ * What a question or a choice shows, as the server takes it: `prototype` (or `prototype#<anchor>`) as said, or a file
+ * (an HTML page, an SVG or a picture) sent first, by its name.
+ */
+async function visualOf(url: string, said: string): Promise<string> {
+  if (/^prototype(#.*)?$/.test(said)) return said;
+  const path = resolvePath(said);
+  if (!existsSync(path)) throw new Said(`There is no file ${said} to show; give an .html page, an .svg or a picture, or say prototype#<anchor>.`);
+  const name = basename(path);
+  const response = await fetch(`${url}/api/agent/visual?name=${encodeURIComponent(name)}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${credential(url)}`, 'content-type': 'application/octet-stream' },
+    body: readFileSync(path),
+  });
+  if (!response.ok) throw new Said(((await response.json().catch(() => ({}))) as { error?: string }).error ?? `The panel refused ${name} (${response.status}).`);
+  return `visual:${name}`;
+}
+
 async function waitFor(url: string, seconds: number, forever = false): Promise<void> {
   // The panel's server may be starting again (a new version of the panel): a wait goes on through it, asking again
   // for half a minute at most, a second apart, before it says nothing answers. --forever asks again each time the
@@ -222,9 +240,14 @@ async function run(argv: string[]): Promise<void> {
       return;
     }
     case 'ask': {
-      const options = optionsOf(flags.options);
-      const answer = await call(url, 'POST', '/api/agent/ask', { question: words, options, why: typeof flags.why === 'string' ? flags.why : '', multi: Boolean(flags.multi) });
-      console.log(`Asked ${answer.entry.id}; the panel shows it${options.length ? ` with ${options.length} choices` : ''} and room for the person's own answer.`);
+      // A choice may name what it shows after `::` ("Ripple::ripple.html"); --show, what the question shows.
+      const said = optionsOf(flags.options);
+      const options = said.map((one) => one.split('::')[0]!.trim());
+      const shows = await Promise.all(said.map((one) => (one.includes('::') ? visualOf(url, one.slice(one.indexOf('::') + 2).trim()) : null)));
+      const show = typeof flags.show === 'string' ? await visualOf(url, flags.show) : undefined;
+      const answer = await call(url, 'POST', '/api/agent/ask', { question: words, options, why: typeof flags.why === 'string' ? flags.why : '', multi: Boolean(flags.multi), ...(show ? { show } : {}), ...(shows.some(Boolean) ? { shows } : {}) });
+      const visuals = [show, ...shows].filter(Boolean).length;
+      console.log(`Asked ${answer.entry.id}; the panel shows it${options.length ? ` with ${options.length} choices` : ''}${visuals ? `, ${visuals === 1 ? 'a visual' : `${visuals} visuals`} beside them` : ''} and room for the person's own answer.`);
       if (flags.wait) return waitFor(url, secondsOf(flags.timeout, WAIT_S, MOST_WAIT_S));
       console.log(`Next: ${NAME} wait for the answer.`);
       return;

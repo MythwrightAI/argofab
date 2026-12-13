@@ -206,9 +206,16 @@ run(['objectives', 'set'], [
   'Approve the spec | Play it back and have it approved',
 ].join('\n'));
 run(['step', 'purpose']);
+// The look is shown, not described: a small page of the layout beside the question, and each choice its own.
+const visuals = mkdtempSync(join(tmpdir(), 'standin-visuals-'));
+const page = (title, ground) => `<!doctype html><html><body style="margin:0;background:${ground};color:#ddd;font:14px system-ui"><main data-view="${title}" style="display:grid;grid-template:40px 1fr 70px/160px 1fr;height:100vh"><header style="grid-column:1/3;padding:10px">${title}</header><nav style="padding:10px">Tiles</nav><section style="padding:10px">The level</section><footer style="grid-column:1/3;padding:10px">Layers</footer></main></body></html>`;
+writeFileSync(join(visuals, 'look.html'), page('The editor, dark and calm', '#16181c'));
+writeFileSync(join(visuals, 'calm.html'), page('Yes: dark and calm', '#101215'));
+writeFileSync(join(visuals, 'other.html'), page('Change it: lighter', '#3a3f48'));
 for (const question of QUESTIONS.slice(1)) {
   run(['step', question.step]);
-  run(['ask', ...question.ask]);
+  const shown = question.step === 'look-and-feel' ? ['--show', join(visuals, 'look.html'), '--options', `Yes::${join(visuals, 'calm.html')}|Change it::${join(visuals, 'other.html')}`] : [];
+  run(['ask', ...question.ask.filter((one, at, all) => !shown.length || (one !== '--options' && all[at - 1] !== '--options')), ...shown]);
   const said = waitForAnswer();
   run(['note', `${question.label}: ${answerOf(said)}`]);
 }
@@ -248,6 +255,7 @@ for (;;) {
   }
 }
 rmSync(scratch, { recursive: true, force: true });
+rmSync(visuals, { recursive: true, force: true });
 
 /** What a run that is to fail said, or a throw where it did not fail. */
 function refused(args, input) {

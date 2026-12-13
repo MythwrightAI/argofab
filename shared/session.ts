@@ -69,7 +69,12 @@ export type Said =
    * answer, and each revision, the agent's or the person's. A session from before objectives began with the seven.
    */
   | { kind: 'steps'; from: 'person' | 'agent' | 'system'; steps: Step[]; change: string }
-  | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean }
+  /**
+   * A question. `show` is what it shows on its slide, beside its choices: a visual the agent sent
+   * (`visual:<name>`) or its prototype (`prototype`, or `prototype#<anchor>`); `shows`, one for each choice (or
+   * null), what that choice shows while it is hovered, focused or chosen.
+   */
+  | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean; show?: string | null; shows?: (string | null)[] | null }
   /** An open question reworded in place: it keeps its number, and the person's half-written answer. */
   | { kind: 'reword'; from: 'agent'; question: string; text: string; options: string[] | null; why: string | null }
   | { kind: 'answer'; from: 'person'; question: string; chosen: string[]; text: string; skipped: boolean; files?: Attached[] }
@@ -141,6 +146,9 @@ export interface Question {
   step: string;
   asked: number;
   answer: { chosen: string[]; text: string; skipped: boolean; seq: number } | null;
+  /** What it shows beside its choices, and what each choice shows (see the `ask` entry); none where it shows nothing. */
+  show?: string | null;
+  shows?: (string | null)[] | null;
   /** Its earlier answers, oldest first: changed by the person, or asked again by the agent with its reason. */
   before?: { chosen: string[]; text: string; skipped: boolean; seq: number; by: 'person' | 'agent'; why: string }[];
   /** Why the agent asked it again, while it waits for its new answer; none otherwise. */
@@ -225,7 +233,7 @@ export function fold(entries: readonly Entry[]): Folded {
     state.last = entry.seq;
     switch (entry.kind) {
       case 'ask': {
-        const asked: Question = { id: entry.id, question: entry.question, options: entry.options, why: entry.why, multi: entry.multi, step: state.step, asked: entry.seq, answer: null, before: [], reasked: null };
+        const asked: Question = { id: entry.id, question: entry.question, options: entry.options, why: entry.why, multi: entry.multi, step: state.step, asked: entry.seq, answer: null, before: [], reasked: null, show: entry.show ?? null, shows: entry.shows ?? null };
         state.questions.push(asked);
         state.open = asked;
         break;
@@ -234,6 +242,8 @@ export function fold(entries: readonly Entry[]): Folded {
         const asked = state.questions.find((one) => one.id === entry.question);
         if (asked) {
           asked.question = entry.text;
+          // Other choices let go of the visuals the old ones had; the question's own stays.
+          if (entry.options && entry.options.join('|') !== asked.options.join('|')) asked.shows = null;
           if (entry.options) asked.options = entry.options;
           if (entry.why !== null) asked.why = entry.why;
         }
@@ -394,7 +404,7 @@ export function fold(entries: readonly Entry[]): Folded {
 
 /** What may be asked to be added, before the store gives it its number, time and id. */
 export type Asked =
-  | { kind: 'ask'; question: string; options?: string[]; why?: string; multi?: boolean }
+  | { kind: 'ask'; question: string; options?: string[]; why?: string; multi?: boolean; show?: string; shows?: (string | null)[] }
   | { kind: 'reword'; question: string; text: string; options?: string[]; why?: string }
   | { kind: 'answer'; question: string; chosen?: string[]; text?: string; skipped?: boolean; files?: Attached[] }
   | { kind: 'revise'; question: string; chosen?: string[]; text?: string; files?: Attached[] }
@@ -437,6 +447,19 @@ export const FIGURE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(png|jpe?g|webp|sv
 const MAX_STEPS = 30;
 const MAX_PROTOTYPE = 900_000;
 
+/** A visual the agent sent, by its file's name: a page, a picture or an SVG. */
+export const VISUAL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(html?|svg|png|jpe?g|webp|gif)$/i;
+
+/** What a question or a choice shows, as said: `visual:<name>`, `prototype` or `prototype#<anchor>`; none for none. */
+function shown(said: string | undefined): string | null {
+  const text = (said ?? '').trim();
+  if (!text) return null;
+  if (/^prototype(#[A-Za-z0-9._:-]{1,80})?$/.test(text)) return text;
+  const visual = text.match(/^visual:(.+)$/)?.[1];
+  if (visual && VISUAL_NAME.test(visual)) return text;
+  throw new Refused(`"${text}" is not something a question can show: send a file (an HTML page, an SVG or a picture) with --show, or say prototype, or prototype#<anchor>.`);
+}
+
 function words(text: unknown, what: string, most = MAX_TEXT): string {
   const said = typeof text === 'string' ? text.trim() : '';
   if (!said) throw new Refused(`${what} is empty; say it in words.`);
@@ -466,7 +489,10 @@ export function admit(state: Folded, asked: Asked): Said {
       if (options.length > MAX_OPTIONS) throw new Refused(`That is ${options.length} choices; give at most ${MAX_OPTIONS}, and let the person say the rest in their own words.`);
       if (new Set(options).size !== options.length) throw new Refused('Two choices say the same thing; give each once.');
       if (asked.multi && options.length < 2) throw new Refused('A question where several may be chosen needs at least two choices.');
-      return { kind: 'ask', from: 'agent', id: `q${state.questions.length + 1}`, question, options, why: (asked.why ?? '').trim(), multi: Boolean(asked.multi) };
+      const show = shown(asked.show);
+      const shows = asked.shows?.length ? asked.shows.map((one) => shown(one ?? undefined)) : null;
+      if (shows && shows.length !== options.length) throw new Refused(`${shows.length} visuals for ${options.length} choices: give one for each choice, or none.`);
+      return { kind: 'ask', from: 'agent', id: `q${state.questions.length + 1}`, question, options, why: (asked.why ?? '').trim(), multi: Boolean(asked.multi), ...(show ? { show } : {}), ...(shows && shows.some(Boolean) ? { shows } : {}) };
     }
     case 'reword': {
       stopped();

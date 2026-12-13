@@ -13,7 +13,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import { brand, CLI, env, keepWaiting, ROOT } from '../shared/brand.ts';
 import { writePlan } from '../shared/plan.ts';
 import type { Asked, Entry } from '../shared/session.ts';
-import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused } from '../shared/session.ts';
+import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, VISUAL_NAME } from '../shared/session.ts';
 import { Doors } from './auth.ts';
 import type { BuildTold } from './building.ts';
 import { BuildRefused, Building } from './building.ts';
@@ -245,6 +245,21 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       if (!html) throw new Answer(404, 'There is no such prototype.');
       return prototype(response, html);
     }
+    const visual = method === 'GET' && path.match(/^\/visual\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([^/]+)$/);
+    if (visual) {
+      // What a question shows (decision 0026): held as a prototype is, its own page of no origin, fetching nothing.
+      const name = decodeURIComponent(visual[2]!);
+      const file = join(store.dir, 'sessions', visual[1]!, 'visuals', name);
+      if (!VISUAL_NAME.test(name) || !existsSync(file)) throw new Answer(404, 'There is no such visual.');
+      response.writeHead(200, {
+        'content-type': VISUAL_TYPES[extname(name).toLowerCase()] ?? 'application/octet-stream',
+        'cache-control': 'no-store',
+        'content-security-policy': PROTOTYPE_POLICY,
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'no-referrer',
+      });
+      return void response.end(readFileSync(file));
+    }
     const attached = method === 'GET' && path.match(/^\/api\/files\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/(f[0-9]+)$/);
     if (attached) {
       // A file the person attached: a picture is shown, anything else is a download, and neither runs in the page.
@@ -320,6 +335,17 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         const seconds = Math.max(0, Math.min(MOST_WAIT_S, Number(url.searchParams.get('timeout') ?? 110) || 0));
         return wait(request, response, seconds);
       }
+      if (what === 'visual') {
+        // A visual a question or one of its choices shows, sent as it is before the question that names it.
+        if (!(request.headers['content-type'] ?? '').startsWith('application/octet-stream')) throw new Answer(415, 'Send the visual as application/octet-stream.');
+        const name = url.searchParams.get('name') ?? '';
+        if (!VISUAL_NAME.test(name)) throw new Answer(409, `"${name}" is not a visual's name: an .html page, an .svg or a picture (.png, .jpg, .webp, .gif), a plain file name.`);
+        const bytes = await raw(request, settings(store.dir).maxFileMb * 1024 * 1024);
+        const folder = join(store.dir, 'sessions', openSession().id, 'visuals');
+        mkdirSync(folder, { recursive: true, mode: 0o700 });
+        writeFileSync(join(folder, name), bytes, { mode: 0o600 });
+        return send(response, 200, { visual: { name, size: bytes.length } });
+      }
       if (what === 'figure') {
         // A picture of the spec's, sent as it is after the spec that names it; kept with that version.
         if (!(request.headers['content-type'] ?? '').startsWith('application/octet-stream')) throw new Answer(415, 'Send the figure as application/octet-stream.');
@@ -384,6 +410,17 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', reask: 'reask', drop: 'drop', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan', team: 'team', setup: 'setup' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
+      if (kind === 'ask') {
+        // A question shows only what was sent before it: each visual it names is there.
+        const folder = join(store.dir, 'sessions', openSession().id, 'visuals');
+        for (const said of [body.show, ...(Array.isArray(body.shows) ? body.shows : [])]) {
+          const name = typeof said === 'string' ? said.match(/^visual:(.+)$/)?.[1] : undefined;
+          if (name && !existsSync(join(folder, name))) throw new Answer(409, `No visual "${name}" was sent; send it first (the command line does, from the file --show names).`);
+        }
+        if ([body.show, ...(Array.isArray(body.shows) ? body.shows : [])].some((one) => typeof one === 'string' && one.startsWith('prototype')) && !openSession().state.prototype) {
+          throw new Answer(409, `There is no prototype to show yet; write one first (${CLI} prototype write <file.html>).`);
+        }
+      }
       const entry = add({ ...body, kind, ...(kind === 'steps' || kind === 'pin-reply' || kind === 'plan' || kind === 'team' || kind === 'setup' ? { by: 'agent' } : {}) } as Asked);
       changed();
       return send(response, 200, { entry, state: openSession().state });
@@ -566,6 +603,9 @@ function slim(session: Session): Session {
  * its scripts and nothing more, and held to what it carries itself. It cannot fetch anything, reach the panel or its
  * API, or be framed by another page; opened alone in a tab, it is held the same.
  */
+/** What a visual is served as. */
+const VISUAL_TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
+
 const PROTOTYPE_POLICY = [
   "default-src 'none'",
   "script-src 'unsafe-inline'",

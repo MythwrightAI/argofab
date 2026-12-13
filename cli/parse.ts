@@ -39,13 +39,16 @@ is kept in a file only the person can read, and never printed. Run it again with
   },
   session: { flags: {}, words: 'none', line: 'which session is open, where it stands, and what to do next', usage: 'session\n\nSays the open session: its step, the question open, the notes, the spec, and what the person said last.' },
   ask: {
-    flags: { options: 'string', why: 'string', multi: 'boolean', wait: 'boolean', timeout: 'string' },
+    flags: { options: 'string', why: 'string', multi: 'boolean', wait: 'boolean', timeout: 'string', show: 'string' },
     words: 'needed',
     line: 'ask the person a question, with choices and room for their own answer',
-    usage: `ask "<question>" [--options "a|b|c"] [--why "<why it matters>"] [--multi] [--wait [--timeout <seconds>]]
+    usage: `ask "<question>" [--options "a|b|c"] [--why "<why it matters>"] [--multi] [--show <file>|prototype[#anchor]] [--wait [--timeout <seconds>]]
 
 Shows a question in the panel, one at a time: choices split at |, and a free answer always. --multi lets several
-choices be taken. --why says in a line why it matters. --wait waits for the answer as wait does.`,
+choices be taken. --why says in a line why it matters. --show draws something beside the choices: an .html page (a
+small simulation), an .svg or a picture, or the prototype (prototype#timeline opens it at that anchor). A choice may
+show its own while it is pointed at or chosen: "Ripple::ripple.html|Free tracks::free.html". --wait waits for the
+answer as wait does.`,
   },
   reword: {
     flags: { options: 'string', why: 'string' },

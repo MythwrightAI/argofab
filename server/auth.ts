@@ -81,8 +81,14 @@ export class Doors {
   /** When the agent last listened (its last `wait` ended), kept as it stops listening, as Mythwright keeps
    *  `last_connected` for an external agent. */
   setLastListening(at: string): void {
-    const kept = this.read<Agent & { credential: string }>('agent.json');
-    if (kept) writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify({ ...kept, lastListening: at })}\n`);
+    // Kept as the server stops too, when its data may be going (a check's scratch folder): a write that fails then
+    // loses only this moment, never the server.
+    try {
+      const kept = this.read<Agent & { credential: string }>('agent.json');
+      if (kept) writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify({ ...kept, lastListening: at })}\n`);
+    } catch {
+      // nothing else to do
+    }
   }
 
   /** The model the joined agent runs on, as it says it now (empty: none said). */

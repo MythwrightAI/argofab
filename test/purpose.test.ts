@@ -67,8 +67,16 @@ test('a wait held as the server stops is answered as nothing yet, not cut', { ti
 
 test('the instructions hold the interview\'s stance on scope in one short section: what the person picks is in scope', () => {
   const { text } = instructions('http://127.0.0.1:1');
-  const section = text.slice(text.indexOf('## Scope: what I pick is in scope'), text.indexOf('## How to run the interview'));
+  const section = text.slice(text.indexOf('## Scope: what I pick is in scope'), text.indexOf("## Show, don't describe"));
   assert.ok(section.length > 0 && section.length < 1500, 'one short section, before how to run the interview');
   for (const rule of ['Do not argue for less', 'Do not\n  propose milestones or versions unless I ask', 'Cost and risk are facts on the item, not questions', 'One exception:', 'Ask about the work, not its size']) assert.ok(section.includes(rule), rule);
   assert.ok(!text.includes('too large to finish') && !text.includes('what can wait'), 'and nothing elsewhere asks the agent to cut the first version');
+});
+
+test('the instructions hold a short rule to show, not describe: an early prototype, visuals beside questions, short questions', () => {
+  const { text } = instructions('http://127.0.0.1:1');
+  const section = text.slice(text.indexOf("## Show, don't describe"), text.indexOf('## How to run the interview'));
+  assert.ok(section.length > 0 && section.length < 1200, 'one short section, beside the scope');
+  for (const rule of ['A rough prototype early', 'prototype write', '--show\n  prototype#timeline', 'Ripple::ripple.html', 'one or two short lines']) assert.ok(section.includes(rule), rule);
+  assert.ok(text.includes('`--show <file>` draws something beside the choices'), 'and ask says how');
 });
