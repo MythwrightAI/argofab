@@ -15,7 +15,7 @@ const measured = (page) =>
     const root = getComputedStyle(document.documentElement);
     const frame = pane.querySelector('.slides-frame').getBoundingClientRect();
     const pad = Math.min(40, Math.max(18, innerWidth * 0.03));
-    const grid = Math.min(parseFloat(root.getPropertyValue('--slides-max')), frame.width - 2 * pad - 2 * (parseFloat(root.getPropertyValue('--chevron-gap')) + 36));
+    const grid = Math.min(parseFloat(root.getPropertyValue('--mg-content-width') || 1080), frame.width - 2 * pad - 2 * ((parseFloat(root.getPropertyValue('--mg-stage-nav-gap')) || 14) + 36));
     const column = { left: frame.left + frame.width / 2 - grid / 2, right: frame.left + frame.width / 2 + grid / 2 };
     return {
       line: Math.round(upper.getBoundingClientRect().top + parseFloat(getComputedStyle(upper).paddingTop)),

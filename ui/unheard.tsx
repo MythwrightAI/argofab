@@ -6,6 +6,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import type { Entry } from '../shared/session.ts';
 import { meta, useTold } from './live.ts';
+import { nudgeAfterMs } from './look.ts';
 
 const SENDING = new Set(['brief', 'rebrief', 'answer', 'message', 'changes', 'revise', 'pin', 'pin-reply']);
 
@@ -42,7 +43,7 @@ export function NudgeCopy() {
 export function Unheard() {
   const told = useTold();
   const [, again] = useState(0);
-  const found = told?.agent && told.session ? unheard(told.session.entries, told.read ?? 0, told.nudgeAfterMs ?? 45_000, Date.now()) : null;
+  const found = told?.agent && told.session ? unheard(told.session.entries, told.read ?? 0, nudgeAfterMs(), Date.now()) : null;
   const shown = usePresence(Boolean(found?.now), { kind: 'fade' });
   // Drawn again when the while runs out (one timer, for that moment alone).
   useEffect(() => {

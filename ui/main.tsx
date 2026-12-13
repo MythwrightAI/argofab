@@ -21,7 +21,7 @@ import { Interviews, NewProject } from './sessions.tsx';
 import { FrontColumn } from './column.tsx';
 import { Help } from './help.tsx';
 import { disconnectAgent, TookOver } from './agentline.tsx';
-import { Bubbles } from './bubbles.tsx';
+import { background, Bubbles, listenBackground } from './bubbles.tsx';
 import { animationsOff, chosenTier, listenAnimations, motionChoice } from './motion.ts';
 import { followLook } from './look.ts';
 import { StepsTable } from './stepstable.tsx';
@@ -293,7 +293,7 @@ function Shell() {
   const stage = stageOf(told);
   return (
     <div class="shell">
-      <Bubbles stage={stage} frames={app.frames} />
+      <Bubbles stage={stage} frames={app.frames} tokens={app.tokens} />
       <WindowTop />
       {stage !== 'loading' && <Bar />}
       {stage === 'front' && (
@@ -324,5 +324,5 @@ function Shell() {
 
 hearKeys(app);
 follow();
-followLook();
+followLook(app, background, listenBackground);
 render(<Shell />, document.getElementById('root')!);

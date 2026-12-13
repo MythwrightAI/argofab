@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Entry, Folded, Question } from '../shared/session.ts';
 import type { Told } from './live.ts';
 import { send, upload, useTold } from './live.ts';
+import { nudgeAfterMs } from './look.ts';
 import { Composer, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
 import { NudgeCopy, Unheard } from './unheard.tsx';
@@ -266,7 +267,7 @@ function owed(told: Told, entries: readonly Entry[]) {
   const sent = entries.findLast((one) => one.from === 'person' && SENDING.has(one.kind));
   const answered = entries.findLast((one) => one.from === 'agent' && ANSWERING.has(one.kind));
   if (!sent || (answered && answered.seq > sent.seq)) return null;
-  return { read: (told.read ?? 0) >= sent.seq, late: Date.parse(sent.at) + (told.nudgeAfterMs ?? 45_000) };
+  return { read: (told.read ?? 0) >= sent.seq, late: Date.parse(sent.at) + nudgeAfterMs() };
 }
 
 /**

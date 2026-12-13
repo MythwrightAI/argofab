@@ -2,13 +2,14 @@
 // chosen in Help and settings): soap bubbles
 // drifting behind the page, flowing round what is read and never crossing it (CONTENT, below). moon glass keeps their manners: they follow
 // the page's tier (fewer at reduced, none at flat) and calm motion, and rest while the tab is hidden or the window
-// left. The density, speed and pops are moon glass's defaults until the owner chooses calm or lively.
+// left. The density, speed and pops are look.toml's, as moon glass's backdrop tokens.
 
 import { useEffect } from 'preact/hooks';
 import { Backdrop } from '../../moonglass/src/preact/index.ts';
 import { bubbles, flowers, rectsOf, watchClear } from '../../moonglass/src/backdrop/index.ts';
 import type { BackdropHandle, ClearWatch, Rect } from '../../moonglass/src/backdrop/index.ts';
 import type { FrameScheduler } from '../../moonglass/src/core/frames.ts';
+import type { Tokens } from '../../moonglass/src/core/tokens.ts';
 import { listen, useFollowing } from './live.ts';
 import { chosenView, listenViews } from './views.ts';
 import { animationsOff, listenAnimations } from './motion.ts';
@@ -97,20 +98,9 @@ export function holdClear(ms: number): void {
   layerNow?.holdClear(ms);
 }
 
-/** The scene drawn, with look.toml's settings for it: the same object while they are the same, so nothing is built
- *  again; others are taken in place by the layer (the bubbles there stay). */
-let scenes: { said: string; bubbles: ReturnType<typeof bubbles>; flowers: ReturnType<typeof flowers> } | null = null;
-function scenesNow() {
-  const now = look();
-  const said = JSON.stringify([now.bubbles_density, now.bubbles_speed, now.bubbles_pops, now.flowers_density, now.flowers_speed]);
-  if (scenes?.said !== said)
-    scenes = {
-      said,
-      bubbles: bubbles({ density: Number(now.bubbles_density), speed: Number(now.bubbles_speed), pops: Number(now.bubbles_pops), keepClear: settledClear }),
-      flowers: flowers({ density: Number(now.flowers_density), speed: Number(now.flowers_speed), keepClear: settledClear }),
-    };
-  return scenes;
-}
+/** The scenes, made once: look.toml's density, speed and pops for the one drawn are moon glass's backdrop tokens
+ *  (ui/look.ts), which the layer lays over the scene and takes in place (the bubbles there stay). */
+const scenes = { bubbles: bubbles({ keepClear: settledClear }), flowers: flowers({ keepClear: settledClear }) };
 
 let watch: ClearWatch | null = null;
 
@@ -132,12 +122,12 @@ const onLayer = (layer: BackdropHandle | null) => {
 
 /** Behind the front screen, and behind the interview while it is the view shown; nothing behind the others, and
  *  nothing anywhere while animations are off. */
-export function Bubbles({ stage, frames }: { stage: string; frames: FrameScheduler }) {
+export function Bubbles({ stage, frames, tokens }: { stage: string; frames: FrameScheduler; tokens: Tokens }) {
   useFollowing(listenViews, chosenView);
   useFollowing(listenAnimations, animationsOff);
   useFollowing(listenBackground, background);
-  // look.toml's backdrop and its settings, as the server says the file changed.
-  useFollowing(listen, () => JSON.stringify([look().backdrop, scenesNow().said]));
+  // look.toml's backdrop, as the server says the file changed (its settings are tokens the layer hears itself).
+  useFollowing(listen, () => look().backdrop);
   // Every state the server tells, and every view chosen, may change what is on the page: the content is read again.
   useEffect(() => listen(() => requestAnimationFrame(refreshClear)), []);
   useEffect(() => listenViews(() => requestAnimationFrame(refreshClear)), []);
@@ -145,5 +135,5 @@ export function Bubbles({ stage, frames }: { stage: string; frames: FrameSchedul
   const chosen = background();
   const shown = chosen !== 'none' && !animationsOff() && (stage === 'front' || (stage === 'session' && chosenView() === 'interview'));
   // Calm is the person's word, never the system's alone: the layer follows the motion the app says (`app.setMotion`).
-  return shown ? <Backdrop scene={scenesNow()[chosen]} frames={frames} handle={onLayer} /> : null;
+  return shown ? <Backdrop scene={scenes[chosen]} frames={frames} handle={onLayer} tokens={tokens} /> : null;
 }

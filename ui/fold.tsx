@@ -1,7 +1,7 @@
 // The left column folds into one round button at the top left where the window is too narrow for it beside the
 // interview's centred column: it stands inline only while the centred column (at its widest, with its chevrons) and a
-// gap clear it on both sides. The widths are the stylesheet's own (--rail-w, --rail-gap, --slides-max,
-// --chevron-room on the root), read as they are, never written here. Folded, the button opens moon glass's drawer
+// gap clear it on both sides. The widths are the stylesheet's own (--rail-w, --rail-gap) and moon glass's tokens
+// (--mg-content-width, --mg-stage-nav-gap) on the root, read as they are, never written here. Folded, the button opens moon glass's drawer
 // with the same items in the same order; its badge is the current objective's number.
 
 import type { ComponentChildren } from 'preact';
@@ -17,7 +17,7 @@ const px = (name: string, fallback: number) => {
 /** The window width below which the column folds: twice the column and its gap, and the centred content between. */
 export function foldBelow(content: 'interview' | 'front'): number {
   const rail = px('--rail-w', 200) + px('--rail-gap', 24);
-  const middle = content === 'interview' ? px('--slides-max', 1080) + 2 * px('--chevron-room', 52) : px('--front-w', 720);
+  const middle = content === 'interview' ? px('--mg-content-width', 1080) + 2 * (px('--mg-stage-nav-gap', 14) + 36) : px('--front-w', 720);
   return 2 * rail + middle;
 }
 

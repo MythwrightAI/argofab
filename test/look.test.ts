@@ -8,7 +8,8 @@ import { test } from 'node:test';
 import type { Told } from '../server/serve.ts';
 import { serve } from '../server/serve.ts';
 import { ROOT } from '../shared/brand.ts';
-import { LOOK_DEFAULTS, LOOK_KEYS, lookCss, lookToml, readLook } from '../shared/look.ts';
+import { KIT_TOKENS } from '../../moonglass/src/core/tokens.ts';
+import { LOOK_DEFAULTS, LOOK_KEYS, lookToml, lookTokens, OWN_TOKENS, readLook } from '../shared/look.ts';
 
 test('look.toml as first written sets nothing, and says every key with its default', () => {
   const text = lookToml();
@@ -36,9 +37,27 @@ test('a value of look.toml is checked: its kind, its range, the keys there are',
     if (problem === null) assert.doesNotThrow(() => readLook(line), line);
     else assert.throws(() => readLook(line), { message: problem }, line);
   }
-  assert.deepEqual(lookCss({ ...LOOK_DEFAULTS, wide: 900, slide_ms: 300 })['--slides-max'], '900px');
-  assert.equal(lookCss({ ...LOOK_DEFAULTS, slide_ms: 300 })['--look-slide-ms'], '300ms');
-  assert.equal(lookCss(LOOK_DEFAULTS)['--look-first-line-share'], '16vh');
+});
+
+test("look.toml's values are moon glass's layout tokens, each a token there is, a backdrop's for the scene drawn", () => {
+  const tokens = lookTokens({ ...LOOK_DEFAULTS, wide: 900, slide_ms: 300, bubbles_density: 2, flowers_density: 0.5, nudge_after: '2m' }, 'bubbles');
+  assert.equal(tokens['content-width'], 900);
+  assert.equal(tokens['slide-ms'], 300);
+  assert.equal(tokens['stage-first-share'], 16);
+  assert.equal(tokens['backdrop-density'], 2, "the bubbles' density while they are drawn");
+  assert.equal(tokens['backdrop-pops'], 0.5);
+  assert.equal(tokens['nudge-after'], 120_000);
+  const petals = lookTokens({ ...LOOK_DEFAULTS, flowers_density: 0.5 }, 'flowers', 30_000);
+  assert.equal(petals['backdrop-density'], 0.5, "the petals' density while they are drawn");
+  assert.equal(petals['backdrop-pops'], undefined, 'petals do not pop');
+  assert.equal(petals['nudge-after'], 30_000, 'the wait the server says, settings.toml under look.toml');
+  const known = new Set([...KIT_TOKENS, ...OWN_TOKENS].map((one) => one.id));
+  for (const id of Object.keys(lookTokens(LOOK_DEFAULTS, 'bubbles'))) assert.ok(known.has(id), `${id} is a token`);
+  // Every default of look.toml is one its token takes.
+  for (const one of LOOK_KEYS.filter((key) => key.token && key.kind !== 'duration')) {
+    const token = [...KIT_TOKENS, ...OWN_TOKENS].find((each) => each.id === one.token)!;
+    assert.ok(Number(one.fallback) >= token.least && Number(one.fallback) <= token.most, `${one.key}'s default is within ${token.id}'s range`);
+  }
 });
 
 test('the page is told what look.toml sets as the file changes, and the last good while it cannot be read', { timeout: 30_000 }, async () => {

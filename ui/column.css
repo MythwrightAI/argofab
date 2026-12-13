@@ -1,12 +1,11 @@
-/* The widths the left column folds by (fold.tsx reads them): the column and its gap, the interview's widest content
-   (a long list of choices, look.toml's `wide`) with room for its chevrons (a gap and the button), and the front
-   screen's field. */
+/* The widths the left column folds by (fold.tsx reads them): the column and its gap, and the front screen's field. The
+   interview's widest content (look.toml's `wide`) and its chevrons' gap are moon glass's tokens `content-width` and
+   `nav-gap` (--mg-content-width, --mg-stage-nav-gap); --chevron-room is the room a chevron takes, its gap and the
+   button. */
 :root {
   --rail-w: 200px;
   --rail-gap: 24px;
-  --slides-max: 1080px;
-  --chevron-gap: 14px;
-  --chevron-room: calc(var(--chevron-gap) + 36px);
+  --chevron-room: calc(var(--mg-stage-nav-gap, 14px) + 36px);
   --front-w: 720px;
 }
 

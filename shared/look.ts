@@ -2,7 +2,8 @@
 // interview the project's file `argofab/look.toml`), taken up at once with no reload (the owner, 2026-12-13: "I expect
 // Mythwright to make more convenient where updating a config toml etc file delivers dynamic updates to the
 // application"). The defaults are here; the file sets only what it says, each key written there commented out with its
-// unit and default. Plain values and pure functions: the keys, the checks, the file written, and the CSS variables.
+// unit and default. Plain values and pure functions: the keys, the checks, the file written, and the layout tokens of
+// moon glass each sets (`app.tokens`), which put them on the page.
 
 import { readToml } from './toml.ts';
 import { EXAMPLES } from './examples.ts';
@@ -18,31 +19,36 @@ interface Key {
   least?: number;
   most?: number;
   choices?: readonly string[];
-  /** The CSS variable it sets on the page's root, where it is one. */
-  css?: string;
+  /**
+   * The layout token of moon glass it sets (`app.tokens`, its decision 0052), where it is one: the kit's own, or
+   * the panel's (OWN_TOKENS). The token puts it on the page's root, its CSS variable read by the stylesheet.
+   */
+  token?: string;
+  /** A backdrop's setting: its token is set while this scene is the one drawn. */
+  scene?: 'bubbles' | 'flowers';
 }
 
 /** Every key, in the order the file says them. */
 export const LOOK_KEYS: readonly Key[] = [
-  { key: 'first_line_gap', kind: 'px', says: "The least room between the views' pill and the slides' first line", fallback: 64, least: 0, most: 400, css: '--look-first-line-gap' },
-  { key: 'first_line_share', kind: 'number', says: "How far down the window the slides' first line stands, in hundredths of its height, where that is lower", fallback: 16, least: 0, most: 50, css: '--look-first-line-share' },
-  { key: 'field_gap', kind: 'px', says: 'The room between the bottom of the stage (the slides) and the field under it', fallback: 8, least: 0, most: 120, css: '--look-field-gap' },
-  { key: 'chevron_gap', kind: 'px', says: "How far ‹ and › stand outside the widest a slide's content may be", fallback: 14, least: 0, most: 200, css: '--chevron-gap' },
-  { key: 'wide', kind: 'px', says: 'The widest a slide\'s content goes (a long list of choices, in columns); ‹ and › stand outside it on every slide', fallback: 1080, least: 480, most: 2400, css: '--slides-max' },
-  { key: 'question_size', kind: 'px', says: "The question's type at its largest (it is smaller on a narrow window)", fallback: 28, least: 14, most: 64, css: '--look-q-max' },
-  { key: 'cramped_step', kind: 'number', says: 'A question too long for the stage is set this much of its size first (the first fit level)', fallback: 0.86, least: 0.5, most: 1, css: '--look-cramped' },
-  { key: 'clamp_lines', kind: 'number', says: "Past that, it is cut to this many lines, with \"more\" (the second fit level)", fallback: 3, least: 1, most: 12, css: '--look-clamp-lines' },
-  { key: 'remark_lines', kind: 'number', says: 'A long remark of the agent stands as this many lines, with "more"', fallback: 2, least: 1, most: 12, css: '--look-remark-lines' },
-  { key: 'slide_ms', kind: 'ms', says: "How long going from one slide to another takes (the crossfade and its drift)", fallback: 560, least: 0, most: 3000, css: '--look-slide-ms' },
+  { key: 'first_line_gap', kind: 'px', says: "The least room between the views' pill and the slides' first line", fallback: 64, least: 0, most: 400, token: 'stage-first-gap' },
+  { key: 'first_line_share', kind: 'number', says: "How far down the window the slides' first line stands, in hundredths of its height, where that is lower", fallback: 16, least: 0, most: 50, token: 'stage-first-share' },
+  { key: 'field_gap', kind: 'px', says: 'The room between the bottom of the stage (the slides) and the field under it', fallback: 8, least: 0, most: 120, token: 'stage-field-gap' },
+  { key: 'chevron_gap', kind: 'px', says: "How far ‹ and › stand outside the widest a slide's content may be", fallback: 14, least: 0, most: 200, token: 'nav-gap' },
+  { key: 'wide', kind: 'px', says: 'The widest a slide\'s content goes (a long list of choices, in columns); ‹ and › stand outside it on every slide', fallback: 1080, least: 480, most: 2400, token: 'content-width' },
+  { key: 'question_size', kind: 'px', says: "The question's type at its largest (it is smaller on a narrow window)", fallback: 28, least: 14, most: 64, token: 'display-max' },
+  { key: 'cramped_step', kind: 'number', says: 'A question too long for the stage is set this much of its size first (the first fit level)', fallback: 0.86, least: 0.5, most: 1, token: 'fit-cramped' },
+  { key: 'clamp_lines', kind: 'number', says: "Past that, it is cut to this many lines, with \"more\" (the second fit level)", fallback: 3, least: 1, most: 12, token: 'fit-lines' },
+  { key: 'remark_lines', kind: 'number', says: 'A long remark of the agent stands as this many lines, with "more"', fallback: 2, least: 1, most: 12, token: 'clamp-lines' },
+  { key: 'slide_ms', kind: 'ms', says: "How long going from one slide to another takes (the crossfade and its drift)", fallback: 560, least: 0, most: 3000, token: 'slide-ms' },
   { key: 'backdrop', kind: 'choice', says: 'What is drawn behind the front screen and the interview, until a browser chooses in Help and settings', fallback: 'bubbles', choices: ['bubbles', 'flowers', 'none'] },
-  { key: 'bubbles_density', kind: 'number', says: "How many bubbles, as a share of the number the window's size is given", fallback: 1, least: 0, most: 4 },
-  { key: 'bubbles_speed', kind: 'number', says: 'How fast the bubbles drift, as a share', fallback: 1, least: 0, most: 4 },
-  { key: 'bubbles_pops', kind: 'number', says: 'How likely a bubble is to pop at the end of its life rather than fade, 0 to 1', fallback: 0.5, least: 0, most: 1 },
-  { key: 'flowers_density', kind: 'number', says: "How many petals, as a share of the number the window's size is given", fallback: 1, least: 0, most: 4 },
-  { key: 'flowers_speed', kind: 'number', says: 'How fast the petals fall, as a share', fallback: 1, least: 0, most: 4 },
+  { key: 'bubbles_density', kind: 'number', scene: 'bubbles', token: 'backdrop-density', says: "How many bubbles, as a share of the number the window's size is given", fallback: 1, least: 0, most: 4 },
+  { key: 'bubbles_speed', kind: 'number', scene: 'bubbles', token: 'backdrop-speed', says: 'How fast the bubbles drift, as a share', fallback: 1, least: 0, most: 4 },
+  { key: 'bubbles_pops', kind: 'number', scene: 'bubbles', token: 'backdrop-pops', says: 'How likely a bubble is to pop at the end of its life rather than fade, 0 to 1', fallback: 0.5, least: 0, most: 1 },
+  { key: 'flowers_density', kind: 'number', scene: 'flowers', token: 'backdrop-density', says: "How many petals, as a share of the number the window's size is given", fallback: 1, least: 0, most: 4 },
+  { key: 'flowers_speed', kind: 'number', scene: 'flowers', token: 'backdrop-speed', says: 'How fast the petals fall, as a share', fallback: 1, least: 0, most: 4 },
   { key: 'front_line', kind: 'string', says: "The front screen's line (settings.toml's front_line while this is not set)", fallback: 'Describe your next workspace' },
   { key: 'front_examples', kind: 'strings', says: "The examples the front screen's field types out in turn (settings.toml's while this is not set)", fallback: EXAMPLES.map((one) => one.text) },
-  { key: 'nudge_after', kind: 'duration', says: 'How long what you sent may sit unread before the nudge, as 45s or 2m (settings.toml\'s while this is not set)', fallback: '45s', least: 1000, most: 3_600_000 },
+  { key: 'nudge_after', kind: 'duration', says: 'How long what you sent may sit unread before the nudge, as 45s or 2m (settings.toml\'s while this is not set)', fallback: '45s', least: 1000, most: 3_600_000, token: 'nudge-after' },
 ];
 
 /** The values in use, by key. */
@@ -106,13 +112,25 @@ export function lookToml(): string {
   ].join('\n');
 }
 
-/** The CSS variables a look sets on the page's root, with their units. */
-export function lookCss(look: Look): Record<string, string> {
-  const out: Record<string, string> = {};
+/**
+ * The panel's own token beside the kit's (`app.tokens.define`): the nudge's wait, which the page reads from the tokens. A
+ * token is a number; the front screen's line and examples and the backdrop chosen are words, read from the look as it is.
+ */
+export const OWN_TOKENS = [
+  { id: 'nudge-after', kind: 'ms', says: 'How long what the person sent may sit unread before the nudge', init: 45_000, least: 1000, most: 3_600_000 },
+] as const;
+
+/**
+ * The tokens a look sets, by token: every key that is one, a backdrop's only while its scene is drawn (`scene`), and
+ * the nudge's wait as the server says it (look.toml's over settings.toml's). Applied whole, so a key taken out of the
+ * file goes back to its default.
+ */
+export function lookTokens(look: Look, scene: string, nudgeAfterMs?: number): Record<string, number> {
+  const out: Record<string, number> = {};
   for (const one of LOOK_KEYS) {
-    if (!one.css) continue;
+    if (!one.token || (one.scene && one.scene !== scene)) continue;
     const value = look[one.key] ?? one.fallback;
-    out[one.css] = one.kind === 'px' ? `${value}px` : one.kind === 'ms' ? `${value}ms` : one.key === 'first_line_share' ? `${value}vh` : String(value);
+    out[one.token] = one.kind === 'duration' ? (nudgeAfterMs ?? durationOf(String(value)) ?? 45_000) : Number(value);
   }
   return out;
 }

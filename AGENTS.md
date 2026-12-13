@@ -57,8 +57,9 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   why): the person's profile, `<data>/profile.toml` (`shared/profile.ts`), which Help and settings' Profile writes and
   the agent reads with the brief at the start of every interview (`wait`, `session`; in a channel, the end of the
   instructions page); and the look and feel, `<data>/look.toml` (`shared/look.ts`: every key, its unit, its
-  default and its CSS variable, written once commented out; in a channel's interview the project's `argofab/look.toml`
-  over it), which `ui/look.ts` puts on the page's root as it changes (decision 0033).
+  default and the moon glass layout token it sets, written once commented out; in a channel's interview the project's
+  `argofab/look.toml` over it), which `ui/look.ts` applies whole as `app.tokens` as it changes (decision 0033; the
+  panel's own tokens beside the kit's are `OWN_TOKENS`).
 - `cli/` and `./argofab`: the agent's command line, and the person's `serve`; `serve --window` opens the panel in
   moon glass's `moonglass-window` (`cli/window.ts`: where the program is found, and the icon `ui/icon.png`, drawn by
   `ui/icon.mjs`). In the window the header is the window's top (moon glass's `DesktopChrome` at its right end, its
