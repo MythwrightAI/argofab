@@ -40,7 +40,7 @@ export async function bubbleTurns(page, ms, start) {
           for (const one of window.__bubbles?.probe?.()?.bubbles ?? []) {
             if (one.state !== 'live') continue;
             if (!paths.has(one.id)) paths.set(one.id, []);
-            paths.get(one.id).push({ x: one.x, y: one.y, room: one.room });
+            paths.get(one.id).push({ t: performance.now(), x: one.x, y: one.y, room: one.room });
           }
           // As long as 1.5 s at 60 frames a second would give, in frames as well as time: a busy machine draws fewer.
           frames += 1;
@@ -49,6 +49,8 @@ export async function bubbleTurns(page, ms, start) {
           // meanders as it always does, and is not what is asked of.
           const all = [...paths].filter(([, path]) => path.length > 10 && path.some((one) => one.room < NEAR)).map(([id, path]) => ({ id, samples: path.length, x: turns(path.map((one) => one.x)), y: turns(path.map((one) => one.y)), path: path.map((one) => `${Math.round(one.x)},${Math.round(one.y)},${Math.round(one.room)}`).join(' ') }));
           const worst = all.sort((a, b) => Math.max(b.x, b.y) - Math.max(a.x, a.y))[0] ?? null;
+          // Where one turned back, its raw trace (each frame's time, x and y unrounded, and the room kept), for whoever looks.
+          if (worst && (worst.x > 1 || worst.y > 1)) worst.trace = paths.get(worst.id).map((one) => [Math.round(one.t * 10) / 10, Math.round(one.x * 1000) / 1000, Math.round(one.y * 1000) / 1000, Math.round(one.room * 100) / 100]);
           done({ followed: all.length, worst });
         };
         requestAnimationFrame(step);
