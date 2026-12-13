@@ -19,6 +19,7 @@ import { background, chooseBackground, listenBackground } from './bubbles.tsx';
 const durationOf = (ms: number) => (ms % 60_000 === 0 ? `${ms / 60_000}m` : `${Math.round(ms / 1000)}s`);
 
 function Settings({ meta }: { meta: Meta }) {
+  const told = useTold();
   useFollowing(listenAnimations, animationsOff);
   useFollowing(listenBackground, background);
   const [nudge, setNudge] = useState(durationOf(meta.nudgeAfter ?? 45_000));
@@ -65,6 +66,17 @@ function Settings({ meta }: { meta: Meta }) {
           {said || 'As 45s, 90s or 2m; kept in the data folder’s settings.toml.'}
         </small>
       </label>
+      <div class="help-field">
+        <span>How it looks and feels: the column, the first line, the gaps, the type, the motion, the backdrop</span>
+        <small class="dim help-look">
+          {told?.look.file ?? 'look.toml'}: each value commented out with its unit and default; a line set there holds at once, with no reload.
+        </small>
+        {told?.look.problem && (
+          <p class="help-problem help-look-problem" role="status">
+            {told.look.problem}
+          </p>
+        )}
+      </div>
       <div class="help-field">
         <span>The data folder: every project, its files and the settings</span>
         <div class="help-path">

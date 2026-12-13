@@ -33,17 +33,24 @@
   padding: 0 0 24px;
 }
 
-/* The stage: from the floor (the views' pill, at the top, and 24 px under it) to a notch over the field, the anchor,
-   at the front screen's height; never so short that a question has no room. Its size is the window's alone. */
+/* The stage: from the slides' first line to a notch over the field, the anchor, at the front screen's height; never so
+   short that a question has no room. The first line stands at one height on every slide, low enough to read as the
+   front screen's line does: a sixth of the window down, and never nearer the views' pill (its foot 37 px down) than
+   64 px. Its size is the window's alone. */
 .slides-upper {
-  --pill-floor: 62px;
+  --pill-foot: 37px;
+  /* look.toml's first_line_gap, first_line_share and field_gap (ui/look.ts puts them on the root). */
+  --first-line-gap: var(--look-first-line-gap, 64px);
+  --first-line-share: var(--look-first-line-share, 16vh);
+  --field-gap: var(--look-field-gap, 8px);
+  --first-line: max(calc(var(--pill-foot) + var(--first-line-gap)), var(--first-line-share));
   flex: none;
-  height: max(calc(50% - 12px + 1vh), calc(var(--pill-floor) + 8px + 200px));
+  height: max(calc(50% - 12px + 1vh), calc(var(--first-line) + var(--field-gap) + 196px));
   display: flex;
   flex-direction: column;
-  padding-top: var(--pill-floor);
+  padding-top: var(--first-line);
   /* A notch above the field: with the agent's line over it, about 28 px from the slide to the field. */
-  padding-bottom: 8px;
+  padding-bottom: var(--field-gap);
 }
 
 .slides-upper > .slides-frame {
@@ -65,7 +72,8 @@
    is a crossfade and a short drift inside the stage, the slow motion (--mg-motion-slow); a slide taller than the stage
    scrolls inside it, with a thin bar and fades at its edges while it does (the stage says data-overflowing). */
 .slides {
-  /* The field's crossfade under the stage keeps the same motion. */
+  /* look.toml's slide_ms, for the slides' own crossfade (moon glass's SlideStage) and the field's under it. */
+  --mg-motion-slow: var(--look-slide-ms, 560ms);
   --slide-ms: var(--mg-motion-slow, 560ms);
   --slide-ease: var(--mg-motion-slow-ease, cubic-bezier(0.65, 0, 0.35, 1));
 }
@@ -81,6 +89,15 @@
   min-width: 0;
   min-height: 0;
   background: none;
+}
+
+/* Where the interview stands with no question open (the spec ready to approve, sent to the agent, waiting for it): a
+   short group, centred between the first line and the field (8 px at its top makes up the notch over the field). */
+.slides-track > .mg-stage-slide > .slide.is-status {
+  box-sizing: border-box;
+  min-height: 100%;
+  align-items: center;
+  padding-top: var(--field-gap, 8px);
 }
 
 .slides-track .slide > .stage-inner {
@@ -244,17 +261,15 @@
   }
 }
 
-/* A long list of choices: compact tiles in a grid, wider than the 720 px column (up to 1080 px, never past the slide
-   less room for ‹ and › beside it),
-   centred under the question; the question and the field keep the column. Two columns from five choices, three from
-   nine, fewer where the room is narrow. */
+/* A long list of choices: compact tiles in a grid the column's width (--slides-max), so ‹ and › stand just outside
+   every slide alike. Two columns from five choices, three from nine, fewer where the room is narrow. */
 .slides-track > .mg-stage-slide > .slide {
   container-type: inline-size;
 }
 
 .options.cols-2,
 .options.cols-3 {
-  --options-wide: min(var(--slides-max, 1080px), 100cqw - 2 * clamp(18px, 3vw, 40px) - 2 * var(--chevron-room, 52px));
+  --options-wide: min(var(--slides-max, 720px), 100cqw - 2 * clamp(18px, 3vw, 40px));
   width: var(--options-wide);
   margin-left: calc((100% - var(--options-wide)) / 2);
   gap: 6px 8px;
@@ -296,17 +311,18 @@
   }
 }
 
-/* ‹ and ›: round glass buttons just outside the slide's content, centred on it (the round menu button's glass: a
-   light edge and a faint gradient, plain at flat); hovered, the pane brightens; reached by the keyboard, an accent
-   ring. A 44 px target round each. On a narrow window they tuck inside the content's edge. None before the first
-   slide or after the last. */
+/* ‹ and ›: round glass buttons --chevron-gap outside the column every slide's content stays in, at the middle of the
+   room from the slides' first line to the field (the frame runs from the first line to 8 px over the field) (the
+   round menu button's glass: a light edge and a faint gradient, plain at flat); hovered, the pane brightens; reached
+   by the keyboard, an accent ring. A 44 px target round each. On a narrow window they tuck inside the column's edge.
+   None before the first slide or after the last. */
 .slides-frame {
   position: relative;
 }
 
 .slides-step {
   position: absolute;
-  top: 50%;
+  top: calc(50% + var(--look-field-gap, 8px) / 2);
   z-index: 2;
   display: grid;
   place-items: center;
@@ -333,11 +349,11 @@
 }
 
 .slides-step.is-before {
-  left: max(4px, calc(50% - var(--slides-wide, 720px) / 2 - 52px));
+  left: max(4px, calc(50% - min(var(--slides-max) / 2, 50% - clamp(18px, 3vw, 40px)) - var(--chevron-room)));
 }
 
 .slides-step.is-after {
-  right: max(4px, calc(50% - var(--slides-wide, 720px) / 2 - 52px));
+  right: max(4px, calc(50% - min(var(--slides-max) / 2, 50% - clamp(18px, 3vw, 40px)) - var(--chevron-room)));
 }
 
 :root .slides-step:hover,
@@ -445,7 +461,7 @@
 
 @container (min-width: 760px) {
   .q-shows {
-    --shows-wide: min(var(--slides-max, 1080px), 100cqw - 2 * clamp(18px, 3vw, 40px) - 2 * var(--chevron-room, 52px));
+    --shows-wide: min(var(--slides-max, 720px), 100cqw - 2 * clamp(18px, 3vw, 40px));
     width: var(--shows-wide);
     margin-left: calc((100% - var(--shows-wide)) / 2);
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -541,7 +557,11 @@
   .card-choices {
     gap: 8px;
   }
+}
 
+/* A window under 720 px tall: the grid's tiles a notch more compact, so three rows of them fit between the first line
+   and the field. */
+@media (max-height: 720px) {
   .options.cols-2 .option,
   .options.cols-3 .option {
     min-height: 32px;
@@ -580,12 +600,12 @@
 /* A slide too tall for the room between the floor under the pill and the window's foot (Carousel): its question a type
    step smaller, then clamped to three lines with "more", which opens it whole. "more" shows only then. */
 .slides.is-cramped .slide.is-here .card-question {
-  font-size: calc(var(--w-q-size) * 0.86);
+  font-size: calc(var(--w-q-size) * var(--look-cramped, 0.86));
 }
 
 .slides.is-clamped:not(.is-expanded) .slide.is-here .card-question {
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: var(--look-clamp-lines, 3);
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -608,7 +628,7 @@
 
 .slides .remark.is-long:not(.is-open) .remark-text {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: var(--look-remark-lines, 2);
   -webkit-box-orient: vertical;
   overflow: hidden;
 }

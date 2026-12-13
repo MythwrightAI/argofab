@@ -1,10 +1,12 @@
-/* The widths the left column folds by (fold.tsx reads them): the column and its gap, the interview's widest content
-   with room for its chevrons, and the front screen's field. */
+/* The widths the left column folds by (fold.tsx reads them): the column and its gap, the interview's column (every
+   slide's content stays in it, a long list of choices too) with room for its chevrons (a gap and the button), and the
+   front screen's field. */
 :root {
   --rail-w: 200px;
   --rail-gap: 24px;
-  --slides-max: 1080px;
-  --chevron-room: 52px;
+  --slides-max: 720px;
+  --chevron-gap: 14px;
+  --chevron-room: calc(var(--chevron-gap) + 36px);
   --front-w: 720px;
 }
 

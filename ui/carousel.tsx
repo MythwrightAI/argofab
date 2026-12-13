@@ -1,8 +1,9 @@
 // The interview's slides as a fixed stage (the owner, 2026-12-13: "moving through the carousel still feels weird; the
 // content jumps around too much"). The stage is one box from the floor under the views' pill to the anchor over the
 // field, the same size on every slide: each slide is laid out in it top-aligned, so the question's first line starts at
-// the same height on every one, and a short slide leaves its room below. The ‹ and › stand at the stage's middle and
-// just outside the widest slide, so they never move. Under the stage one box holds the field (on the slide of the
+// the same height on every one, and a short slide leaves its room below; where the interview stands with no question
+// open, its short group is centred in the stage. The ‹ and › stand at the middle of the room from the first line to the
+// field, just outside the column every slide's content stays in, so they never move. Under the stage one box holds the field (on the slide of the
 // question open now) or Back and Edit (on any other), crossfading in place. A slide too tall for the stage first has its
 // question a type step smaller, then clamped to three lines with "more"; past that it scrolls inside the stage, with a
 // thin bar and fades at its edges. The slides themselves are moon glass's SlideStage, each kept by its id: going to a
@@ -42,8 +43,6 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
   const [expanded, setExpanded] = useState(false);
   // Edit in the box under the stage, where the slide in view has an answer to edit (its own Edit is the one pressed).
   const [editable, setEditable] = useState(false);
-  // How wide the widest slide stands: the chevrons stand just outside it, the same on every slide.
-  const [wide, setWide] = useState(720);
   const [measured, setMeasured] = useState(0);
   useLayoutEffect(() => {
     setFit(0);
@@ -80,26 +79,15 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
     const question = shownSlide()?.querySelector<HTMLElement>('.card-question');
     setMore(fit >= 2 && Boolean(question && question.scrollHeight > question.clientHeight + 1));
   });
-  // The widest slide, and whether the one in view has an answer to edit: read as slides come and change.
+  // Whether the one in view has an answer to edit: read as slides come and change.
   useLayoutEffect(() => {
     const all = view.current;
     if (!all) return;
-    // What is measured is watched too: a grid of choices takes its width as its slide is laid out.
-    const sizes = new ResizeObserver(() => read());
-    const read = () => {
-      const measured = [...all.querySelectorAll<HTMLElement>('.card-question, .options, .q-shows, .past, .status')];
-      for (const one of measured) sizes.observe(one);
-      const widest = measured.reduce((most, one) => Math.max(most, one.getBoundingClientRect().width), 0);
-      setWide(Math.max(widest, 320));
-      setEditable(Boolean(shownSlide()?.querySelector('.past-change')));
-    };
+    const read = () => setEditable(Boolean(shownSlide()?.querySelector('.past-change')));
     read();
     const watch = new MutationObserver(read);
     watch.observe(all, { childList: true, subtree: true });
-    return () => {
-      watch.disconnect();
-      sizes.disconnect();
-    };
+    return () => watch.disconnect();
   }, [here, ids.length, measured]);
   // A slide gone to, or a new question come in, is content the bubbles flow round from now on: the bubbles hold through
   // the crossfade and go round it once it has come to rest (moon glass's holdClear), never frame by frame. A question
@@ -117,7 +105,7 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
     <div class={`slides ${question ? 'card' : ''} ${fit >= 1 ? 'is-cramped' : ''} ${fit >= 2 ? 'is-clamped' : ''} ${more ? 'has-more' : ''} ${expanded ? 'is-expanded' : ''}`} role={question ? 'group' : undefined} aria-labelledby={question ? `q-${question.id}` : undefined}>
       <div class="slides-body" ref={body}>
         <div class="slides-upper">
-          <div class="slides-frame" style={{ '--slides-wide': `${wide}px` }}>
+          <div class="slides-frame">
             {at > 0 && (
               <button type="button" class="slides-step is-before" onClick={() => go(ids[at - 1]!)} aria-label={`The slide before: ${names[ids[at - 1]!]}`} aria-keyshortcuts="ArrowLeft" data-tip={names[ids[at - 1]!]} data-tip-key="←">
                 <svg class="slides-chevron" viewBox="0 0 16 16" aria-hidden="true">
@@ -137,7 +125,7 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
                   and a drift inside it; it says data-overflowing while the one in view is taller than it. */}
               <SlideStage at={at} label="The interview" class="slides-track">
                 {ids.map((id, index) => (
-                  <section key={id} class={`slide ${id === homeId ? 'stage' : ''} ${index === at ? 'is-here' : index < at ? 'is-before' : 'is-after'}`} id={id === 'now' ? undefined : `obj-${id}`} data-slide={id} aria-live={id === homeId ? 'polite' : undefined}>
+                  <section key={id} class={`slide ${id === homeId ? 'stage' : ''} ${id === homeId && !question ? 'is-status' : ''} ${index === at ? 'is-here' : index < at ? 'is-before' : 'is-after'}`} id={id === 'now' ? undefined : `obj-${id}`} data-slide={id} aria-live={id === homeId ? 'polite' : undefined}>
                     {id === homeId ? (
                       home
                     ) : (

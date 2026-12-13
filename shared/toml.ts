@@ -1,6 +1,6 @@
 // A small reader of the TOML the agent writes for the wizard (a plan, a team): `[table]` and `[[array]]` headers, and
 // `key = value` where a value is a "string" (with \" \\ \n \t), a number, true or false, or an array of strings on one
-// line. Comments and blank lines are skipped. Anything else is a sentence saying which line. Pure.
+// line or over several. Comments and blank lines are skipped. Anything else is a sentence saying which line. Pure.
 
 export type Value = string | number | boolean | string[];
 export type Row = Record<string, Value>;
@@ -35,10 +35,28 @@ function value(raw: string, where: string): Value {
   throw new Error(`${where}: a value is a "string", a number, true or false, or an array of "strings"`);
 }
 
+/** The lines of a text, an array written over several lines joined into its first (blank lines kept, so the
+ *  numbers a problem names stay those of the file). */
+function joined(text: string): string[] {
+  const lines = text.split('\n');
+  for (let at = 0; at < lines.length; at++) {
+    const opens = lines[at]!.match(/^\s*[A-Za-z0-9_.-]+\s*=\s*\[(?:[^"\]]|"(?:[^"\\]|\\.)*")*$/);
+    if (!opens) continue;
+    for (let next = at + 1; next < lines.length; next++) {
+      const part = lines[next]!.trim();
+      lines[next] = '';
+      if (part.startsWith('#')) continue;
+      lines[at] += ` ${part}`;
+      if (part.endsWith(']')) break;
+    }
+  }
+  return lines;
+}
+
 export function readToml(text: string, file = 'the file'): Read {
   const read: Read = { tables: {}, arrays: {} };
   let row: Row | null = null;
-  text.split('\n').forEach((line, index) => {
+  joined(text).forEach((line, index) => {
     const where = `${file}, line ${index + 1}`;
     const bare = line.trim();
     if (!bare || bare.startsWith('#')) return;

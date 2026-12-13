@@ -22,6 +22,7 @@ import { Help } from './help.tsx';
 import { disconnectAgent, TookOver } from './agentline.tsx';
 import { Bubbles } from './bubbles.tsx';
 import { animationsOff, chosenTier, listenAnimations } from './motion.ts';
+import { followLook } from './look.ts';
 import { StepsTable } from './stepstable.tsx';
 import { Pane, SessionHead } from './session.tsx';
 import { Plan } from './plan.tsx';
@@ -303,4 +304,5 @@ function Shell() {
 
 hearKeys(app);
 follow();
+followLook();
 render(<Shell />, document.getElementById('root')!);

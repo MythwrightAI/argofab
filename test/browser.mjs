@@ -19,6 +19,8 @@ import { oneEdge, oneTopRow } from './browser-column.mjs';
 import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
 import { motionKept } from './browser-motion.mjs';
+import { statusCentred } from './browser-slides.mjs';
+import { lookLive } from './browser-look.mjs';
 import { profileKept } from './browser-profile.mjs';
 
 const failed = [];
@@ -323,18 +325,19 @@ try {
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot, ${shown} .slides-nav`).count()) === 0, 'the interview is slides side by side, the current question\'s (home) in view, and no dots: the steps bar says where');
   // The field where it stood on the front screen, under the stage; ‹ (and › where there is a slide after) just outside
-  // the content, at the stage's middle.
+  // the content, at the middle of the slides' first line to the field.
   for (const [width, height] of [[1920, 1080], [1275, 800], [1144, 739]]) {
     await page.setViewportSize({ width, height });
     await settled(page);
     const placed = await page.evaluate(() => {
       const box = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`)?.getBoundingClientRect();
       const last = box('.slide.stage .option:last-child'), field = box('.slides-foot .mg-composer-row'), before = box('.slides-step.is-before'), content = box('.slides-view'), column = box('.slide.stage .options');
-      return { top: Math.round(field.top), centred: Math.round(Math.abs((before.top + before.bottom) / 2 - (content.top + content.bottom) / 2)), outside: before.right <= column.left, before: Math.round(before.right), column: Math.round(column.left), last: Math.round(last.bottom) };
+      return { top: Math.round(field.top), centred: Math.round(Math.abs((before.top + before.bottom) / 2 - (content.top + box('.slides-field').top) / 2)), outside: before.right <= column.left, before: Math.round(before.right), column: Math.round(column.left), last: Math.round(last.bottom) };
     });
     const moved = frontTop[`${width}x${height}`] === undefined ? 0 : Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`]));
-    said(moved <= 2 && placed.centred <= 1 && placed.outside, `at ${width}x${height}, the field stays where the front screen had it (${moved} px from it), and ‹ sits outside the content, centred on the stage (${JSON.stringify(placed)})`);
+    said(moved <= 2 && placed.centred <= 1 && placed.outside, `at ${width}x${height}, the field stays where the front screen had it (${moved} px from it), and ‹ sits outside the content, at the middle of the first line to the field (${JSON.stringify(placed)})`);
   }
+  await lookLive({ browser, url, data, said });
   await page.setViewportSize({ width: 1920, height: 1080 });
   await settled(page);
   said((await page.locator(`${shown} .slide.stage .past-q`).count()) === 0, 'home shows the open question alone, no earlier answers above it');
@@ -408,7 +411,7 @@ try {
       const rail = at('.interview-rail > .steprail');
       return { centre: Math.round((foot.left + foot.width / 2 - innerWidth / 2) * 10) / 10, inline: Boolean(rail && rail.getBoundingClientRect().width > 0), button: document.querySelectorAll('.rail-button').length, badge: document.querySelector('.rail-button .rail-badge')?.textContent ?? '' };
     });
-  for (const [width, height, inline] of [[1901, 955, true], [1275, 800, false], [808, 559, false], [390, 844, false]]) {
+  for (const [width, height, inline] of [[1901, 955, true], [1593, 825, true], [1135, 656, false], [808, 559, false], [390, 844, false]]) {
     await page.setViewportSize({ width, height });
     await settled(page);
     const seen = await place();
@@ -635,7 +638,8 @@ try {
   for (let asked = 2; asked <= 5; asked++) {
     await page.waitForSelector(`.card[aria-labelledby="q-q${asked}"]`);
     if (asked === 2) {
-      // Twelve choices: compact tiles in columns, wider than the column, the field still where the front screen had it.
+      // Twelve choices: compact tiles in columns, the column's width (so ‹ and › stand outside every slide alike), the
+      // field still where the front screen had it.
       for (const [width, height] of [[1110, 928], [1920, 1080]]) {
         await page.setViewportSize({ width, height });
         await settled(page);
@@ -646,13 +650,14 @@ try {
           return {
             columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
             wide: Math.round(grid.getBoundingClientRect().width),
+            column: Math.round(at('.slides-foot').getBoundingClientRect().width),
             top: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().top),
             scrolls: body.scrollHeight > body.clientHeight || document.scrollingElement.scrollHeight > document.scrollingElement.clientHeight,
             keys: [...document.querySelectorAll('.pane:not([hidden]) .slide.stage .option')].map((one) => one.querySelector('.option-key')?.textContent ?? '').join(','),
           };
         });
         const moved = Math.round(Math.abs(laid.top - frontTop[`${width}x${height}`]));
-        said(laid.columns > 1 && laid.wide > 720 && moved <= 40 && !laid.scrolls, `at ${width}x${height}, twelve choices stand in ${laid.columns} columns ${laid.wide} px wide, the field ${moved} px from the front screen's, nothing scrolling`);
+        said(laid.columns > 1 && Math.abs(laid.wide - laid.column) <= 1 && moved <= 40 && !laid.scrolls, `at ${width}x${height}, twelve choices stand in ${laid.columns} columns ${laid.wide} px wide, the column's ${laid.column}, the field ${moved} px from the front screen's, nothing scrolling`);
         said(laid.keys === '1,2,3,4,5,6,7,8,9,0,,', `their keys are 1 to 9 and 0, none past the tenth (${laid.keys})`);
       }
       // In a short window, with something said: what was said stands under the field as one line, opening on a click,
@@ -782,6 +787,9 @@ try {
   await page.waitForSelector('#seg-interview[aria-selected="true"]');
   await page.click(`${shown} .slides-foot .slides-back`);
   await slidTo(`${shown} .slide.stage`, 'Back to where the interview stands brings the Interview home');
+  await statusCentred({ page, said, shown, what: 'the spec ready to approve' });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await settled(page);
   await page.locator(`${shown} .stage-title`).click();
   await page.keyboard.press('/');
   await page.waitForFunction(() => document.activeElement?.matches('.pane:not([hidden]) .talk .mg-composer-field'));

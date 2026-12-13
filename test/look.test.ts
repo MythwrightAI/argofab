@@ -1,0 +1,79 @@
+// How the panel looks and feels, as <data>/look.toml sets it (shared/look.ts): written once with every key commented
+// out, each value checked, and taken up by the page as the file changes; a value that is not one keeps the last good.
+
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import type { Told } from '../server/serve.ts';
+import { serve } from '../server/serve.ts';
+import { ROOT } from '../shared/brand.ts';
+import { LOOK_DEFAULTS, LOOK_KEYS, lookCss, lookToml, readLook } from '../shared/look.ts';
+
+test('look.toml as first written sets nothing, and says every key with its default', () => {
+  const text = lookToml();
+  assert.deepEqual(readLook(text), {}, 'every line commented out');
+  for (const one of LOOK_KEYS) assert.match(text, new RegExp(`^# ${one.key} = `, 'm'), `${one.key} is in it`);
+  // Each line taken in turn: its default as written reads back as the default.
+  const uncommented = text.replace(/^# ([a-z_]+ = .*)$/gm, '$1').replace(/^#( {3}".*",)$/gm, '$1').replace(/^# \]$/gm, ']');
+  assert.deepEqual(readLook(uncommented), LOOK_DEFAULTS);
+});
+
+test('a value of look.toml is checked: its kind, its range, the keys there are', () => {
+  const cases: [string, string | null][] = [
+    ['column = 640', null],
+    ['slide_ms = 0', null],
+    ['nudge_after = "2m"', null],
+    ['backdrop = "flowers"', null],
+    ['front_examples = ["A, b", "C"]', null],
+    ['column = 100', 'look.toml: column is a number of pixels from 320 to 1600 (by default 720), not 100.'],
+    ['backdrop = "snow"', 'look.toml: backdrop is one of "bubbles", "flowers", "none" (by default "bubbles"), not "snow".'],
+    ['nudge_after = "soon"', 'look.toml: nudge_after is a duration as "45s" or "2m" (by default "45s"), not "soon".'],
+    ['front_line = ""', 'look.toml: front_line is a "string" (by default "Describe your next workspace"), not "".'],
+    ['colour = 3', 'look.toml: there is no setting "colour"; each one it may set is in it, commented out.'],
+  ];
+  for (const [line, problem] of cases) {
+    if (problem === null) assert.doesNotThrow(() => readLook(line), line);
+    else assert.throws(() => readLook(line), { message: problem }, line);
+  }
+  assert.deepEqual(lookCss({ ...LOOK_DEFAULTS, column: 640, slide_ms: 300 })['--slides-max'], '640px');
+  assert.equal(lookCss({ ...LOOK_DEFAULTS, slide_ms: 300 })['--look-slide-ms'], '300ms');
+  assert.equal(lookCss(LOOK_DEFAULTS)['--look-first-line-share'], '16vh');
+});
+
+test('the page is told what look.toml sets as the file changes, and the last good while it cannot be read', { timeout: 30_000 }, async () => {
+  mkdirSync(join(ROOT, 'target'), { recursive: true });
+  const scratch = mkdtempSync(join(ROOT, 'target', 'look-'));
+  const data = join(scratch, 'data');
+  const served = await serve({ port: 0, data });
+  const url = `http://127.0.0.1:${served.port}`;
+  const state = async () => (await (await fetch(`${url}/api/state`)).json()) as Told;
+  const toldUntil = async (ok: (told: Told) => boolean) => {
+    for (let looked = 0; looked < 100; looked++) {
+      const now = await state();
+      if (ok(now)) return now;
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    return state();
+  };
+  try {
+    const file = join(data, 'look.toml');
+    assert.equal(readFileSync(file, 'utf8'), lookToml(), 'written once as the server starts, every key commented out');
+    assert.deepEqual((await state()).look, { set: {}, file: 'look.toml', problem: '' });
+    writeFileSync(file, 'column = 640\nfront_line = "What shall we make?"\nnudge_after = "2m"\n');
+    const set = await toldUntil((told) => told.look.set.column === 640);
+    assert.deepEqual(set.look.set, { column: 640, front_line: 'What shall we make?', nudge_after: '2m' });
+    assert.deepEqual([set.front.line, set.nudgeAfterMs], ['What shall we make?', 120_000], 'over settings.toml where it says them');
+    const refused = await fetch(`${url}/api/settings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nudge_after: '30s' }) });
+    assert.equal(refused.status, 409, 'Help and settings does not set a wait look.toml overrides');
+    writeFileSync(file, 'column = 640\nfirst_line_gap = "far"\n');
+    const kept = await toldUntil((told) => Boolean(told.look.problem));
+    assert.equal(kept.look.set.column, 640, 'a value that is not one keeps the last good file');
+    assert.equal(kept.look.problem, 'look.toml: first_line_gap is a number of pixels from 0 to 400 (by default 64), not "far". The last good look.toml is kept until it is fixed.');
+    writeFileSync(file, lookToml());
+    assert.deepEqual((await toldUntil((told) => told.look.set.column === undefined && !told.look.problem)).look.set, {}, 'back to the defaults');
+  } finally {
+    await served.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});

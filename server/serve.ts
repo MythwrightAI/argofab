@@ -17,7 +17,7 @@ import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, VISUAL_NAME } from 
 import { Doors } from './auth.ts';
 import type { BuildTold } from './building.ts';
 import { BuildRefused, Building } from './building.ts';
-import { ChannelInterview, interviewerPage } from './channelled.ts';
+import { ChannelInterview, interviewerPage, LOOK_FILE } from './channelled.ts';
 import { Factory } from './factory.ts';
 import { isPicture, keep, kept, PICTURES, setNudgeAfter, settings } from './uploads.ts';
 import { spawnSync } from 'node:child_process';
@@ -27,6 +27,8 @@ import { Watched } from './watched.ts';
 import type { Profile } from '../shared/profile.ts';
 import { checkedProfile, NO_PROFILE, profileToml, readProfile, saysAnything } from '../shared/profile.ts';
 import { writeWhole } from './files.ts';
+import type { Look } from '../shared/look.ts';
+import { durationOf, lookToml, readLook } from '../shared/look.ts';
 
 export interface Options {
   port: number;
@@ -70,6 +72,9 @@ export interface Told {
   channel: { project: string; channel: string; held: boolean } | null;
   /** The person's profile (`<data>/profile.toml`, followed as it changes), and why the file is not what is in use. */
   profile: Profile & { problem: string };
+  /** How the panel looks and feels: what look.toml sets (the rest are the defaults, shared/look.ts), which file that is
+   *  (the data folder's, or in a channel's interview the project's own), and why it is not what is in use. */
+  look: { set: Partial<Look>; file: string; problem: string };
 }
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.svg': 'image/svg+xml' };
@@ -156,6 +161,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   // The person's profile, followed as its file changes: Help and settings writes it, and so may anything else.
   const profile = new Watched(join(store.dir, 'profile.toml'), readProfile, NO_PROFILE, () => changed());
   const profileTold = () => ({ ...profile.value, problem: profile.problem });
+  // How the panel looks and feels, followed the same way: written once with every key commented out, so the file says
+  // each one, its unit and its default; a line set is taken up by every open panel at once.
+  const lookFile = join(store.dir, 'look.toml');
+  if (!existsSync(lookFile)) writeWhole(lookFile, lookToml());
+  const look = new Watched(lookFile, (text) => readLook(text), {} as Partial<Look>, () => changed());
   const building = new Building(store, factory, () => changed());
   const channelled = new ChannelInterview(store, factory, () => changed(), () => profile.value);
   // The page is told when the panel is built again with the server running (a change to the page alone): it reloads
@@ -180,15 +190,26 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // No dist yet (served with --no-build before a build): the page finds the build at the next change.
   }
 
+  /** The look in use: the data folder's file, and over it, in a channel's interview, the project's own. */
+  const lookTold = (): Told['look'] => {
+    const open = store.open();
+    const held = open && store.channelOf(open);
+    const theirs = held && channelled.projectLook?.project === held.project ? channelled.projectLook : null;
+    return { set: { ...look.value, ...(theirs?.set ?? {}) }, file: theirs ? `${held!.project}: ${LOOK_FILE}` : 'look.toml', problem: theirs?.problem || look.problem };
+  };
+
   const told = (): Told => {
     const session = store.open();
-    const said = settings(store.dir);
+    const lookNow = lookTold();
+    const set = lookNow.set;
+    // The front screen's line and examples and the nudge's wait: look.toml's where it sets them, else settings.toml's.
+    const said = { ...settings(store.dir), ...(typeof set.front_line === 'string' ? { frontLine: set.front_line } : {}), ...(Array.isArray(set.front_examples) ? { frontExamples: set.front_examples } : {}), ...(typeof set.nudge_after === 'string' ? { nudgeAfterMs: durationOf(set.nudge_after) ?? 45_000 } : {}) };
     const held = session && store.channelOf(session);
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.adapter ?? '', lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold() };
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null, profile: profileTold() };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.adapter ?? '', lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
   };
 
   const changed = () => {
@@ -334,7 +355,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       return response.end(readFileSync(where));
     }
     if (method === 'GET' && !path.startsWith('/api/')) return file(response, dist, path);
-    if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir, commit: COMMIT, moonglass: MOONGLASS, nudgeAfter: settings(store.dir).nudgeAfterMs });
+    if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir, commit: COMMIT, moonglass: MOONGLASS, nudgeAfter: told().nudgeAfterMs });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
     if (method === 'GET' && path === '/api/instructions') {
       // Held in a channel: what the agent is told is the project's page, as it was first written here.
@@ -529,6 +550,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (path === '/api/settings') {
       // The panel's Help and settings: the nudge's wait, written to <data>/settings.toml.
       try {
+        if (body.nudge_after !== undefined && typeof lookTold().set.nudge_after === 'string') throw new Error(`${lookTold().file} sets nudge_after to ${lookTold().set.nudge_after}, which wins over this: change it there, or take its line out.`);
         const ms = body.nudge_after === undefined ? settings(store.dir).nudgeAfterMs : setNudgeAfter(store.dir, String(body.nudge_after));
         changed();
         return send(response, 200, { nudgeAfterMs: ms });
@@ -709,6 +731,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         channelled.stop();
         rebuilt?.close();
         profile.stop();
+        look.stop();
         clearTimeout(settle);
         // Listening as it stops (a wait held, or within the grace): kept as when it last listened, as it stops.
         const listened = waiters.size > 0 || Date.now() - lastWaited < listenMs;

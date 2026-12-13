@@ -13,6 +13,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { brand, CLI, ROOT } from '../shared/brand.ts';
 import type { Profile } from '../shared/profile.ts';
+import type { Look } from '../shared/look.ts';
+import { readLook } from '../shared/look.ts';
 import { NO_PROFILE, profileSaid, saysAnything } from '../shared/profile.ts';
 import type { ChannelMessage, FromChannel } from '../shared/fromchannel.ts';
 import { askedIn, entriesFromChannel, SKIPPED } from '../shared/fromchannel.ts';
@@ -32,6 +34,9 @@ const at = (part: string) => encodeURIComponent(part);
 const SMALL = new Set(['a', 'an', 'the', 'for', 'my', 'our', 'your', 'of', 'to', 'and', 'or', 'with', 'in', 'on', 'that', 'which', 'i', 'we']);
 /** The factory's template the interviewing agent is made from (decision 0031). */
 export const TEMPLATE = `${brand.id}-interviewer`;
+/** The project's own look.toml, which in a channel's interview is laid over the data folder's (shared/look.ts). */
+export const LOOK_FILE = `${brand.id}/look.toml`;
+
 /** The title of the project's page that is everything the interviewing agent is told. */
 export const PAGE_TITLE = 'Interviewer instructions';
 /** What the agent holds: its project's channel, pages (records), board and records, its files (`projects:write`, which
@@ -105,6 +110,8 @@ export class ChannelInterview {
   /** The spec, the prototype, the objectives and the pins, as the project's (A4). */
   readonly parts: ProjectParts;
 
+  /** The project's own look.toml as last read: what it sets, or why it could not be read (the last good kept). */
+  projectLook: { project: string; set: Partial<Look>; problem: string } | null = null;
   /** The person's profile as it is now, said on the instructions page as it is first written. */
   private readonly profile: () => Profile;
 
@@ -274,6 +281,7 @@ export class ChannelInterview {
     const stop = this.factory.api.follow(`channel.message,channel.decided,agent.slot.connected,agent.slot.away,${PART_TOPICS}`, {
       heard: (event: Heard) => {
         if (event.topic.startsWith('agent.slot.')) return this.presence(id, event);
+        if (event.topic === 'project.file.changed' && event.data.project === where.project && event.data.path === LOOK_FILE) return void this.readLook(where.project);
         if (event.topic.startsWith('channel.')) return event.data.channel === where.channel ? again() : undefined;
         const now = this.store.get(id);
         const part = now && partOf(event, where.project, this.partsOf(now).spec);
@@ -283,6 +291,7 @@ export class ChannelInterview {
       // meanwhile, and who is in the channel now, asked of the factory.
       connected: () => {
         refresh();
+        void this.readLook(where.project);
         void this.present(id).catch(() => undefined);
       },
       behind: () => {
@@ -291,6 +300,26 @@ export class ChannelInterview {
       },
     });
     this.following = { session: id, stop };
+  }
+
+  /** The project's look.toml read again: none where the project has none; the last good kept where it cannot be read. */
+  private async readLook(project: string): Promise<void> {
+    let text: string;
+    try {
+      text = String((await this.factory.api.get(`/api/projects/${encodeURIComponent(project)}/file?path=${encodeURIComponent(LOOK_FILE)}`)).content ?? '');
+    } catch (error) {
+      if (!(error instanceof MythwrightRefused && error.status === 404)) return;
+      text = '';
+    }
+    const was = JSON.stringify(this.projectLook);
+    const kept = this.projectLook?.project === project ? this.projectLook.set : {};
+    try {
+      this.projectLook = text.trim() ? { project, set: readLook(text, LOOK_FILE), problem: '' } : null;
+    } catch (error) {
+      this.projectLook = { project, set: kept, problem: `${(error as Error).message} The last good ${LOOK_FILE} is kept until it is fixed.` };
+      console.error(this.projectLook.problem);
+    }
+    if (JSON.stringify(this.projectLook) !== was) this.changed();
   }
 
   /** The interview's agents as the factory says they stand now: an external agent connected while a stream of its

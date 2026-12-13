@@ -42,7 +42,7 @@ many round trips under the views' pill, the stage holding still (`-template`, `-
 and top row (`-column`), bubbles that go round new content without jitter (`-jitter`), the glass field's letters on its
 middle (`-field`), the pill's gliding pane (`-glide`) and animations and the background kept as the person chose them
 over a system that asks for reduced motion (`-motion`), and Help and settings' Profile, reached by the keyboard and kept
-in `profile.toml` (`-profile`).
+in `profile.toml` (`-profile`), and look.toml taken up by an open page with no reload (`-look`).
 
 ## The wizard
 
@@ -56,7 +56,9 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   use as it changes is a `Watched` (`watched.ts`: fs.watch on its folder, the last good value kept with one sentence
   why): the person's profile, `<data>/profile.toml` (`shared/profile.ts`), which Help and settings' Profile writes and
   the agent reads with the brief at the start of every interview (`wait`, `session`; in a channel, the end of the
-  instructions page).
+  instructions page); and the look and feel, `<data>/look.toml` (`shared/look.ts`: every key, its unit, its
+  default and its CSS variable, written once commented out; in a channel's interview the project's `argofab/look.toml`
+  over it), which `ui/look.ts` puts on the page's root as it changes (decision 0033).
 - `cli/` and `./argofab`: the agent's command line, and the person's `serve`.
 - `ui/`: the panel, on moon glass (read only, `../moonglass`), bundled by `./build` into `dist/`. `theme.css` is
   its dark theme (colours, type, the one motion; every text pair WCAG AA, written at its top), `panel.css` its

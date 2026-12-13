@@ -39,7 +39,16 @@ function fixed(page, shown) {
     range.selectNodeContents(slide);
     const middle = (one) => { if (!one) return null; const box = one.getBoundingClientRect(); return { x: Math.round((box.left + box.width / 2) * 10) / 10, y: Math.round((box.top + box.height / 2) * 10) / 10 }; };
     const field = pane.querySelector('.slides-field').getBoundingClientRect();
+    const upper = pane.querySelector('.slides-upper');
+    const line = upper.getBoundingClientRect().top + parseFloat(getComputedStyle(upper).paddingTop);
+    const column = pane.querySelector('.slides-foot').getBoundingClientRect();
+    const before = pane.querySelector('.slides-step.is-before')?.getBoundingClientRect();
+    const after = pane.querySelector('.slides-step.is-after')?.getBoundingClientRect();
     return {
+      line: Math.round(line),
+      // The chevrons' distance from the column, and their middle against the middle of the first line to the field.
+      gaps: [before ? Math.round(column.left - before.right) : null, after ? Math.round(after.left - column.right) : null],
+      off: [before, after].filter(Boolean).map((box) => Math.round(Math.abs((box.top + box.bottom) / 2 - (line + field.top) / 2))),
       id: slide.dataset.slide,
       first: Math.round(range.getBoundingClientRect().top * 10) / 10,
       before: middle(pane.querySelector('.slides-step.is-before')),
@@ -56,7 +65,7 @@ function fixed(page, shown) {
  * outside the stage has moved.
  */
 async function stageHolds({ page, said, shown }) {
-  for (const [width, height] of [[1135, 656], [1620, 885], [1920, 1080]]) {
+  for (const [width, height] of [[1135, 656], [1593, 825], [1620, 885], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(300);
     await settled(page);
@@ -80,6 +89,8 @@ async function stageHolds({ page, said, shown }) {
     const sides = (side) => all.map((one) => one[side]).filter(Boolean);
     const still = (points) => points.every((one) => near(one.x, points[0].x) && near(one.y, points[0].y));
     const same = firsts.every((one) => near(one, firsts[0])) && fields.size === 1 && still(sides('before')) && still(sides('after'));
+    const placed = all.every((one) => one.line - one.pill >= 64 && one.gaps.every((gap) => gap === null || (gap >= 12 && gap <= 16)) && one.off.every((off) => off <= 1));
+    said(placed, `at ${width}x${height}, the first line stands at least 64 px under the pill (${all[0].line - all[0].pill}), and the chevrons 12 to 16 px outside the column (${all[0].gaps.join(', ')}), at the middle of the first line to the field (${[...new Set(all.flatMap((one) => one.off))].join(', ')} px off)`);
     said(all.length > 4 && same && !moved.length, `at ${width}x${height}, across ${new Set(all.map((one) => one.id)).size} slides the first line's top (${[...new Set(firsts)].join(', ')}), the chevrons' middles and the field's box (${[...fields].join(' | ')}) stay put, and midway through a move nothing outside the stage moves${moved.length ? `; ${moved.slice(0, 2).join('; ')}` : ''}`);
   }
 }
@@ -212,4 +223,28 @@ export async function slidesHold({ page, said, shown }) {
     }
   }
   await page.setViewportSize({ width: 1920, height: 1080 });
+}
+
+/**
+ * Where the interview stands with no question open (the owner, 2026-12-13, at 1593×825 on the approval slide: "spacing
+ * is really weird here"): its short group centred between the slides' first line and the field, at each size.
+ */
+export async function statusCentred({ page, said, shown, what }) {
+  const placed = [];
+  for (const [width, height] of [[1593, 825], [1135, 656], [1620, 885], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(200);
+    await settled(page);
+    placed.push(await page.evaluate(({ shown, size }) => {
+      const pane = document.querySelector(shown);
+      const upper = pane.querySelector('.slides-upper');
+      const line = upper.getBoundingClientRect().top + parseFloat(getComputedStyle(upper).paddingTop);
+      const field = pane.querySelector('.slides-field').getBoundingClientRect().top;
+      const kids = [...pane.querySelectorAll('.slides-track .slide.is-here.is-status .stage-inner > *')].map((one) => one.getBoundingClientRect()).filter((box) => box.height > 0);
+      const top = Math.min(...kids.map((box) => box.top));
+      const bottom = Math.max(...kids.map((box) => box.bottom));
+      return { size, off: Math.round(Math.abs((top + bottom) / 2 - (line + field) / 2)) };
+    }, { shown, size: `${width}x${height}` }));
+  }
+  said(placed.every((one) => one.off <= 2), `${what}: its group centred between the first line and the field (${placed.map((one) => `${one.size} ${one.off} px off`).join(', ')})`);
 }

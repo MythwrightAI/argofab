@@ -87,7 +87,8 @@ test('an interview held in a channel: the brief, the questions and the answers a
     const joined = (await (await fetch(`${factory.url}/api/agent/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invitation: code }) })).json()) as any;
     const listening = new AbortController();
     await fetch(`${factory.url}/api/events`, { headers: { authorization: `Bearer ${joined.token}` }, signal: listening.signal });
-    await until('the brief said', (one) => one.channel.held === false);
+    // Released as the agent comes, the brief is said a moment after: waited for until it is in the channel.
+    await until('the brief said', (one) => one.channel.held === false && mw().messages.length > 0);
     const first = mw().messages[0];
     assert.deepEqual([first.author, first.body, first.attachments.length], ['user:standin', 'A photo editor for my shop', 1], 'said there as the person, the mockup with it');
     assert.equal(mw().messages.length, 1, 'and nothing else in their name');

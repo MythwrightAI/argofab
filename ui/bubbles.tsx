@@ -12,6 +12,7 @@ import type { FrameScheduler } from '../../moonglass/src/core/frames.ts';
 import { listen, useFollowing } from './live.ts';
 import { chosenView, listenViews } from './views.ts';
 import { animationsOff, listenAnimations } from './motion.ts';
+import { look } from './look.ts';
 
 /**
  * The page's content, which the bubbles flow round and never cross (moon glass's obstacles, its decision 0012): the
@@ -52,13 +53,15 @@ const content = () => document.querySelectorAll<HTMLElement>(CONTENT);
 export type Background = 'bubbles' | 'flowers' | 'none';
 const KEY = 'panel.background';
 const heardBackground = new Set<() => void>();
+/** The person's choice in this browser, else look.toml's backdrop (bubbles by default). */
 export function background(): Background {
   const kept = localStorage.getItem(KEY);
-  return kept === 'flowers' || kept === 'none' ? kept : 'bubbles';
+  if (kept === 'flowers' || kept === 'none' || kept === 'bubbles') return kept;
+  const said = look().backdrop;
+  return said === 'flowers' || said === 'none' ? said : 'bubbles';
 }
 export function chooseBackground(next: Background): void {
-  if (next === 'bubbles') localStorage.removeItem(KEY);
-  else localStorage.setItem(KEY, next);
+  localStorage.setItem(KEY, next);
   heardBackground.forEach((one) => one());
 }
 export function listenBackground(one: () => void): () => void {
@@ -94,10 +97,20 @@ export function holdClear(ms: number): void {
   layerNow?.holdClear(ms);
 }
 
-const SCENES = {
-  bubbles: bubbles({ density: 1, speed: 1, pops: 0.5, keepClear: settledClear }),
-  flowers: flowers({ keepClear: settledClear }),
-};
+/** The scene drawn, with look.toml's settings for it: the same object while they are the same, so nothing is built
+ *  again; others are taken in place by the layer (the bubbles there stay). */
+let scenes: { said: string; bubbles: ReturnType<typeof bubbles>; flowers: ReturnType<typeof flowers> } | null = null;
+function scenesNow() {
+  const now = look();
+  const said = JSON.stringify([now.bubbles_density, now.bubbles_speed, now.bubbles_pops, now.flowers_density, now.flowers_speed]);
+  if (scenes?.said !== said)
+    scenes = {
+      said,
+      bubbles: bubbles({ density: Number(now.bubbles_density), speed: Number(now.bubbles_speed), pops: Number(now.bubbles_pops), keepClear: settledClear }),
+      flowers: flowers({ density: Number(now.flowers_density), speed: Number(now.flowers_speed), keepClear: settledClear }),
+    };
+  return scenes;
+}
 
 let watch: ClearWatch | null = null;
 
@@ -123,6 +136,8 @@ export function Bubbles({ stage, frames }: { stage: string; frames: FrameSchedul
   useFollowing(listenViews, chosenView);
   useFollowing(listenAnimations, animationsOff);
   useFollowing(listenBackground, background);
+  // look.toml's backdrop and its settings, as the server says the file changed.
+  useFollowing(listen, () => JSON.stringify([look().backdrop, scenesNow().said]));
   // Every state the server tells, and every view chosen, may change what is on the page: the content is read again.
   useEffect(() => listen(() => requestAnimationFrame(refreshClear)), []);
   useEffect(() => listenViews(() => requestAnimationFrame(refreshClear)), []);
@@ -131,5 +146,5 @@ export function Bubbles({ stage, frames }: { stage: string; frames: FrameSchedul
   const shown = chosen !== 'none' && !animationsOff() && (stage === 'front' || (stage === 'session' && chosenView() === 'interview'));
   // Calm is the person's word, never the system's alone: a system that asks for reduced motion does not slow bubbles
   // the person turned on (moon glass's layer reads the system's setting itself where it is not told).
-  return shown ? <Backdrop scene={SCENES[chosen]} frames={frames} handle={onLayer} calm={animationsOff} /> : null;
+  return shown ? <Backdrop scene={scenesNow()[chosen]} frames={frames} handle={onLayer} calm={animationsOff} /> : null;
 }

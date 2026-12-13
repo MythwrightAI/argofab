@@ -80,3 +80,4 @@ that exists, and this index to every entry with its status and date.
 | [0030](0030-a-factory-from-the-first-message.md) | A factory from the first message: the interview is the project's channel | accepted | 2026-12-13 |
 | [0031](0031-the-agents-door-is-the-factorys.md) | In a channel's interview the agent's door is the factory's | superseded by [0032](0032-the-spec-prototype-objectives-and-pins-are-the-projects.md) | 2026-12-13 |
 | [0032](0032-the-spec-prototype-objectives-and-pins-are-the-projects.md) | The spec, the prototype, the objectives and the pins are the project's | accepted | 2026-12-13 |
+| [0033](0033-the-look-is-a-file-taken-up-live.md) | The look and the profile are files of the data folder, taken up live | accepted | 2026-12-13 |
