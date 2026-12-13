@@ -97,6 +97,10 @@ export async function channelled(factory: string, scratch: string, program: stri
     // Listening: connect --wait hears what the person says next, and the panel says it is connected meanwhile.
     const listening = run(['--as', name, 'agent', 'connect', '--wait', '30', '--url', factory]);
     await until('the agent connected', (one) => one.agent?.name === name && one.listening);
+    // How the panel asks who is there when it starts or reaches the factory again (the stand-in says it alike).
+    const standing = (await as(person, 'GET', '/api/agents')).body.agents.find((one: any) => one.name === name)?.external;
+    // (Connected, or just away again once the brief it waited for was said: the wait ends on the first line.)
+    assert.ok(typeof standing?.connected === 'number' || typeof standing?.last_connected === 'number', `the factory says neither since when it is connected nor when it last was: ${JSON.stringify(standing)}`);
     const heard = await listening;
     assert.equal(heard.code, 0, heard.err);
     assert.match(heard.out, /A tile map editor for my game/);
@@ -141,6 +145,11 @@ export async function channelled(factory: string, scratch: string, program: stri
     const opening = (await as(person, 'GET', `/api/channels/${second.channel}/messages`)).body.messages.filter((one: any) => one.author === me);
     assert.deepEqual(opening.map((one: any) => one.body), ['A sound editor'], 'its first turn is the person’s own words');
     said('the factory starts the agent as a slot of the project, from the template, in its channel');
+    // Its first turn is taken, and its answer said in the channel, as itself: the factory's own, not the panel's.
+    const replied = await until('the started agent’s reply', (one) => one.channel?.channel === second.channel && one.session.state.says.length > 0);
+    const reply = (await as(person, 'GET', `/api/channels/${second.channel}/messages`)).body.messages.find((one: any) => one.author === `agent:${started.body.name}`);
+    assert.ok(reply && reply.body.trim(), `the started agent said nothing as itself: ${JSON.stringify(replied.session.state.says)}`);
+    said('the started agent takes the brief as its first turn and replies in the channel as itself');
   } finally {
     await served.close();
   }
