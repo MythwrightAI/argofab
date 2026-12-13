@@ -664,8 +664,20 @@ try {
         return { scrolls: body.scrollHeight > body.clientHeight || document.scrollingElement.scrollHeight > document.scrollingElement.clientHeight, field: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().bottom), under: Math.round(remark.getBoundingClientRect().top), line: Math.round(remark.getBoundingClientRect().height) };
       });
       said(!short.scrolls && short.field <= 559 && short.line <= 30 && short.under >= short.field, `at 808×559, twelve choices with a remark fit: nothing scrolls, the field within the window, the remark one line under the field (${JSON.stringify(short)})`);
+      const look = () =>
+        page.evaluate(() => {
+          const remarks = [...document.querySelectorAll('.pane:not([hidden]) .slides-foot .remark')].map((one) => ({ cls: one.className, text: one.textContent.slice(0, 40), role: one.getAttribute('role'), expanded: one.getAttribute('aria-expanded') }));
+          const first = document.querySelector('.pane:not([hidden]) .slides-foot .remark.agent');
+          const box = first?.getBoundingClientRect();
+          const hit = box && document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          const active = document.activeElement;
+          return { short: matchMedia('(max-height: 640px)').matches, size: [innerWidth, innerHeight], remarks, hit: hit && `${hit.tagName}.${hit.className}`, active: active && `${active.tagName}.${active.className}` };
+        });
+      const before = await look();
       await page.click(`${shown} .slides-foot .remark.agent`);
-      said((await page.getAttribute(`${shown} .slides-foot .remark.agent`, 'aria-expanded')) === 'true', 'and the remark opens in place on a click');
+      const opened = (await page.getAttribute(`${shown} .slides-foot .remark.agent`, 'aria-expanded')) === 'true';
+      if (!opened) console.log(`DEBUG remark before ${JSON.stringify(before)} after ${JSON.stringify(await look())}`);
+      said(opened, 'and the remark opens in place on a click');
       await page.setViewportSize({ width: 1920, height: 1080 });
       await page.focus('.card button.option >> nth=0');
       await page.keyboard.press('0');
