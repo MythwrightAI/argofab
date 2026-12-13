@@ -698,6 +698,14 @@
   letter-spacing: 0.005em;
 }
 
+/* The + and Send as tall as one line of the larger field (17 px at 1.5, and its 6 px above and below), so their icons
+   sit on the line's middle; the row still lines them up at the bottom, so on a field of several lines they stay with
+   its last. */
+.glass .mg-composer-button {
+  position: relative;
+  height: calc(17px * 1.5 + 12px);
+}
+
 :root[data-tier='flat'] .glass .mg-composer-row {
   background: var(--w-page);
   -webkit-backdrop-filter: none;
