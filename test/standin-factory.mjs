@@ -42,7 +42,8 @@ export async function standinFactory({ file, token }) {
   };
   const emit = (topic, data) => {
     const event = { seq: ++state.seq, ts: Date.now(), topic, source: { actor: 'user:standin' }, data };
-    for (const stream of streams) stream.write(`data: ${JSON.stringify(event)}\nid: at-${state.seq}\n\n`);
+    // Only to a stream still open: one ended as the stand-in closes may still say an agent left as it goes.
+    for (const stream of streams) if (!stream.writableEnded && !stream.destroyed) stream.write(`data: ${JSON.stringify(event)}\nid: at-${state.seq}\n\n`);
   };
   const projectOf = (id) => {
     const project = state.projects[id] ?? state.projects[state.aliases[id]];
