@@ -113,6 +113,7 @@ export function instructions(url: string): { version: string; text: string } {
 export function message(url: string, code: string, version: string): string {
   return [
     `Interview me through ${brand.name} about an application I want made, and do not build any of it.`,
+    `If you have an MCP connection to this panel or to its Mythwright factory, use it; otherwise go on with the commands below.`,
     `Connect with the command below (its invitation works once, within an hour); it prints your full instructions, version ${version}, and \`${CLI} instructions\` prints them again.`,
     `printf '%s' '${code}' | ${CLI} connect --url ${url} --name "<your name>" --model "<the model you run on, as you name it>"`,
     keepWaiting(CLI),

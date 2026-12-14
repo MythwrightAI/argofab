@@ -81,7 +81,7 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   its frame (`ui/layout.tsx`) and the person's changes go to the agent as the entry `layout`, said in words by
   `shared/layout.ts`. `test/standin-template.mjs` is the stand-in that does so, driven by `test/browser-template.mjs`.
 - `AGENT-INSTRUCTIONS.md`: everything the person's agent is told, printed by `connect` and `instructions` with its
-  version at the top (the person pastes only four lines, decision 0023, the last to keep a wait running). It is the heart of the interview: change how
+  version at the top (the person pastes only five lines, decisions 0023 and 0034: the second to use an MCP connection where there is one, the last to keep a wait running). It is the heart of the interview: change how
   the agent is asked to behave there, not in code.
 - From the plan on, the build is made with Mythwright (decisions 0020, 0021): `server/mythwright.ts` is a small client
   of its HTTP API and event stream, with its own key (`ARGOFAB_MW_URL` or `factory_url` in `<data>/settings.toml`, else

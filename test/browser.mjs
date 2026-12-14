@@ -221,7 +221,7 @@ try {
   said((await page.locator('.connect h1').textContent()) === 'Connect your agent' && (await page.locator('.connect-brief').count()) === 0, 'Connect your agent opens before any interview, with nothing written yet');
   const code = await page.locator('code.code').textContent();
   const instructions = await page.locator('.instructions').textContent();
-  said(instructions.includes(code) && instructions.includes(`--url ${url}`) && instructions.includes('do not build') && instructions.includes('wait --forever` running in the background') && instructions.trim().split('\n').length <= 4, 'the lines to paste are a few: the invitation, the address, not to build, and to keep a wait running');
+  said(instructions.includes(code) && instructions.includes(`--url ${url}`) && instructions.includes('do not build') && instructions.includes('wait --forever` running in the background') && instructions.includes('MCP connection to this panel') && instructions.trim().split('\n').length <= 5, 'the lines to paste are a few: the invitation, the address, not to build, an MCP connection where there is one, and to keep a wait running');
   await page.click('.connect button:has-text("See everything your agent will be told")');
   await page.waitForSelector('.everything-text');
   said((await page.locator('.everything-text').textContent()).includes('## The commands') && (await page.locator('.everything h2').textContent()).includes('version'), 'See everything your agent will be told shows the whole of it, with its version');

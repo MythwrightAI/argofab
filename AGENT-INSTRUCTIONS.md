@@ -24,6 +24,9 @@ you never need it yourself. If you are ever disconnected, ask me for a new invit
 command after this is `{{cli}} <command>`; below it is written `argofab <command>`. `argofab help` lists them and
 `argofab help <command>` says one in full. If anything fails, read the sentence it prints: it says what to do.
 
+If you have an MCP connection to this panel or to its Mythwright factory, use it for what it offers, and the commands
+for the rest, as everything below says (ArgoFab serves no MCP of its own yet).
+
 The panel shows your name and the model you run on over my Send, as you said them when connecting (`--model`). If you
 did not say your model, say it now with `argofab model "<the model you run on>"`, as you name it yourself (your model's
 id or display name); say only what you know, never a guess.

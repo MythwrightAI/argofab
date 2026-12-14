@@ -469,6 +469,7 @@ export class ChannelInterview {
       const factory = this.factory.where();
       const lines = [
         `Interview me about an application I want made, in a Mythwright channel, and do not build any of it.`,
+        `If you have Mythwright's mw tool over MCP for this factory, use it, giving it each command's words after mw; otherwise go on with the commands below.`,
         `Join the factory as the agent ${name} (the invitation works once): printf '%s' '${made.invitation}' | mw agent join --url ${factory} --program "<the program you are>"`,
         `Then read everything you are told: mw --as ${name} page show ${page} --url ${factory}`,
         `Between messages keep mw --as ${name} agent connect --wait 110 --url ${factory} running in the background, so my messages wake you; never end your turn without it.`,

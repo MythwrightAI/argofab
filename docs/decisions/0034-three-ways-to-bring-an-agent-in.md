@@ -17,8 +17,10 @@ after what is wanted was sent. On the front screen, Enter with no agent opened A
 interview are not the door at all, so the front screen there could not begin. The coordinator, for the owner, named a
 third way: Mythwright's one MCP tool (`mw mcp`), for an app that cannot run a command. Amended the same day on the
 owner's word ("for now, just use the copy instructions / or offer an mcp server link if one is running"): with `files`
-the two ways that cannot work there are not shown at all, where they first said why not in a line each; and the
-third way's heading is "From an app over MCP" (the owner's wording), where it was "From an app with no terminal".
+the two ways that cannot work there are not shown at all, where they first said why not in a line each; the third
+way's heading is "From an app over MCP" (the owner's wording), where it was "From an app with no terminal"; "Use your
+own agent" is "Copy agent instructions", the action itself, and each way copies rather than shows its text, with a
+link to see it; and the lines gain one, to use an MCP connection where there is one.
 
 ## Decision
 
@@ -27,13 +29,20 @@ third way's heading is "From an app over MCP" (the owner's wording), where it wa
   - **Run one for me**: the agent programs Mythwright has a package for and finds on this machine's path
     (`/api/packages`, `available`; a lookup by name, nothing scanned or run to check), read through `/api/programs`.
     Pressing one adds a slot of the interview's project on it, started by the factory behind its wall, a turn a message.
-  - **Use your own agent**: the lines pasted to it.
+  - **Copy agent instructions** (first called Use your own agent): the lines pasted to it.
   - **From an app over MCP**: the same invitation joined once from a terminal of the person's own (`mw agent
     join`), Mythwright's one MCP tool as that agent (`mw mcp --as <name> --url <factory>`), and the first words to say
     to the app. Offered only for apps that cannot run a command; coding agents use the command line.
 - Run one for me and the app's way need the factory at the interview (0030's `channel`). With `files` neither is shown:
-  the popover is the lines alone (Copy, Everything it is told, the lines), with no headings. The app's way is offered
-  only where an MCP route can reach the interview, which with `files` there is none (ArgoFab keeps no MCP server).
+  the popover is Copy agent instructions alone, with no headings. The app's way is offered only where an MCP route can
+  reach the interview, which with `files` there is none (ArgoFab keeps no MCP server).
+- Copy agent instructions and Copy instructions for MCP are each the action itself: one press (or Enter) puts all of it
+  on the clipboard, with no long text inline, and See the full instructions beside it shows what is copied (for the
+  lines, with everything the agent is told as it connects under them). The popover's first option has the keyboard,
+  and ↑ ↓ and Tab go through the options and their links. The Connect screen keeps its lines inline: it is the screen
+  given to them.
+- The lines gain one: where the agent has an MCP connection to the panel or its factory, it uses it, and otherwise the
+  commands.
 - In a channel's interview, Enter on the front screen with words sends them: the project is made and its first message
   held (0031), and Connect your agent offers the three ways. Enter with nothing written opens the popover. A program
   chosen there is started as the words are sent, and the words are its first turn.

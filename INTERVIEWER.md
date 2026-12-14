@@ -15,6 +15,9 @@ project `{{project}}`, at {{factory}}. I see it in ArgoFab's panel ({{url}}) and
 The interview's agents: {{agents}}. You are one of them, by the name you joined or were started as; below, `<you>`
 is that name.
 
+If you have Mythwright's mw tool over MCP for this factory, use it: give it each command's words after `mw`, leaving
+out `--as` and `--url`, which are the tool's own. Otherwise run the commands as they are written below.
+
 ## Listening
 
 - An agent the factory starts is told what I say in the channel as a turn: answer it there.

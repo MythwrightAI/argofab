@@ -140,39 +140,39 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
 }
 
 /**
- * From an app over MCP (a chat app on the desktop): joined once from a terminal, given Mythwright's one MCP
- * tool as that agent, and told the first words. Coding agents run the command line itself, and are given the lines.
+ * From an app over MCP (a chat app on the desktop), shown only where the factory is at the interview: one action, Copy
+ * instructions for MCP, which puts all of it on the clipboard (joined once from a terminal, Mythwright's one MCP tool
+ * as that agent, and the first words to say), and See the full instructions beside it, which shows what is copied
+ * (the owner, 2026-12-13: no long text inline). Coding agents run the command line itself, and are given the lines.
  */
+export function mcpText(app: { join: string; config: string; say: string }): string {
+  return [`Once, in a terminal of your own on this machine:\n${app.join}`, `Then give the app this tool, in its settings for MCP servers:\n${app.config}`, `And say this to it:\n${app.say}`].join('\n\n');
+}
+
 function FromAnApp({ app }: { app: { join: string; config: string; say: string } }) {
-  const [copied, setCopied] = useState('');
-  const copy = (what: string, text: string) => navigator.clipboard.writeText(text).then(() => setCopied(what), () => setCopied(''));
-  const part = (what: string, said: string, text: string) => (
-    <div class="connect-app-part">
-      <div class="connect-step-head">
-        <span>{said}</span>
-        <button class="mg-button quiet" onClick={() => void copy(what, text)}>
-          {copied === what ? 'Copied' : 'Copy'}
-        </button>
-      </div>
-      <pre class="instructions" tabIndex={0} aria-label={said}>
-        {text}
-      </pre>
-    </div>
-  );
+  const [copied, setCopied] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const text = mcpText(app);
   return (
     <li class="connect-app">
-      <details>
-        <summary>From an app over MCP, such as a chat app on the desktop: only where it cannot run a command.</summary>
-        {part('join', 'Once, in a terminal of your own on this machine:', app.join)}
-        {part('config', "Then give the app this tool, in its settings for MCP servers:", app.config)}
-        {part('say', 'And say this to it:', app.say)}
-      </details>
+      <div class="connect-step-head">
+        <span>From an app over MCP, such as a chat app on the desktop: only where it cannot run a command.</span>
+        <span class="connect-buttons">
+          <button class="mg-button quiet connect-app-all" onClick={() => setSeen(true)}>
+            See the full instructions
+          </button>
+          <button class="mg-button connect-app-copy" onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true), () => setCopied(false))}>
+            {copied ? 'Copied' : 'Copy instructions for MCP'}
+          </button>
+        </span>
+      </div>
+      {seen && <Everything full={{ version: '', text }} close={() => setSeen(false)} pasted="" title="The full instructions for MCP" />}
     </li>
   );
 }
 
 /** Everything the agent is told, as the command line prints it to the agent: read only, the same version. */
-export function Everything({ full, close, pasted }: { full: { version: string; text: string }; close: () => void; pasted: string }) {
+export function Everything({ full, close, pasted, copied, title = 'Everything your agent will be told' }: { full: { version: string; text: string }; close: () => void; pasted: string; copied?: string; title?: string }) {
   const holder = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => holder.current?.focus(), []);
   // Esc closes it wherever the keyboard is, heard first: pressed the moment it opened, before the keyboard reached it,
@@ -189,16 +189,26 @@ export function Everything({ full, close, pasted }: { full: { version: string; t
   }, []);
   return (
     <div class="mg-scrim" onPointerDown={(event) => event.target === event.currentTarget && close()}>
-      <div class="sheet everything" role="dialog" aria-modal="true" aria-label="Everything your agent will be told" tabIndex={-1} ref={holder}>
+      <div class="sheet everything" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={holder}>
         <div class="sheet-head">
           <h2>
-            Everything your agent will be told <span class="dim">· version {full.version}</span>
+            {title}
+            {full.version && <span class="dim"> · version {full.version}</span>}
           </h2>
           <button class="mg-button quiet" onClick={close}>
             Close
           </button>
         </div>
         {pasted && pasted !== full.version && <p class="error everything-say">These changed since the lines you copied were made (version {pasted}): make a new invitation to copy them again.</p>}
+        {copied && (
+          <>
+            <h3 class="everything-part">What Copy agent instructions puts on the clipboard</h3>
+            <pre class="everything-copied" tabIndex={0}>
+              {copied}
+            </pre>
+            <h3 class="everything-part">What your agent is told as it connects</h3>
+          </>
+        )}
         <pre class="everything-text" tabIndex={0}>
           {full.text}
         </pre>

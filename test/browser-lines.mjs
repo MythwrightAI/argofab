@@ -1,14 +1,15 @@
 // The lines to paste to the agent on the front screen, before any agent is connected: how they come and go (moon
 // glass's presence, softly or at once), and the keyboard in them (the owner, 2026-12-13): Enter in the field opens them
-// with nothing typed too, the first option has the keyboard, ↑ ↓ and Tab go round Copy, Everything it is told and the
-// lines, Enter or Space acts, and Esc gives the field back with what was typed.
+// with nothing typed too, the first option has the keyboard, ↑ ↓ and Tab go round Copy agent instructions and See the
+// full instructions, Enter or Space acts, and Esc gives the field back with what was typed. The lines are copied, never
+// shown inline; See the full instructions shows them, and everything the agent is told after.
 
 import { join } from 'node:path';
 
 const focused = (page) =>
   page.evaluate(() => {
     const at = document.activeElement;
-    return at?.matches('.front-lines-copy') ? 'Copy' : at?.matches('.front-lines-all') ? 'Everything' : at?.matches('.front-lines-text') ? 'lines' : at?.matches('.front .mg-composer-field') ? 'field' : at?.className || at?.tagName;
+    return at?.matches('.front-lines-copy') ? 'Copy' : at?.matches('.front-lines-all') ? 'See' : at?.matches('.front .mg-composer-field') ? 'field' : at?.className || at?.tagName;
   });
 
 export async function connectLines({ page, url, said, shots }) {
@@ -82,38 +83,44 @@ async function linesByKeys({ page, url, said, shots }) {
   await page.waitForSelector('.front-lines[data-presence="shown"]', { timeout: 5000 }).catch(() => {});
   await page.screenshot({ path: join(shots, '0-lines-by-keys.png') });
   said((await page.locator('.front-lines').count()) === 1 && (await focused(page)) === 'Copy' && (await page.inputValue(fieldNow)) === '', `Enter in the empty field with no agent opens the lines, Copy with the keyboard (${await focused(page)})`);
-  // With the interview in files no way that cannot work is shown (the owner, 2026-12-13): the lines alone, no headings.
+  // With the interview in files no way that cannot work is shown (the owner, 2026-12-13): Copy agent instructions and
+  // its link alone, with no headings and no long text inline.
   const heads = await page.locator('.front-lines .front-way-head').allTextContents();
-  const popover = await page.locator('.front-lines').textContent();
-  said(heads.length === 0 && (await page.locator('.front-lines .front-way').count()) === 0 && !/Run one for me|over MCP|Needs the interview/.test(popover), `with the interview in files only the lines are shown, with no headings (${heads.join(', ') || 'none'})`);
+  const popover = (await page.locator('.front-lines button').allTextContents()).join(' | ');
+  said(heads.length === 0 && (await page.locator('.front-lines .front-way').count()) === 0 && (await page.locator('.front-lines pre').count()) === 0 && popover === 'Copy agent instructions | See the full instructions' && !/Interview me/.test(await page.locator('.front-lines').textContent()), `with the interview in files only Copy agent instructions and See the full instructions are shown, no headings, nothing inline (${popover})`);
   const went = [];
   for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
     await page.keyboard.press(key);
     went.push(await focused(page));
   }
-  const round = 'Everything lines Copy lines Copy Everything Copy lines Everything';
-  said(went.join(' ') === round, `↓ ↑ Tab and Shift+Tab go round Copy, Everything it is told and the lines, and no further (${went.join(' ')})`);
+  const round = 'See Copy See Copy See Copy See Copy See';
+  said(went.join(' ') === round, `↓ ↑ Tab and Shift+Tab go round Copy agent instructions and See the full instructions, and no further (${went.join(' ')})`);
   // Each press acts once, and Esc pressed the moment it has opened closes it (the keyboard may not have reached it yet).
   let asked = 0;
+  let shownCopied = '';
   const count = (request) => request.url().endsWith('/api/instructions') && (asked += 1);
   page.on('request', count);
   for (const key of ['Enter', ' ']) {
     asked = 0;
     await page.keyboard.press(key);
     const opened = await page.waitForSelector('.everything', { timeout: 5000 }).then(() => true, () => false);
-    said(asked === 1, `${key === ' ' ? 'Space' : 'Enter'} on Everything it is told asks for it once (${asked})`);
+    said(asked === 1, `${key === ' ' ? 'Space' : 'Enter'} on See the full instructions asks for it once (${asked})`);
+    if (opened && !shownCopied) {
+      shownCopied = (await page.locator('.everything-copied').textContent().catch(() => '')) ?? '';
+      const told = (await page.locator('.everything-text').textContent().catch(() => '')) ?? '';
+      said(/--url/.test(shownCopied) && told.includes('## The commands'), 'it shows what is copied, and under it everything the agent is told as it connects');
+    }
     await page.keyboard.press('Escape');
     await page.waitForSelector('.everything', { state: 'detached', timeout: 5000 }).catch(() => {});
-    said(opened && (await page.locator('.front-lines').count()) === 1 && (await focused(page)) === 'Everything', `${key === ' ' ? 'Space' : 'Enter'} on Everything it is told opens it, and Esc there gives the keyboard back to it, the lines still open (${await focused(page)})`);
+    said(opened && (await page.locator('.front-lines').count()) === 1 && (await focused(page)) === 'See', `${key === ' ' ? 'Space' : 'Enter'} on See the full instructions opens it, and Esc there gives the keyboard back to it, the popover still open (${await focused(page)})`);
   }
   page.off('request', count);
   await page.keyboard.press('Shift+Tab');
   await page.waitForFunction(() => !document.querySelector('.front-lines-copy')?.hasAttribute('aria-disabled'), null, { timeout: 5000 }).catch(() => {});
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.querySelector('.front-lines-copy')?.textContent === 'Copied', null, { timeout: 5000 }).catch(() => {});
-  const lines = await page.locator('.front-lines-text').textContent();
+  await page.waitForFunction(() => document.querySelector('.front-lines-copy')?.textContent?.startsWith('Copied'), null, { timeout: 5000 }).catch(() => {});
   const copied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
-  said((await page.locator('.front-lines-copy').textContent()) === 'Copied' && copied === lines && /--url/.test(lines), 'Enter on Copy copies the lines');
+  said((await page.locator('.front-lines-copy').textContent()).startsWith('Copied') && copied === shownCopied && /--url/.test(copied) && /MCP connection to this panel/.test(copied), 'Enter on Copy agent instructions copies the lines See the full instructions shows, the MCP line among them');
   await page.keyboard.press('Escape');
   await page.waitForSelector('.front-lines', { state: 'detached', timeout: 5000 }).catch(() => {});
   said((await page.locator('.front-lines').count()) === 0 && (await focused(page)) === 'field', `Esc puts them away and gives the field the keyboard (${await focused(page)})`);

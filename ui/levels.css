@@ -294,6 +294,23 @@
   margin: 10px 18px 0;
 }
 
+.everything-part {
+  margin: 14px 18px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--w-faint);
+}
+
+.everything-copied {
+  margin: 6px 18px 0;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  font-family: var(--w-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  background: color-mix(in srgb, var(--w-ink) 5%, transparent);
+}
+
 .everything-text {
   margin: 0;
   padding: 14px 18px 20px;

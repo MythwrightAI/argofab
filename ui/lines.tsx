@@ -1,8 +1,10 @@
 // The ways to bring an agent in, as Connect agent (or Enter with no agent) opens them under the front screen's field:
 // Run one for me, first, where the factory starts one on a program it finds on this machine (decision 0031, held in a
 // channel); Use your own agent, the lines pasted to it; and From an app over MCP, Mythwright's one MCP tool.
-// With the interview in files there is no factory at it to start or join anything, so only the lines are shown, with
-// no headings (the owner, 2026-12-13: no way that cannot work).
+// With the interview in files there is no factory at it to start or join anything, so only Copy agent instructions is
+// shown, with no headings (the owner, 2026-12-13: no way that cannot work). Copy agent instructions is the action
+// itself: the lines go to the clipboard and are not shown inline; See the full instructions shows what is copied, and
+// everything the agent is told after it.
 // They float over the page, so nothing moves as they appear or leave, and they hold the keyboard while open: ↑ ↓ and
 // Tab go round their options and no further, Enter or Space acts, Esc gives the field back.
 
@@ -85,11 +87,6 @@ export function ConnectLines({ shown, opened, close, channel, runOne }: { shown:
     fetch('/api/instructions')
       .then((answer) => answer.json())
       .then(setFull, () => setError('The instructions could not be read; try again.'));
-  // The lines themselves act as Copy does, selected as they go, so what is copied is seen.
-  const copyLines = (lines: HTMLElement) => {
-    getSelection()?.selectAllChildren(lines);
-    void copy();
-  };
   const keys = (event: KeyboardEvent) => {
     if (full || event.altKey || event.ctrlKey || event.metaKey) return;
     const all = options();
@@ -98,10 +95,6 @@ export function ConnectLines({ shown, opened, close, channel, runOne }: { shown:
     if (step && all.length) {
       event.preventDefault();
       all[(at + step + all.length) % all.length]?.focus();
-    } else if ((event.key === 'Enter' || event.key === ' ') && all[at]?.matches('pre') && !event.repeat) {
-      // The lines act as Copy does; a button acts by itself (Enter as it goes down, Space as it comes up).
-      event.preventDefault();
-      copyLines(all[at]!);
     }
   };
   const later = 'Send what you want made first: the project is made with it, and this comes with an invitation into it.';
@@ -109,15 +102,12 @@ export function ConnectLines({ shown, opened, close, channel, runOne }: { shown:
     <>
       <div class="front-lines-head">
         <button class="front-lines-copy" data-option onClick={() => void copy()} aria-disabled={!text || undefined}>
-          {copied ? 'Copied' : 'Copy'}
+          {copied ? 'Copied: paste it to your agent' : 'Copy agent instructions'}
         </button>
         <button class="front-lines-all" data-option onClick={() => void seeAll()}>
-          Everything it is told
+          See the full instructions
         </button>
       </div>
-      <pre class="front-lines-text" data-option tabIndex={0}>
-        {text || 'Making an invitation…'}
-      </pre>
     </>
   );
   return (
@@ -142,8 +132,8 @@ export function ConnectLines({ shown, opened, close, channel, runOne }: { shown:
               <p class="front-way-note">{addable.length ? `Found here, with no package added in the factory yet: ${addable.map((one) => one.title).join(', ')}. Add one (mw package add ${addable[0]!.name}) to run it, or use your own.` : 'The factory found no agent program on this machine to start: add a package for one (mw package add), or use your own.'}</p>
             )}
           </section>
-          <section class="front-way" aria-label="Use your own agent">
-            <h2 class="front-way-head">Use your own agent</h2>
+          <section class="front-way" aria-label="Copy agent instructions">
+            <h2 class="front-way-head">Copy agent instructions</h2>
             <p class="front-way-note">{later}</p>
           </section>
           <section class="front-way" aria-label="From an app over MCP">
@@ -153,7 +143,7 @@ export function ConnectLines({ shown, opened, close, channel, runOne }: { shown:
         </>
       )}
       {error && <p class="error">{error}</p>}
-      {full && <Everything full={full} close={() => setFull(null)} pasted={version} />}
+      {full && <Everything full={full} close={() => setFull(null)} pasted={version} copied={text} />}
     </div>
   );
 }

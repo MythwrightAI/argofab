@@ -603,7 +603,8 @@
   top: calc(100% + 6px);
   right: 0;
   z-index: 5;
-  width: min(440px, 100%);
+  width: max-content;
+  max-width: min(440px, 100%);
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--w-panel);
@@ -614,8 +615,7 @@
 .front-lines-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
+  gap: 12px;
 }
 
 .front-lines-copy,
@@ -628,7 +628,11 @@
   cursor: pointer;
 }
 
+/* Copy agent instructions is the action itself, drawn as one; See the full instructions a quiet link beside it. */
 .front-lines-copy {
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--w-accent) 60%, transparent);
+  border-radius: 2px;
   color: var(--w-accent);
   font-weight: 600;
 }
@@ -642,7 +646,7 @@
   color: color-mix(in srgb, var(--w-accent) 75%, white);
 }
 
-/* The three ways, one under another: Run one for me, Use your own agent, From an app over MCP; each a small
+/* The three ways, one under another: Run one for me, Copy agent instructions, From an app over MCP; each a small
    head, then its options or one quiet line of why not here. */
 .front-way + .front-way {
   margin-top: 8px;
