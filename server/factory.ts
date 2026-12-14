@@ -4,13 +4,15 @@
 // told when the board changes, whoever changed it. Nothing of the board is kept here: Mythwright holds the cards.
 //
 // Two things still go through Mythwright's command line, `mw` (ARGOFAB_MW, else `mw` on the path), since its HTTP API
-// has no door for them: `mw help`, what Mythwright offers, which the command line keeps itself; and the commands a
-// setup item says, which are `mw` lines the person reads and keeps. A check gives a stand-in factory (and a stand-in
+// has no door for them: `mw help`, what Mythwright offers, which the command line keeps itself; and those of the
+// commands a setup item says (`mw` lines the person reads and keeps) whose request is not known here exactly
+// (`request` in shared/setup.ts), as a blueprint applied and waited for. A check gives a stand-in factory (and a stand-in
 // `mw`), or a factory of its own on a port of its own: never the person's.
 
 import { execFile } from 'node:child_process';
 import type { Board, CardKind, PlanCard, Written } from '../shared/plan.ts';
 import { differs } from '../shared/plan.ts';
+import { request } from '../shared/setup.ts';
 import type { Program } from '../shared/team.ts';
 import type { Heard } from './mythwright.ts';
 import { Api, MythwrightRefused, noKey, reach } from './mythwright.ts';
@@ -100,9 +102,13 @@ export class Factory {
     });
   }
 
-  /** One command a setup says (an `mw` line the person kept), as the person; what it answered. */
+  /** One command a setup says (an `mw` line the person kept), as the person; what it answered. Sent as the one request
+   *  of the API that does it where `request` knows its shape (no `mw` started for it), else run by `mw`; refused, it is
+   *  said in Mythwright's words either way. */
   run(args: string[]): Promise<unknown> {
-    return this.mw(args);
+    const asked = request(args);
+    if (!asked) return this.mw(args);
+    return this.ask(() => this.api.call(asked.method, asked.path, asked.body));
   }
 
   /** Whether a factory answers, as whom; a sentence saying how to reach one where none does. */
@@ -113,26 +119,58 @@ export class Factory {
 
   /**
    * A new project for the build (or, in a channel's interview, for the interview from its first message): made under
-   * the id asked (or with a number after, where it is taken), then given its title; its id.
+   * the id asked (or with a number after, where it is taken), then given its title; its id. A create that fails once
+   * the project is there (its setting up stopped, or its answer lost) is repaired in place, never made again as id-2.
    */
   async project(id: string, title: string, leave: readonly string[] = []): Promise<string> {
     let last: unknown;
     // Set up as `mw project create` sets one up: with what the factory starts a project with (its board, fleet and
     // library, as its meta says which are on), but what is left out (an interview's project has no fleet until its
     // team is made, decision 0030).
-    const starts = await this.ask(() => this.api.get('/api/meta'));
-    const setUp = (starts.project_starts ?? []).filter((one: any) => one.on === true && !leave.includes(String(one.name))).map((one: any) => String(one.name));
-    for (const tried of [id, `${id}-2`, `${id}-3`]) {
-      try {
-        const made = String((await this.api.post('/api/projects', { name: tried, set_up: setUp })).id);
+    const [starts, listed] = await this.ask(() => Promise.all([this.api.get('/api/meta'), this.api.get('/api/projects')]));
+    const setUp: string[] = (starts.project_starts ?? []).filter((one: any) => one.on === true && !leave.includes(String(one.name))).map((one: any) => String(one.name));
+    // An id taken already, as far as the key sees, is not tried; one taken by a project it does not open is refused
+    // as taken, and the next is tried.
+    const taken = new Set((listed.projects ?? []).map((one: any) => String(one.id)));
+    for (const tried of [id, `${id}-2`, `${id}-3`].filter((one) => !taken.has(one))) {
+      const named = async (made: string) => {
         if (title && title !== made) await this.api.patch(`/api/projects/${at(made)}`, { name: title });
         return made;
+      };
+      try {
+        return await named(String((await this.api.post('/api/projects', { name: tried, set_up: setUp })).id));
       } catch (error) {
         last = error;
-        if (!(error instanceof MythwrightRefused) || error.status === 0 || error.status === 401) break;
+        if (!(error instanceof MythwrightRefused) || error.status === 401) break;
+        if (error.status === 409 || error.kind === 'conflict') continue;
+        // Refused otherwise, or not answered: the project may be there all the same, made by this create (it was not
+        // there before it), and is set up again where it is.
+        const there = await this.api.get(`/api/projects/${at(tried)}`).catch(() => null);
+        if (there) {
+          try {
+            return await named(await this.repair(String(there.id ?? tried), setUp));
+          } catch (again) {
+            last = again;
+            break;
+          }
+        }
+        if (error.status === 0) break;
       }
     }
-    throw last instanceof MythwrightRefused ? new FactoryRefused(last.message) : last;
+    throw last instanceof MythwrightRefused ? new FactoryRefused(last.message, last.status) : last;
+  }
+
+  /**
+   * A project whose create failed set up again in place: its setting up (`std/project`) applied again as it was
+   * started, where it was; else each of what it starts with applied as `mw project create` applies it (`std/board`,
+   * `std/fleet`, `std/docs`), so what was left out stays out. Its id.
+   */
+  private async repair(project: string, setUp: readonly string[]): Promise<string> {
+    const running = await this.api.get(`/api/processes?project=${at(project)}&roots=true`);
+    const setting = (running.instances ?? []).find((one: any) => one.project === project && !one.parent && String(one.blueprint ?? '').split('@')[0] === 'std/project');
+    if (setting) await this.api.post(`/api/processes/${at(String(setting.id))}/apply`, { wait: true });
+    else for (const one of setUp) await this.api.post('/api/apply', { blueprint: `std/${one}`, project });
+    return project;
   }
 
   /** The board's kinds and releases, read beside it. */

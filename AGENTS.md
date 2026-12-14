@@ -88,7 +88,9 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
 - From the plan on, the build is made with Mythwright (decisions 0020, 0021): `server/mythwright.ts` is a small client
   of its HTTP API and event stream, with its own key (`ARGOFAB_MW_URL` or `factory_url` in `<data>/settings.toml`, else
   as `mw` finds the factory, with the panel's own key: Security, below); `server/factory.ts` is what the wizard asks of it (`mw`, or
-  `ARGOFAB_MW`, only for `mw help` and the setup's lines); `server/building.ts` makes the session's project, writes the
+  `ARGOFAB_MW`, only for `mw help` and the setup's lines whose one request `request` in `shared/setup.ts` does not
+  know: an environment, a channel and a page go through the client, card argofab-4; a create that fails once the
+  project is there is set up again in place, never made again as id-2); `server/building.ts` makes the session's project, writes the
   plan's cards to its board and follows its events; `shared/plan.ts` checks a plan and
   lays it out; `ui/plan.tsx` with `board.tsx`, `graph.tsx` (the flat graph) and `levels.tsx` (the plan in levels,
   drilled into in depth) draws the board as Mythwright says it is, and `details.tsx` a card's details (its comments

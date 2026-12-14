@@ -107,10 +107,12 @@ export async function standinFactory({ file, token }) {
     if (said !== undefined) return said;
     if (method === 'GET' && path === '/api/me') return { actor: who, account: { id: who.split(':')[1], name: 'Stand-in', role: 'owner' } };
     if (method === 'GET' && path === '/api/meta') return { project_starts: [{ name: 'board', on: true }, { name: 'fleet', on: true }, { name: 'docs', on: true }, { name: 'ab', on: false }] };
+    if (method === 'GET' && path === '/api/projects') return { projects: Object.entries(state.projects).map(([id, one]) => ({ id, name: one.name })) };
     if (method === 'POST' && path === '/api/projects') {
       const id = slug(String(body.name ?? ''));
       if (state.projects[id] || state.aliases[id]) throw new Refused(409, `there is a project ${id} already: give another name`, 'conflict');
       if (!(body.set_up ?? []).includes('board')) throw new Refused(400, 'the stand-in makes only projects set up with a board');
+      state.made = [...(state.made ?? []), id];
       state.projects[id] = {
         name: body.name,
         columns: ['backlog', 'ready', 'doing', 'review', 'done'],
@@ -123,14 +125,32 @@ export async function standinFactory({ file, token }) {
           { id: `${id}-stages-1`, data: { title: 'work', column: 'ready', does: 'work', role: 'worker', pass: 'review' } },
           { id: `${id}-stages-2`, data: { title: 'review', column: 'review', does: 'review', role: 'reviewer', pass: 'done' } },
         ],
-        running: [`in_${id}_board`, `in_${id}_fleet`],
+        running: [`in_${id}_project`, `in_${id}_board`, `in_${id}_fleet`],
+        environments: [],
+        asked: body.set_up,
+        setUp: body.set_up,
       };
+      // A setting up that stops once the project is there, as a check asks (`failSetUp`): the create is refused, and
+      // the project stays, half set up, until its setting up is applied again.
+      if (state.failSetUp) {
+        state.failSetUp = false;
+        state.projects[id].setUp = [];
+        throw new Refused(500, `${id} was made, and its setting up stopped: std/board did not start`, 'internal');
+      }
       if ((body.set_up ?? []).includes('fleet')) for (const role of ['architect', 'worker']) state.agents.push({ name: `${id}-${role}-1`, project: id, adapter: 'builtin', role, active: true });
       return { id, name: body.name };
+    }
+    if ((found = path.match(/^\/api\/projects\/([^/]+)\/environments$/)) && method === 'POST') {
+      const project = projectOf(idOf(decodeURIComponent(found[1])));
+      if (!body.name) throw new Refused(400, '`name` is needed');
+      if (project.environments.includes(body.name)) throw new Refused(409, `there is an environment ${body.name} already`, 'conflict');
+      project.environments.push(body.name);
+      return { name: body.name };
     }
     if ((found = path.match(/^\/api\/projects\/([^/]+)$/))) {
       const id = idOf(decodeURIComponent(found[1]));
       const project = projectOf(id);
+      if (method === 'GET') return { id, name: project.name };
       if (method === 'PATCH') {
         if (body.name) project.name = body.name;
         if (body.id) {
@@ -272,7 +292,14 @@ export async function standinFactory({ file, token }) {
     if ((found = path.match(/^\/api\/channels\/([^/]+)\/members$/)) && method === 'POST') return { ok: true, actor: body.actor };
     if (method === 'GET' && path === '/api/processes') {
       const project = query.get('project');
-      return { instances: Object.entries(state.projects).filter(([id]) => !project || id === project).flatMap(([id, one]) => one.running.map((instance) => ({ id: instance, project: id, parent: null }))) };
+      return { instances: Object.entries(state.projects).filter(([id]) => !project || id === project).flatMap(([id, one]) => one.running.map((instance) => ({ id: instance, project: id, parent: null, blueprint: `std/${instance.split('_').pop()}` }))) };
+    }
+    if ((found = path.match(/^\/api\/processes\/([^/]+)\/apply$/)) && method === 'POST') {
+      // Applied again as it was started: a project's setting up gives it what it was asked to start with.
+      const [id, one] = Object.entries(state.projects).find(([, each]) => each.running.includes(found[1])) ?? [];
+      if (!one) throw new Refused(404, `there is no process ${found[1]}`, 'not_found');
+      if (found[1] === `in_${id}_project`) one.setUp = one.asked;
+      return { applied: found[1] };
     }
     if ((found = path.match(/^\/api\/processes\/([^/]+)\/stop$/)) && method === 'POST') {
       for (const project of Object.values(state.projects)) project.running = project.running.filter((one) => one !== found[1]);

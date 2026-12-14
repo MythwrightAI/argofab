@@ -282,10 +282,13 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.ok(!readFileSync(join(folder, 'transcript.jsonl'), 'utf8').includes('enrol_standin'), 'an invitation is kept nowhere');
     assert.match(printed, /argofab team → The team is shown to the person as a table they may change: proposed lead \(lead\)/);
     assert.match(printed, /The person changed the team: added gemini \(discuss, brought\)/);
-    // What Mythwright set up, as the person kept it, before any card moved.
+    // What Mythwright set up, as the person kept it, before any card moved: through the API where the request is known
+    // (an environment, a page), and only the rest by mw (a pipeline set from its contract).
     const ran = JSON.parse(readFileSync(join(scratch, 'mw-ran.json'), 'utf8')).ran as string[];
-    assert.deepEqual(ran.map((one) => one.split(' ').slice(0, 2).join(' ')), ['project environment', 'pipeline set', 'page make']);
-    assert.ok(ran[0]!.includes(`environment ${p} dev add`));
+    assert.deepEqual(ran.map((one) => one.split(' ').slice(0, 2).join(' ')), ['pipeline set']);
+    assert.deepEqual(mw.environments, ['dev']);
+    const factoryState = JSON.parse(readFileSync(join(scratch, 'mw.json'), 'utf8'));
+    assert.ok(factoryState.pages.some((one: { title: string; project: string }) => one.title === 'Tile Forge: how it is built' && one.project === p), 'the page is made, in the project');
     assert.deepEqual(state.setUp, ['dev', 'Build times', 'How it is built']);
     assert.match(printed, /argofab offers → What Mythwright offers, as its help says it now/);
     assert.match(printed, /argofab setup → The setup is shown to the person as a list they keep, leave or change: proposed dev, Build times, How it is built, Design library/);

@@ -84,6 +84,70 @@ export function checkSetup(rows: readonly Record<string, unknown>[]): SetupItem[
 /** A command as it is run for a project. */
 export const argv = (item: SetupItem, project: string) => item.run.map((one) => one.replaceAll('{project}', project));
 
+/** One request of Mythwright's HTTP API. */
+export interface ApiRequest {
+  method: 'POST';
+  path: string;
+  body: Record<string, unknown>;
+}
+
+/**
+ * A command's words read as `mw` reads them: the words before any flag, and each flag `takes` names with its value
+ * (`text`) or as a switch (`on`); null where a flag is not named there or said twice, a value is missing or a word
+ * comes after the flags, so a command read here never means less than `mw` would make of it.
+ */
+function flagged(said: readonly string[], takes: Record<string, 'text' | 'on'>): { words: string[]; flags: Record<string, string | true> } | null {
+  const words: string[] = [];
+  const flags: Record<string, string | true> = {};
+  for (let at = 0; at < said.length; at++) {
+    const one = said[at]!;
+    if (!one.startsWith('--')) {
+      if (Object.keys(flags).length) return null;
+      words.push(one);
+      continue;
+    }
+    const name = one.slice(2);
+    const kind = takes[name];
+    if (!kind || name in flags) return null;
+    if (kind === 'on') {
+      flags[name] = true;
+      continue;
+    }
+    const value = said[++at];
+    if (value === undefined || value.startsWith('--')) return null;
+    flags[name] = value;
+  }
+  return { words, flags };
+}
+
+const path = (part: string) => encodeURIComponent(part);
+
+/**
+ * What a setup's command asks of Mythwright as the one request of its HTTP API that does it (decision 0021), where the
+ * command's shape is known here exactly: an environment, a channel, a page. Null for any other command, or a flag not
+ * read here, which `mw` runs as it is said. Each `mw` started costs its own
+ * start, sign-in and connection (about 10 ms; a setup of eight items 318 ms against 239 ms through the client, card
+ * argofab-4). Pure.
+ */
+export function request(run: readonly string[]): ApiRequest | null {
+  const [first, second, ...rest] = run;
+  if (first === 'project' && second === 'environment' && rest.length === 3 && rest[2] === 'add' && !rest.some((one) => one.startsWith('--')))
+    return { method: 'POST', path: `/api/projects/${path(rest[0]!)}/environments`, body: { name: rest[1] } };
+  if (first === 'channel' && second === 'create') {
+    const read = flagged(rest, { project: 'text', workspace: 'text', kept: 'on', topic: 'text' });
+    if (!read || read.words.length !== 1 || (read.flags.project && read.flags.workspace)) return null;
+    return { method: 'POST', path: '/api/channels', body: { name: read.words[0], ...read.flags } };
+  }
+  if (first === 'page' && second === 'make') {
+    const read = flagged(rest, { body: 'text', discussion: 'on', status: 'text', workspace: 'text', project: 'text' });
+    if (!read || !read.words.length || (read.flags.project && read.flags.workspace)) return null;
+    return { method: 'POST', path: '/api/pages', body: { title: read.words.join(' '), ...read.flags } };
+  }
+  // A blueprint applied (`apply`, `design init`, `pipeline set`) stays with `mw`: it waits for the run and fails where
+  // the run fails, which `/api/apply` is not said to do.
+  return null;
+}
+
 /** What changed from one setup to another, in a few words. */
 export function setupChange(was: readonly SetupItem[] | null, now: readonly SetupItem[]): string {
   if (!was) return `proposed ${now.map((one) => one.name).join(', ') || 'nothing'}`;

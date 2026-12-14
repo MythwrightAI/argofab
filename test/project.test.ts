@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { Factory } from '../server/factory.ts';
 import { serve } from '../server/serve.ts';
 import { signIn } from './signed.ts';
 import { Store } from '../server/store.ts';
@@ -79,6 +80,30 @@ test('the project is named after the application, renamed to the name the plan g
   } finally {
     await served.close();
     await factory.close();
+    delete process.env.MW_TOKEN;
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('a create that fails once the project is there is repaired in place, never made again as id-2; an id taken is passed over', { timeout: 30_000 }, async () => {
+  mkdirSync(join(ROOT, 'target'), { recursive: true });
+  const scratch = mkdtempSync(join(ROOT, 'target', 'project-'));
+  process.env.MW_TOKEN = 'standin-token';
+  const standin = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
+  const factory = new Factory({ program: join(ROOT, 'test', 'standin-mw.mjs'), url: () => standin.url, settingsFile: join(scratch, 'settings.toml') });
+  try {
+    // Its setting up stops after the project is made: the same project is set up again, with what it was asked for
+    // (an interview's project without its fleet, decision 0030), and titled.
+    standin.state.failSetUp = true;
+    assert.equal(await factory.project('lumen', 'Lumen', ['fleet']), 'lumen');
+    assert.deepEqual(standin.state.made, ['lumen'], 'made once');
+    assert.deepEqual(standin.state.projects.lumen.setUp, ['board', 'docs'], 'set up again in place, the fleet still left out');
+    assert.equal(standin.state.projects.lumen.name, 'Lumen');
+    // Taken already: the next id, with no create of the taken one tried.
+    assert.equal(await factory.project('lumen', 'Lumen again'), 'lumen-2');
+    assert.deepEqual(standin.state.made, ['lumen', 'lumen-2']);
+  } finally {
+    await standin.close();
     delete process.env.MW_TOKEN;
     rmSync(scratch, { recursive: true, force: true });
   }
