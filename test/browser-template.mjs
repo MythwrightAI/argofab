@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { slidesHold } from './browser-slides.mjs';
+import { paletteLive } from './browser-palette.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -94,6 +95,8 @@ export async function fromTemplate({ page, said, shown, url, shots, standin, fet
   await page.locator(`${shown} .slide.stage button.option >> nth=2`).click();
   await page.locator(`${shown} .slides-foot .mg-composer-field`).fill('and show me the beats');
   await page.keyboard.press('Enter');
+  // The look question: each look's colours set over its preview, live (decision 0040).
+  await paletteLive({ page, said, shown, shots, agent });
   await looksWhole({ page, said, shown, shots });
   await themesTrue({ page, said, shots });
   await page.waitForSelector(`${shown} .slide.stage .card-question:has-text("Anything else")`, { timeout: 15_000 });

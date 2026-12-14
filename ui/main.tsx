@@ -15,7 +15,7 @@ import { Front } from './front.tsx';
 import { begun, purposeAsked } from '../shared/session.ts';
 import { Interview } from './interview.tsx';
 import type { Meta, Told } from './live.ts';
-import { follow, isLost, isStale, listen, meta as readMeta, now, send, signIn, useFollowing, useTold } from './live.ts';
+import { follow, isLost, isStale, listen, meta as readMeta, now, send, setHostWord, signIn, useFollowing, useTold } from './live.ts';
 import { SignIn } from './signin.tsx';
 import { ask, Sheet, wireKeys } from './keys.tsx';
 import { Interviews, NewProject } from './sessions.tsx';
@@ -89,6 +89,7 @@ if (refused !== null) {
   await new Promise<never>(() => {});
 }
 const meta: Meta = await readMeta();
+setHostWord(meta.id);
 document.title = meta.name;
 
 const app = new MoonGlass(layoutFor('loading'));

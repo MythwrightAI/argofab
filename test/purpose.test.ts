@@ -89,6 +89,9 @@ test('the instructions hold a short rule to show, not describe: the template cho
   assert.ok(!/A prototype at once/.test(text), 'no prototype at once (decision 0038)');
   assert.ok(text.includes('first\nshown to me now, with the spec'), 'the prototype comes with the spec');
   assert.ok(text.includes('`--show <file>` draws something beside the choices'), 'and ask says how');
+  // The colours set over a preview are an answer too, and a page says its palette in its head (decision 0040).
+  assert.ok(section.includes('So are my colours'), 'my colours are an answer');
+  assert.ok(text.includes('`<meta name="palette" content="background: --bg;\n  text: --text; accent: --accent">`') && text.includes('A page that says none shows me no colours to set'), 'and a visual says its palette as ask says how');
 });
 
 test('the instructions have the agent judge words typed under a question before the step moves on (argofab-29)', () => {

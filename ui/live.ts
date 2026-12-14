@@ -146,6 +146,11 @@ export function isStale(): boolean {
   return stale;
 }
 
+/** The id the panel's messages to the pages it frames are in (moon glass's word, decision 0040), once main has read it. */
+let word = '';
+export const hostWord = (): string => word;
+export const setHostWord = (id: string): void => void (word = id);
+
 export async function meta(): Promise<Meta> {
   return get<Meta>('/api/meta');
 }

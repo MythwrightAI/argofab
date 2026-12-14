@@ -192,11 +192,13 @@ from writes the prototype from one of moon glass's editor templates (templates l
 playable editor of that kind, its panels docked, every command keyed. Change it with --options (the template's own,
 as templates says them), not by editing its HTML. The layout the person last left it in is kept unless --layout
 says another. The person may drag, dock, hide and resize its panels: each change reaches your wait, in words and as
-the layout's JSON. --out keeps the file too: where options cannot say what the spec does, edit it (add what is
-missing beside the template's own) and show it with prototype write.
+the layout's JSON. The colours the person sets beside a question are kept too, and reach your wait the same way.
+--out keeps the file too: where options cannot say what the spec does, edit it (add what is missing beside the
+template's own) and show it with prototype write.
 
 write shows a prototype you made: one self-contained HTML file, its styles and scripts inside it, nothing fetched.
-Only for a kind no template covers.
+Only for a kind no template covers. Keep its colours as CSS variables on :root and say them in its head, as
+<meta name="palette" content="background: --bg; text: --text; accent: --accent">, so the person can set them.
 
 Either way the panel runs it in a sandbox that blocks the network and everything outside the file. Each is a new
 version; the person approves the spec and the prototype together, or asks for changes to either.`,

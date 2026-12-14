@@ -15,6 +15,8 @@ import { extname, join, resolve, sep } from 'node:path';
 import { brand, CLI, dataDir, env, keepWaiting, PORT, ROOT } from '../shared/brand.ts';
 import { writePlan } from '../shared/plan.ts';
 import type { Asked, Entry } from '../shared/session.ts';
+import { fromTemplate } from '../shared/palette.ts';
+import { KIT_PALETTE, withPalette, withPaletteScript } from '../../moonglass/src/core/framepalette.ts';
 import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, VISUAL_NAME } from '../shared/session.ts';
 import { Doors } from './auth.ts';
 import type { BuildTold } from './building.ts';
@@ -704,7 +706,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       changed();
       return send(response, 200, { session: session.id });
     }
-    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', layout: 'layout', rebrief: 'rebrief', title: 'title', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve', plan: 'plan', team: 'team', setup: 'setup' };
+    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', layout: 'layout', palette: 'palette', rebrief: 'rebrief', title: 'title', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve', plan: 'plan', team: 'team', setup: 'setup' };
     const kind = kinds[path.slice('/api/'.length)];
     if (!kind) throw new Answer(404, `There is nothing at ${path}.`);
     const files = body.files === undefined ? undefined : filesFor(openSession(), body.files);
@@ -869,10 +871,14 @@ const PROTOTYPE_POLICY = [
  */
 const HELPER = `<script>(()=>{const roles={BUTTON:'button',A:'link',INPUT:'input',SELECT:'select',TEXTAREA:'textbox',IMG:'image',H1:'heading',H2:'heading',H3:'heading',LI:'item',CANVAS:'canvas'};const say=(e)=>{if(!e)return null;const label=e.getAttribute('aria-label')||e.getAttribute('alt')||e.getAttribute('title')||'';const text=(e.innerText||e.textContent||'').trim().replace(/\\s+/g,' ').slice(0,80);const path=[];for(let n=e;n&&n!==document.body&&path.length<4;n=n.parentElement)path.unshift(n.tagName.toLowerCase()+(n.id?'#'+n.id:'')+(n.classList.length?'.'+[...n.classList].slice(0,2).join('.'):''));return{role:e.getAttribute('role')||roles[e.tagName]||e.tagName.toLowerCase(),label:label.slice(0,80),text,path:path.join(' > ')}};addEventListener('message',(m)=>{const q=m.data;if(!q||q.type!=='argofab:at')return;parent.postMessage({type:'argofab:at',id:q.id,spot:say(document.elementFromPoint(q.x*innerWidth,q.y*innerHeight)),view:(document.body&&document.body.dataset.view)||location.hash.slice(1)||document.title||''},'*')});addEventListener('load',()=>{const h=decodeURIComponent(location.hash.slice(1)),t=window.moonglassTemplate;if(!h||!t||!t.app||!t.app.views.get(h))return;t.app.openView(h);requestAnimationFrame(()=>{const v=document.querySelector('[data-view="'+CSS.escape(h)+'"]'),g=v&&v.closest('.mg-group');if(g){g.style.outline='2px solid var(--mg-accent,#e8a33d)';g.style.outlineOffset='-2px';g.dataset.shown='1'}})})})();</script>`;
 
-/** A prototype with the helper added at its end. */
+/**
+ * A prototype with the helper added at its end, and moon glass's page's side of the palette, in the brand's word, where
+ * it says one (decision 0040; one made from a moon glass template before its line was written is given it here).
+ */
 export function withHelper(html: string): string {
-  const at = html.toLowerCase().lastIndexOf('</body>');
-  return at < 0 ? html + HELPER + SHOWN : html.slice(0, at) + HELPER + SHOWN + html.slice(at);
+  const said = withPaletteScript(fromTemplate(html) ? withPalette(html, KIT_PALETTE) : html, brand.id);
+  const at = said.toLowerCase().lastIndexOf('</body>');
+  return at < 0 ? said + HELPER + SHOWN : said.slice(0, at) + HELPER + SHOWN + said.slice(at);
 }
 
 /**
@@ -895,7 +901,8 @@ export function withShown(name: string, bytes: Buffer): Buffer {
     return at < 0 ? bytes : Buffer.from(text.slice(0, at) + line + text.slice(at));
   }
   if (kind !== '.html' && kind !== '.htm') return bytes;
-  const text = bytes.toString('utf8');
+  // A page that says its palette is given moon glass's page's side of it, as a prototype is (decision 0040).
+  const text = withPaletteScript(bytes.toString('utf8'), brand.id);
   const at = text.toLowerCase().lastIndexOf('</body>');
   return Buffer.from(at < 0 ? text + SHOWN : text.slice(0, at) + SHOWN + text.slice(at));
 }

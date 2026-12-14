@@ -19,6 +19,8 @@ import { useAsked } from './keys.tsx';
 import { ColumnFoot, ProjectHead } from './column.tsx';
 import { Carousel } from './carousel.tsx';
 import { Folded as FoldedColumn, useFolded } from './fold.tsx';
+import { PreviewBar } from './previewbar.tsx';
+import { ofShown } from './palette.tsx';
 
 
 type Revising = { chosen: string[]; text: string; done: () => void };
@@ -295,42 +297,47 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
   const screen = (one: string) => one.startsWith('prototype') || one.startsWith('visual:template-') || loads.screen(one);
   // A frame not shown is hidden and inert: it takes no focus, so nothing in it can scroll the question away.
   const away = (one: string) => one !== showing || loads.failed(one);
+  // Above it, the bar of tools for what is shown (decision 0040): its colours first.
   return (
-    <div class="q-visual" aria-live="polite" ref={box} style={room !== null ? { height: `${Math.max(120, Math.min(360, room))}px` } : undefined}>
-      {all.map((one) =>
-        /\.(png|jpe?g|webp|gif)$/i.test(one) ? (
-          <img key={one} src={src(one)} alt="" hidden={one !== showing || loads.failed(one)} data-visual={one} onLoad={() => loads.shown(one)} onError={() => loads.missed(one)} />
-        ) : (
-          <iframe
-            key={one}
-            ref={loads.frame(one)}
-            onLoad={() => loads.loaded(one)}
-            class={screen(one) ? 'q-visual-screen' : undefined}
-            src={src(one)}
-            title="What this question shows"
-            sandbox="allow-scripts"
-            referrerpolicy="no-referrer"
-            style={screen(one) ? { ...fitted(one), ...(away(one) ? { visibility: 'hidden' } : {}) } : undefined}
-            hidden={!screen(one) && away(one)}
-            inert={away(one)}
-            aria-hidden={away(one)}
-            tabIndex={away(one) ? -1 : 0}
-            data-visual={one}
-            data-screen={screen(one) || undefined}
-          />
-        ),
-      )}
-      {!showing && <p class="q-visual-hint">Point at a choice to see it.</p>}
-      {showing && loads.failed(showing) && (
-        // Never the browser's error page: the panel's own words, and a way to try again (card argofab-18).
-        <div class="q-visual-failed" role="alert">
-          <p>This picture could not be shown.</p>
-          <button type="button" class="mg-button" onClick={() => loads.retry(showing)}>
-            Try again
-          </button>
-        </div>
-      )}
-      {showing && said && <p class="q-visual-said">{said}</p>}
+    <div class="q-preview">
+      <PreviewBar box={box} showing={showing} />
+      <div class="q-visual" aria-live="polite" ref={box} style={room !== null ? { height: `${Math.max(120, Math.min(360, room))}px` } : undefined}>
+        {all.map((one) =>
+          /\.(png|jpe?g|webp|gif)$/i.test(one) ? (
+            <img key={one} src={src(one)} alt="" hidden={one !== showing || loads.failed(one)} data-visual={one} onLoad={() => loads.shown(one)} onError={() => loads.missed(one)} />
+          ) : (
+            <iframe
+              key={one}
+              ref={loads.frame(one)}
+              onLoad={() => loads.loaded(one)}
+              class={screen(one) ? 'q-visual-screen' : undefined}
+              src={src(one)}
+              title="What this question shows"
+              sandbox="allow-scripts"
+              referrerpolicy="no-referrer"
+              style={screen(one) ? { ...fitted(one), ...(away(one) ? { visibility: 'hidden' } : {}) } : undefined}
+              hidden={!screen(one) && away(one)}
+              inert={away(one)}
+              aria-hidden={away(one)}
+              tabIndex={away(one) ? -1 : 0}
+              data-visual={one}
+              data-screen={screen(one) || undefined}
+              data-of={one.startsWith('prototype') || /\.html?$/i.test(one) ? ofShown(one) : undefined}
+            />
+          ),
+        )}
+        {!showing && <p class="q-visual-hint">Point at a choice to see it.</p>}
+        {showing && loads.failed(showing) && (
+          // Never the browser's error page: the panel's own words, and a way to try again (card argofab-18).
+          <div class="q-visual-failed" role="alert">
+            <p>This picture could not be shown.</p>
+            <button type="button" class="mg-button" onClick={() => loads.retry(showing)}>
+              Try again
+            </button>
+          </div>
+        )}
+        {showing && said && <p class="q-visual-said">{said}</p>}
+      </div>
     </div>
   );
 }

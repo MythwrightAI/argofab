@@ -25,6 +25,8 @@ function run(args, input) {
   return said;
 }
 
+// A choice too long for the narrow column beside a preview: it ends in an ellipsis, its words in a tip (argofab-22).
+const FOLLOW = 'Follow the system, as the computer it runs on is set from morning to evening';
 const LONG = 'When a trailer is cut, the music usually leads: the cuts land on its beats, the loud parts carry the action and the quiet parts hold the titles, so the editor could listen to the track and propose where each cut goes, or leave every cut to you on the timeline as a classic editor does, or do both and let you accept its suggestions one by one. Which way should cutting work?';
 
 run(['connect', '--name', 'Template agent', '--model', 'Stand-in 1.0'], readFileSync(0, 'utf8'));
@@ -50,6 +52,8 @@ function answered() {
     if (said.includes('You were replaced')) return false;
     const change = said.match(/changed the prototype's layout \([a-z0-9-]+\): (.*)\./)?.[1];
     if (change) run(['note', `Layout: ${change}`]);
+    const colours = said.match(/set the colours of (.*?): (.*)\./)?.[2];
+    if (colours) run(['note', `Colours: ${colours}`]);
     if (said.includes('The person answered') || said.includes('The person skipped')) return true;
     // Words with no choice pressed are judged first (argofab-29): here they answer it, and are taken so.
     const under = said.match(/The person wrote to you under (q\d+)/)?.[1];
@@ -71,7 +75,10 @@ if (answered()) {
   // The light one in its look's light variant, as an agent marks it in its own file (moon glass's data-light).
   const light = join(looks, 'light.html');
   writeFileSync(light, readFileSync(light, 'utf8').replace(/<html\b/i, '<html data-light="true"'));
-  if (answered()) run(['ask', 'Which look should it have?', '--options', `Dark::${join(looks, 'dark.html')}|Light::${join(looks, 'light.html')}|Follow the system`]);
+  // Following the system shows a page of its own that says no palette, so no colours to set over it (decision 0040);
+  // its words too long for the narrow column beside a preview (argofab-22).
+  writeFileSync(join(looks, 'plain.html'), '<!doctype html><title>System</title><body style="background:#f4f4f4"><p>As the system is set</p></body>');
+  if (answered()) run(['ask', 'Which look should it have?', '--options', `Dark::${join(looks, 'dark.html')}|Light::${join(looks, 'light.html')}|${FOLLOW}::${join(looks, 'plain.html')}`]);
   if (answered()) {
     run(['step', 'approve the spec']);
     // A remark too long for the panel's two lines: it is drawn clamped, with "more".

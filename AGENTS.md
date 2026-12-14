@@ -39,7 +39,7 @@ server of its own on a free port with data under `target/`, runs the stand-in ag
 as the person (screenshots in `target/shots/`). Run it after changing the panel or the command line. `node
 test/shots.mjs` shoots the front screen and an interview at 1920×1080, 1275×800 and a phone's width into `docs/shots/`: run it after
 changing how the panel looks, look at the shots, and commit them. Both share `test/rig.mjs`. `test/browser.mjs` calls its parts in
-`test/browser-*.mjs`: the plan and the team (`-plan`), a prototype from a template and the slides held in place through
+`test/browser-*.mjs`: the plan and the team (`-plan`), a prototype from a template, its colours set over a question's preview (`-palette`), and the slides held in place through
 many round trips under the views' pill, the stage holding still (`-template`, `-slides`), the column's one left edge
 and its first item clear of the page's top and of the window's strip (`-column`), bubbles that go round new content without jitter (`-jitter`), the glass field's letters on its
 middle (`-field`), the pill's gliding pane (`-glide`) and animations and the background kept as the person chose them
@@ -83,6 +83,11 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   glass's own `scripts/template.mjs` for `templates` and `prototype from`; the panel hears the template's layout from
   its frame (`ui/layout.tsx`) and the person's changes go to the agent as the entry `layout`, said in words by
   `shared/layout.ts`. `test/standin-template.mjs` is the stand-in that does so, driven by `test/browser-template.mjs`.
+- Above a question's preview is moon glass's `PaletteBar` (`ui/previewbar.tsx`; decision 0040, moon glass's 0157), a
+  row the panel adds tools to, the preview's colours first (`ui/palette.tsx`): a page says its palette in its head
+  (`<meta name="palette" …>`; a template's prototype its tokens), the server writes moon glass's page's side into it as
+  it is served, and what the person sets goes to the agent as the entry `palette` (`shared/palette.ts`), kept by
+  `prototype from` as the layout is. `test/browser-palette.mjs`.
 - `AGENT-INSTRUCTIONS.md`: everything the person's agent is told, printed by `connect` and `instructions` with its
   version at the top (the person pastes only five lines, decisions 0023 and 0034: the second to use an MCP connection where there is one, the last to keep a wait running). It is the heart of the interview: change how
   the agent is asked to behave there, not in code.
@@ -195,7 +200,8 @@ Mythwright's record as ArgoFab. It keeps no rule of its own about who may do wha
 - **What it shows that runs.** A prototype (one made from a template too) and a question's visual are pages of no
   origin: `sandbox allow-scripts` without `allow-same-origin`, `default-src 'none'`, framed only by the panel
   (`PROTOTYPE_POLICY`). They fetch nothing and reach neither the panel nor its API, and talk to the panel by
-  `postMessage`, which carries no credential. An attached file and a spec's figure are sandboxed and run nothing.
+  `postMessage`, which carries no credential: where it is, what it is laid out as, and its colours (decision 0040),
+  which the panel holds to their shape before it shows or sends them. An attached file and a spec's figure are sandboxed and run nothing.
 - **The agent's door** (`server/auth.ts`). An invitation is shown once, works once and lasts an hour. It is traded
   for a credential, and only hashes of either are kept, compared in constant time. One agent holds the door at a
   time, and leaving ends its credential. The command line keeps it in the person's settings, one file per address.

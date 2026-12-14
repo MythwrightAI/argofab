@@ -10,6 +10,8 @@ import type { SetupItem } from './setup.ts';
 import { checkSetup, setupChange, SetupRefused } from './setup.ts';
 import type { Layout } from './layout.ts';
 import { layoutChange, readLayout } from './layout.ts';
+import type { ColourSet } from './palette.ts';
+import { paletteChange, readColours } from './palette.ts';
 import type { Profile } from './profile.ts';
 import { checkedProfile, saysAnything } from './profile.ts';
 
@@ -121,6 +123,8 @@ export type Said =
    * the layout whole and what changed, in words, for the agent to take into the spec.
    */
   | { kind: 'layout'; from: 'person'; version: number; template: string; layout: Layout; change: string }
+  /** The colours the person set on a preview (decision 0040), whole each time, and what changed in words; none is Reset. */
+  | { kind: 'palette'; from: 'person'; of: string; version: number; colours: ColourSet[]; change: string }
   /** The Mythwright project the spec is built in, made for it (decision 0020). */
   | { kind: 'project'; from: 'system'; project: string; name: string }
   /** The project's id and title as the agent names the application, with the plan: `photo-editor`, "Photo editor". */
@@ -219,6 +223,8 @@ export interface Folded {
   removedFixed: string[];
   /** The prototype's layout as the person last left it, where it is a template's. */
   layout: { version: number; template: string; layout: Layout; change: string; seq: number } | null;
+  /** The colours the person last set on each preview, by what it is (`prototype`, `visual:<name>`); none where never. */
+  palettes: Record<string, { version: number; colours: ColourSet[]; seq: number }>;
   approved: number | null;
   /** The prototype's version approved with the spec. */
   approvedPrototype: number | null;
@@ -258,7 +264,7 @@ function nextAsked(state: Folded): Question | null {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, briefBefore: [], queue: [], reopened: [], prototype: null, removedFixed: [], layout: null, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, briefBefore: [], queue: [], reopened: [], prototype: null, removedFixed: [], layout: null, palettes: {}, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
   // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
   const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
   const left: string[] = [];
@@ -410,6 +416,9 @@ export function fold(entries: readonly Entry[]): Folded {
       case 'layout':
         state.layout = { version: entry.version, template: entry.template, layout: entry.layout, change: entry.change, seq: entry.seq };
         break;
+      case 'palette':
+        state.palettes = { ...state.palettes, [entry.of]: { version: entry.version, colours: entry.colours, seq: entry.seq } };
+        break;
       case 'project':
         state.project = entry.project;
         break;
@@ -493,6 +502,7 @@ export type Asked =
   | { kind: 'spec'; text: string; figures?: string[] }
   | { kind: 'prototype'; html: string; template?: string }
   | { kind: 'layout'; version: number; layout: unknown; before?: unknown }
+  | { kind: 'palette'; of: string; version?: number; colours: unknown }
   | { kind: 'project'; project: string; name: string }
   | { kind: 'naming'; name: string; title?: string }
   | { kind: 'title'; text: string; by?: 'person' | 'agent' }
@@ -795,6 +805,26 @@ export function admit(state: Folded, asked: Asked): Said {
       const change = layoutChange(before, layout);
       if (!change) throw new Refused('The layout is as it was.');
       return { kind: 'layout', from: 'person', version: state.prototype.version, template: layout.template, layout, change };
+    }
+    case 'palette': {
+      stopped();
+      const of = String(asked.of ?? '');
+      const visual = of.match(/^visual:(.+\.html?)$/i)?.[1];
+      if (of !== 'prototype' && !(visual && VISUAL_NAME.test(visual))) throw new Refused('Colours are set on the prototype or on a visual page, as visual:layout.html.');
+      if (of === 'prototype' && (!state.prototype || asked.version !== state.prototype.version)) throw new Refused('Those colours are of a prototype that is not the one shown now.');
+      const version = of === 'prototype' ? state.prototype!.version : 0;
+      let colours: ColourSet[];
+      try {
+        colours = readColours(asked.colours);
+      } catch (error) {
+        throw new Refused((error as Error).message);
+      }
+      // A colour put back to the page's own is not set.
+      colours = colours.filter((one) => one.value !== one.was);
+      const kept = state.palettes[of];
+      const change = paletteChange(kept && kept.version === version ? kept.colours : [], colours);
+      if (!change) throw new Refused('The colours are as they were.');
+      return { kind: 'palette', from: 'person', of, version, colours, change };
     }
     case 'project':
       drafting(state);

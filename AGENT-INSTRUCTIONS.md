@@ -51,7 +51,10 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   with no file of yours. Every theme is dark as it stands (`moon`, `neutral`, `calm`, `grid-iron`, `rose-pine`,
   `tokyo-midnight`); `"look":"light"` draws `grid-iron`, `rose-pine` or `tokyo-midnight` in its light variant and
   `"look":"system"` as my system asks (`Light::template:video-editor{"theme":"grid-iron","look":"light"}`); the
-  other three have no light variant. `prototype from --options` takes `look` too. Each file is self-contained and fetches nothing, as the prototype (below).
+  other three have no light variant. `prototype from --options` takes `look` too. Each file is self-contained and fetches nothing, as the prototype (below). Keep a
+  page's colours as CSS variables on `:root` and say them in its head, `<meta name="palette" content="background: --bg;
+  text: --text; accent: --accent">` (a name, then the variables that hold it): I can then change each over the preview,
+  and each change reaches `wait`. A page that says none shows me no colours to set; a template's says its own.
 - `argofab reword q1 "<question>"`: says the open question better, in place, if I ask or you see a better way: it
   keeps its number and anything I have half written. `--options` and `--why` replace those too; `--why ""` takes
   the line under it away.
@@ -158,7 +161,8 @@ This is the interview's stance on how much I ask for. It holds here, in this int
   options as `templates` lists them), drawn whole and scaled to fit. The panel shows each as I move through them and
   says which it is.
 - **My layout is an answer.** Once I have the prototype, each change I make to a template's panels reaches `wait` in
-  words and as JSON: take it into the spec, and do not ask what I just showed you.
+  words and as JSON: take it into the spec, and do not ask what I just showed you. **So are my colours**, set over a
+  preview, and a theme I make of them (a choice of the question): take them into the look and feel.
 - **Keep the question to one or two short lines**: the visual does the explaining.
 - **Asked to see something** ("show me", "can I see it"), reword the open question with `--show` (`argofab reword
   q4 "<the question>" --show layout.html`) rather than answering in prose.
@@ -355,7 +359,8 @@ The panel runs it in a sandbox that blocks all of that and everything outside th
 fails. Make the main screen's layout and its few most important interactions work with made-up data (clicking a tool,
 selecting a thing, opening a panel); everything else may be a labelled placeholder. **Its keys work**: the keys the
 spec lists for what the prototype shows, the navigation set on any surface that zooms, and a `?` sheet that lists
-them. Keep it honest: put a small,
+them. Keep its colours as CSS variables on `:root`, said in its head as a visual's are (`<meta name="palette" …>`,
+above); a template's prototype says them already, and keeps those I set when made again. Keep it honest: put a small,
 visible label on it saying it is a prototype, not the application, and show nothing it pretends to do that the spec
 does not say. Then `argofab prototype write prototype.html`, then the plan (below), and `argofab wait`.
 

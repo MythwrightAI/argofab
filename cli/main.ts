@@ -22,6 +22,7 @@ import { readSetup } from '../shared/setup.ts';
 import type { Board } from '../shared/plan.ts';
 import { readPlan } from '../shared/plan.ts';
 import { listTemplates, writeTemplate } from './templates.ts';
+import { withColours } from '../shared/palette.ts';
 import { teamSvg } from '../shared/teamsvg.ts';
 import { mythwrightAgent } from './asagent.ts';
 import { grantCommand } from './grant.ts';
@@ -204,12 +205,16 @@ async function prototypeFrom(url: string, id: string, flags: Asked['flags']): Pr
   } catch (error) {
     throw new Said((error as Error).message);
   }
+  // The colours the person set on the prototype are kept, as the layout is (decision 0040).
+  const colours = (seen.session?.state as Folded | undefined)?.palettes?.prototype?.colours ?? [];
+  written.html = withColours(written.html, colours);
   if (typeof flags.out === 'string') writeFileSync(flags.out, written.html);
   const answer = await call(url, 'POST', '/api/agent/prototype', { html: written.html, template: id });
-  console.log(`Prototype version ${answer.entry.version} is the ${id} template, shown to the person in the Prototype view${layout !== undefined && typeof flags.layout !== 'string' ? ', in the layout they left it in' : ''}.`);
+  const keptToo = [layout !== undefined && typeof flags.layout !== 'string' ? 'in the layout they left it in' : '', colours.length ? 'with the colours they set' : ''].filter(Boolean).join(' and ');
+  console.log(`Prototype version ${answer.entry.version} is the ${id} template, shown to the person in the Prototype view${keptToo ? `, ${keptToo}` : ''}.`);
   if (written.warned) console.log(`Left out: ${written.warned.split('\n').map((one) => one.replace(/^template: /, '')).join('; ')}.`);
   if (typeof flags.out === 'string') console.log(`The file is kept as ${flags.out}: edit it where options cannot say what the spec does, then ${NAME} prototype write ${flags.out}.`);
-  console.log(`Change it with --options first. Show a panel of it beside a question with --show prototype#<panel>. Each layout change the person makes reaches your wait. Next: ${NAME} wait.`);
+  console.log(`Change it with --options first. Show a panel of it beside a question with --show prototype#<panel>. Each layout change and each colour the person sets reaches your wait. Next: ${NAME} wait.`);
 }
 
 async function run(argv: string[]): Promise<void> {

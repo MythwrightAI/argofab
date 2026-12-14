@@ -21,6 +21,7 @@ import { useLayoutHeard } from './layout.tsx';
 import { animationsOff } from './motion.ts';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 import { useAtWork } from './atwork.ts';
+import { usePalettes } from './palette.tsx';
 
 export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   const session = told.session;
@@ -263,6 +264,9 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   const [viewing, setViewing] = useState<number | null>(null);
   const [alone, setAlone] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
+  const held = useRef<HTMLDivElement>(null);
+  // The colours the person set beside a question, worn here too (decision 0040).
+  usePalettes(held, false);
   const latest = prototype?.version ?? 0;
   const version = viewing !== null && viewing < latest ? viewing : latest;
   const layoutTold = useLayoutHeard(frame, version, Boolean(prototype?.template) && session?.state.phase !== 'approved' && version === latest);
@@ -284,7 +288,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   const pins = session.state.pins.filter((one) => one.target === 'prototype');
   const versions = session.entries.filter((one) => one.kind === 'prototype').map((one) => ({ version: (one as { version: number }).version, at: String((one as { at?: string }).at ?? '') }));
   return (
-    <div class="prototype">
+    <div class="prototype" ref={held}>
       <Verdict told={told} meta={meta} what="prototype" commenting={commenting} setCommenting={setCommenting} versions={{ all: versions, shown: version, choose: (one) => (setCommenting(false), setViewing(one)) }} onAlone={openAlone} />
       <PinsOn
         told={told}
@@ -304,6 +308,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
           sandbox="allow-scripts"
           referrerpolicy="no-referrer"
           data-version={version}
+          data-of={version === latest ? 'prototype' : undefined}
         />
       </PinsOn>
       {alone && (
