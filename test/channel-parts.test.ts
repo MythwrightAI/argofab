@@ -4,6 +4,7 @@
 // writes each with its own sign-in; the person's presses in the panel are said there as them; the panel reads each
 // back as the factory says it changed; and the panel's old verbs for them are refused to the agent with what to do.
 
+import './hermetic.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

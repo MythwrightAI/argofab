@@ -34,10 +34,7 @@
 }
 
 /* The stage, moon glass's SlideStage framed (carousel.tsx): the page's margin kept outside ‹ and › and either side of
-   the foot, as wide as the front screen's (a token is a number of pixels; this one follows the window). */
-.slides-body > .mg-stage-frame {
-  --mg-stage-page-margin: clamp(18px, 3vw, 40px);
-}
+   the foot is moon glass's token page-margin, a length that follows the window (look.toml's page_margin). */
 
 /* The slides: one over another in the stage, each from its first line; going to one is a crossfade and a short drift
    inside the stage, the slow motion (--mg-motion-slow); a slide taller than the stage scrolls inside it, with a thin

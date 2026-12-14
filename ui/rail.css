@@ -15,8 +15,8 @@
   padding: 0;
 }
 
-/* A line: every one starts on the column's left, at any depth (the kit indents by depth, inline), and grows to a
-   name that takes two lines. */
+/* A line: every one starts on the column's left at any depth (`indent="none"`), and grows to a name that takes two
+   lines. The kit still writes a line's start inline (6 px with no indent), so the column's 11 px takes !important. */
 .steprail .mg-outline-line {
   gap: 0;
   height: auto;
@@ -37,10 +37,8 @@
   margin-top: 2px;
 }
 
-/* The keyboard's line is the kit's selected one: it looks chosen only where it is in view. */
-.steprail .mg-outline-line[aria-selected='true'] {
-  background: none;
-}
+/* The keyboard's line is the kit's selected one, never filled for it (`cursorMark="ring"`): it looks chosen only where
+   it is in view. */
 
 .steprail .mg-outline-line:hover {
   background: color-mix(in srgb, var(--w-raised) 80%, transparent);
@@ -73,19 +71,19 @@
   display: none;
 }
 
-.steprail .mg-outline-icon {
-  width: 22px;
-  height: 22px;
-  margin-right: 10px;
-  color: var(--w-faint);
-}
-
-.steprail-mark {
+/* An objective's mark, the kit's own drawn alone (`marks="drawn"`), in the column's type and inks: faint on the line in
+   view too (the kit lights the current line's), lit only where it is done or where the interview is. */
+.steprail .mg-outline .mg-outline-line .mg-outline-mark {
   display: grid;
   place-items: center;
   width: 22px;
+  min-width: 22px;
   height: 22px;
+  margin-right: 10px;
+  color: var(--w-faint);
+  font-family: inherit;
   font-size: 11px;
+  font-weight: inherit;
   font-variant-numeric: tabular-nums;
 }
 
@@ -94,7 +92,7 @@
   color: var(--w-dim);
 }
 
-.steprail .mg-outline-line.is-done .mg-outline-icon {
+.steprail .mg-outline .mg-outline-line.is-done .mg-outline-mark {
   color: var(--w-accent);
 }
 
@@ -103,13 +101,14 @@
   font-weight: 600;
 }
 
-.steprail .mg-outline-line.is-now :is(.mg-outline-icon, .mg-outline-name) {
+.steprail .mg-outline .mg-outline-line.is-now :is(.mg-outline-mark, .mg-outline-name) {
   color: var(--w-accent);
   font-weight: 700;
 }
 
+/* Over the kit's ring, which takes the fill from the keyboard's line. */
 .steprail .mg-outline-line.is-in-view,
-.steprail .mg-outline-line.is-in-view[aria-selected='true'],
+.steprail .mg-outline[data-cursor] .mg-outline-line.is-in-view[aria-selected='true'],
 .steprail .mg-outline-line.is-in-view:hover {
   background: var(--w-raised);
   box-shadow: inset 2px 0 0 var(--w-accent);

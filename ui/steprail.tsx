@@ -10,9 +10,11 @@
 // objectives, Edit objectives) and Build setup (those every interview ends with); an objective a line with its mark
 // and its states at once (`done`, `now`, `in-view`, `later`, `reopened`, `new`, `fixed`); Edit objectives an `action`
 // line with its key, T. A heading folds and unfolds its group on any click, Enter or Space, and ← and → on it; ← and →
-// on a line are left to the slides (`sideKeys="branches"`). The keyboard lands on the line in view (`cursor`), and a
-// folded heading shows a dot while the slide in view is inside it (`current`). At approval Initial setup folds itself
-// once; after that each stays as the person leaves it, kept per session (`expanded`).
+// on a line are left to the slides (`sideKeys="branches"`). The keyboard lands on the line in view (`cursor`), never
+// filled for it, the focus ring alone (`cursorMark="ring"`); every line on the column's one edge (`indent="none"`); and
+// a folded heading shows a dot while the slide in view is inside it (`current`), said in the column's words
+// (`insideSaid`). At approval Initial setup folds itself once; after that each stays as the person leaves it, kept per
+// session (`expanded`).
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -118,14 +120,12 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
     if (!step) return false;
     return (finished && !step.fixed) || (index !== at && (state.done ?? []).includes(step.id));
   };
-  // Each line's mark (✓, its number), drawn where a twist stands and said to no screen reader: what it says is in the
-  // line's note, as it was on the buttons the lines were (moon glass's own `mark` is read out).
-  const marks = new Map<string, string>();
+  // Each line's mark (✓, its number), drawn where a twist stands and said to no screen reader (moon glass's
+  // `marks="drawn"`): what it says is in the line's note, as it was on the buttons the lines were.
   const lineOf = (line: string): OutlineNode => {
     if (line === 'start') {
       const done = isDone('start');
-      marks.set('start', done ? '✓' : '');
-      return { id: 'start', name: 'Initial instructions', state: [...(done ? ['done'] : []), ...(seen === 'start' ? ['in-view'] : [])], note: done ? 'sent' : undefined };
+      return { id: 'start', name: 'Initial instructions', mark: done ? '✓' : '', state: [...(done ? ['done'] : []), ...(seen === 'start' ? ['in-view'] : [])], note: done ? 'sent' : undefined };
     }
     if (line === 'edit') return { id: 'edit', name: 'Edit objectives', line: 'action', keys: 'T' };
     const stepAt = steps.findIndex((one) => one.id === line);
@@ -139,8 +139,7 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
     const later = step.fixed && !finished;
     const states = [done && 'done', reopened && 'reopened', now && 'now', seen === step.id && 'in-view', !first.current!.has(step.id) && 'new', step.fixed && 'fixed', later && 'later'].filter((one): one is string => Boolean(one));
     const said = [done && 'done', now && 'where the interview is', later && 'once the spec is approved'].filter(Boolean).join(', ');
-    marks.set(step.id, done ? '✓' : String(stepAt + 1));
-    return { id: step.id, name: step.name, state: states, note: said || undefined, tag: reopened ? 'reopened' : undefined };
+    return { id: step.id, name: step.name, mark: done ? '✓' : String(stepAt + 1), state: states, note: said || undefined, tag: reopened ? 'reopened' : undefined };
   };
   const nodes: OutlineNode[] = groups.map((group) => {
     const count = countOf(group, isDone);
@@ -158,7 +157,6 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
     const group = id.slice(GROUP.length);
     fold(folded.has(group) ? [...folded].filter((one) => one !== group) : [...folded, group]);
   };
-  const mark = (node: OutlineNode) => (marks.has(node.id) ? <span class="steprail-mark">{marks.get(node.id)}</span> : null);
   return (
     <nav class="steprail" aria-label={label} ref={bar}>
       {head}
@@ -186,7 +184,10 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
           onCursor={(id) => setMoved({ id, under: want })}
           sideKeys="branches"
           branchClick="toggle"
-          icon={mark}
+          marks="drawn"
+          indent="none"
+          cursorMark="ring"
+          insideSaid="The slide in view is in it"
           onOpen={(node) => (node.id.startsWith(GROUP) ? toggle(node.id) : jump(node.id))}
           onAction={() => ask('steps')}
         />

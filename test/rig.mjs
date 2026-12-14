@@ -45,7 +45,9 @@ export async function rig({ interview = 'files' } = {}) {
     factory.stdout.once('data', (part) => done(String(part).trim()));
     factory.once('exit', (code) => fail(new Error(`the stand-in factory stopped as it started (${code})`)));
   });
-  const env = { ...process.env, [`${ENV}_CONFIG_DIR`]: join(scratch, 'config'), [`${ENV}_DIST`]: join(scratch, 'dist'), [`${ENV}_MW`]: join(root, 'test', 'standin-mw.mjs'), [`${ENV}_MW_URL`]: factoryUrl, MW_TOKEN: 'standin-token', STANDIN_MW_STATE: join(scratch, 'mw-ran.json') };
+  // Never as whoever runs the check: their own Mythwright credential and address (an agent's slot sets them) left out.
+  const own = new Set(['MW_TOKEN_FILE', 'MW_URL', 'MW_PROJECT', 'MW_SLOT']);
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !own.has(name))), [`${ENV}_CONFIG_DIR`]: join(scratch, 'config'), [`${ENV}_DIST`]: join(scratch, 'dist'), [`${ENV}_MW`]: join(root, 'test', 'standin-mw.mjs'), [`${ENV}_MW_URL`]: factoryUrl, MW_TOKEN: 'standin-token', STANDIN_MW_STATE: join(scratch, 'mw-ran.json') };
   if (spawnSync(join(root, 'build'), { stdio: 'inherit', env }).status !== 0) throw new Error('the panel did not build');
   const server = spawn(process.execPath, [join(root, id), 'serve', '--port', '0', '--data', join(scratch, 'data'), '--no-build'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   const url = await new Promise((done, fail) => {

@@ -3,6 +3,7 @@
 // there with its own sign-in; the person's answers go by the question's decide, or in its thread where it has more
 // than four choices; the panel is told of each as the factory says it, and keeps a copy for when it is out of reach.
 
+import './hermetic.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFile } from 'node:child_process';

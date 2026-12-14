@@ -2,6 +2,7 @@
 // spec's title), renamed to it where it was made under a worse one, and a draft forgotten from the panel. Against the
 // stand-in mw, never a factory in use.
 
+import './hermetic.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';

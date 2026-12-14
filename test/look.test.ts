@@ -9,7 +9,7 @@ import type { Told } from '../server/serve.ts';
 import { serve } from '../server/serve.ts';
 import { signIn } from './signed.ts';
 import { ROOT } from '../shared/brand.ts';
-import { KIT_TOKENS } from '../../moonglass/src/core/tokens.ts';
+import { cssLengthRefusal, KIT_TOKENS } from '../../moonglass/src/core/tokens.ts';
 import { LOOK_DEFAULTS, LOOK_KEYS, lookToml, lookTokens, OWN_TOKENS, readLook } from '../shared/look.ts';
 
 test('look.toml as first written sets nothing, and says every key with its default', () => {
@@ -28,6 +28,9 @@ test('a value of look.toml is checked: its kind, its range, the keys there are',
     ['nudge_after = "2m"', null],
     ['backdrop = "flowers"', null],
     ['front_examples = ["A, b", "C"]', null],
+    ['page_margin = 24', null],
+    ['page_margin = "min(5vw, 48px)"', null],
+    ['page_margin = "var(--x)"', 'look.toml: page_margin is a number of pixels, or a length written in CSS as "clamp(18px, 3vw, 40px)", from 0 to 400 (by default "clamp(18px, 3vw, 40px)"), not "var(--x)": A length takes only numbers with their units, clamp, min, max and calc, and + - * /; "var(--x)" is not one of them.'],
     ['wide = 100', 'look.toml: wide is a number of pixels from 480 to 2400 (by default 1080), not 100.'],
     ['backdrop = "snow"', 'look.toml: backdrop is one of "bubbles", "flowers", "none" (by default "bubbles"), not "snow".'],
     ['nudge_after = "soon"', 'look.toml: nudge_after is a duration as "45s" or "2m" (by default "45s"), not "soon".'],
@@ -60,9 +63,15 @@ test("look.toml's values are moon glass's layout tokens, each a token there is, 
   for (const id of Object.keys(lookTokens(LOOK_DEFAULTS, 'bubbles'))) assert.ok(known.has(id), `${id} is a token`);
   // Every default of look.toml is one its token takes.
   for (const one of LOOK_KEYS.filter((key) => key.token && ['px', 'number', 'ms'].includes(key.kind))) {
-    const token = [...KIT_TOKENS, ...OWN_TOKENS].find((each) => each.id === one.token) as { id: string; least: number; most: number };
-    assert.ok(Number(one.fallback) >= token.least && Number(one.fallback) <= token.most, `${one.key}'s default is within ${token.id}'s range`);
+    const token = [...KIT_TOKENS, ...OWN_TOKENS].find((each) => each.id === one.token) as { id: string; least: number; most: number; lengths?: boolean };
+    if (typeof one.fallback === 'string') {
+      assert.ok(token.lengths && one.lengths, `${one.key}'s default is a length, which ${token.id} takes`);
+      assert.equal(cssLengthRefusal(one.fallback), null, `${one.key}'s default is a length moon glass takes`);
+    } else assert.ok(Number(one.fallback) >= token.least && Number(one.fallback) <= token.most, `${one.key}'s default is within ${token.id}'s range`);
   }
+  // The page's margin is moon glass's, a length that follows the window, never the panel's own (card argofab-1).
+  assert.equal(lookTokens(LOOK_DEFAULTS, 'bubbles')['page-margin'], 'clamp(18px, 3vw, 40px)');
+  assert.equal(lookTokens({ ...LOOK_DEFAULTS, page_margin: 24 }, 'bubbles')['page-margin'], 24);
 });
 
 test('the page is told what look.toml sets as the file changes, and the last good while it cannot be read', { timeout: 30_000 }, async () => {

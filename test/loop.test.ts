@@ -1,6 +1,7 @@
 // The whole loop with no real agent program and no browser: the server, the stand-in agent driving the real command
 // line, and a person played here through the panel's own API, who reacts to the events the page would get.
 
+import './hermetic.ts';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { request } from 'node:http';

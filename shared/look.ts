@@ -5,6 +5,7 @@
 // unit and default. Plain values and pure functions: the keys, the checks, the file written, and the layout tokens of
 // moon glass each sets (`app.tokens`), which put them on the page.
 
+import { cssLengthRefusal } from '../../moonglass/src/core/tokens.ts';
 import { readToml } from './toml.ts';
 import { EXAMPLES } from './examples.ts';
 
@@ -18,6 +19,8 @@ interface Key {
   fallback: number | string | string[];
   least?: number;
   most?: number;
+  /** A `px` key whose token takes a length written in CSS as well (moon glass's `lengths`), checked as the kit checks it. */
+  lengths?: boolean;
   choices?: readonly string[];
   /**
    * The layout token of moon glass it sets (`app.tokens`, its decision 0052), where it is one: the kit's own, or
@@ -35,6 +38,7 @@ export const LOOK_KEYS: readonly Key[] = [
   { key: 'field_gap', kind: 'px', says: 'The room between the bottom of the stage (the slides) and the field under it', fallback: 8, least: 0, most: 120, token: 'stage-field-gap' },
   { key: 'chevron_gap', kind: 'px', says: "How far ‹ and › stand outside the widest a slide's content may be", fallback: 14, least: 0, most: 200, token: 'nav-gap' },
   { key: 'wide', kind: 'px', says: 'The widest a slide\'s content goes (a long list of choices, in columns); ‹ and › stand outside it on every slide', fallback: 1080, least: 480, most: 2400, token: 'content-width' },
+  { key: 'page_margin', kind: 'px', lengths: true, says: "The page's margin outside the slides' ‹ and ›, and either side of their foot, as wide as the front screen's", fallback: 'clamp(18px, 3vw, 40px)', least: 0, most: 400, token: 'page-margin' },
   { key: 'question_size', kind: 'px', says: "The question's type at its largest (it is smaller on a narrow window)", fallback: 28, least: 14, most: 64, token: 'display-max' },
   { key: 'question_smallest', kind: 'px', says: "The question's type at its smallest, on a narrow window", fallback: 22, least: 10, most: 64, token: 'display-min' },
   { key: 'question_base', kind: 'px', says: "The question's type before its share of the window's width is added, between its smallest and largest", fallback: 16, least: 0, most: 64, token: 'display-base' },
@@ -78,8 +82,12 @@ export function readLook(text: string, file = 'look.toml'): Partial<Look> {
   for (const [key, value] of Object.entries(read)) {
     const known = LOOK_KEYS.find((one) => one.key === key);
     if (!known) throw new Error(`${file}: there is no setting "${key}"; each one it may set is in it, commented out.`);
-    const wants = `${file}: ${key} is ${{ px: 'a number of pixels', number: 'a number', ms: 'a number of milliseconds', duration: 'a duration as "45s" or "2m"', string: 'a "string"', strings: 'a list of "strings"', choice: `one of ${known.choices?.map((one) => `"${one}"`).join(', ')}` }[known.kind]}${known.least !== undefined && known.kind !== 'duration' ? ` from ${known.least} to ${known.most}` : ''} (by default ${JSON.stringify(known.fallback)}), not ${JSON.stringify(value)}.`;
-    if (known.kind === 'px' || known.kind === 'number' || known.kind === 'ms') {
+    const wants = `${file}: ${key} is ${{ px: known.lengths ? 'a number of pixels, or a length written in CSS as "clamp(18px, 3vw, 40px)",' : 'a number of pixels', number: 'a number', ms: 'a number of milliseconds', duration: 'a duration as "45s" or "2m"', string: 'a "string"', strings: 'a list of "strings"', choice: `one of ${known.choices?.map((one) => `"${one}"`).join(', ')}` }[known.kind]}${known.least !== undefined && known.kind !== 'duration' ? ` from ${known.least} to ${known.most}` : ''} (by default ${JSON.stringify(known.fallback)}), not ${JSON.stringify(value)}.`;
+    if (known.lengths && typeof value === 'string') {
+      const why = cssLengthRefusal(value);
+      if (why) throw new Error(`${wants.slice(0, -1)}: ${why}`);
+      out[key] = value.trim();
+    } else if (known.kind === 'px' || known.kind === 'number' || known.kind === 'ms') {
       if (typeof value !== 'number' || value < known.least! || value > known.most!) throw new Error(wants);
       out[key] = value;
     } else if (known.kind === 'duration') {
@@ -104,7 +112,7 @@ export function lookSetsNothing(text: string): boolean {
 
 /** The file as it is first written: every key commented out, with what it is, its unit and its default. */
 export function lookToml(): string {
-  const unit = (one: Key) => ({ px: 'pixels', number: '', ms: 'milliseconds', duration: '', string: '', strings: '', choice: '' })[one.kind];
+  const unit = (one: Key) => ({ px: one.lengths ? 'pixels or a length written in CSS' : 'pixels', number: '', ms: 'milliseconds', duration: '', string: '', strings: '', choice: '' })[one.kind];
   const value = (one: Key) =>
     Array.isArray(one.fallback) ? `[\n${one.fallback.map((each) => `#   ${JSON.stringify(each)},`).join('\n')}\n# ]` : JSON.stringify(one.fallback);
   return [
@@ -149,6 +157,7 @@ export function lookTokens(look: Look, scene: string, said: LookSaid = {}): Reco
     else if (one.key === 'front_line') out[one.token] = said.front?.line ?? String(value);
     else if (one.key === 'front_examples') out[one.token] = said.front?.examples ?? (value as string[]);
     else if (one.kind === 'choice' || one.kind === 'string' || one.kind === 'strings') out[one.token] = value as string | string[];
+    else if (one.lengths && typeof value === 'string') out[one.token] = value;
     else out[one.token] = Number(value);
   }
   return out;
