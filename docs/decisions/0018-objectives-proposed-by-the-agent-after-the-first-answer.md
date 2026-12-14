@@ -2,13 +2,15 @@
 
 ## Status
 
-accepted (2026-12-13, the owner: "ok yeah accept")
+accepted
 
 ## Date
 
 2026-12-11
 
 ## Context
+
+Accepted 2026-12-13 on the owner's word: "ok yeah accept".
 
 0017 made the interview's seven steps a table the person edits, starting from defaults in the data folder. The owner,
 2026-12-11: "in the first step, remove these steps / keep them out of view. when the user asks for what they want,

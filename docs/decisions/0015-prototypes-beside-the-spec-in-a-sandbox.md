@@ -2,13 +2,15 @@
 
 ## Status
 
-accepted (2026-12-13, the owner: "ok yeah accept")
+accepted
 
 ## Date
 
 2026-12-11
 
 ## Context
+
+Accepted 2026-12-13 on the owner's word: "ok yeah accept".
 
 The wizard's first half ended in a spec (0013, 0014). The owner, 2026-12-11, having seen it: "from the specs here I
 would also like to see a prototype so it's more than just words on a page." The agent writes the prototype; the
