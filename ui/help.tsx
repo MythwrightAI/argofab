@@ -202,12 +202,10 @@ function About({ meta }: { meta: Meta }) {
       <dd>No version number yet: commit {meta.commit || 'unknown (not a git checkout)'}.</dd>
       <dt>moon glass</dt>
       <dd>Checked with version {meta.moonglass || 'unknown'}.</dd>
-      <dt>Repositories</dt>
-      <dd>
-        github.com/MythwrightAI/{meta.id} and github.com/MythwrightAI/moonglass
-      </dd>
+      <dt>Repository</dt>
+      <dd>github.com/MythwrightAI/{meta.id}</dd>
       <dt>Licences</dt>
-      <dd>MIT or Apache 2.0, at your choice (LICENSE-MIT and LICENSE-APACHE in each repository).</dd>
+      <dd>MIT or Apache 2.0, at your choice (LICENSE-MIT and LICENSE-APACHE in the repository).</dd>
     </dl>
   );
 }
