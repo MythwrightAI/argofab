@@ -214,12 +214,6 @@
   font-size: 13px;
 }
 
-.steprail-reopened {
-  margin-left: 6px;
-  color: var(--w-accent);
-  font-size: 11px;
-}
-
 .past-where.is-reopened {
   color: var(--w-accent);
 }
@@ -420,14 +414,6 @@
 
 .q-shows .options.cols-3 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-/* The steps bar as where the slides stand: "answered so far" beside the current objective while its earlier answers
-   are in view. */
-.steprail-sofar {
-  margin-left: 6px;
-  color: var(--w-faint);
-  font-size: 11px;
 }
 
 /* A short window (a laptop's browser with its bars, a small one): what was said stands as one line until opened, and

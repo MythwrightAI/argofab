@@ -220,73 +220,6 @@
   overflow-y: auto;
 }
 
-.steprail-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 2px;
-}
-
-.steprail-list button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 34px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: var(--w-radius);
-  background: transparent;
-  color: var(--w-faint);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.steprail-list button:hover {
-  background: var(--w-raised);
-  color: var(--w-ink);
-}
-
-.steprail-mark {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--w-rule-strong);
-  border-radius: 50%;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.steprail-list .is-done button {
-  color: var(--w-dim);
-}
-
-.steprail-list .is-done .steprail-mark {
-  border-color: transparent;
-  background: var(--w-raised);
-  color: var(--w-accent);
-}
-
-.steprail-list .is-now button {
-  color: var(--w-ink);
-  font-weight: 600;
-}
-
-.steprail-list .is-now .steprail-mark {
-  border-color: var(--w-accent);
-  color: var(--w-accent);
-}
-
-.steprail-list .is-viewing button {
-  background: var(--w-raised);
-  color: var(--w-ink);
-  box-shadow: inset 2px 0 0 var(--w-accent);
-}
-
 .steprail-compact {
   display: none;
 }
@@ -375,13 +308,6 @@
 
 .steps-table-error {
   padding: 0 18px 14px;
-}
-
-.steprail-edit {
-  width: 100%;
-  margin-top: 10px;
-  justify-content: flex-start;
-  font-size: 13px;
 }
 
 
@@ -530,9 +456,7 @@
     border-bottom: 1px solid var(--w-rule);
   }
 
-  .steprail-groups,
-  .steprail-list,
-  .steprail-edit {
+  .steprail-lines {
     display: none;
   }
 

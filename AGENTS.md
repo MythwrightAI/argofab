@@ -67,9 +67,9 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   with `--probe` where it is built, and `test/browser-window.mjs` the chrome with the window stood in for.
 - `ui/`: the panel, on moon glass (read only, `../moonglass`), bundled by `./build` into `dist/`. `theme.css` is
   its dark theme (colours, type, the one motion; every text pair WCAG AA, written at its top), `panel.css` its
-  stylesheet: `wizard.css`, `views.css` and `doc.css` the layout, `last.css` what overrides it, `slides.css` the interview's slides. The front screen is `front.tsx`, and the ways to bring an agent in under its field `lines.tsx` (decision 0034); the interview,
+  stylesheet: `wizard.css`, `views.css` and `doc.css` the layout, `last.css` what overrides it, `slides.css` the interview's slides, `rail.css` the left column's lines. The front screen is `front.tsx`, and the ways to bring an agent in under its field `lines.tsx` (decision 0034); the interview,
   as slides, `interview.tsx` with each slide in `history.tsx` (decision 0024); the session's views and their segmented control
-  `session.tsx`; the objectives bar `steprail.tsx`, in groups that fold (`shared/groups.ts`: Initial setup, Build setup, and any an objective's `group` names), and the Objectives table
+  `session.tsx`; the objectives bar `steprail.tsx`, moon glass's Outline drawn as a step rail (its decision 0073) in groups that fold (`shared/groups.ts`: Initial setup, Build setup, and any an objective's `group` names), and the Objectives table
   `stepstable.tsx` (decision 0018; each session's `steps.toml` by `server/stepsfile.ts`); every key and the `?` sheet `keys.tsx` (decision 0016: every action
   has a key, and the browser check fails on a palette command with none). The slides are a fixed stage
   (`carousel.tsx`, on moon glass's `SlideStage` framed: its column, ‹ and ›, fit and foot); `square.css` keeps the panel's own corners square. What any editor would want is moon glass's

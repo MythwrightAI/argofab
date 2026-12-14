@@ -52,6 +52,8 @@ try {
   await page.goto(url);
   const shown = '.pane:not([hidden])';
   const look = (selector) => page.locator(selector).first();
+  // A line of the column's name as drawn, without its note (said to a screen reader alone).
+  const nameOf = (selector) => page.evaluate((selector) => document.querySelector(selector)?.querySelector('.mg-outline-name')?.firstChild?.textContent ?? null, selector);
   // A slide is in view when it is the one shown (the others stand under it, faded out) and has come to rest there:
   // whole, in its place.
   const settledIn = (selector) => {
@@ -255,7 +257,7 @@ try {
   said((await look(`${shown} .slide.stage .card-question`).textContent()) === 'Who will use it?', 'the agent does not ask the purpose again: its first question is the next');
   said((await page.locator(`${shown} .card button.option`).count()) === 5, 'with its five choices');
   said((await page.locator(`${shown} .card .agent-line`).textContent()).includes('Stand-in 1.0'), 'the agent and its model sit over the answer\'s field too');
-  said((await look(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === 'Users', 'the steps bar beside the interview marks Users');
+  said((await nameOf(`${shown} .steprail .mg-outline-line.is-now`)) === 'Users', 'the steps bar beside the interview marks Users');
   said((await page.locator('.mg-group, .known').count()) === 1, 'the session takes the whole width: no side panel');
   // The views' pill at the top centre, from the first message on: Instructions, Design and Prototype, the two not ready
   // yet dim, unclickable, their tooltips saying when they come.
@@ -307,7 +309,7 @@ try {
   // instructions, the agent's objectives, Edit objectives) and Build setup, each a group under its heading; at its
   // foot, Help and settings.
   const columnOrder = (scope) =>
-    page.evaluate((scope) => [...document.querySelectorAll(`${scope} :is(.column-load, .column-new, .column-name, .steprail-group-head, .steprail-start, .steprail-list button[data-step]:not(.steprail-start), .steprail-edit, .column-help)`)].map((one) => (one.matches('.steprail-group-head') ? one.querySelector('.steprail-group-name').textContent : one.matches('.steprail-start, .steprail-edit') ? one.className.split(' ')[0] : one.dataset.step ? 'objective' : one.className.split(' ').find((name) => name.startsWith('column-') && name !== 'column-item'))).filter((one, at, all) => one !== 'objective' || all[at - 1] !== 'objective'), scope);
+    page.evaluate((scope) => [...document.querySelectorAll(`${scope} :is(.column-load, .column-new, .column-name, .mg-outline-line, .column-help)`)].map((one) => (one.matches('.mg-outline-line-section') ? one.querySelector('.mg-outline-name').textContent : one.dataset.line === 'start' ? 'steprail-start' : one.dataset.line === 'edit' ? 'steprail-edit' : one.dataset.line ? 'objective' : one.className.split(' ').find((name) => name.startsWith('column-') && name !== 'column-item'))).filter((one, at, all) => one !== 'objective' || all[at - 1] !== 'objective'), scope);
   const order = await columnOrder('.pane:not([hidden]) .steprail');
   const grouped = 'column-load,column-new,column-name,Initial setup,steprail-start,objective,steprail-edit,Build setup,objective,column-help';
   said(order.join(',') === grouped, `the left column holds Load project, New project, the name, Initial setup (Initial instructions, the objectives, Edit objectives), Build setup, and at its foot Help and settings (${order.join(', ')})`);
@@ -459,22 +461,22 @@ try {
   said((await page.locator('.steps-table .mg-row').nth(6).textContent()).includes('Budget'), 'and Esc leaves it as it was, the table still open');
   await page.keyboard.press('Escape');
   await page.waitForSelector('.steps-table', { state: 'detached' });
-  said((await page.locator(`${shown} .steprail-list li`).allTextContents()).some((one) => one.includes('Budget')), 'the objectives bar shows the one added');
+  said((await page.locator(`${shown} .steprail .mg-outline-line`).allTextContents()).some((one) => one.includes('Budget')), 'the objectives bar shows the one added');
   // The agent revises the objectives mid-interview: one added appears in place, one taken away leaves, without a
   // reload, and what was current stays current. (Put back after, so the stand-in can go on.)
-  const railNames = () => page.locator(`${shown} .steprail-list li:not(.steprail-start-line) .steprail-name`).allTextContents();
+  const railNames = () => page.locator(`${shown} .steprail .mg-outline-line:not([data-kind]):not([data-line="start"]) .mg-outline-name`).evaluateAll((all) => all.map((one) => one.firstChild.textContent));
   const before = await railNames();
-  const current = await page.locator(`${shown} .steprail-list .is-now .steprail-name`).textContent();
+  const current = await nameOf(`${shown} .steprail .mg-outline-line.is-now`);
   const revised = before.filter((one) => one !== 'Platform' && one !== 'Budget');
   revised.splice(2, 0, 'Budget review');
   cli(['objectives', 'set'], revised.map((one) => `${one} | ${one === 'Budget review' ? 'What it may cost' : ''}`).join('\n'));
-  await page.waitForFunction(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail-list .steprail-name')].some((one) => one.textContent === 'Budget review'));
+  await page.waitForFunction(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail .mg-outline-name')].some((one) => one.firstChild.textContent === 'Budget review'));
   said(!(await railNames()).includes('Platform'), 'the agent revises the objectives: one added appears in place, one taken away leaves, with no reload');
-  said((await page.locator(`${shown} .steprail-list li.is-new .steprail-name`).textContent()) === 'Budget review', 'the one added comes in quietly');
-  said((await page.locator(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === current, 'and what was current stays current');
+  said((await nameOf(`${shown} .steprail .mg-outline-line.is-new`)) === 'Budget review', 'the one added comes in quietly');
+  said((await nameOf(`${shown} .steprail .mg-outline-line.is-now`)) === current, 'and what was current stays current');
   said((await page.locator('.remark:has-text("Objectives"), .notice').count()) === 0, 'with no notice above the question');
   cli(['objectives', 'set'], before.map((one) => `${one} |`).join('\n'));
-  await page.waitForFunction(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail-list .steprail-name')].some((one) => one.textContent === 'Platform'));
+  await page.waitForFunction(() => [...document.querySelectorAll('.pane:not([hidden]) .steprail .mg-outline-name')].some((one) => one.firstChild.textContent === 'Platform'));
   said((await page.locator('.card-keys, .card kbd').count()) === 0, 'no key hints are drawn inline: the keys are in the ? sheet');
   said((await page.locator('.composer').count()) === 0, 'there is no second box at the bottom: the answer box is the one place to answer');
   await page.locator('.pane:not([hidden]) .slide.stage .card-question').click();
@@ -521,7 +523,7 @@ try {
   // question, its choices with the chosen one selected, the person's words in the glass field, and no agent's notes;
   // the field gives way to Back to the current question. ← → (nothing focused) and ‹ › slide, the steps bar
   // following; Esc comes home.
-  await page.click(`${shown} .steprail-list button[data-step="users"]`);
+  await page.click(`${shown} .steprail .mg-outline-line[data-line="users"]`);
   await slidTo(`${shown} [data-slide="q-q1"]`, 'an objective in the steps bar slides to its first past question');
   const past = await page.evaluate(() => {
     const slide = document.querySelector('.pane:not([hidden]) [data-slide="q-q1"]');
@@ -529,7 +531,7 @@ try {
   });
   said(past.question === 'Who will use it?' && past.options === 5 && past.chosen.length === 1 && past.chosen[0].includes('Just me') && past.words === 'and later my team' && past.notes === 0, `a past question as its screen looked: the question, its choices with the chosen one selected, the words in the field, no notes (${JSON.stringify(past)})`);
   said((await page.locator(`${shown} .slides-field-away.is-here .slides-back`).textContent()) === 'Back to the current question' && (await page.locator(`${shown} .slides-field-home[inert]`).count()) === 1, 'away from home, the field gives way to Back to the current question, in its place');
-  said((await page.locator(`${shown} .steprail-list .is-viewing button[data-step="users"]`).count()) === 1, 'and the steps bar marks the objective in view');
+  said((await page.locator(`${shown} .steprail .mg-outline-line.is-in-view[data-line="users"]`).count()) === 1, 'and the steps bar marks the objective in view');
   await scrollsNowhere('a past objective\'s slide', `${shown} .interview`);
   await page.locator(`${shown} [data-slide="q-q1"] .card-question`).click();
   // The move is slow and soft: a crossfade and a short drift, still under way at 250 ms and at rest by 700 ms.
@@ -543,13 +545,13 @@ try {
   await slidTo(`${shown} [data-slide="must-haves"]`, '→ slides to the objective after');
   await page.keyboard.press('ArrowLeft');
   await slidTo(`${shown} [data-slide="q-q1"]`, '← back to the one before');
-  said((await page.locator(`${shown} .steprail-list .is-viewing button[data-step="users"]`).count()) === 1, 'the steps bar follows the arrows');
+  said((await page.locator(`${shown} .steprail .mg-outline-line.is-in-view[data-line="users"]`).count()) === 1, 'the steps bar follows the arrows');
   await page.click(`${shown} .mg-stage-nav.is-before:not(:disabled)`);
   await slidTo(`${shown} [data-slide="purpose"]`, '‹ slides to the one before');
-  said((await page.locator(`${shown} .steprail-list .is-viewing button[data-step="purpose"]`).count()) === 1, 'and the steps bar follows ‹');
+  said((await page.locator(`${shown} .steprail .mg-outline-line.is-in-view[data-line="purpose"]`).count()) === 1, 'and the steps bar follows ‹');
   await page.click(`${shown} .mg-stage-nav.is-before:not(:disabled)`);
   await slidTo(`${shown} [data-slide="start"]`, 'Initial instructions comes first');
-  said((await page.locator(`${shown} .steprail-start.is-viewing`).count()) === 1 && (await page.locator(`${shown} .mg-stage-nav.is-before:not(:disabled)`).count()) === 0, 'marked in the steps bar above the objectives, with no ‹ before it');
+  said((await page.locator(`${shown} .steprail .mg-outline-line.is-in-view[data-line="start"]`).count()) === 1 && (await page.locator(`${shown} .mg-stage-nav.is-before:not(:disabled)`).count()) === 0, 'marked in the steps bar above the objectives, with no ‹ before it');
   // The › drawn as a chevron centred in its circle: its ink box's centre within three quarters of a pixel of the
   // circle's, after the nudge away from its point.
   const centred = await page.evaluate(() => {
@@ -561,14 +563,14 @@ try {
   said(centred.x <= 0.75 && centred.y <= 0.75, `the chevron sits centred in its circle (${centred.x.toFixed(2)} px across, ${centred.y.toFixed(2)} px down)`);
   await page.click(`${shown} .mg-stage-nav.is-after:not(:disabled)`);
   await slidTo(`${shown} [data-slide="purpose"]`, '› slides to the one after');
-  await page.click(`${shown} .steprail-start`);
+  await page.click(`${shown} .steprail .mg-outline-line[data-line="start"]`);
   await slidTo(`${shown} [data-slide="start"]`, 'and Initial instructions in the steps bar slides back to it');
   await page.keyboard.press('Escape');
   await slidTo(`${shown} .slide.stage`, 'Esc comes home, to the question open now');
   said((await page.locator(`${shown} .slides-field-home.is-here .mg-composer`).count()) === 1, 'with the field below again');
 
   // Changing an earlier answer: q1 from the steps bar, in the same glass composer, its choice and words in place.
-  await page.click(`${shown} .steprail-list button[data-step="users"]`);
+  await page.click(`${shown} .steprail .mg-outline-line[data-line="users"]`);
   await slidTo(`${shown} [data-slide="q-q1"]`, 'to change an answer, its objective in the steps bar');
   await page.click(`${shown} .slides-field-away.is-here .slides-edit`);
   await page.waitForSelector(`${shown} [data-slide="q-q1"] .card button.option`);
@@ -726,7 +728,7 @@ try {
   said(await page.evaluate(() => { const rail = document.querySelector('.pane:not([hidden]) .steprail'); const box = rail?.getBoundingClientRect(); return Boolean(box && box.left >= 0 && box.width > 150); }), 'the objectives bar beside the spec stands whole, not cut at the edge');
   said((await page.locator(`${shown} .spec-page h3`).count()) === 12, 'with its twelve sections, Keys and gestures and Extensions among them');
   said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Design') && (await page.locator('#seg-spec').textContent()).includes('v1') && !(await page.locator('#seg-spec').getAttribute('class')).includes('is-dim'), 'the Design segment comes alive, chosen, and says v1');
-  said((await look(`${shown} .steprail-list .is-now .steprail-name`).textContent()) === 'Approve the spec', 'its objectives bar marks Approve the spec');
+  said((await nameOf(`${shown} .steprail .mg-outline-line.is-now`)) === 'Approve the spec', 'its objectives bar marks Approve the spec');
   // With the spec out, the Interview reads the whole interview from the top: every objective with its questions and
   // answers; and an answer may be changed from there, reaching the agent as a changed answer.
   await page.keyboard.press('Control+1');
@@ -734,7 +736,7 @@ try {
   await slidTo(`${shown} .slide.stage`, 'with the spec out, the Interview is home where it stands');
   const pastCards = await page.locator(`${shown} .past-card[data-question^="q"]`).count();
   said(pastCards === 5 && (await page.locator(`${shown} .past-notes`).count()) === 0, `with the spec out, a slide for each past question (${pastCards}), as its screen looked, and no notes`);
-  await page.click(`${shown} .steprail-list button[data-step="users"]`);
+  await page.click(`${shown} .steprail .mg-outline-line[data-line="users"]`);
   await slidTo(`${shown} [data-slide="q-q1"]`, 'its objective in the steps bar');
   await page.click(`${shown} .slides-field-away.is-here .slides-edit`);
   await page.waitForSelector(`${shown} .slide .card button.option`);
@@ -795,14 +797,14 @@ try {
   await page.waitForSelector('#seg-prototype .segment-dot');
   said(true, 'the prototype arrives as a segment marked new, the spec staying in front');
   await page.keyboard.press('Alt+s');
-  await page.waitForFunction(() => document.activeElement?.closest('.pane:not([hidden]) .steprail-list') !== null);
+  await page.waitForFunction(() => document.activeElement?.closest('.pane:not([hidden]) .steprail .mg-outline-tree') !== null);
   said(true, 'Alt+S goes to the steps bar');
-  await page.evaluate(() => document.querySelector('.pane:not([hidden]) .steprail-list button[data-step="purpose"]').focus());
+  await page.evaluate(() => document.querySelector('.pane:not([hidden]) .steprail .mg-outline-line[data-line="purpose"]').focus());
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
-  said(await page.evaluate(() => document.activeElement?.dataset.step === 'must-haves'), 'the arrows move through its steps');
+  said(await page.evaluate(() => document.activeElement?.dataset.line === 'must-haves'), 'the arrows move through its steps');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.querySelector('.pane:not([hidden]) .steprail-list .is-viewing button')?.dataset.step === 'must-haves');
+  await page.waitForFunction(() => document.querySelector('.pane:not([hidden]) .steprail .mg-outline-line.is-in-view')?.dataset.line === 'must-haves');
   said(true, 'Enter jumps to the section the step fed, and the bar marks it as in view');
   await page.screenshot({ path: join(shots, '3-spec.png') });
 
@@ -867,7 +869,7 @@ try {
   await page.waitForSelector('#pane-spec .approved', { state: 'attached' });
   said((await page.locator('#pane-spec .approved').textContent()).includes('the build is made with Mythwright'), 'Ctrl+Enter approves the three together, brings the Plan forward, and the spec says the build is made with Mythwright');
   await groupsAtApproval({ page, said, shown });
-  said((await page.locator('#pane-spec .steprail-list .is-done').count()) === (await page.locator('#pane-spec .steprail-list li:not(.is-fixed):not(.steprail-edit-line)').count()) && (await page.locator('#pane-spec .steprail-list li.is-fixed.is-now [data-step="fleet"]').count()) === 1, 'the interview\'s own objectives are marked done, and the agent fleet, the first of those it ends with, is lit');
+  said((await page.locator('#pane-spec .steprail .mg-outline-line.is-done').count()) === (await page.locator('#pane-spec .steprail .mg-outline-line:not(.is-fixed):not([data-kind])').count()) && (await page.locator('#pane-spec .steprail .mg-outline-line.is-fixed.is-now[data-line="fleet"]').count()) === 1, 'the interview\'s own objectives are marked done, and the agent fleet, the first of those it ends with, is lit');
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
   await page.screenshot({ path: join(shots, '4-approved.png') });

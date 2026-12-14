@@ -209,18 +209,18 @@ export async function slidesHold({ page, said, shown }) {
     const open = async () => {
       if (!folded || (await page.locator('#mg-drawer-column.is-shown').count())) return;
       await page.click('.rail-button');
-      await page.waitForSelector('#mg-drawer-column.is-shown .steprail-list');
+      await page.waitForSelector('#mg-drawer-column.is-shown .steprail .mg-outline-tree');
       await settled(page);
     };
     await open();
     const column = folded ? '#mg-drawer-column' : `${shown} .interview-rail > .steprail`;
-    const steps = await page.locator(`${column} .steprail-list button[data-step]`).evaluateAll((all) => all.map((one) => one.dataset.step));
+    const steps = await page.locator(`${column} .mg-outline-line:not([data-kind])`).evaluateAll((all) => all.map((one) => one.dataset.line));
     const first = {};
     const moved = [];
     for (let round = 0; round < 20; round += 1) {
       for (const one of steps) {
         await open();
-        await page.click(`${column} [data-step="${one}"]`);
+        await page.click(`${column} .mg-outline-line[data-line="${one}"]`);
         await page.waitForTimeout(60);
         await settled(page);
         const now = await where(page, shown);
@@ -233,7 +233,7 @@ export async function slidesHold({ page, said, shown }) {
     // What looks chosen: a fill or the straight accent bar; the keyboard's focus ring alone is not.
     const lit = () =>
       page.evaluate((column) =>
-        [...document.querySelectorAll(`${column} :is(.steprail-list button[data-step], .column-item, .column-name)`)]
+        [...document.querySelectorAll(`${column} :is(.mg-outline-line:not([data-kind]), .column-item, .column-name)`)]
           .filter((one) => {
             const style = getComputedStyle(one);
             return style.backgroundImage !== 'none' || !/rgba\(0, 0, 0, 0\)|transparent/.test(style.backgroundColor) || /inset/.test(style.boxShadow);
@@ -242,7 +242,7 @@ export async function slidesHold({ page, said, shown }) {
       column);
     for (const by of folded ? ['keys'] : ['keys', 'chevrons']) {
       await open();
-      await page.click(`${column} [data-step="${steps.at(-1)}"]`);
+      await page.click(`${column} .mg-outline-line[data-line="${steps.at(-1)}"]`);
       await settled(page);
       if (by === 'keys') {
         await page.mouse.move(width - 40, height / 2);

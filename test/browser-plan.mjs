@@ -23,7 +23,7 @@ async function fleetAsked({ page, said, shown, url, agent, fetch }) {
   const lit = await until((session) => session.state.open?.question === 'Who should review the work?', 30_000);
   await page.keyboard.press('Control+1');
   await page.waitForSelector(`${shown} .slide.stage .card-question:has-text("Who should review the work?")`, { timeout: 15_000 });
-  const fixed = await page.evaluate((shown) => [...document.querySelectorAll(`${shown} .steprail-list li.is-fixed`)].map((one) => `${one.textContent.trim()}${one.classList.contains('is-now') ? ' (now)' : ''}`), shown);
+  const fixed = await page.evaluate((shown) => [...document.querySelectorAll(`${shown} .steprail .mg-outline-line.is-fixed`)].map((one) => `${one.textContent.trim()}${one.classList.contains('is-now') ? ' (now)' : ''}`), shown);
   const drawn = await page.locator(`${shown} .slide.stage .q-visual img[data-visual$="team.svg"], ${shown} .slide.stage .q-visual iframe[data-visual$="team.svg"]`).count();
   said(lit && fixed.length === 4 && /^9Agent fleet.*\(now\)$/.test(fixed[0]) && drawn === 1, `approved, the agent fleet is lit and asked about, its team drawn beside the question (${fixed.join(', ')}${lit && drawn === 1 ? '' : `; asked ${lit}, drawn ${drawn}; ${last()}`})`);
   await page.locator(`${shown} .slide.stage button.option:has-text("A council of two")`).click();

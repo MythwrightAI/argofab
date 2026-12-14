@@ -2,5 +2,13 @@
 
 The work queued for ArgoFab, in order. A worker starts from the top, says what it took in its hand-back, and keeps this file true.
 
-1. **The left column on moon glass's Outline**: moon glass 0.48.0 (its decision 0073) has the eight needs this project listed: `sideKeys="branches"`, `cursor` and `onCursor`, `state` as a list, `note` and `tag`, `line: 'action'` with keys and `onAction`, `line: 'section'` with a count, `current` as where the keyboard lands (it now lands there rather than on the first line), and `branchClick="toggle"`. Keep every behaviour the column has today, measured before and after. Scoped 2026-12-13 (not begun): `ui/steprail.tsx` (213 lines) is drawn by `ui/interview.tsx` and `ui/sides.tsx`; its markup (`.steprail-*`, `data-step`, `data-line`) is read by about 40 lines of the browser checks (`browser.mjs`, `-groups`, `-slides`, `-column`, `-plan`) and styled by about 70 rules (`column.css`, `views.css`, `last.css`, `square.css`, `slides.css`). moon glass's demo Rail (`demo/outlines.tsx`, `railOf`) is the shape to follow: groups as `line: 'section'` with their count, objectives with `mark` and `state` lists (`done`, `now`, `in-view`, `later`, `reopened`, `new`), Edit objectives as an `action` line with its key T, the folds kept per session through `expanded`/`onExpanded`, and ← → left to the slides by `sideKeys="branches"`. Measure first: shoot the column at the checks' sizes and keep its boxes, then convert.
-2. **Kit gaps still worked around:** `page-margin` as a length expression; drop ArgoFab's own once moon glass has it (not there as of 0.56.0). (The display type's constant and share are tokens since moon glass 0.47.0, set by look.toml's `question_*`.)
+1. **Kit gaps still worked around:**
+   - `page-margin` as a length expression; drop ArgoFab's own once moon glass has it (not there as of 0.56.0).
+   - The left column on moon glass's Outline (`ui/steprail.tsx`, `ui/rail.css`) works round three things the kit
+     could say itself: an objective's mark is drawn through `icon`, since the Outline's own `mark` is read out by a
+     screen reader where the column's never was (its note says what it means); every line is held on the column's one
+     left edge with `padding … !important` over the Outline's inline indent by depth; and a heading's dot is told as
+     "The current one is inside", the kit's words, where the column said "the slide in view is in it". Drop each once
+     moon glass offers it (a mark unread, an outline with no indent, the dot's words).
+
+(The display type's constant and share are tokens since moon glass 0.47.0, set by look.toml's `question_*`.)

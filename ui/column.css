@@ -114,6 +114,16 @@
 }
 
 /* On the front screen, before there is a project: the column at the left, over nothing. */
+/* Its name and Help and settings a little closer than in a session's column (the owner, 2026-12-13: "move those 2
+   line items just a little bit closer together"): look.toml's front_foot_gap. */
+.front-column > .column-head {
+  margin-bottom: 0;
+}
+
+.front-column > .column-foot {
+  margin-top: var(--look-front-foot-gap, 18px);
+}
+
 .front-column {
   position: fixed;
   top: 0;
@@ -277,10 +287,7 @@
    strength) and the text brightens; reached by the keyboard, a thin accent ring on that pane; never a box on a click.
    Calm motion makes it instant. */
 .column-item,
-.column-name,
-.steprail-list button,
-.steprail-start,
-.steprail-edit {
+.column-name {
   border: 1px solid transparent;
   outline: none;
   box-shadow: none;
@@ -291,25 +298,25 @@
     box-shadow calc(var(--mg-motion-enter, 180ms)) ease;
 }
 
-:is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):hover,
-:is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):focus-visible {
+:is(.column-item, .column-name):hover,
+:is(.column-item, .column-name):focus-visible {
   border-color: rgba(255, 255, 255, 0.13);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015) 55%, rgba(255, 255, 255, 0.03));
   color: var(--w-ink);
   opacity: 1;
 }
 
-:root :is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):focus-visible {
+:root :is(.column-item, .column-name):focus-visible {
   outline: none;
   box-shadow: 0 0 0 1.5px var(--w-focus);
 }
 
-:root :is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):focus:not(:focus-visible) {
+:root :is(.column-item, .column-name):focus:not(:focus-visible) {
   outline: none;
   box-shadow: none;
 }
 
-:root[data-tier='flat'] :is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):hover {
+:root[data-tier='flat'] :is(.column-item, .column-name):hover {
   background: var(--w-raised);
 }
 
@@ -658,12 +665,7 @@
   overflow: visible;
 }
 
-.column-drawer .steprail-groups {
-  display: grid;
-}
-
-.column-drawer .steprail-list,
-.column-drawer .steprail-edit {
+.column-drawer .steprail-lines {
   display: block;
 }
 
@@ -782,127 +784,18 @@
 }
 
 /* One left edge for every text in the column, on the front screen and in a session, inline and in the drawer: the
-   items' labels start past their 22 px icon (10 px padding, 10 px gap) and the steps' names past their 22 px mark, so
-   the project's name, "Initial instructions" and Edit objectives start there too. Each counts its own 1 px border. */
+   items' labels start past their 22 px icon (10 px padding, 10 px gap), so the project's name and the names of the
+   lines (rail.css) start there too. Each counts its own 1 px border. */
 :root {
   --column-text: 42px;
 }
 
-.column-name,
-.steprail .steprail-edit {
+.column-name {
   padding-left: var(--column-text);
   text-align: left;
-}
-
-/* The column's groups (steprail.tsx): a quiet heading with a twist where the marks stand, its name on the column's
-   one edge and how far it has come at its right; folded, only the heading. A folded heading is marked, an accent dot
-   beside its count, while the slide in view is inside it. The twist is moon glass's outline's chevron: pointing
-   right when folded, down when open. */
-.steprail-groups {
-  display: grid;
-  gap: 6px;
-}
-
-.steprail-group + .steprail-group {
-  padding-top: 6px;
-  border-top: 1px solid var(--w-rule);
-}
-
-.steprail-group-head {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 28px;
-  padding: 2px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--w-radius);
-  background: transparent;
-  color: var(--w-faint);
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.steprail-group-head:hover,
-.steprail-group-head:focus-visible {
-  border-color: rgba(255, 255, 255, 0.13);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015) 55%, rgba(255, 255, 255, 0.03));
-  color: var(--w-ink);
-  outline: none;
-}
-
-.steprail-twist {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  margin-right: 10px;
-}
-
-.steprail-twist::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(-45deg);
-  transition: transform var(--mg-motion-enter, 180ms) ease;
-}
-
-.steprail-twist.is-open::before {
-  transform: rotate(45deg);
-}
-
-:root[data-motion='calm'] .steprail-twist::before {
-  transition: none;
-}
-
-.steprail-group-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.steprail-count {
-  flex: none;
-  margin-left: 8px;
-  font-variant-numeric: tabular-nums;
-}
-
-.steprail-group-head.has-viewing {
-  color: var(--w-ink);
-}
-
-.steprail-group-head.has-viewing .steprail-count::after {
-  content: '';
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 6px;
-  border-radius: 50%;
-  background: var(--w-accent);
-  vertical-align: 1px;
-}
-
-/* Initial instructions, a line like the objectives: no mark until it is sent, then ✓. */
-.steprail-list .steprail-start-line:not(.is-done) .steprail-mark {
-  border-color: transparent;
-}
-
-.steprail-edit-line .steprail-edit {
-  margin-top: 4px;
 }
 
 /* The name being renamed: its text where the name's was, as measured (the browser check holds it). */
 .column-name-field {
   padding-left: calc(var(--column-text) + 1px);
-}
-
-/* The objectives every interview ends with (the agent fleet, the plan, the workspace's setup, the start), in Build
-   setup: dim until the spec is approved. */
-.steprail-list li.is-later button {
-  opacity: 0.55;
 }

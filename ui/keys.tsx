@@ -148,7 +148,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   );
   add('steps.focus', 'Go to the objectives bar', () => {
     if (actions.connecting()) return false;
-    later(() => document.querySelector<HTMLElement>('.pane:not([hidden]) .steprail-list button[tabindex="0"]')?.focus());
+    later(() => document.querySelector<HTMLElement>('.pane:not([hidden]) .steprail .mg-outline-line[tabindex="0"]')?.focus());
   });
   add('view.interview', 'Show the instructions', view('interview', switching), switching);
   add('view.spec', 'Show the design', view('spec', () => Boolean(state()?.spec)), () => switching() && Boolean(state()?.spec));

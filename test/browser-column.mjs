@@ -7,9 +7,17 @@ export function textEdges(page, scope) {
   return page.evaluate((scope) => {
     const where = document.querySelector(scope);
     if (!where) return [];
-    const kinds = ['.column-label', '.column-name', '.steprail-group-name', '.steprail-start .steprail-name', '.steprail-name', '.steprail-edit'];
+    // Each kind of text by what it is called here, and where it is: the column's own, then the outline's lines.
+    const kinds = [
+      ['column-label', '.column-label'],
+      ['column-name', '.column-name'],
+      ['steprail-group', '.mg-outline-line-section .mg-outline-name'],
+      ['steprail-start', '.mg-outline-line[data-line="start"] .mg-outline-name'],
+      ['steprail-name', '.mg-outline-line:not([data-kind]) .mg-outline-name'],
+      ['steprail-edit', '.mg-outline-line-action .mg-outline-name'],
+    ];
     const edges = [];
-    for (const one of where.querySelectorAll(kinds.join(','))) {
+    for (const one of where.querySelectorAll(kinds.map(([, selector]) => selector).join(','))) {
       if (!one.getClientRects().length) continue;
       const walk = document.createTreeWalker(one, NodeFilter.SHOW_TEXT, { acceptNode: (node) => (node.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
       const text = walk.nextNode();
@@ -18,7 +26,7 @@ export function textEdges(page, scope) {
       const start = text.textContent.search(/\S/);
       range.setStart(text, start);
       range.setEnd(text, start + 1);
-      edges.push({ what: `${kinds.find((kind) => one.matches(kind)).slice(1)} "${one.textContent.trim().slice(0, 24)}"`, left: Math.round(range.getBoundingClientRect().left * 10) / 10 });
+      edges.push({ what: `${kinds.find(([, selector]) => one.matches(selector))[0]} "${one.textContent.trim().slice(0, 24)}"`, left: Math.round(range.getBoundingClientRect().left * 10) / 10 });
     }
     return edges;
   }, scope);

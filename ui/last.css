@@ -9,7 +9,6 @@
 .session-head,
 .segments,
 .steprail,
-.steprail-mark,
 .field,
 .front-field,
 .option,
@@ -61,27 +60,6 @@
 
 .steprail {
   padding: 18px 8px 18px 12px;
-}
-
-.steprail-mark {
-  background: transparent;
-  color: var(--w-faint);
-}
-
-.steprail-list .is-done .steprail-mark {
-  background: transparent;
-  color: var(--w-accent);
-}
-
-.steprail-list .is-now .steprail-mark,
-.steprail-list .is-now .steprail-name {
-  color: var(--w-accent);
-  font-weight: 700;
-}
-
-.steprail-list .is-viewing button {
-  box-shadow: none;
-  background: var(--w-raised);
 }
 
 .field,
@@ -188,15 +166,10 @@
   justify-content: center;
 }
 
-/* A phone, last so it wins over the rules above: the question set a little down from the steps, and the steps bar's
-   Edit inside its compact control. */
+/* A phone, last so it wins over the rules above: the question set a little down from the steps. */
 @media (max-width: 760px) {
   .stage-inner {
     padding-top: 4vh;
-  }
-
-  .steprail-edit {
-    display: none;
   }
 }
 
@@ -338,23 +311,6 @@
 .option[aria-checked='true'] .option-key {
   background: var(--w-fill);
   color: var(--w-on-fill);
-}
-
-/* An objective added to the bar comes in quietly where it belongs; none at flat or with reduced motion. */
-.steprail-list li.is-new {
-  animation: rail-in 260ms ease-out both;
-}
-
-@keyframes rail-in {
-  from {
-    opacity: 0;
-    transform: translateX(-6px);
-  }
-}
-
-:root[data-tier='flat'] .steprail-list li.is-new,
-:root[data-motion='calm'] .steprail-list li.is-new {
-  animation: none;
 }
 
 /* The loader where the question was: the agent's name and three quiet dots; still with reduced motion or at flat. */

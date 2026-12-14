@@ -22,6 +22,13 @@ export async function fromTemplate({ page, said, shown, url, shots, standin, fet
   await page.keyboard.press('Escape');
   await page.waitForSelector('.front-column .column-name');
   said((await page.locator('.front-column .column-name').textContent()) === 'Untitled project', 'a click on Untitled project makes it a field, "Name your project", and Esc leaves it as it was');
+  // Its name and Help and settings a little apart (the owner, 2026-12-13): look.toml's front_foot_gap, 18 px by default.
+  const apart = await page.evaluate(() => {
+    const name = document.querySelector('.front-column .column-name').getBoundingClientRect();
+    const help = document.querySelector('.front-column .column-help').getBoundingClientRect();
+    return { gap: Math.round(help.top - name.bottom), centres: Math.round(help.top + help.height / 2 - (name.top + name.height / 2)) };
+  });
+  said(Math.abs(apart.gap - 18) <= 1, `on the front screen, Help and settings stands ${apart.gap} px under the project's name (${apart.centres} px centre to centre)`);
   await page.click('.front-column .column-name');
   await page.waitForSelector('.front-column .column-name-field');
   await page.keyboard.type('Promo Cutter');

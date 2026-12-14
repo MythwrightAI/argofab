@@ -24,8 +24,7 @@ import { backdropChosen } from './look.ts';
 const CONTENT = [
   '.steprail .column-item',
   '.steprail .column-name',
-  '.steprail-start',
-  '.steprail-list button',
+  '.steprail .mg-outline-line:not(.mg-outline-line-section)',
   '.column-foot',
   '.front-column .column-item',
   '.mg-stage-slide[data-place="here"] .card-question',

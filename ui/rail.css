@@ -1,0 +1,266 @@
+/* The left column's lines (steprail.tsx): moon glass's Outline drawn as the column it replaced, to the figures measured
+   before it (the browser check holds them). Every name on the column's one edge (--column-text past the line's left,
+   with the 1 px a button's border took); an objective's mark where a group's twist stands; quiet headings with how far
+   each has come at their right; hovered, a flat fill; reached by the keyboard, the focus ring alone; only the line in
+   view a fill and a straight accent bar. */
+
+.steprail .mg-outline {
+  flex: none;
+  height: auto;
+  padding: 0;
+  overflow: visible;
+}
+
+.steprail .mg-outline-tree {
+  padding: 0;
+}
+
+/* A line: every one starts on the column's left, at any depth (the kit indents by depth, inline), and grows to a
+   name that takes two lines. */
+.steprail .mg-outline-line {
+  gap: 0;
+  height: auto;
+  min-height: 34px;
+  padding: 5px 11px !important;
+  border-radius: var(--w-radius);
+  color: var(--w-faint);
+  font-size: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--mg-motion-enter, 180ms) ease,
+    color var(--mg-motion-enter, 180ms) ease,
+    box-shadow var(--mg-motion-enter, 180ms) ease;
+}
+
+.steprail .mg-outline-line + .mg-outline-line {
+  margin-top: 2px;
+}
+
+/* The keyboard's line is the kit's selected one: it looks chosen only where it is in view. */
+.steprail .mg-outline-line[aria-selected='true'] {
+  background: none;
+}
+
+.steprail .mg-outline-line:hover {
+  background: color-mix(in srgb, var(--w-raised) 80%, transparent);
+  color: var(--w-ink);
+}
+
+.steprail .mg-outline-line:focus-visible {
+  outline: none;
+  background: none;
+  box-shadow: 0 0 0 1.5px var(--w-focus);
+  color: var(--w-ink);
+}
+
+:root[data-tier='flat'] .steprail .mg-outline-line:hover {
+  background: var(--w-raised);
+}
+
+.steprail .mg-outline-line .mg-outline-name {
+  color: inherit;
+  font-weight: inherit;
+}
+
+.steprail .mg-outline-line:not(.mg-outline-line-section) .mg-outline-name {
+  overflow: visible;
+  white-space: normal;
+}
+
+/* The twist stands only on a heading; an objective's mark stands in its place. */
+.steprail .mg-outline-twist.mg-outline-leaf {
+  display: none;
+}
+
+.steprail .mg-outline-icon {
+  width: 22px;
+  height: 22px;
+  margin-right: 10px;
+  color: var(--w-faint);
+}
+
+.steprail-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Where each stands. */
+.steprail .mg-outline-line.is-done {
+  color: var(--w-dim);
+}
+
+.steprail .mg-outline-line.is-done .mg-outline-icon {
+  color: var(--w-accent);
+}
+
+.steprail .mg-outline-line.is-now {
+  color: var(--w-ink);
+  font-weight: 600;
+}
+
+.steprail .mg-outline-line.is-now :is(.mg-outline-icon, .mg-outline-name) {
+  color: var(--w-accent);
+  font-weight: 700;
+}
+
+.steprail .mg-outline-line.is-in-view,
+.steprail .mg-outline-line.is-in-view[aria-selected='true'],
+.steprail .mg-outline-line.is-in-view:hover {
+  background: var(--w-raised);
+  box-shadow: inset 2px 0 0 var(--w-accent);
+  color: var(--w-ink);
+}
+
+:root .steprail .mg-outline-line.is-in-view:focus-visible {
+  background: var(--w-raised);
+  box-shadow: inset 2px 0 0 var(--w-accent), 0 0 0 1.5px var(--w-focus);
+}
+
+/* The objectives every interview ends with, in Build setup: dim until the spec is approved. */
+.steprail .mg-outline-line.is-later {
+  opacity: 0.55;
+}
+
+/* Asked again after an earlier answer changed. */
+.steprail .mg-outline-tag {
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  color: var(--w-accent);
+  font-size: 11px;
+  line-height: inherit;
+}
+
+/* An objective added comes in quietly where it belongs; none at flat or with reduced motion. */
+.steprail .mg-outline-line.is-new {
+  animation: rail-in 260ms ease-out both;
+}
+
+@keyframes rail-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+
+:root[data-tier='flat'] .steprail .mg-outline-line.is-new,
+:root[data-motion='calm'] .steprail .mg-outline-line.is-new {
+  animation: none;
+}
+
+/* A group's heading: quiet, a twist where the marks stand, its name on the one edge and how far it has come at its
+   right; folded, only the heading. Folded while the slide in view is inside it, it is lit and an accent dot stands
+   beside its count. A rule above every heading but the first. */
+.steprail .mg-outline-line-section {
+  min-height: 28px;
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
+  font-size: 12px;
+}
+
+.steprail .mg-outline-line-section + .mg-outline-line {
+  margin-top: 0;
+}
+
+.steprail .mg-outline-line + .mg-outline-line-section {
+  margin-top: 13px;
+}
+
+.steprail .mg-outline-line + .mg-outline-line-section::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--w-rule);
+}
+
+.steprail .mg-outline-line-section:hover,
+.steprail .mg-outline-line-section:focus-visible {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015) 55%, rgba(255, 255, 255, 0.03));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13);
+  color: var(--w-ink);
+}
+
+.steprail .mg-outline-line-section > .mg-outline-name {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.steprail .mg-outline-line-section > .mg-outline-twist {
+  width: 22px;
+  margin-right: 10px;
+  color: inherit;
+  font-size: inherit;
+}
+
+:root[data-motion='calm'] .steprail .mg-outline-twist::before {
+  transition: none;
+}
+
+.steprail .mg-outline-line-section > .mg-outline-count {
+  margin-left: 8px;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.steprail .mg-outline-line[data-holds-current] {
+  color: var(--w-ink);
+}
+
+.steprail .mg-outline-dot {
+  order: 1;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--w-accent);
+}
+
+/* Edit objectives: a quiet action under the objectives, its name on the one edge, its key shown on hover or focus as
+   the column's items show theirs. */
+.steprail .mg-outline-line-action {
+  padding: 1px 11px 1px calc(var(--column-text) + 1px) !important;
+  color: var(--w-dim);
+}
+
+.steprail .mg-outline-line + .mg-outline-line-action {
+  margin-top: 6px;
+}
+
+.steprail .mg-outline-line-action:hover {
+  background: var(--w-raised);
+}
+
+.steprail .mg-outline-keys {
+  margin-left: auto;
+  color: var(--w-faint);
+  font-size: 11px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.steprail .mg-outline-line-action:is(:hover, :focus-visible) .mg-outline-keys {
+  opacity: 1;
+}
+
+/* In the folded column's drawer the lines stand with no gap between them, and Edit objectives a little apart. */
+.column-drawer .steprail .mg-outline-line + .mg-outline-line {
+  margin-top: 0;
+}
+
+.column-drawer .steprail .mg-outline-line + .mg-outline-line-action {
+  margin-top: 4px;
+}
+
+.column-drawer .steprail .mg-outline-line + .mg-outline-line-section {
+  margin-top: 13px;
+}

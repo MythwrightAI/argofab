@@ -5,24 +5,24 @@
 
 import { settled } from './rig.mjs';
 
-const head = (shown, group) => `${shown} .steprail-group-${group} > .steprail-group-head`;
+const head = (shown, group) => `${shown} .steprail .mg-outline-line[data-line="group:${group}"]`;
 
 /** Before approval: the heads, their counts, the keys, the mark while folded, and a fold kept across a reload. */
 export async function groupsFold({ page, said, shown }) {
   const setup = head(shown, 'setup');
   const seen = await page.evaluate((setup) => {
     const one = document.querySelector(setup);
-    const start = document.querySelector('.pane:not([hidden]) .steprail-start-line');
-    return { name: one?.querySelector('.steprail-group-name')?.textContent, count: one?.querySelector('.steprail-count')?.textContent, open: one?.getAttribute('aria-expanded'), start: start?.querySelector('.steprail-mark')?.textContent, build: document.querySelector('.pane:not([hidden]) .steprail-group-build .steprail-group-name')?.textContent };
+    const start = document.querySelector('.pane:not([hidden]) .steprail .mg-outline-line[data-line="start"]');
+    return { name: one?.querySelector('.mg-outline-name')?.textContent, count: one?.querySelector('.mg-outline-count')?.textContent, open: one?.getAttribute('aria-expanded'), start: start?.querySelector('.steprail-mark')?.textContent, build: document.querySelector('.pane:not([hidden]) .steprail .mg-outline-line[data-line="group:build"] .mg-outline-name')?.textContent };
   }, setup);
   said(seen.name === 'Initial setup' && /^\d+ of \d+$/.test(seen.count ?? '') && seen.open === 'true' && seen.start === '✓' && seen.build === 'Build setup', `the column's groups: Initial setup (${seen.count}), open, its Initial instructions ticked as sent, then Build setup (${JSON.stringify(seen)})`);
   // The keys of moon glass's outline: ← folds the group whose heading has the keyboard, → unfolds it.
   await page.focus(setup);
   await page.keyboard.press('ArrowLeft');
   const shut = await page.getAttribute(setup, 'aria-expanded');
-  const marked = await page.evaluate((setup) => document.querySelector(setup).classList.contains('has-viewing'), setup);
-  const hidden = await page.locator(`${shown} .steprail-group-setup .steprail-list`).count();
-  said(shut === 'false' && hidden === 0 && marked, `← folds Initial setup to its heading, marked while the slide in view is inside it (${shut}, ${hidden} lists, marked ${marked})`);
+  const marked = await page.evaluate((setup) => document.querySelector(setup).hasAttribute('data-holds-current') && document.querySelector(`${setup} .mg-outline-dot`) !== null, setup);
+  const hidden = await page.locator(`${shown} .steprail .mg-outline-line:is([data-line="start"], [data-line="edit"])`).count();
+  said(shut === 'false' && hidden === 0 && marked, `← folds Initial setup to its heading, marked while the slide in view is inside it (${shut}, ${hidden} of its lines shown, marked ${marked})`);
   await page.reload();
   await page.waitForSelector(`${shown} .slides`);
   await settled(page);

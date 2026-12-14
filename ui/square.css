@@ -37,29 +37,16 @@
   border-radius: var(--w-radius);
 }
 
-/* The column's items: hovered, a flat fill with no edge; reached by the keyboard, the focus ring alone, never a fill;
-   only the step in view has a fill and a straight accent bar (it alone looks chosen). */
-:is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):hover {
+/* The column's items: hovered, a flat fill with no edge; reached by the keyboard, the focus ring alone, never a fill.
+   Its lines (rail.css) hold to the same. */
+:is(.column-item, .column-name):hover {
   border-color: transparent;
   background: color-mix(in srgb, var(--w-raised) 80%, transparent);
 }
 
-:is(.column-item, .column-name, .steprail-list button, .steprail-start, .steprail-edit):focus-visible {
+:is(.column-item, .column-name):focus-visible {
   border-color: transparent;
   background: none;
-}
-
-.steprail-list .is-viewing button,
-.steprail-start.is-viewing {
-  border-color: transparent;
-  background: var(--w-raised);
-  box-shadow: inset 2px 0 0 var(--w-accent);
-}
-
-:root .steprail-list .is-viewing button:focus-visible,
-:root .steprail-start.is-viewing:focus-visible {
-  background: var(--w-raised);
-  box-shadow: inset 2px 0 0 var(--w-accent), 0 0 0 1.5px var(--w-focus);
 }
 
 /* A choice: hovered a lighter fill; chosen a fill and a straight accent bar, not an outline. */

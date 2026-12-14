@@ -51,6 +51,7 @@ export const LOOK_KEYS: readonly Key[] = [
   { key: 'flowers_speed', kind: 'number', scene: 'flowers', token: 'backdrop-speed', says: 'How fast the petals fall, as a share', fallback: 1, least: 0, most: 4 },
   { key: 'front_line', kind: 'string', says: "The front screen's line (settings.toml's front_line while this is not set)", fallback: 'Describe your next workspace', token: 'front-line' },
   { key: 'front_examples', kind: 'strings', says: "The examples the front screen's field types out in turn (settings.toml's while this is not set)", fallback: EXAMPLES.map((one) => one.text), token: 'front-examples' },
+  { key: 'front_foot_gap', kind: 'px', says: "On the front screen, the room between the column's project name and Help and settings under it", fallback: 18, least: 0, most: 200, token: 'front-foot-gap' },
   { key: 'nudge_after', kind: 'duration', says: 'How long what you sent may sit unread before the nudge, as 45s or 2m (settings.toml\'s while this is not set)', fallback: '45s', least: 1000, most: 3_600_000, token: 'nudge-after' },
 ];
 
@@ -117,13 +118,15 @@ export function lookToml(): string {
 
 /**
  * The panel's own tokens beside the kit's (`app.tokens.define`), each read by the page from the tokens: the nudge's
- * wait, the front screen's line and examples, and the backdrop chosen.
+ * wait, the front screen's line and examples, the room above its column's foot (a CSS variable), and the backdrop
+ * chosen.
  */
 export const OWN_TOKENS = [
   { id: 'nudge-after', kind: 'ms', says: 'How long what the person sent may sit unread before the nudge', init: 45_000, least: 1000, most: 3_600_000 },
   { id: 'front-line', kind: 'text', says: "The front screen's line", init: 'Describe your next workspace', most: 400 },
   { id: 'front-examples', kind: 'list', says: "The examples the front screen's field types out in turn", init: EXAMPLES.map((one) => one.text), least: 1, longest: 400 },
   { id: 'backdrop', kind: 'choice', says: 'What is drawn behind the front screen and the interview, until a browser chooses', init: 'bubbles', choices: ['bubbles', 'flowers', 'none'] },
+  { id: 'front-foot-gap', kind: 'px', says: "On the front screen, the room between the column's project name and Help and settings", init: 18, least: 0, most: 200, css: '--look-front-foot-gap' },
 ] as const;
 
 /** What the server says of the front screen and the nudge, look.toml's over settings.toml's. */
