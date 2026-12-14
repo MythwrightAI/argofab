@@ -73,9 +73,9 @@ that exists, and this index to every entry with its status and date.
 | [0023](0023-the-agent-keeps-listening-between-messages.md) | The agent keeps listening between messages, and the panel says when it does not | superseded by [0031](0031-the-agents-door-is-the-factorys.md) | 2026-12-12 |
 | [0024](0024-answers-change-and-the-interview-is-slides.md) | Any answer may be changed, the agent reconsiders what follows, and the interview is slides | accepted | 2026-12-12 |
 | [0025](0025-what-the-person-picks-is-in-scope.md) | What the person picks is in scope; the plan breaks it down | accepted | 2026-12-12 |
-| [0026](0026-questions-show-rather-than-describe.md) | Questions show rather than describe, with a rough prototype from early on | accepted | 2026-12-12 |
+| [0026](0026-questions-show-rather-than-describe.md) | Questions show rather than describe, with a rough prototype from early on | superseded by [0038](0038-no-prototype-before-the-spec.md) | 2026-12-12 |
 | [0027](0027-a-prototype-starts-from-a-template.md) | A prototype starts from an editor template, and the layout the person leaves is an answer | superseded by [0028](0028-the-prototype-fitted-to-the-first-version.md) | 2026-12-12 |
-| [0028](0028-the-prototype-fitted-to-the-first-version.md) | The prototype is fitted to the first version, and the person hears nothing of the tools behind it | accepted | 2026-12-13 |
+| [0028](0028-the-prototype-fitted-to-the-first-version.md) | The prototype is fitted to the first version, and the person hears nothing of the tools behind it | superseded by [0038](0038-no-prototype-before-the-spec.md) | 2026-12-13 |
 | [0029](0029-every-interview-ends-with-the-fleet.md) | Every interview ends with the agent fleet, the plan, the workspace's setup and the start | accepted | 2026-12-13 |
 | [0030](0030-a-factory-from-the-first-message.md) | A factory from the first message: the interview is the project's channel | accepted | 2026-12-13 |
 | [0031](0031-the-agents-door-is-the-factorys.md) | In a channel's interview the agent's door is the factory's | superseded by [0032](0032-the-spec-prototype-objectives-and-pins-are-the-projects.md) | 2026-12-13 |
@@ -85,3 +85,4 @@ that exists, and this index to every entry with its status and date.
 | [0035](0035-a-key-of-its-own.md) | A key of its own, granted once, never the person's sign-in | accepted | 2026-12-13 |
 | [0036](0036-the-panel-signs-a-browser-in.md) | The panel signs a browser in, as `mw open` does | accepted | 2026-12-13 |
 | [0037](0037-the-person-hears-project-not-factory.md) | The person hears project, never factory | accepted | 2026-12-13 |
+| [0038](0038-no-prototype-before-the-spec.md) | No prototype before the spec; the template is still chosen early | accepted | 2026-12-14 |

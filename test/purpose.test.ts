@@ -81,10 +81,12 @@ test('the instructions have the agent name the project at once, in a few words, 
   for (const rule of ['argofab title "Video Editor"', 'one to three words naming what is being made, in title case', 'no "I want…", no typing carried over and no punctuation', 'never once I have named it myself']) assert.ok(text.includes(rule), rule);
 });
 
-test('the instructions hold a short rule to show, not describe: a prototype at once from a template, the layout as an answer, visuals beside questions, short questions', () => {
+test('the instructions hold a short rule to show, not describe: the template chosen early, no prototype before the spec, visuals beside questions, short questions', () => {
   const { text } = instructions('http://127.0.0.1:1');
   const section = text.slice(text.indexOf("## Show, don't describe"), text.indexOf('## How you speak to me'));
-  assert.ok(section.length > 0 && section.length < 1400, 'one short section, beside the scope');
-  for (const rule of ['A prototype at once, from a template', 'prototype from <template>', 'prototype write', 'My layout is an answer', '--show\n  prototype#timeline', 'Ripple::ripple.html', 'one or two short lines', 'Asked to see something', 'reword the open question with `--show`']) assert.ok(section.includes(rule), rule);
+  assert.ok(section.length > 0 && section.length < 2000, 'one short section, beside the scope');
+  for (const rule of ['Choose the template early; show no prototype until the spec', 'templates --find', 'do not run `argofab prototype from` or `prototype write` yet', '--show layout.html', 'Choices that look or move differently each show their own', 'One picture for choices I would see differently', 'Ripple::ripple.html', 'template:<id>', 'My layout is an answer', 'one or two short lines', 'Asked to see something', 'reword the open question with `--show`']) assert.ok(section.includes(rule), rule);
+  assert.ok(!/A prototype at once/.test(text), 'no prototype at once (decision 0038)');
+  assert.ok(text.includes('first\nshown to me now, with the spec'), 'the prototype comes with the spec');
   assert.ok(text.includes('`--show <file>` draws something beside the choices'), 'and ask says how');
 });

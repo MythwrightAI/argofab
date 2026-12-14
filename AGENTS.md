@@ -78,7 +78,8 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   (its docs/parts.md): the glass composer (`look="glass"`), the tooltip (`Tips`, `data-tip`), the pill's gliding pane
   (`Glide`), Help and settings and the projects' dialogs (`app.dialogs`, `Dialog`), the slow motion and the corners'
   tokens.
-- The prototype may start from one of moon glass's editor templates (decisions 0027, 0028): `cli/templates.ts` runs moon
+- The prototype may start from one of moon glass's editor templates (decisions 0027, 0028; the agent chooses it early and
+  shows the prototype first with the spec, 0038): `cli/templates.ts` runs moon
   glass's own `scripts/template.mjs` for `templates` and `prototype from`; the panel hears the template's layout from
   its frame (`ui/layout.tsx`) and the person's changes go to the agent as the entry `layout`, said in words by
   `shared/layout.ts`. `test/standin-template.mjs` is the stand-in that does so, driven by `test/browser-template.mjs`.

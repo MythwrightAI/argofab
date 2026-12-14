@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted
+superseded by [0038](0038-no-prototype-before-the-spec.md)
 
 ## Date
 

@@ -77,8 +77,9 @@ I see each in ArgoFab's panel the moment the factory says it changed.
   page's own picture: `mw record attach <page> map.png` says its id, and the body names it on a line of its own as
   `![What it shows](attachment:<id>)`.
 - **The prototype** is the project's file `prototype/index.html`, one HTML file with no network: `mw file write
-  {{project}} prototype/index.html --from prototype.html`. It is shown to me sandboxed. Write it again for each
-  version.
+  {{project}} prototype/index.html --from prototype.html`. It is shown to me sandboxed. Write the first with the spec,
+  not before (choose its template early, and show a question's layout as a small simulation until then); write it
+  again for each version.
 - **Pins** are my comments on a spot of the prototype or of the plan: the rows of the table `pins` (`mw record list
   {{project}} pins`), the comment its `title`. Answer on the row: `mw record comment <row> "<words>"`.
 
