@@ -71,7 +71,7 @@ export function templateText(holds: readonly string[] = HOLDS): string {
 
 /** The instructions page's words: INTERVIEWER.md, its opening comment left out and its blanks filled. */
 /**
- * From an app with no terminal (a desktop chat app): the person joins the invited agent once from a terminal of their
+ * From an app over MCP (a desktop chat app): the person joins the invited agent once from a terminal of their
  * own, gives the app Mythwright's one MCP tool as that agent (`mw mcp`, standard input and output, nothing listening),
  * and says the first words to it. Coding agents run the command line itself and are given the lines instead.
  */

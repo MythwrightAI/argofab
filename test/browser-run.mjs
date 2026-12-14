@@ -1,7 +1,7 @@
 // Run one for me (the owner, 2026-12-13; decisions 0030 to 0032): with the interview held in a channel, the ways to bring
 // an agent in, on a server of its own whose settings say so, against the stand-in factory, which starts nothing (a slot
 // written down is all). The front screen's ways (Run one for me first, with the keyboard on its first program; Use your
-// own agent and From an app with no terminal waiting for the project); a program chosen there, started as what is
+// own agent and From an app over MCP waiting for the project); a program chosen there, started as what is
 // wanted is sent; and the Connect screen's three ways, the app's joined once, its tool and its first words.
 
 import { join } from 'node:path';
@@ -35,7 +35,7 @@ export async function runOneForMe({ said, shots }) {
     await page.waitForSelector('.front-lines-run', { timeout: 5000 }).catch(() => {});
     await page.waitForFunction(() => document.activeElement?.matches('.front-lines-run'), null, { timeout: 5000 }).catch(() => {});
     const heads = await page.locator('.front-way-head').allTextContents();
-    said(heads.join(' | ') === 'Run one for me | Use your own agent | From an app with no terminal', `held in a channel, Enter opens three ways, Run one for me first (${heads.join(' | ')})`);
+    said(heads.join(' | ') === 'Run one for me | Use your own agent | From an app over MCP', `held in a channel, Enter opens three ways, Run one for me first (${heads.join(' | ')})`);
     said((await focused()) === 'Claude Code', `the keyboard on the first program the factory could start (${await focused()})`);
     said((await page.locator('.front-lines-copy').count()) === 0 && /Send what you want made first/.test(await page.locator('.front-way').nth(1).textContent()), 'and the lines wait for the project: they come with an invitation into it');
     await page.screenshot({ path: join(shots, '0-run-one-ways.png') });
@@ -49,7 +49,7 @@ export async function runOneForMe({ said, shots }) {
     said((await page.locator('.connect-start').textContent())?.includes('Run one for me') && (await page.locator('.connect-start button').allTextContents()).join() === 'Start Claude Code', 'Enter with words makes the project, and Connect your agent offers Run one for me first');
     await page.locator('.connect-app summary').click();
     const parts = await page.locator('.connect-app pre').allTextContents();
-    said(parts.length === 3 && /mw agent join --url/.test(parts[0]) && JSON.parse(parts[1]).mcpServers?.mythwright?.args?.[0] === 'mcp' && /do not build any of it/.test(parts[2]), 'From an app with no terminal: joined once from a terminal, the MCP tool as that agent, and its first words');
+    said(parts.length === 3 && /mw agent join --url/.test(parts[0]) && JSON.parse(parts[1]).mcpServers?.mythwright?.args?.[0] === 'mcp' && /do not build any of it/.test(parts[2]), 'From an app over MCP: joined once from a terminal, the MCP tool as that agent, and its first words');
     await settled(page);
     await page.screenshot({ path: join(shots, '0-run-one-connect.png') });
     await page.click('.connect-start button');

@@ -642,7 +642,7 @@
   color: color-mix(in srgb, var(--w-accent) 75%, white);
 }
 
-/* The three ways, one under another: Run one for me, Use your own agent, From an app with no terminal; each a small
+/* The three ways, one under another: Run one for me, Use your own agent, From an app over MCP; each a small
    head, then its options or one quiet line of why not here. */
 .front-way + .front-way {
   margin-top: 8px;

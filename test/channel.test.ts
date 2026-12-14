@@ -230,7 +230,7 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     assert.match(invited.body.instructions, /mw agent join --url http:\/\/127\.0\.0\.1:\d+/);
     assert.match(invited.body.instructions, /agent connect --wait 110/);
     assert.ok(!invited.body.instructions.includes('standin-token'), 'the person’s credential is in no line');
-    // From an app with no terminal: the same invitation joined once from a terminal, Mythwright's one MCP tool as that
+    // From an app over MCP: the same invitation joined once from a terminal, Mythwright's one MCP tool as that
     // agent, and the first words to say.
     const app = invited.body.app;
     assert.equal(app.join, `printf '%s' 'enrol_standin_${name}' | mw agent join --url ${factory.url} --program "<the app's name>"`);

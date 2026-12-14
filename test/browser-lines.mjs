@@ -82,6 +82,10 @@ async function linesByKeys({ page, url, said, shots }) {
   await page.waitForSelector('.front-lines[data-presence="shown"]', { timeout: 5000 }).catch(() => {});
   await page.screenshot({ path: join(shots, '0-lines-by-keys.png') });
   said((await page.locator('.front-lines').count()) === 1 && (await focused(page)) === 'Copy' && (await page.inputValue(fieldNow)) === '', `Enter in the empty field with no agent opens the lines, Copy with the keyboard (${await focused(page)})`);
+  // With the interview in files no way that cannot work is shown (the owner, 2026-12-13): the lines alone, no headings.
+  const heads = await page.locator('.front-lines .front-way-head').allTextContents();
+  const popover = await page.locator('.front-lines').textContent();
+  said(heads.length === 0 && (await page.locator('.front-lines .front-way').count()) === 0 && !/Run one for me|over MCP|Needs the interview/.test(popover), `with the interview in files only the lines are shown, with no headings (${heads.join(', ') || 'none'})`);
   const went = [];
   for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
     await page.keyboard.press(key);

@@ -1,6 +1,8 @@
 // The ways to bring an agent in, as Connect agent (or Enter with no agent) opens them under the front screen's field:
 // Run one for me, first, where the factory starts one on a program it finds on this machine (decision 0031, held in a
-// channel); Use your own agent, the lines pasted to it; and From an app with no terminal, Mythwright's one MCP tool.
+// channel); Use your own agent, the lines pasted to it; and From an app over MCP, Mythwright's one MCP tool.
+// With the interview in files there is no factory at it to start or join anything, so only the lines are shown, with
+// no headings (the owner, 2026-12-13: no way that cannot work).
 // They float over the page, so nothing moves as they appear or leave, and they hold the keyboard while open: ↑ ↓ and
 // Tab go round their options and no further, Enter or Space acts, Esc gives the field back.
 
@@ -12,9 +14,6 @@ import { Everything } from './connect.tsx';
 
 /** An agent program the factory could start, as it names it. */
 export type Program = { name: string; title: string };
-
-/** Where the interview is not held in a channel there is no factory at it to start anything, nor to join. */
-const NEEDS_CHANNEL = 'Needs the interview held in a Mythwright channel: interview = "channel" in settings.toml, in the panel\'s data folder.';
 
 export function ConnectLines({ shown, opened, close, channel, runOne }: { shown: Presented; opened: number; close: () => void; channel: boolean; runOne: (program: Program) => void }) {
   const [text, setText] = useState('');
@@ -106,50 +105,53 @@ export function ConnectLines({ shown, opened, close, channel, runOne }: { shown:
     }
   };
   const later = 'Send what you want made first: the project is made with it, and this comes with an invitation into it.';
+  const lines = (
+    <>
+      <div class="front-lines-head">
+        <button class="front-lines-copy" data-option onClick={() => void copy()} aria-disabled={!text || undefined}>
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+        <button class="front-lines-all" data-option onClick={() => void seeAll()}>
+          Everything it is told
+        </button>
+      </div>
+      <pre class="front-lines-text" data-option tabIndex={0}>
+        {text || 'Making an invitation…'}
+      </pre>
+    </>
+  );
   return (
     <div {...presenceProps(shown, 'front-lines')} ref={box} role="dialog" aria-label="Ways to bring your agent in" onKeyDown={keys}>
-      <section class="front-way" aria-label="Run one for me">
-        <h2 class="front-way-head">Run one for me</h2>
-        {!channel ? (
-          <p class="front-way-note">{NEEDS_CHANNEL}</p>
-        ) : programs === null ? (
-          <p class="front-way-note">Asking the factory what it could start…</p>
-        ) : programs.length ? (
-          <div class="front-way-programs">
-            {programs.map((one) => (
-              <button key={one.name} type="button" class="front-lines-run" data-option onClick={() => runOne(one)}>
-                {one.title}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p class="front-way-note">{addable.length ? `Found here, with no package added in the factory yet: ${addable.map((one) => one.title).join(', ')}. Add one (mw package add ${addable[0]!.name}) to run it, or use your own.` : 'The factory found no agent program on this machine to start: add a package for one (mw package add), or use your own.'}</p>
-        )}
-      </section>
-      <section class="front-way" aria-label="Use your own agent">
-        <h2 class="front-way-head">Use your own agent</h2>
-        {channel ? (
-          <p class="front-way-note">{later}</p>
-        ) : (
-          <>
-            <div class="front-lines-head">
-              <button class="front-lines-copy" data-option onClick={() => void copy()} aria-disabled={!text || undefined}>
-                {copied ? 'Copied' : 'Copy'}
-              </button>
-              <button class="front-lines-all" data-option onClick={() => void seeAll()}>
-                Everything it is told
-              </button>
-            </div>
-            <pre class="front-lines-text" data-option tabIndex={0}>
-              {text || 'Making an invitation…'}
-            </pre>
-          </>
-        )}
-      </section>
-      <section class="front-way" aria-label="From an app with no terminal">
-        <h2 class="front-way-head">From an app with no terminal</h2>
-        <p class="front-way-note">{channel ? later : NEEDS_CHANNEL}</p>
-      </section>
+      {!channel ? (
+        lines
+      ) : (
+        <>
+          <section class="front-way" aria-label="Run one for me">
+            <h2 class="front-way-head">Run one for me</h2>
+            {programs === null ? (
+              <p class="front-way-note">Asking the factory what it could start…</p>
+            ) : programs.length ? (
+              <div class="front-way-programs">
+                {programs.map((one) => (
+                  <button key={one.name} type="button" class="front-lines-run" data-option onClick={() => runOne(one)}>
+                    {one.title}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p class="front-way-note">{addable.length ? `Found here, with no package added in the factory yet: ${addable.map((one) => one.title).join(', ')}. Add one (mw package add ${addable[0]!.name}) to run it, or use your own.` : 'The factory found no agent program on this machine to start: add a package for one (mw package add), or use your own.'}</p>
+            )}
+          </section>
+          <section class="front-way" aria-label="Use your own agent">
+            <h2 class="front-way-head">Use your own agent</h2>
+            <p class="front-way-note">{later}</p>
+          </section>
+          <section class="front-way" aria-label="From an app over MCP">
+            <h2 class="front-way-head">From an app over MCP</h2>
+            <p class="front-way-note">{later}</p>
+          </section>
+        </>
+      )}
       {error && <p class="error">{error}</p>}
       {full && <Everything full={full} close={() => setFull(null)} pasted={version} />}
     </div>

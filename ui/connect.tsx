@@ -19,7 +19,7 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
   // Held in a channel (decision 0031): the agent programs the factory could start instead, found on this machine.
   const [start, setStart] = useState<{ name: string; title: string }[] | null>(null);
   const [starting, setStarting] = useState('');
-  // And from an app with no terminal (Mythwright's one MCP tool), the same invitation another way.
+  // And from an app over MCP (Mythwright's one MCP tool), the same invitation another way.
   const [app, setApp] = useState<{ join: string; config: string; say: string } | null>(null);
   const startIt = (adapter: string) => {
     setStarting(adapter);
@@ -140,7 +140,7 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
 }
 
 /**
- * From an app with no terminal (a chat app on the desktop): joined once from a terminal, given Mythwright's one MCP
+ * From an app over MCP (a chat app on the desktop): joined once from a terminal, given Mythwright's one MCP
  * tool as that agent, and told the first words. Coding agents run the command line itself, and are given the lines.
  */
 function FromAnApp({ app }: { app: { join: string; config: string; say: string } }) {
@@ -162,7 +162,7 @@ function FromAnApp({ app }: { app: { join: string; config: string; say: string }
   return (
     <li class="connect-app">
       <details>
-        <summary>From an app with no terminal, such as a chat app on the desktop: only where it cannot run a command.</summary>
+        <summary>From an app over MCP, such as a chat app on the desktop: only where it cannot run a command.</summary>
         {part('join', 'Once, in a terminal of your own on this machine:', app.join)}
         {part('config', "Then give the app this tool, in its settings for MCP servers:", app.config)}
         {part('say', 'And say this to it:', app.say)}

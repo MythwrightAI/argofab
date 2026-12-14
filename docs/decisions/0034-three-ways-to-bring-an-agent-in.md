@@ -15,7 +15,10 @@ spec's question 6, and 0030 to 0032 since): the factory starts the agent. 0032 h
 interview, the factory starting a program it finds or the person's own agent invited, but only on the Connect screen
 after what is wanted was sent. On the front screen, Enter with no agent opened ArgoFab's own lines, which in a channel's
 interview are not the door at all, so the front screen there could not begin. The coordinator, for the owner, named a
-third way: Mythwright's one MCP tool (`mw mcp`), for an app that cannot run a command.
+third way: Mythwright's one MCP tool (`mw mcp`), for an app that cannot run a command. Amended the same day on the
+owner's word ("for now, just use the copy instructions / or offer an mcp server link if one is running"): with `files`
+the two ways that cannot work there are not shown at all, where they first said why not in a line each; and the
+third way's heading is "From an app over MCP" (the owner's wording), where it was "From an app with no terminal".
 
 ## Decision
 
@@ -25,11 +28,12 @@ third way: Mythwright's one MCP tool (`mw mcp`), for an app that cannot run a co
     (`/api/packages`, `available`; a lookup by name, nothing scanned or run to check), read through `/api/programs`.
     Pressing one adds a slot of the interview's project on it, started by the factory behind its wall, a turn a message.
   - **Use your own agent**: the lines pasted to it.
-  - **From an app with no terminal**: the same invitation joined once from a terminal of the person's own (`mw agent
+  - **From an app over MCP**: the same invitation joined once from a terminal of the person's own (`mw agent
     join`), Mythwright's one MCP tool as that agent (`mw mcp --as <name> --url <factory>`), and the first words to say
     to the app. Offered only for apps that cannot run a command; coding agents use the command line.
-- Run one for me and the app's way need the factory at the interview (0030's `channel`). With `files` they say so, in
-  one line each, and only the lines are offered.
+- Run one for me and the app's way need the factory at the interview (0030's `channel`). With `files` neither is shown:
+  the popover is the lines alone (Copy, Everything it is told, the lines), with no headings. The app's way is offered
+  only where an MCP route can reach the interview, which with `files` there is none (ArgoFab keeps no MCP server).
 - In a channel's interview, Enter on the front screen with words sends them: the project is made and its first message
   held (0031), and Connect your agent offers the three ways. Enter with nothing written opens the popover. A program
   chosen there is started as the words are sent, and the words are its first turn.
