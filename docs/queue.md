@@ -1,5 +1,7 @@
 # What comes next
 
+Kept in step with the factory board of project argofab; the cards are the list, this file the detail.
+
 The work queued for ArgoFab, in order. A worker starts from the top, says what it took in its hand-back, and keeps this file true.
 
 1. **Kit gaps still worked around:**
