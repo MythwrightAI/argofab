@@ -40,8 +40,9 @@ would take is a pure core with a thin DOM view.
 - What the browser gives HTML for nothing is years of work on a canvas: text layout and shaping in every script,
   input methods, selection and copy, spell checking, screen readers and keyboard focus, zoom, right-to-left, devtools.
   A design system drawn on a canvas must rebuild each, and is wrong where it has not yet.
-- The editors people know split this way: a document drawn on the GPU, with the panels around it in HTML (Figma is
-  the best known; VS Code is HTML throughout). **(assumed from their public descriptions, not measured here.)**
+- The editors people know split this way: a document drawn on the GPU, with the panels around it in HTML (the best
+  known design tools work so, and code editors built on web technology are HTML throughout). **(assumed from their
+  public descriptions, not measured here.)**
 - Mythwright's measured lessons (held edges, tabs drawn in one frame, windowed lists) are lessons about HTML, and
   carry over only if the panels are HTML.
 - Agents write HTML, CSS and TypeScript well; a canvas widget toolkit of our own would be new to every one of them.
