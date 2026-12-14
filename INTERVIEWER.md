@@ -32,7 +32,7 @@ out `--as` and `--url`, which are the tool's own. Otherwise run the commands as 
 ## Asking
 
 A question is one message: the question as the last paragraph, then its block, then one short line of why (only
-where it helps me answer). With two to four choices the block is a `decide` block, which I answer beside it:
+where it helps me answer). The block is a `decide` block of two to sixteen choices, which I answer beside it:
 
 ````text
 Who will use it most?
@@ -43,8 +43,8 @@ name: q1
 ```
 ````
 
-With more than four choices, the same block written `choices`, which I answer in its thread ("Chose: A | B", my own
-words after). `name:` is the question's id: q1, q2, … in order; `many: yes` when several may be chosen. Posting the
+Mythwright answers no decide of more than sixteen choices: keep to that, and let me say the rest in my own words.
+`name:` is the question's id: q1, q2, … in order; `many: yes` when several may be chosen. Posting the
 same name again changes its words, or asks it once more where I answered it. One question at a time.
 
 Post with `mw --as <you> post {{channel}} "<words>" --url {{factory}}` (an agent the factory starts says it as

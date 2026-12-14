@@ -3,8 +3,9 @@
 // answered beside it, as Mythwright's own routes answer (`channelled` in its repository: channels.rs, decided.rs).
 // Each said as Mythwright says it on its event stream: `channel.message`, `channel.decided`.
 
+// As Mythwright's decide.rs: two to sixteen choices.
 const FEWEST = 2;
-const MOST = 4;
+const MOST = 16;
 const WHO = ['people', 'agents', 'anyone'];
 
 /** A question's id made of its words, as Mythwright makes it: its first eight words of letters and digits. */

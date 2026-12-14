@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ChannelMessage } from '../shared/fromchannel.ts';
-import { askedIn, chosenIn, entriesFromChannel, merged, questionBody, SKIPPED, whenOf } from '../shared/fromchannel.ts';
+import { askedIn, chosenIn, decideRefusal, entriesFromChannel, merged, questionBody, SKIPPED, whenOf } from '../shared/fromchannel.ts';
 import type { Entry } from '../shared/session.ts';
 import { fold } from '../shared/session.ts';
 
@@ -20,10 +20,21 @@ test('a question with two to four choices is posted as a decide block and read b
   assert.deepEqual(askedIn(body), { question: 'Who will use it most?', options: ['Me alone', 'A small team', 'Anyone'], multi: false, name: 'q1', why: 'So the sign-in fits.', by: 'decide' });
 });
 
-test('a question with more than four choices is posted as a choices block, answered in its thread', () => {
+test('a question of up to sixteen choices is a decide block, as Mythwright allows; more is refused as it refuses it', () => {
+  const ten = Array.from({ length: 10 }, (_, at) => `Tool ${at + 1}`);
+  const body = questionBody('Which tools first?', ten, { name: 'q2', multi: true });
+  assert.match(body, /```decide\nTool 1 \| Tool 2 \| .* \| Tool 10\nname: q2\nmany: yes\n```/);
+  assert.deepEqual(askedIn(body), { question: 'Which tools first?', options: ten, multi: true, name: 'q2', why: '', by: 'decide' });
+  const sixteen = Array.from({ length: 16 }, (_, at) => `T${at + 1}`);
+  assert.equal(askedIn(questionBody('Which?', sixteen, { name: 'q3' }))!.by, 'decide');
+  assert.equal(decideRefusal(16), null);
+  assert.equal(decideRefusal(17), 'a `decide` block offers 2 to 16 choices, split by `|`; this one offers 17');
+  assert.throws(() => questionBody('Which?', [...sixteen, 'T17'], { name: 'q3' }), /offers 2 to 16 choices, split by `\|`; this one offers 17: keep the question to 16 choices/);
+});
+
+test('a choices block, as a channel from before says one, is still read and answered in its thread', () => {
   const options = ['One', 'Two', 'Three', 'Four', 'Five'];
-  const body = questionBody('Which views?', options, { name: 'q2', multi: true });
-  assert.match(body, /```choices\n/);
+  const body = `Which views?\n\n\`\`\`choices\n${options.join(' | ')}\nname: q2\nmany: yes\n\`\`\``;
   const asked = askedIn(body)!;
   assert.equal(asked.by, 'reply');
   assert.equal(asked.multi, true);
@@ -50,7 +61,8 @@ test('the channel is read as the brief, questions, answers, changes of them, mes
       }),
       message('m3', AGENT, 'Good, a small team then.', 21),
       message('m4', ME, 'Also, it should work offline.', 30),
-      message('m5', AGENT, questionBody('Which tools?', ['Crop', 'Layers', 'Text', 'Filters', 'Brushes'], { name: 'q2', multi: true }), 40),
+      // A choices block, as a channel from before decide took more than four says one.
+      message('m5', AGENT, 'Which tools?\n\n```choices\nCrop | Layers | Text | Filters | Brushes\nname: q2\nmany: yes\n```', 40),
       message('m6', ME, 'Chose: Crop | Layers\nand quick undo', 50, { thread: 'm5' }),
       message('m7', 'user:someone-else', 'hello', 55),
     ],

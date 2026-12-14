@@ -1,7 +1,7 @@
 // An interview held in a channel (decision 0030) against the real factory test/factory.ts starts, never one in use:
 // the first message makes the project with no fleet and a channel in it, said there as the person; an agent brought in
-// by an invitation of the project's asks there as itself, by a decide block and by a choices block; the person's
-// answers go by the decide and in the thread; and the panel is told each as the factory's events say it. It keeps the
+// by an invitation of the project's asks there as itself, by decide blocks of three and of ten choices; the person's
+// answers go by each decide; and the panel is told each as the factory's events say it. It keeps the
 // stand-in's channels (test/standin-channels.mjs) honest.
 
 import assert from 'node:assert/strict';
@@ -80,7 +80,7 @@ export async function channelled(factory: string, scratch: string, program: stri
     assert.equal(earlier.status, 200, JSON.stringify(earlier.body));
     const refused = await post('/api/invitation', {});
     assert.equal(refused.status, 409, JSON.stringify(refused.body));
-    assert.match(refused.body.error, /The interviewer's template \(argofab-interviewer\) is not in the factory as this panel needs it, and saving one is the factory's owner's: grant again, as you \(.* grant --url http.*\), which saves it\./);
+    assert.match(refused.body.error, /The interviewer's template \(argofab-interviewer\) is not in Mythwright as this panel needs it, and saving one is its owner's: grant again, as you \(.* grant --url http.*\), which saves it\./);
     grant();
     const invited = await post('/api/invitation', {});
     assert.equal(invited.status, 200, JSON.stringify(invited.body));
@@ -133,18 +133,18 @@ export async function channelled(factory: string, scratch: string, program: stri
     await until('the answer', (one) => one.session.state.questions[0]?.answer?.chosen?.[0] === 'A small team');
     said('a question in a decide block is heard by the panel, and answered beside its message as the person');
 
-    const tools = ['Paint', 'Fill', 'Layers', 'Stamps', 'Rules', 'Export'];
+    // Ten choices: a decide too, as Mythwright's takes two to sixteen (card argofab-3).
+    const tools = ['Paint', 'Fill', 'Layers', 'Stamps', 'Rules', 'Export', 'Erase', 'Select', 'Zoom', 'Grid'];
     const many = await as(agent, 'POST', `/api/channels/${channel}/messages`, { body: questionBody('Which tools first?', tools, { name: 'q2', multi: true }) });
     assert.equal(many.status, 200, JSON.stringify(many.body));
     await until('the second question', (one) => one.session.state.open?.id === 'q2');
-    assert.equal((await post('/api/answer', { question: 'q2', chosen: ['Paint', 'Export'] })).status, 200);
-    const thread = (await as(person, 'GET', `/api/channels/${channel}/messages?thread=${many.body.id}`)).body.messages;
-    // (The factory's bot may say under it that the agent has not connected yet: it is the agent's own door, A3.)
-    assert.deepEqual(thread.filter((one: any) => one.author === me).map((one: any) => one.body), ['Chose: Paint | Export']);
+    assert.equal((await post('/api/answer', { question: 'q2', chosen: ['Paint', 'Grid'] })).status, 200);
+    const tenDecided = (await as(person, 'GET', `/api/messages/${many.body.id}/decided`)).body.blocks[0];
+    assert.deepEqual([tenDecided.choices.length, tenDecided.history[0].by], [10, me]);
     await until('the second answer', (one) => one.session.state.questions[1]?.answer?.chosen?.length === 2);
     await as(agent, 'POST', `/api/channels/${channel}/messages`, { body: 'Painting first, then.' });
     await until('the remark', (one) => one.session.state.says.some((each: any) => each.text === 'Painting first, then.'));
-    said('a question of more choices is answered in its thread, and a remark is heard, each as the factory says it');
+    said('a question of ten choices is a decide answered beside its message, and a remark is heard, each as the factory says it');
 
     // A4: the objectives, the spec, the prototype and the pins are the project's, written by the agent with mw.
     const mwAs = async (args: string[], input?: string) => {

@@ -5,8 +5,9 @@
 // - The person's first message is what they want to build (the brief); their later ones are messages to the agent.
 // - The agent's message with a `decide` block is a question: the paragraph above the block is the question, what
 //   follows it the line of why, the block's choices its options (`many: yes` where several may be chosen), its `name:`
-//   its id (q1, q2, …). Mythwright's decide takes two to four choices; a question with more says them in a `choices`
-//   block of the same shape, answered by a reply in its thread ("Chose: A | B", then the person's own words).
+//   its id (q1, q2, …). Mythwright's decide takes two to sixteen choices (its `decide.rs`; card argofab-3), and
+//   refuses to answer one that offers more. A `choices` block of the same shape, answered by a reply in its thread
+//   ("Chose: A | B", then the person's own words), is still read, as a channel from before says it.
 // - Each answer kept beside a question (its history) is the person's answer, the later ones changes of it.
 // - Anything else the agent says is a remark.
 
@@ -54,7 +55,7 @@ export interface Asked {
   multi: boolean;
   name: string;
   why: string;
-  /** Answered by a decide (two to four choices) or by a reply in its thread (more). */
+  /** Answered by a decide (two to sixteen choices) or by a reply in its thread (a `choices` block). */
   by: 'decide' | 'reply';
 }
 
@@ -153,9 +154,23 @@ export function entriesFromChannel(messages: readonly ChannelMessage[], person: 
   return said.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
-/** A question as the agent posts it in the channel: the question, the line of why, and its choices as a block. */
+/** The fewest and most choices Mythwright's `decide` block offers. */
+export const DECIDE_FEWEST = 2;
+export const DECIDE_MOST = 16;
+
+/** Why a decide block of that many choices cannot be answered, in Mythwright's words; null where it can. */
+export function decideRefusal(count: number): string | null {
+  return count < DECIDE_FEWEST || count > DECIDE_MOST ? `a \`decide\` block offers ${DECIDE_FEWEST} to ${DECIDE_MOST} choices, split by \`|\`; this one offers ${count}` : null;
+}
+
+/**
+ * A question as the agent posts it in the channel: the question, the line of why, and its choices as a `decide` block
+ * (two to sixteen). More than sixteen is refused, as Mythwright refuses to answer it; fewer than two (an open question)
+ * is a `choices` block, answered in its thread.
+ */
 export function questionBody(question: string, options: readonly string[], ask: { name: string; multi?: boolean; why?: string }): string {
-  const fence = options.length >= 2 && options.length <= 4 ? 'decide' : 'choices';
+  if (options.length > DECIDE_MOST) throw new Error(`${decideRefusal(options.length)}: keep the question to ${DECIDE_MOST} choices, and let the person say the rest in their own words.`);
+  const fence = options.length >= DECIDE_FEWEST ? 'decide' : 'choices';
   const block = [`\`\`\`${fence}`, options.join(' | '), `name: ${ask.name}`, ...(ask.multi ? ['many: yes'] : []), '```'].join('\n');
   return [question, '', block, ...(ask.why ? ['', ask.why] : [])].join('\n');
 }

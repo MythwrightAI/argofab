@@ -1,7 +1,8 @@
 // An interview held in a Mythwright project's channel (decision 0030), against the stand-in factory, never one in use:
 // the first message makes the project (with no fleet) and its channel and is said there as the person; the agent asks
-// there with its own sign-in; the person's answers go by the question's decide, or in its thread where it has more
-// than four choices; the panel is told of each as the factory says it, and keeps a copy for when it is out of reach.
+// there with its own sign-in; the person's answers go by the question's decide (two to sixteen choices, a decide of
+// more refused as Mythwright refuses it), or in its thread for a `choices` block a channel from before says; the panel
+// is told of each as the factory says it, and keeps a copy for when it is out of reach.
 
 import './hermetic.ts';
 import assert from 'node:assert/strict';
@@ -116,15 +117,28 @@ test('an interview held in a channel: the brief, the questions and the answers a
     assert.deepEqual(now.session.state.questions[0].answer.chosen, ['A small team']);
     assert.equal((await post('/api/answer', { question: 'q1', chosen: ['Nobody'] })).status, 409, 'held to the question’s choices');
 
-    // A question of more than four choices: answered in its thread.
-    const tools = ['Crop', 'Layers', 'Text', 'Filters', 'Brushes', 'Masks'];
+    // A question of ten choices: a decide too, as Mythwright's takes two to sixteen (card argofab-3), answered beside it.
+    const tools = ['Crop', 'Layers', 'Text', 'Filters', 'Brushes', 'Masks', 'Curves', 'Healing', 'Export', 'History'];
     const many = await say(channel, questionBody('Which tools first?', tools, { name: 'q2', multi: true }));
-    await until('the second question', (one) => one.session.state.open?.id === 'q2');
-    assert.equal((await post('/api/answer', { question: 'q2', chosen: ['Crop', 'Masks'], text: 'and quick undo' })).status, 200);
-    const reply = mw().messages.at(-1);
-    assert.deepEqual([reply.thread, reply.body, reply.author], [many.body.id, 'Chose: Crop | Masks\nand quick undo', 'user:standin']);
+    assert.match(many.body.body, /```decide\n/);
+    now = await until('the second question', (one) => one.session.state.open?.id === 'q2');
+    assert.deepEqual(now.session.state.open.options, tools, 'read with all ten choices');
+    const before = mw().messages.length;
+    assert.equal((await post('/api/answer', { question: 'q2', chosen: ['Crop', 'History'], text: 'and quick undo' })).status, 200);
+    assert.equal(mw().messages.length, before, 'answered by its decide, nothing posted in its thread');
+    assert.deepEqual(mw().decided[many.body.id].map((one: any) => [one.choice, one.comment, one.by]), [['Crop | History', 'and quick undo', 'user:standin']]);
     now = await until('the second answer', (one) => one.session.state.questions[1]?.answer);
-    assert.deepEqual([now.session.state.questions[1].answer.chosen, now.session.state.questions[1].answer.text], [['Crop', 'Masks'], 'and quick undo']);
+    assert.deepEqual([now.session.state.questions[1].answer.chosen, now.session.state.questions[1].answer.text], [['Crop', 'History'], 'and quick undo']);
+
+    // One of seventeen, which an agent may write but Mythwright will not have answered: refused in its words.
+    const seventeen = Array.from({ length: 17 }, (_, at) => `Choice ${at + 1}`);
+    await say(channel, `Which of these?\n\n\`\`\`decide\n${seventeen.join(' | ')}\nname: q3\n\`\`\``);
+    await until('the third question', (one) => one.session.state.open?.id === 'q3');
+    const over = await post('/api/answer', { question: 'q3', chosen: ['Choice 1'] });
+    assert.equal(over.status, 400, JSON.stringify(over.body));
+    assert.match(over.body.error, /^Mythwright said: `q3` cannot be answered as it is written: a `decide` block offers 2 to 16 choices, split by `\|`; this one offers 17/);
+    assert.equal(mw().decided[mw().messages.at(-1).id], undefined, 'nothing answered');
+    assert.equal((await post('/api/answer', { question: 'q3', skipped: true, text: 'Too many to choose from.' })).status, 400, 'nor skipped by it');
 
     // A change of an answer is the decide's next answer; the one before is kept.
     assert.equal((await post('/api/revise', { question: 'q1', chosen: ['Me alone'] })).status, 200);
@@ -159,7 +173,7 @@ test('an interview held in a channel: the brief, the questions and the answers a
     await factory.close();
     const again = new Store(data).get(id)!;
     assert.equal(again.state.brief, 'A photo editor for my shop');
-    assert.equal(again.state.questions.length, 2);
+    assert.equal(again.state.questions.length, 3, 'the one of seventeen too, asked and never answered');
     assert.equal(again.state.title?.text, 'Photo desk');
   } finally {
     await reader.cancel().catch(() => undefined);

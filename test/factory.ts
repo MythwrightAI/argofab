@@ -9,6 +9,7 @@
 //
 // Not part of ./check: it needs Mythwright installed (`mw` on the path, or MW_PROGRAM naming it).
 
+import './hermetic.ts';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
@@ -268,7 +269,7 @@ try {
   assert.equal(spawnSync(program, ['key', 'revoke', String(ours.id), '--url', factory], { env }).status, 0);
   assert.equal((await call('/api/sessions/open', { id: session.id })).status, 200);
   const stopped = await call('/api/comment', { id: ids.canvas, body: 'Said after the key was revoked' });
-  assert.match(JSON.stringify(stopped.body), new RegExp(`no longer takes ${brand.name}'s key \\(.*\\): it was revoked, or this is another factory\\. Grant it a new one \\(.* grant --url http`));
+  assert.match(JSON.stringify(stopped.body), new RegExp(`no longer takes ${brand.name}'s key \\(.*\\): it was revoked, or this is another installation of it\\. Grant it a new one \\(.* grant --url http`));
   said('revoked in Mythwright, the key stops at once, and the panel says how to grant another');
   console.log('factory check passed');
 } catch (error) {

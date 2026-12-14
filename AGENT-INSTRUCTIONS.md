@@ -99,7 +99,7 @@ and post there with a sign-in of your own in Mythwright, never mine, and `argofa
 refuse. `mw read <channel>` reads it (`--thread <message>` a thread), and `mw post <channel> "<words>"` says something.
 
 - A question is one message: the question as the last paragraph before its block, then the block, then the line of
-  why. With two to four choices the block is a `decide` block, which I answer beside the message:
+  why. The block is a `decide` block of two to sixteen choices, which I answer beside the message:
 
   ````text
   Who will use it most?
@@ -112,9 +112,8 @@ refuse. `mw read <channel>` reads it (`--thread <message>` a thread), and `mw po
   So the sign-in fits.
   ````
 
-  With more than four choices, the same block written `choices`, which I answer in its thread: "Chose: A | B" on the
-  first line and my own words after. `name:` is the question's id (q1, q2, … in order); `many: yes` when several may
-  be chosen. Posting the same name again changes its words, or asks it once more where I answered it.
+  Mythwright answers no decide of more than sixteen choices: keep to that, and let me say the rest in my own words.
+  `name:` is the question's id (q1, q2, … in order); `many: yes` when several may be chosen. Posting the same name again changes its words, or asks it once more where I answered it.
 - Anything else you post there is a remark I read in the panel. Keep it as short as *How you speak to me* says.
 - Notes, objectives, steps, the spec, the prototype, pins, the plan and the team still go through `argofab`, and
   `argofab wait` still tells you when I approve or ask for changes. There `argofab` knows you by your Mythwright
