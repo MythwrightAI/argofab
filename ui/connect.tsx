@@ -6,7 +6,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Meta } from './live.ts';
-import { send } from './live.ts';
+import { get, send } from './live.ts';
 import { useAsked } from './keys.tsx';
 
 export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the interview' }: { meta: Meta; brief: string | null; held?: boolean; fresh: (() => void) | null; back: (() => void) | null; backTo?: string }) {
@@ -29,9 +29,7 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
     });
   };
   const seeAll = () =>
-    fetch('/api/instructions')
-      .then((answer) => answer.json())
-      .then(setFull, () => setError('The instructions could not be read; try again.'));
+    get<{ version: string; text: string }>('/api/instructions').then(setFull, () => setError('The instructions could not be read; try again.'));
 
   const invite = () => {
     setCopied(false);

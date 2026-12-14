@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { settings } from '../server/uploads.ts';
 import { questionBody } from '../shared/fromchannel.ts';
 import { APPROVE_BLOCK } from '../server/projected.ts';
@@ -38,6 +39,7 @@ export async function channelled(factory: string, scratch: string, program: stri
   const served = await serve({ port: 0, data, mw: program, mwUrl: factory });
   try {
     const url = `http://127.0.0.1:${served.port}`;
+    const fetch = await signIn(url, data);
     const post = async (path: string, body: unknown) => {
       const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       return { status: response.status, body: (await response.json()) as any };

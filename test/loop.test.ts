@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Told } from '../server/serve.ts';
 import { serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { brand, envName, ROOT } from '../shared/brand.ts';
 // @ts-expect-error: a plain module of the checks, with no types of its own
 import { standinFactory } from './standin-factory.mjs';
@@ -26,6 +27,7 @@ test('a stand-in agent connects, interviews the person, answers their question a
   const factory = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
   const served = await serve({ port: 0, data: join(scratch, 'data'), mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
   const url = `http://127.0.0.1:${served.port}`;
+  const fetch = await signIn(url, join(scratch, 'data'));
   const post = async (path: string, body: unknown = {}) => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const answer = await response.json();
@@ -37,12 +39,14 @@ test('a stand-in agent connects, interviews the person, answers their question a
   let startedWith: { invitations: { name: string; invitation: string }[] } = { invitations: [] };
   let agent: ReturnType<typeof spawn> | null = null;
   try {
-    // Requests that do not name this server as their host are refused, and the person's routes take JSON alone.
-    // (fetch will not send another host, so node's own client asks.)
-    const asHost = (host: string) =>
-      new Promise<number>((resolve, reject) => request({ port: served.port, host: '127.0.0.1', path: '/api/state', headers: { host } }, (answer) => resolve(answer.resume().statusCode ?? 0)).on('error', reject).end());
+    // Requests that do not name this server as their host are refused; those that do are answered only for a page
+    // signed in (its cookie and page key), and the person's routes take JSON alone. (fetch will not send another host,
+    // so node's own client asks.)
+    const asHost = (host: string, signed = true) =>
+      new Promise<number>((resolve, reject) => request({ port: served.port, host: '127.0.0.1', path: '/api/state', headers: { host, ...(signed ? { cookie: fetch.cookie, 'x-page-key': fetch.key } : {}) } }, (answer) => resolve(answer.resume().statusCode ?? 0)).on('error', reject).end());
     assert.equal(await asHost(`evil.example:${served.port}`), 421);
     assert.equal(await asHost(`localhost:${served.port}`), 200);
+    assert.equal(await asHost(`127.0.0.1:${served.port}`, false), 401, 'the right host with no cookie or page key, as any local process may send');
     assert.equal((await fetch(`${url}/api/answer`, { method: 'POST', body: 'question=q1' })).status, 415);
     assert.equal((await fetch(`${url}/api/agent/session`)).status, 401);
 

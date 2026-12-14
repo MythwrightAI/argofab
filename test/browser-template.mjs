@@ -6,7 +6,7 @@
 import { join } from 'node:path';
 import { slidesHold } from './browser-slides.mjs';
 
-export async function fromTemplate({ page, said, shown, url, shots, standin }) {
+export async function fromTemplate({ page, said, shown, url, shots, standin, fetch }) {
   await page.click('.away button:has-text("New project")');
   await page.click('.projects-modal.confirm button:has-text("Start new project")');
   await page.waitForSelector('.front-line');
@@ -32,7 +32,7 @@ export async function fromTemplate({ page, said, shown, url, shots, standin }) {
   await page.keyboard.type('A video editor for cutting trailers');
   await page.keyboard.press('Enter');
 
-  const named = await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session?.state.brief !== null, null, { timeout: 10_000 }).then(() => true, () => false);
+  const named = await page.waitForFunction(async () => (await window.panelState()).session?.state.brief !== null, null, { timeout: 10_000 }).then(() => true, () => false);
   const title = (await (await fetch(`${url}/api/state`)).json()).session.state.title;
   said(named && title?.text === 'Promo Cutter' && title.by === 'person', `the project begins with the name given before the first message, as the person's (${JSON.stringify(title)})`);
 

@@ -19,6 +19,68 @@ export interface Meta {
   nudgeAfter?: number;
 }
 
+// The page's credential (decision 0036): its key, sent with everything it asks beside the cookie, and the two values an
+// address the browser fetches by itself says instead (`by`). Kept in the page's own storage, which is its own by its
+// port, as a cookie is not.
+const KEY = 'page-key';
+const SHOWS = 'page-shows';
+const FRAMES = 'page-frames';
+
+function stored(name: string): string {
+  try {
+    return localStorage.getItem(name) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** The page's key, as a header of what it asks. */
+export function pageKey(): Record<string, string> {
+  const key = stored(KEY);
+  return key ? { 'x-page-key': key } : {};
+}
+
+/** An address the browser fetches by itself (the stream, a figure; a frame, `frames`), with what it says beside the cookie. */
+export function shown(path: string, kind: 'shows' | 'frames' = 'shows'): string {
+  const by = stored(kind === 'shows' ? SHOWS : FRAMES);
+  return by ? `${path}${path.includes('?') ? '&' : '?'}by=${encodeURIComponent(by)}` : path;
+}
+
+/** Reads something of the server as this page; the server's sentence where it refused. */
+export async function get<T = Record<string, unknown>>(path: string): Promise<T> {
+  const response = await fetch(path, { headers: pageKey() });
+  const answer = (await response.json().catch(() => ({}))) as T & { error?: string };
+  if (!response.ok) throw new Error(answer.error ?? `The server answered ${response.status}.`);
+  return answer;
+}
+
+/**
+ * Signs this page in with the link it was opened by (`#open=`, taken out of the address at once), where it was; then
+ * asks whether it is signed in. Null where it is; else the server's sentence, which names the command for a link.
+ */
+export async function signIn(): Promise<string | null> {
+  const code = new URLSearchParams(location.hash.slice(1)).get('open');
+  let refused: string | null = null;
+  if (code) {
+    history.replaceState(null, '', location.pathname + location.search);
+    const response = await fetch('/api/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
+    const given = (await response.json().catch(() => ({}))) as { key?: string; shows?: string; frames?: string; error?: string };
+    if (response.ok && given.key && given.shows && given.frames) {
+      try {
+        localStorage.setItem(KEY, given.key);
+        localStorage.setItem(SHOWS, given.shows);
+        localStorage.setItem(FRAMES, given.frames);
+      } catch {
+        return 'This browser would not keep what signs the panel in (its storage is refused for this page).';
+      }
+    } else refused = given.error ?? `The link was refused (${response.status}).`;
+  }
+  const response = await fetch('/api/meta', { headers: pageKey() });
+  if (response.status !== 401) return null;
+  // A link that failed says why, unless the page was signed in already, which the link changes nothing of.
+  return refused ?? ((await response.json().catch(() => ({}))) as { error?: string }).error ?? 'This browser is not signed in to the panel.';
+}
+
 type Heard = () => void;
 const heard = new Set<Heard>();
 let told: Told | null = null;
@@ -42,7 +104,7 @@ const tell = () => heard.forEach((one) => one());
 
 /** Follows the server's events: the whole state each time anything changes. */
 export function follow(): void {
-  const events = new EventSource('/api/events');
+  const events = new EventSource(shown('/api/events'));
   events.addEventListener('state', (event) => {
     told = JSON.parse((event as MessageEvent<string>).data) as Told;
     lost = false;
@@ -54,7 +116,14 @@ export function follow(): void {
     tell();
     // The browser tries again by itself while the connection is only broken; once it gives up (the server answered
     // wrongly while starting again), follow anew, so a restart never leaves the page behind.
-    if (events.readyState === EventSource.CLOSED) window.setTimeout(follow, 1500);
+    // A page signed out (its key let go) is drawn again as one, which says how to sign in.
+    if (events.readyState === EventSource.CLOSED)
+      window.setTimeout(() => {
+        void fetch('/api/meta', { headers: pageKey() }).then(
+          (answer) => (answer.status === 401 ? location.reload() : follow()),
+          () => follow(),
+        );
+      }, 1500);
   });
 }
 
@@ -78,12 +147,12 @@ export function isStale(): boolean {
 }
 
 export async function meta(): Promise<Meta> {
-  return (await fetch('/api/meta')).json() as Promise<Meta>;
+  return get<Meta>('/api/meta');
 }
 
 /** Sends something as the person; the server's sentence where it refused. */
 export async function send<T = Record<string, unknown>>(path: string, body: unknown = {}): Promise<T> {
-  const response = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const response = await fetch(path, { method: 'POST', headers: { ...pageKey(), 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const answer = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) throw new Error(answer.error ?? `The server answered ${response.status}.`);
   return answer;
@@ -113,7 +182,7 @@ export function useTold(): Told | null {
 /** Attaches a file to the open interview: sent as it is, kept in its folder; its id, to name with what it came with. */
 export async function upload(file: File): Promise<string> {
   const query = new URLSearchParams({ name: file.name || 'file', type: file.type || '' });
-  const response = await fetch(`/api/files?${query}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file });
+  const response = await fetch(`/api/files?${query}`, { method: 'POST', headers: { ...pageKey(), 'content-type': 'application/octet-stream' }, body: file });
   const answer = (await response.json().catch(() => ({}))) as { file?: { id: string }; error?: string };
   if (!response.ok || !answer.file) throw new Error(answer.error ?? `${file.name} could not be attached (${response.status}).`);
   return answer.file.id;

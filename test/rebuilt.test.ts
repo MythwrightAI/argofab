@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { ROOT } from '../shared/brand.ts';
 
 test('a page built again while the server runs is told to the page at once, with its new build', { timeout: 30_000 }, async () => {
@@ -16,6 +17,7 @@ test('a page built again while the server runs is told to the page at once, with
   writeFileSync(join(dist, 'main.js'), 'one');
   const served = await serve({ port: 0, data: join(scratch, 'data'), dist });
   const url = `http://127.0.0.1:${served.port}`;
+  const fetch = await signIn(url, join(scratch, 'data'));
   const events = new AbortController();
   try {
     const before = ((await (await fetch(`${url}/api/state`)).json()) as { build: string }).build;

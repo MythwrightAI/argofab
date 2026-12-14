@@ -15,7 +15,8 @@ import { Front } from './front.tsx';
 import { begun, purposeAsked } from '../shared/session.ts';
 import { Interview } from './interview.tsx';
 import type { Meta, Told } from './live.ts';
-import { follow, isLost, isStale, listen, meta as readMeta, now, send, useFollowing, useTold } from './live.ts';
+import { follow, isLost, isStale, listen, meta as readMeta, now, send, signIn, useFollowing, useTold } from './live.ts';
+import { SignIn } from './signin.tsx';
 import { ask, Sheet, wireKeys } from './keys.tsx';
 import { Interviews, NewProject } from './sessions.tsx';
 import { FrontColumn } from './column.tsx';
@@ -73,6 +74,16 @@ if (new URLSearchParams(location.search).has('look')) {
   history.replaceState(null, '', url);
 }
 
+// A page not signed in here (decision 0036) is shown how to sign in and nothing else: no events followed, no keys
+// heard, nothing of the interview asked for, until a link opens it again.
+// A link pasted into a tab already open here changes only the address's fragment, which loads nothing: the page is
+// loaded again, so the link is traded as it is when opened anew.
+window.addEventListener('hashchange', () => new URLSearchParams(location.hash.slice(1)).has('open') && location.reload());
+const refused = await signIn();
+if (refused !== null) {
+  render(<SignIn said={refused} />, document.getElementById('root')!);
+  await new Promise<never>(() => {});
+}
 const meta: Meta = await readMeta();
 document.title = meta.name;
 

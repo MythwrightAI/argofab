@@ -27,6 +27,7 @@ import { inWindow } from './browser-window.mjs';
 import { rootLog, watchRoot } from './browser-root.mjs';
 import { connectLines } from './browser-lines.mjs';
 import { runOneForMe } from './browser-run.mjs';
+import { signInByLink } from './browser-signin.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -39,7 +40,7 @@ mkdirSync(shots, { recursive: true });
 // A file that, while it is there, keeps the stand-in from running `wait` (an agent whose turn ended).
 const hold = join(root, 'target', `hold-${process.pid}`);
 process.env.STANDIN_HOLD = hold;
-const { url, browser, standin, cli, end, data } = await rig();
+const { url, browser, standin, cli, end, data, fetch, link, unsigned } = await rig();
 let agent = null;
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
@@ -204,6 +205,7 @@ try {
   }
   await page.setViewportSize({ width: 1920, height: 1080 });
 
+  await signInByLink({ unsigned, url, link, said, shots });
   await connectLines({ page, url, said, shots });
 
   // No menu: the left column holds what it held. Before any project there is nothing to load, so the front screen's
@@ -738,7 +740,7 @@ try {
   await page.waitForSelector(`${shown} .slide .card button.option`);
   await page.click(`${shown} .slide .card button.option >> nth=1`);
   await page.click(`${shown} .slide .card .mg-composer-send`);
-  await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.state.questions[0].answer.chosen[0] === 'My team');
+  await page.waitForFunction(async () => (await window.panelState()).session.state.questions[0].answer.chosen[0] === 'My team');
   await page.waitForSelector(`${shown} [data-slide="q-q1"] .past-card .option[aria-checked="true"]:has-text("My team")`);
   said(true, 'Change this answer sends a changed answer, and the section shows it');
   await page.keyboard.press('Control+2');
@@ -765,7 +767,7 @@ try {
 
   // The agent's turn ends with no wait open: once the grace is over the line says so, and what the person sends then
   // is marked unheard, with a nudge to copy, until the agent runs wait again and picks it up.
-  await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).waiting);
+  await page.waitForFunction(async () => (await window.panelState()).waiting);
   writeFileSync(hold, '');
   await page.locator(`${shown} .talk .mg-composer-field`).fill('One more thing');
   await page.keyboard.press('Enter');
@@ -777,7 +779,7 @@ try {
   writeFileSync(join(data, 'settings.toml'), 'nudge_after = "3s"\n');
   await page.locator(`${shown} .talk .mg-composer-field`).fill('Are you there?');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(async () => (await (await fetch('/api/state')).json()).session.entries.at(-1)?.text === 'Are you there?');
+  await page.waitForFunction(async () => (await window.panelState()).session.entries.at(-1)?.text === 'Are you there?');
   said((await page.locator(`${shown} .unheard`).count()) === 0 && (await page.locator(`${shown} .stage-title:has-text("Sent to Stand-in agent")`).count()) === 1, 'sent, the status says so, and the nudge waits a while first');
   await page.waitForSelector(`${shown} .stage-title.unheard:has-text("Stand-in agent isn't listening.")`, { timeout: 8_000 });
   said((await page.locator(`${shown} .stage-sub`).count()) === 0 && (await page.locator(`${shown} .slides-foot .unheard`).count()) === 0, 'one voice: the status says it isn\'t listening, nothing says it may still be working, and nothing under the field');
@@ -812,7 +814,7 @@ try {
   said(true, 'the arrow keys move along the views');
   const frame = page.locator('iframe.prototype-frame');
   said((await frame.getAttribute('sandbox')) === 'allow-scripts', 'the prototype runs in a frame that may run scripts and nothing more');
-  said(/^\/prototype\/[0-9-a-f]+\/1$/.test(await page.locator('a:has-text("Open alone")').getAttribute('href')), 'with a link to open it alone');
+  said(/^\/prototype\/[0-9-a-f]+\/1\?by=[A-Za-z0-9_-]+$/.test(await page.locator('a:has-text("Open alone")').getAttribute('href')), 'with a link to open it alone');
   const inside = page.frameLocator('iframe.prototype-frame');
   await inside.locator('#tile-stone').click();
   said((await inside.locator('#picked').textContent()) === 'Picked: stone', 'the prototype is clickable');
@@ -871,7 +873,7 @@ try {
   await page.screenshot({ path: join(shots, '4-approved.png') });
   await page.keyboard.press('Control+4');
   await page.waitForSelector('#seg-plan[aria-selected="true"]');
-  await planAndTeam({ page, said, shown, url, shots, agent, agentEnded });
+  await planAndTeam({ page, said, shown, url, shots, agent, agentEnded, fetch });
   await page.keyboard.press('Control+1');
   await page.waitForSelector('.remark.agent:has-text("Thank you")');
   await page.screenshot({ path: join(shots, '5-interview.png') });
@@ -920,7 +922,7 @@ try {
   const unkeyed = await page.evaluate(() => [...document.querySelectorAll('.mg-palette li')].filter((one) => !one.querySelector('kbd')).map((one) => one.textContent));
   said(unkeyed.length === 0, `every command in the palette has a key${unkeyed.length ? `; these have none: ${unkeyed.join(', ')}` : ''}`);
   await page.keyboard.press('Escape');
-  agent = await fromTemplate({ page, said, shown, url, shots, standin });
+  agent = await fromTemplate({ page, said, shown, url, shots, standin, fetch });
   await fieldCentred({ browser, url, page, said });
   await runOneForMe({ said, shots });
   said(true, `screenshots in ${shots}`);

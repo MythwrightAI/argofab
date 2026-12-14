@@ -3,14 +3,16 @@
 //
 // It answers on this machine only (127.0.0.1), and only requests that name it as their host, so a page elsewhere
 // cannot reach it by a name that resolves here. The person's routes take JSON alone, which a page of another origin
-// cannot send without asking first, and nothing here answers that asking. The agent's routes take its credential.
+// cannot send without asking first, and nothing here answers that asking. They answer only a page signed in here, by
+// a link, a cookie and a page key (signin.ts, decision 0036), so no other process of this machine is lent the
+// factory's key the panel holds. The agent's routes take its credential.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, watch, writeFileSync } from 'node:fs';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
-import { brand, CLI, env, keepWaiting, ROOT } from '../shared/brand.ts';
+import { brand, CLI, dataDir, env, keepWaiting, PORT, ROOT } from '../shared/brand.ts';
 import { writePlan } from '../shared/plan.ts';
 import type { Asked, Entry } from '../shared/session.ts';
 import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, VISUAL_NAME } from '../shared/session.ts';
@@ -27,6 +29,8 @@ import { Watched } from './watched.ts';
 import type { Profile } from '../shared/profile.ts';
 import { checkedProfile, NO_PROFILE, profileToml, readProfile, saysAnything } from '../shared/profile.ts';
 import { writeWhole } from './files.ts';
+import type { Carried } from './signin.ts';
+import { BY, cookieName, cookieOf, PAGE_KEY, SignIns } from './signin.ts';
 import type { Look } from '../shared/look.ts';
 import { durationOf, lookSetsNothing, lookToml, readLook } from '../shared/look.ts';
 
@@ -131,6 +135,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     }
   }
   const doors = new Doors(options.data, options.now);
+  const signIns = new SignIns(options.data, options.now);
   const dist = options.dist ?? join(ROOT, 'dist');
   const streams = new Set<ServerResponse>();
   const waiters = new Set<() => void>();
@@ -303,9 +308,19 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (origin && origin !== `http://${host}`) throw new Answer(403, 'Requests from other pages are refused.');
     const method = request.method ?? 'GET';
     const path = url.pathname;
+    // Who asks: a page signed in here, by its cookie and its key (or, for what the browser fetches by itself, the value
+    // its address says beside the cookie). Anything else is refused before it is read, with the command that signs a
+    // browser in.
+    const cookie = cookieOf(request.headers.cookie, cookieName(brand.id, port));
+    const key = request.headers[PAGE_KEY];
+    const signedIn = (by?: Exclude<Carried, 'key'>) => signIns.holds(cookie, typeof key === 'string' ? key : undefined, 'key') || (by !== undefined && signIns.holds(cookie, url.searchParams.get(BY) ?? undefined, by));
+    const page = (by?: Exclude<Carried, 'key'>) => {
+      if (!signedIn(by)) throw new Answer(401, notSignedIn());
+    };
 
     const shown = method === 'GET' && path.match(/^\/prototype\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([0-9]+)$/);
     if (shown) {
+      page('frames');
       const session = store.get(shown[1]!);
       const html = session && store.prototype(session, Number(shown[2]));
       if (!html) throw new Answer(404, 'There is no such prototype.');
@@ -313,6 +328,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     }
     const visual = method === 'GET' && path.match(/^\/visual\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([^/]+)$/);
     if (visual) {
+      page('frames');
       // What a question shows (decision 0026): held as a prototype is, its own page of no origin, fetching nothing.
       const name = decodeURIComponent(visual[2]!);
       const file = join(store.dir, 'sessions', visual[1]!, 'visuals', name);
@@ -328,6 +344,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     }
     const attached = method === 'GET' && path.match(/^\/api\/files\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/(f[0-9]+)$/);
     if (attached) {
+      page('shows');
       // A file the person attached: a picture is shown, anything else is a download, and neither runs in the page.
       const [file] = (() => {
         try {
@@ -348,6 +365,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     }
     const figure = method === 'GET' && path.match(/^\/api\/figures\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([0-9]+)\/([^/]+)$/);
     if (figure) {
+      page('shows');
       // A figure of a spec version, for the panel's spec alone: a picture, never run, never anyone's but the panel's.
       const name = decodeURIComponent(figure[3]!);
       const kind = FIGURE_TYPES[extname(name).toLowerCase()];
@@ -357,6 +375,20 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       return response.end(readFileSync(where));
     }
     if (method === 'GET' && !path.startsWith('/api/')) return file(response, dist, path);
+    if (method === 'POST' && path === '/api/open') {
+      // A link's code traded for the page's credential, once (signin.ts).
+      const signed = signIns.open(String((await json(request)).code ?? ''));
+      if (!signed) throw new Answer(401, `That link signs nobody in: it was used already, is mistyped or is more than two minutes old. Run \`${openCommand()}\` in a terminal for a new one.`);
+      response.setHeader('set-cookie', `${cookieName(brand.id, port)}=${signed.cookie}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SignIns.lasts()}`);
+      return send(response, 200, { key: signed.key, shows: signed.shows, frames: signed.frames });
+    }
+    if (method === 'GET' && path === '/api/events') page('shows');
+    else if (!path.startsWith('/api/agent/')) page();
+    if (method === 'POST' && path === '/api/signout') {
+      signIns.out(cookie);
+      response.setHeader('set-cookie', `${cookieName(brand.id, port)}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`);
+      return send(response, 200, {});
+    }
     if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir, commit: COMMIT, moonglass: MOONGLASS, nudgeAfter: told().nudgeAfterMs });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
     if (method === 'GET' && path === '/api/instructions') {
@@ -717,6 +749,10 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       throw new Answer(409, error instanceof Error ? error.message : String(error));
     }
   };
+
+  /** The command that makes a link to this panel, as the person would type it. */
+  const openCommand = () => [CLI, 'open', ...(port !== PORT ? ['--port', String(port)] : []), ...(resolve(store.dir) !== resolve(dataDir()) ? ['--data', store.dir] : [])].join(' ');
+  const notSignedIn = () => `This browser is not signed in to the panel. Run \`${openCommand()}\` in a terminal on this machine: it prints a link that signs a browser in, once, within two minutes.`;
 
   const server = createServer((request, response) => {
     route(request, response).catch((error: unknown) => {

@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { ROOT } from '../shared/brand.ts';
 
 test('a question carries a visual and one for each choice, sent first and served sandboxed, given one when reworded or asked again; what is not there is refused', { timeout: 30_000 }, async () => {
@@ -14,6 +15,7 @@ test('a question carries a visual and one for each choice, sent first and served
   const scratch = mkdtempSync(join(ROOT, 'target', 'visuals-'));
   const served = await serve({ port: 0, data: join(scratch, 'data') });
   const url = `http://127.0.0.1:${served.port}`;
+  const fetch = await signIn(url, join(scratch, 'data'));
   let credential = '';
   const post = async (path: string, body: unknown = {}) => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(path.startsWith('/api/agent/') ? { authorization: `Bearer ${credential}` } : {}) }, body: JSON.stringify(body) });

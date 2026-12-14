@@ -284,10 +284,22 @@ building runs those kept, as them, before the team takes a card. A setup only ma
     line: "(the person's) start the panel's server",
     usage: `serve [--port 7794] [--data <folder>] [--no-build] [--background | --stop] [--window]
 
-Builds the panel and serves it on 127.0.0.1. --background starts it apart, its process id in .serve.pid and what
-it says in .serve.log; --stop stops the one started so. --window opens the panel in a window of its own (moon glass's
-moonglass-window, found on the PATH, built beside this repository, named in ARGOFAB_WINDOW, or from WSL the
+Builds the panel and serves it on 127.0.0.1, and prints a link that signs a browser in to it, once, within two
+minutes (open makes another). --background starts it apart, its process id in .serve.pid and what it says in
+.serve.log; --stop stops the one started so. --window opens the panel, signed in, in a window of its own (moon
+glass's moonglass-window, found on the PATH, built beside this repository, named in ARGOFAB_WINDOW, or from WSL the
 Windows program), and says the command it ran.`,
+  },
+  open: {
+    flags: { port: 'string', data: 'string', window: 'boolean' },
+    words: 'none',
+    line: "(the person's) a link that signs a browser in to the panel, once",
+    usage: `open [--port 7794] [--data <folder>] [--window]
+
+Prints a link that signs a browser in to the panel served on --port, once, within two minutes: open it in the
+browser you use the panel in. The panel answers only a page signed in so, never another program of this machine.
+Treat the link as a password until it is used. --window opens it in the panel's window instead (as serve --window).
+--data names the panel's data folder where serve was given one.`,
   },
   grant: {
     flags: { factory: 'string', data: 'string' },

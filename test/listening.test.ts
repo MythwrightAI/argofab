@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { ROOT } from '../shared/brand.ts';
 
 test('the agent listens while a wait is held and within the grace after; then the page is told it is inactive, and when it last listened', { timeout: 30_000 }, async () => {
@@ -13,6 +14,7 @@ test('the agent listens while a wait is held and within the grace after; then th
   const scratch = mkdtempSync(join(ROOT, 'target', 'listening-'));
   const served = await serve({ port: 0, data: join(scratch, 'data'), listenMs: 300 });
   const url = `http://127.0.0.1:${served.port}`;
+  const fetch = await signIn(url, join(scratch, 'data'));
   const post = async (path: string, body: unknown = {}) =>
     (await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json() as Promise<any>;
   const listening = async () => ((await (await fetch(`${url}/api/state`)).json()) as { listening: boolean }).listening;

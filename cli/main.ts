@@ -24,6 +24,7 @@ import { listTemplates, writeTemplate } from './templates.ts';
 import { teamSvg } from '../shared/teamsvg.ts';
 import { mythwrightAgent } from './asagent.ts';
 import { grantCommand } from './grant.ts';
+import { makeLink } from '../server/signin.ts';
 
 /** The agent named with `--as`, as `mw --as` names one. */
 let asFlag: unknown;
@@ -551,6 +552,8 @@ async function run(argv: string[]): Promise<void> {
     }
     case 'serve':
       return serveCommand(flags);
+    case 'open':
+      return openCommand(flags);
     case 'grant':
       return process.exit(await grantCommand(flags));
   }
@@ -570,9 +573,36 @@ function running(): number | null {
   }
 }
 
-async function serveCommand(flags: Asked['flags']): Promise<void> {
+/** The port a command was given, or the panel's own. */
+function portOf(flags: Asked['flags']): number {
   const port = typeof flags.port === 'string' ? Number(flags.port) : PORT;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Said(`--port is a port number, not "${flags.port}".`);
+  return port;
+}
+
+/** The sentence that hands the person a link: a password until it is used, so said only to the terminal. */
+const linkSaid = (link: string) => `Sign a browser in to the panel with this link, once, within two minutes (${NAME} open makes another; treat it as a password until it is used):\n${link}`;
+
+/**
+ * A link that signs a browser in to the panel (decision 0036): made in its data folder, which only the person may
+ * write, and printed, or opened in the panel's window.
+ */
+async function openCommand(flags: Asked['flags']): Promise<void> {
+  const port = portOf(flags);
+  const data = typeof flags.data === 'string' ? flags.data : dataDir();
+  const answered = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(5000) }).then(
+    () => true,
+    () => false,
+  );
+  if (!answered) throw new Said(`Nothing serves the panel on port ${port}: ${NAME} serve --background starts it, and prints a link itself.`);
+  const link = makeLink(data, port);
+  if (!flags.window) return console.log(linkSaid(link));
+  const opened = openWindow(link);
+  console.log('ran' in opened ? `Opened the panel, signed in, in its window (${opened.ran.split(' ')[0]}).` : opened.missing);
+}
+
+async function serveCommand(flags: Asked['flags']): Promise<void> {
+  const port = portOf(flags);
   if (flags.stop) {
     const pid = running();
     rmSync(PID_FILE, { force: true });
@@ -580,11 +610,14 @@ async function serveCommand(flags: Asked['flags']): Promise<void> {
     process.kill(pid, 'SIGTERM');
     return console.log(`Stopped the server (process ${pid}).`);
   }
-  // The window, once the server answers at `url`: the command it ran, or what to do where there is none.
+  const data = typeof flags.data === 'string' ? flags.data : dataDir();
+  // Once the server answers at `url`: a link that signs a browser in, printed, or the window opened with one (the
+  // program it ran said without the link, which is a password until used), or what to do where there is none.
   const windowed = (url: string) => {
-    if (!flags.window) return;
-    const opened = openWindow(url);
-    console.log('ran' in opened ? `Opened the panel in its window: ${opened.ran}` : opened.missing);
+    const link = makeLink(data, Number(new URL(url).port));
+    if (!flags.window) return console.log(linkSaid(link));
+    const opened = openWindow(link);
+    console.log('ran' in opened ? `Opened the panel, signed in, in its window (${opened.ran.split(' ')[0]}).` : opened.missing);
   };
   if (flags.background) {
     const was = running();
@@ -609,7 +642,6 @@ async function serveCommand(flags: Asked['flags']): Promise<void> {
     const built = spawnSync(join(ROOT, 'build'), { stdio: 'inherit' });
     if (built.status !== 0) throw new Said('The panel did not build; what ./build said is above.');
   }
-  const data = typeof flags.data === 'string' ? flags.data : dataDir();
   const { serve } = await import('../server/serve.ts');
   const served = await serve({ port, data, dist: env('DIST') }).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'EADDRINUSE') throw new Said(`Port ${port} is taken: a server is running there already, or something else is. --port names another.`);
@@ -617,8 +649,10 @@ async function serveCommand(flags: Asked['flags']): Promise<void> {
   });
   const said = `Serving the panel on http://127.0.0.1:${served.port}`;
   console.log(`${said}, its sessions kept in ${data}.`);
+  // Started apart (--background), what it says goes to .serve.log, where no link belongs: the command that started it
+  // prints the link instead.
   if (process.send) process.send(said);
-  windowed(`http://127.0.0.1:${served.port}`);
+  else windowed(`http://127.0.0.1:${served.port}`);
   const stop = () => served.close().then(() => process.exit(0));
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);

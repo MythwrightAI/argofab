@@ -9,6 +9,7 @@ import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { Store } from '../server/store.ts';
 import { settings } from '../server/uploads.ts';
 import { ROOT } from '../shared/brand.ts';
@@ -28,6 +29,7 @@ test('an interview held in a channel: the brief, the questions and the answers a
   writeFileSync(file, readFileSync(file, 'utf8').replace('interview = "files"', 'interview = "channel"'));
   const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
   const url = `http://127.0.0.1:${served.port}`;
+  const fetch = await signIn(url, data);
   const post = async (path: string, body: unknown = {}, credential?: string) => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: credential } : {}) }, body: JSON.stringify(body) });
     return { status: response.status, body: (await response.json()) as any };
@@ -194,6 +196,7 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
   writeFileSync(file, readFileSync(file, 'utf8').replace('interview = "files"', 'interview = "channel"'));
   const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
   const url = `http://127.0.0.1:${served.port}`;
+  const fetch = await signIn(url, data);
   const post = async (path: string, body: unknown = {}, authorization?: string) => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(authorization ? { authorization } : {}) }, body: JSON.stringify(body) });
     return { status: response.status, body: (await response.json()) as any };
@@ -331,10 +334,11 @@ test('a brief held when the panel’s server starts is said if the agent is in t
   writeFileSync(file, readFileSync(file, 'utf8').replace('interview = "files"', 'interview = "channel"'));
   const opts = { port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url };
   let served = await serve(opts);
+  let person = await signIn(`http://127.0.0.1:${served.port}`, data);
   let stream: AbortController | null = null;
   const mw = () => factory.state as any;
   try {
-    const call = async (path: string) => (await (await fetch(`http://127.0.0.1:${served.port}${path}`, { method: path === '/api/state' ? 'GET' : 'POST', headers: { 'content-type': 'application/json' }, body: path === '/api/state' ? undefined : JSON.stringify(path === '/api/begin' ? { text: 'A map editor' } : {}) })).json()) as any;
+    const call = async (path: string) => (await (await person(`http://127.0.0.1:${served.port}${path}`, { method: path === '/api/state' ? 'GET' : 'POST', headers: { 'content-type': 'application/json' }, body: path === '/api/state' ? undefined : JSON.stringify(path === '/api/begin' ? { text: 'A map editor' } : {}) })).json()) as any;
     await call('/api/begin');
     const invited = await call('/api/invitation');
     // The panel's server stops; the agent joins and connects while nobody is there to hear it.
@@ -346,6 +350,7 @@ test('a brief held when the panel’s server starts is said if the agent is in t
     assert.deepEqual(mw().messages ?? [], [], 'nothing said while the panel was away');
     // Started again, it asks the factory who is in the channel, and says the brief to the agent there.
     served = await serve(opts);
+    person = await signIn(`http://127.0.0.1:${served.port}`, data);
     for (let tries = 0; tries < 400 && !(mw().messages ?? []).length; tries++) await new Promise((done) => setTimeout(done, 10));
     assert.deepEqual((mw().messages ?? []).map((one: any) => [one.author, one.body]), [['user:standin', 'A map editor']]);
     const now = await call('/api/state');

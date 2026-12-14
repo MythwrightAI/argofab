@@ -18,7 +18,7 @@ if (!program) {
   console.log('window check skipped: no moonglass-window found (build it in ../moonglass/desktop, or name it in ARGOFAB_WINDOW)');
   process.exit(0);
 }
-const { url, end } = await rig();
+const { link, end } = await rig();
 const home = mkdtempSync(join(root, 'target', 'window-'));
 let failed = 0;
 const said = (ok, line) => {
@@ -26,7 +26,7 @@ const said = (ok, line) => {
   console.log(`${ok ? 'ok    ' : 'failed'} ${line}`);
 };
 try {
-  const args = windowArgs(program, url, ['--probe']);
+  const args = windowArgs(program, link(), ['--probe']);
   const ran = spawnSync(program, args, { env: { ...process.env, MOONGLASS_WINDOW_HOME: home }, encoding: 'utf8', timeout: 60_000 });
   const line = (ran.stdout ?? '').split('\n').find((one) => one.startsWith('{')) ?? '';
   let found = null;

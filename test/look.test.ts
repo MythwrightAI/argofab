@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Told } from '../server/serve.ts';
 import { serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { ROOT } from '../shared/brand.ts';
 import { KIT_TOKENS } from '../../moonglass/src/core/tokens.ts';
 import { LOOK_DEFAULTS, LOOK_KEYS, lookToml, lookTokens, OWN_TOKENS, readLook } from '../shared/look.ts';
@@ -70,7 +71,8 @@ test('the page is told what look.toml sets as the file changes, and the last goo
   const data = join(scratch, 'data');
   let served = await serve({ port: 0, data });
   let url = `http://127.0.0.1:${served.port}`;
-  const state = async () => (await (await fetch(`${url}/api/state`)).json()) as Told;
+  let person = await signIn(url, data);
+  const state = async () => (await (await person(`${url}/api/state`)).json()) as Told;
   const toldUntil = async (ok: (told: Told) => boolean) => {
     for (let looked = 0; looked < 100; looked++) {
       const now = await state();
@@ -87,13 +89,14 @@ test('the page is told what look.toml sets as the file changes, and the last goo
     await served.close();
     served = await serve({ port: 0, data });
     url = `http://127.0.0.1:${served.port}`;
+    person = await signIn(url, data);
     assert.equal(readFileSync(file, 'utf8'), lookToml(), 'an old file that set nothing is written with today\'s keys');
     assert.deepEqual((await state()).look, { set: {}, file: 'look.toml', problem: '' });
     writeFileSync(file, 'wide = 900\nfront_line = "What shall we make?"\nnudge_after = "2m"\n');
     const set = await toldUntil((told) => told.look.set.wide === 900);
     assert.deepEqual(set.look.set, { wide: 900, front_line: 'What shall we make?', nudge_after: '2m' });
     assert.deepEqual([set.front.line, set.nudgeAfterMs], ['What shall we make?', 120_000], 'over settings.toml where it says them');
-    const refused = await fetch(`${url}/api/settings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nudge_after: '30s' }) });
+    const refused = await person(`${url}/api/settings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nudge_after: '30s' }) });
     assert.equal(refused.status, 409, 'Help and settings does not set a wait look.toml overrides');
     writeFileSync(file, 'wide = 900\nfirst_line_gap = "far"\n');
     const kept = await toldUntil((told) => Boolean(told.look.problem));

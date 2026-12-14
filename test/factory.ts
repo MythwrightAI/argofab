@@ -15,6 +15,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { Store } from '../server/store.ts';
 import { brand, ROOT } from '../shared/brand.ts';
 import { channelled } from './factory-channel.ts';
@@ -73,7 +74,8 @@ try {
   const config = join(scratch, 'argofab-config');
   process.env.ARGOFAB_CONFIG_DIR = config;
   served = await serve({ port: 0, data, mw: program, mwUrl: factory });
-  const ungranted = await fetch(`http://127.0.0.1:${served.port}/api/factory`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  const panel = await signIn(`http://127.0.0.1:${served.port}`, data);
+  const ungranted = await panel(`http://127.0.0.1:${served.port}/api/factory`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   assert.match(JSON.stringify(await ungranted.json()), /holds no key for the Mythwright factory at .*grant --url http/);
   const grant = () => {
     const granted = spawnSync(process.execPath, [join(ROOT, 'cli', 'main.ts'), 'grant', '--factory', factory], { env: { ...env, ARGOFAB_CONFIG_DIR: config, ARGOFAB_MW: program }, encoding: 'utf8' });
@@ -93,10 +95,10 @@ try {
   said(`before a key is granted the panel says how to grant one; grant asks Mythwright for the key argofab, holding ${JSON.stringify(ours.scopes ?? ours.holds ?? '')}`);
   const url = `http://127.0.0.1:${served.port}`;
   const call = async (path: string, body: unknown, credential?: string) => {
-    const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: `Bearer ${credential}` } : {}) }, body: JSON.stringify(body) });
+    const response = await panel(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: `Bearer ${credential}` } : {}) }, body: JSON.stringify(body) });
     return { status: response.status, body: (await response.json()) as any };
   };
-  const state = async () => (await (await fetch(`${url}/api/state`)).json()) as any;
+  const state = async () => (await (await panel(`${url}/api/state`)).json()) as any;
   const until = async (what: string, test: (told: any) => boolean) => {
     for (let tries = 0; tries < 100; tries++) {
       const told = await state();
@@ -149,7 +151,7 @@ try {
 
   // A comment on a card from the card's details: one of Mythwright's own, read back from the card's history.
   assert.equal((await call('/api/comment', { id: ids.canvas, body: 'Zoom about the pointer, not the centre' })).status, 200);
-  const onCard = await (await fetch(`${url}/api/comments/${ids.canvas}`)).json();
+  const onCard = await (await panel(`${url}/api/comments/${ids.canvas}`)).json();
   assert.ok(onCard.comments.some((one: any) => one.body === 'Zoom about the pointer, not the centre'), JSON.stringify(onCard));
   said('a comment on a card lands on it in Mythwright, and is read back from its history');
   // Named after the application, by the spec's title.

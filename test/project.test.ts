@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { Store } from '../server/store.ts';
 import { ROOT } from '../shared/brand.ts';
 // @ts-expect-error: a plain module of the checks, with no types of its own
@@ -25,6 +26,7 @@ test('the project is named after the application, renamed to the name the plan g
   store.write(session, { kind: 'spec', from: 'agent', version: 1, text: '# Lumen: a photo editor\n\nIt edits photos.' });
   const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
   const url = `http://127.0.0.1:${served.port}`;
+  const fetch = await signIn(url, data);
   const post = async (path: string, body: unknown = {}, credential?: string) => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: `Bearer ${credential}` } : {}) }, body: JSON.stringify(body) });
     return { status: response.status, body: (await response.json()) as any };

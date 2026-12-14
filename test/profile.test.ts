@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Told } from '../server/serve.ts';
 import { serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { CLI, envName, ROOT } from '../shared/brand.ts';
 
 /** The real command line, run as the agent with its credential in the test's own folder; what it printed. */
@@ -28,6 +29,7 @@ test('the profile is kept in profile.toml, followed as the file changes, and rea
   const data = join(scratch, 'data');
   const served = await serve({ port: 0, data });
   const url = `http://127.0.0.1:${served.port}`;
+  const fetch = await signIn(url, data);
   const post = async (path: string, body: unknown = {}) => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     return { ok: response.ok, answer: (await response.json()) as any };

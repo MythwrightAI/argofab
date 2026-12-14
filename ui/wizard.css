@@ -802,3 +802,26 @@ a.mg-button {
     align-items: flex-start;
   }
 }
+
+/* A browser not signed in here (decision 0036): how to sign it in, and nothing else, in the connect screen's measure. */
+.signin {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: clamp(48px, 18vh, 160px) clamp(18px, 3vw, 40px) 0;
+}
+
+.signin h1 {
+  margin: 0 0 14px;
+  font-family: var(--w-head);
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.signin p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--w-dim);
+  overflow-wrap: anywhere;
+}

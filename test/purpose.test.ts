@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { instructions, serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { ROOT } from '../shared/brand.ts';
 
 test('an agent cannot ask before the person\'s first message, and asks once it is there; its model is shown', { timeout: 30_000 }, async () => {
@@ -13,6 +14,7 @@ test('an agent cannot ask before the person\'s first message, and asks once it i
   const scratch = mkdtempSync(join(ROOT, 'target', 'purpose-'));
   const served = await serve({ port: 0, data: join(scratch, 'data') });
   const url = `http://127.0.0.1:${served.port}`;
+  const fetch = await signIn(url, join(scratch, 'data'));
   const post = async (path: string, body: unknown = {}, credential?: string) => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: `Bearer ${credential}` } : {}) }, body: JSON.stringify(body) });
     return { status: response.status, body: (await response.json()) as any };
@@ -52,6 +54,7 @@ test('a wait held as the server stops is answered as nothing yet, not cut', { ti
   const scratch = mkdtempSync(join(ROOT, 'target', 'purpose-'));
   const served = await serve({ port: 0, data: join(scratch, 'data') });
   const url = `http://127.0.0.1:${served.port}`;
+  const fetch = await signIn(url, join(scratch, 'data'));
   try {
     const invite = await (await fetch(`${url}/api/invitation`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
     const { credential } = await (await fetch(`${url}/api/agent/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invitation: invite.code, name: 'A' }) })).json();

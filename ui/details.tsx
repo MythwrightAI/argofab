@@ -8,7 +8,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Board } from '../shared/plan.ts';
 import { CHECKPOINT, isCheckpoint } from '../shared/plan.ts';
-import { send } from './live.ts';
+import { get, send } from './live.ts';
 import type { Marks } from './plan.tsx';
 import { Chips, columnName } from './plan.tsx';
 
@@ -26,8 +26,7 @@ export function Details({ board, id, marks, close, edit, act, version }: { board
   // What was said on it, read again as the board changes (a comment is an event of the board's project).
   useEffect(() => {
     let gone = false;
-    fetch(`/api/comments/${encodeURIComponent(id)}`)
-      .then((answer) => answer.json())
+    get(`/api/comments/${encodeURIComponent(id)}`)
       .then((answer: { comments?: Said[] }) => !gone && setSaid(answer.comments ?? []))
       .catch(() => !gone && setSaid([]));
     return () => {

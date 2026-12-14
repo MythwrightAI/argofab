@@ -19,7 +19,7 @@ const SIZES = [
   ['small', { width: 808, height: 559 }, 1],
   ['phone', { width: 390, height: 844 }, 2],
 ];
-const { url, browser, standin, post, end } = await rig();
+const { url, browser, standin, post, end, fetch } = await rig();
 const shoot = async (place, ready) => {
   for (const [size, viewport, scale] of SIZES) {
     const page = await browser.newPage({ viewport, deviceScaleFactor: scale });

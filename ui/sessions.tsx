@@ -9,7 +9,7 @@ import { mac } from '../../moonglass/src/preact/index.ts';
 import { Dialog } from '../../moonglass/src/preact/index.ts';
 import { ago } from './agentline.tsx';
 import { useAsked } from './keys.tsx';
-import { send } from './live.ts';
+import { get, send } from './live.ts';
 
 interface Summary {
   id: string;
@@ -25,7 +25,7 @@ interface Summary {
 
 /** The sessions the server keeps, and which is open: read when asked, never followed. */
 export async function readProjects(): Promise<{ sessions: Summary[]; open: string | null }> {
-  return (await fetch('/api/sessions')).json() as Promise<{ sessions: Summary[]; open: string | null }>;
+  return get<{ sessions: Summary[]; open: string | null }>('/api/sessions');
 }
 
 /** Load project: the others, to open one again. */

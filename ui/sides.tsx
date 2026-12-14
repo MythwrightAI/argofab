@@ -11,7 +11,7 @@ import type { Pin } from '../../moonglass/src/core/pins.ts';
 import { Pins } from '../../moonglass/src/preact/index.ts';
 import { sectionOfStep, sectionSlug, stepOfSection } from '../shared/steps.ts';
 import type { Meta, Told } from './live.ts';
-import { send } from './live.ts';
+import { send, shown as addressed } from './live.ts';
 import { Markdown } from './markdown.tsx';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { useAsked } from './keys.tsx';
@@ -58,7 +58,7 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
             resolve={(src) => {
               // A figure the spec names, kept with its version; the page asks again as figures arrive after it.
               const name = src.split('/').pop() ?? '';
-              return (spec.figures ?? []).includes(name) ? `/api/figures/${session.id}/${spec.version}/${encodeURIComponent(name)}?at=${session.state.last}-${told.figured ?? 0}` : null;
+              return (spec.figures ?? []).includes(name) ? addressed(`/api/figures/${session.id}/${spec.version}/${encodeURIComponent(name)}?at=${session.state.last}-${told.figured ?? 0}`) : null;
             }}
             wrap={(src, picture) => {
               const name = src.split('/').pop() ?? '';
@@ -130,7 +130,7 @@ export function Verdict({ told, meta, what, commenting, setCommenting }: { told:
             </button>
           )}
           {what === 'prototype' && prototype && (
-            <a class="mg-button quiet" href={`/prototype/${session.id}/${prototype.version}`} target="_blank" rel="noopener noreferrer" title="Open alone (O)">
+            <a class="mg-button quiet" href={addressed(`/prototype/${session.id}/${prototype.version}`, 'frames')} target="_blank" rel="noopener noreferrer" title="Open alone (O)">
               Open alone ↗
             </a>
           )}
@@ -225,7 +225,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
           ref={frame}
           class="prototype-frame"
           title={`Prototype, version ${prototype.version}`}
-          src={`/prototype/${session.id}/${prototype.version}`}
+          src={addressed(`/prototype/${session.id}/${prototype.version}`, 'frames')}
           sandbox="allow-scripts"
           referrerpolicy="no-referrer"
         />

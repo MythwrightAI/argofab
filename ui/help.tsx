@@ -10,7 +10,7 @@ import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { ShortcutGroups, shortcutGroups, useAsked } from './keys.tsx';
 import type { Meta } from './live.ts';
-import { send, useFollowing, useTold } from './live.ts';
+import { get, send, useFollowing, useTold } from './live.ts';
 import { Markdown } from './markdown.tsx';
 import { animationsOff, followSystem, followingSystem, listenAnimations, systemReduces, toggleAnimations } from './motion.ts';
 import { background, chooseBackground, listenBackground } from './bubbles.tsx';
@@ -110,9 +110,7 @@ function ProfileSection() {
     }
   }, [kept.name, kept.about]);
   useEffect(() => {
-    fetch('/api/account')
-      .then((answer) => (answer.ok ? answer.json() : Promise.reject(new Error())))
-      .then((answer: { account: { name: string; factory: string } | null }) => setAccount(answer.account), () => setAccount('unreached'));
+    get<{ account: { name: string; factory: string } | null }>('/api/account').then((answer) => setAccount(answer.account), () => setAccount('unreached'));
   }, []);
   const save = () => {
     if (name.trim() === kept.name && about.trim() === kept.about) return;
@@ -163,14 +161,10 @@ function Guides() {
   const [open, setOpen] = useState<string | null>(null);
   const [told, setTold] = useState<string | null>(null);
   useEffect(() => {
-    fetch('/api/guides')
-      .then((answer) => answer.json())
-      .then((answer: { guides: { id: string; title: string; text: string }[] }) => setList(answer.guides), () => setList([]));
+    get<{ guides: { id: string; title: string; text: string }[] }>('/api/guides').then((answer) => setList(answer.guides), () => setList([]));
   }, []);
   const everything = () =>
-    fetch('/api/instructions')
-      .then((answer) => answer.json())
-      .then((answer: { text: string }) => {
+    get<{ text: string }>('/api/instructions').then((answer) => {
         setTold(answer.text);
         setOpen('everything');
       });

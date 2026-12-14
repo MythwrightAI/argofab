@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { brand, envName, ROOT } from '../shared/brand.ts';
 import type { DockNode, Layout } from '../shared/layout.ts';
 import { layoutChange, readLayout } from '../shared/layout.ts';
@@ -42,6 +43,7 @@ test('prototype from writes a template as the prototype in under a second; the l
   const scratch = mkdtempSync(join(ROOT, 'target', 'template-'));
   const served = await serve({ port: 0, data: join(scratch, 'data') });
   const url = `http://127.0.0.1:${served.port}`;
+  const fetch = await signIn(url, join(scratch, 'data'));
   const env = { ...process.env, [envName('CONFIG_DIR')]: join(scratch, 'config') };
   // Run apart, never synchronously: the server answering it runs in this process.
   const cli = (args: string[], input?: string) =>

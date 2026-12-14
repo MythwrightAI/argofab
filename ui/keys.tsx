@@ -9,7 +9,7 @@ import type { Binding } from '../../moonglass/src/core/commands.ts';
 import { keysOf } from '../../moonglass/src/core/commands.ts';
 import { TABLE_BINDINGS, tableKeysSaid } from '../../moonglass/src/core/cells.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
-import { now } from './live.ts';
+import { now, shown } from './live.ts';
 import type { ViewId } from './views.ts';
 import { choose, chosenView } from './views.ts';
 import { toggleAnimations } from './motion.ts';
@@ -194,7 +194,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   add('prototype.alone', 'Open the prototype alone, in a new tab', () => {
     const session = now()?.session;
     if (!session?.state.prototype) return false;
-    window.open(`/prototype/${session.id}/${session.state.prototype.version}`, '_blank', 'noopener,noreferrer');
+    window.open(shown(`/prototype/${session.id}/${session.state.prototype.version}`, 'frames'), '_blank', 'noopener,noreferrer');
   });
   add('session.new', 'New project', () => actions.fresh());
   add('interviews.show', 'Load project', () => ask('interviews'));

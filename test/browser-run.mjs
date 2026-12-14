@@ -7,7 +7,9 @@
 import { join } from 'node:path';
 import { rig, settled } from './rig.mjs';
 
-const state = async (url) => (await fetch(`${url}/api/state`)).json();
+// The person, signed in to the run's own panel (set as it starts).
+let person = fetch;
+const state = async (url) => (await person(`${url}/api/state`)).json();
 
 /** Waits up to 10 s for the panel's state to hold `holds`; the last state either way. */
 async function until(url, holds) {
@@ -21,7 +23,8 @@ async function until(url, holds) {
 }
 
 export async function runOneForMe({ said, shots }) {
-  const { url, browser, end } = await rig({ interview: 'channel' });
+  const { url, browser, end, fetch } = await rig({ interview: 'channel' });
+  person = fetch;
   try {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     await page.goto(url);

@@ -7,7 +7,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Entry, Folded, Question } from '../shared/session.ts';
 import type { Told } from './live.ts';
-import { send, upload, useTold } from './live.ts';
+import { send, shown, upload, useTold } from './live.ts';
 import { nudgeAfterMs } from './look.ts';
 import { Composer, FitText, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
@@ -135,7 +135,7 @@ export function Visuals({ showing, all }: { showing: string | null; all: string[
   }, []);
   const session = told?.session;
   if (!session) return null;
-  const src = (one: string) => (one.startsWith('visual:') ? `/visual/${session.id}/${encodeURIComponent(one.slice('visual:'.length))}` : `/prototype/${session.id}/${session.state.prototype?.version ?? 1}${one.includes('#') ? one.slice(one.indexOf('#')) : ''}`);
+  const src = (one: string) => (one.startsWith('visual:') ? shown(`/visual/${session.id}/${encodeURIComponent(one.slice('visual:'.length))}`, 'frames') : `${shown(`/prototype/${session.id}/${session.state.prototype?.version ?? 1}`, 'frames')}${one.includes('#') ? one.slice(one.indexOf('#')) : ''}`);
   // The prototype is a whole screen: drawn at a screen's size and made small to fit, so it is laid out as it would
   // be, never squeezed into the box; one not shown keeps its size, hidden, so it never runs at none.
   const scale = Math.min(size.w / SCREEN.w, size.h / SCREEN.h) || 0;

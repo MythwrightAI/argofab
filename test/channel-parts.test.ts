@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { APPROVE_BLOCK, specText } from '../server/projected.ts';
 import { settings } from '../server/uploads.ts';
 import { ROOT } from '../shared/brand.ts';
@@ -32,6 +33,7 @@ test('the spec, the prototype, the objectives and the pins are the project’s',
   writeFileSync(file, readFileSync(file, 'utf8').replace('interview = "files"', 'interview = "channel"'));
   const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
   const url = `http://127.0.0.1:${served.port}`;
+  const fetch = await signIn(url, data);
   const post = async (path: string, body: unknown = {}, authorization?: string) => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(authorization ? { authorization } : {}) }, body: JSON.stringify(body) });
     return { status: response.status, body: (await response.json()) as any };

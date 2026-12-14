@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { serve } from '../server/serve.ts';
+import { signIn } from './signed.ts';
 import { ROOT } from '../shared/brand.ts';
 import { describe } from '../cli/print.ts';
 
@@ -14,6 +15,7 @@ test('a name given before the first message is kept, the project begins with it,
   const scratch = mkdtempSync(join(ROOT, 'target', 'naming-'));
   const served = await serve({ port: 0, data: join(scratch, 'data') });
   const url = `http://127.0.0.1:${served.port}`;
+  const fetch = await signIn(url, join(scratch, 'data'));
   const post = async (path: string, body: unknown = {}, credential = '') => {
     const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(credential ? { authorization: `Bearer ${credential}` } : {}) }, body: JSON.stringify(body) });
     return { status: response.status, body: (await response.json()) as any };

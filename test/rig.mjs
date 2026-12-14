@@ -57,10 +57,34 @@ export async function rig({ interview = 'files' } = {}) {
     });
     server.once('exit', (code) => fail(new Error(`the server stopped as it started (${code})`)));
   });
+  // The person signed in as a browser is (decision 0036): `fetch` here sends the cookie and the page key, and every page
+  // the checks open is signed in first by a link of its own, used once, as `argofab open` prints one.
+  const { signIn, linkCode } = await import(pathToFileURL(join(root, 'test', 'signed.ts')).href);
+  const asPerson = await signIn(url, join(scratch, 'data'));
+  const link = () => `${url}/#open=${linkCode(url, join(scratch, 'data'))}`;
   const { chromium } = await import(pathToFileURL(join(modules, 'playwright-core/index.mjs')).href);
   const libs = (process.env.BROWSER_LIBS ?? '').split(':').filter(Boolean);
   const browserEnv = libs.length ? { ...process.env, LD_LIBRARY_PATH: [...libs, process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env;
   const browser = await chromium.launch({ executablePath: browserPath(), env: browserEnv });
+  // Every page made (browser.newPage makes its context through newContext too) opens a link first and is signed in;
+  // `panelState()` in it reads the state as the page would, with its key.
+  const newContext = browser.newContext.bind(browser);
+  /** A browser context that signs nothing in, as a person's browser with no link. */
+  const unsigned = (options) => newContext(options);
+  browser.newContext = async (options) => {
+    const context = await newContext(options);
+    await context.addInitScript(() => {
+      window.panelState = async () => (await fetch('/api/state', { headers: { 'x-page-key': localStorage.getItem('page-key') ?? '' } })).json();
+    });
+    const newPage = context.newPage.bind(context);
+    context.newPage = async () => {
+      const page = await newPage();
+      await page.goto(link());
+      await page.waitForFunction(() => !location.hash && Boolean(localStorage.getItem('page-key')), null, { timeout: 15_000 });
+      return page;
+    };
+    return context;
+  };
   const agents = [];
 
   /** Starts the stand-in agent (or another of test/) with an invitation; what it printed so far, and a promise of its exit code. */
@@ -84,7 +108,7 @@ export async function rig({ interview = 'files' } = {}) {
 
   /** Sends something as the person, through the panel's own API. */
   const post = async (path, body = {}) => {
-    const response = await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const response = await asPerson(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const answer = await response.json();
     if (!response.ok) throw new Error(`${path}: ${answer.error}`);
     return answer;
@@ -100,7 +124,7 @@ export async function rig({ interview = 'files' } = {}) {
     await Promise.all([gone(server), gone(factory)]);
     rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   };
-  return { url, browser, standin, post, cli, end, data: join(scratch, 'data') };
+  return { url, browser, standin, post, cli, end, data: join(scratch, 'data'), fetch: asPerson, link, unsigned };
 }
 
 /**

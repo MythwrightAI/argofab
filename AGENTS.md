@@ -181,6 +181,12 @@ Mythwright's record as ArgoFab. It keeps no rule of its own about who may do wha
   `127.0.0.1:<port>` or `localhost:<port>` (421 otherwise), so a name made to resolve here reaches nothing. It refuses
   an `Origin` other than its own (403). The person's routes take JSON alone, which a page elsewhere cannot send
   without asking first, and nothing here answers that asking.
+- **The panel's own credential** (decision 0036, `server/signin.ts`). The person's routes answer only a page signed in
+  here, so no other process of this machine is lent the factory's key: a link made in the data folder (`argofab
+  open`, and as `serve` starts) works once within two minutes, and is traded for an HttpOnly cookie named after the
+  port and a page key the page sends as `x-page-key`; both together, or for what the browser fetches by itself the
+  cookie and a `by` value (`shows`, or `frames` for a prototype or visual, which opens nothing else). Anything else is
+  a 401 naming the command for a link. A link is a password until it is used: never in a log, a channel or a commit.
 - **What it shows that runs.** A prototype (one made from a template too) and a question's visual are pages of no
   origin: `sandbox allow-scripts` without `allow-same-origin`, `default-src 'none'`, framed only by the panel
   (`PROTOTYPE_POLICY`). They fetch nothing and reach neither the panel nor its API, and talk to the panel by
@@ -198,11 +204,9 @@ Mythwright's record as ArgoFab. It keeps no rule of its own about who may do wha
   own session is never read. What takes more than the key holds (an environment takes `shell`; another id for a
   project, or forgetting one that runs things, takes `admin` or `blueprints:run`) is handed to the person as the
   command to run as themselves.
-- **The known gap: the panel lends its key.** A server open on 127.0.0.1 answers any local process that sends the
-  right Host and no Origin, and so lends it the key. The fix, the panel's own credential (a one-time link, an HttpOnly
-  cookie and a page key), is item 1 of [docs/queue.md](docs/queue.md).
-- **What guards it.** `./check`'s tests: the loop (`test/loop.test.ts`: a wrong host is refused, a page of no origin
-  is refused, the prototype's policy), the visuals (`test/visuals.test.ts`), and the invitation and credential
+- **What guards it.** `./check`'s tests: the sign-in (`test/signin.test.ts`: the right host with no cookie or page key
+  is refused, either alone is refused, a link works once and for two minutes, each `by` opens only its kind), the loop
+  (`test/loop.test.ts`: a wrong host is refused, a page of no origin is refused, the prototype's policy), the visuals (`test/visuals.test.ts`), and the invitation and credential
   (`test/store.test.ts`). `node test/browser.mjs` drives the panel through all of it in a browser.
 
 ## Renaming

@@ -11,7 +11,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { presenceProps } from '../../moonglass/src/preact/index.ts';
 import type { Presented } from '../../moonglass/src/preact/index.ts';
-import { send } from './live.ts';
+import { get, send } from './live.ts';
 import { Everything } from './connect.tsx';
 
 /** An agent program the factory could start, as it names it. */
@@ -84,9 +84,7 @@ export function ConnectLines({ shown, opened, close, channel, runOne }: { shown:
       () => setError('The browser would not copy; select the lines and copy them yourself.'),
     );
   const seeAll = () =>
-    fetch('/api/instructions')
-      .then((answer) => answer.json())
-      .then(setFull, () => setError('The instructions could not be read; try again.'));
+    get<{ version: string; text: string }>('/api/instructions').then(setFull, () => setError('The instructions could not be read; try again.'));
   const keys = (event: KeyboardEvent) => {
     if (full || event.altKey || event.ctrlKey || event.metaKey) return;
     const all = options();

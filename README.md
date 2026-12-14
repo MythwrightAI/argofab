@@ -59,9 +59,14 @@ small command line (decision 0013), the way an external agent joins Mythwright.
    ```sh
    ./argofab serve --background     # http://127.0.0.1:7794; ./argofab serve --stop stops it
    ./argofab serve --background --window   # the same, opened in a window of its own
+   ./argofab open                   # another sign-in link, any time
    ```
 
-   From Windows with this checkout in WSL, open the same address in a Windows browser: WSL forwards localhost.
+   The panel answers only a browser it signed in (decision 0036). `serve` prints a link that does so, once, within two
+   minutes; `./argofab open` prints another. Open it in the browser you use the panel in: it stays signed in for thirty
+   days, across restarts. Treat a link as a password until it is used.
+
+   From Windows with this checkout in WSL, open the link in a Windows browser: WSL forwards localhost.
    `--window` opens the panel in moon glass's `moonglass-window` (its Windows program, from WSL), with the panel's
    own top drawn as the window's, and says the command it ran.
 2. The front screen asks you to **Describe your next workspace** Write it (Enter sends, Shift+Enter makes a new line).
