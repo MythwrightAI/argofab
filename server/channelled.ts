@@ -134,6 +134,8 @@ export class ChannelInterview {
   private reading = new Map<string, Promise<void>>();
   private again = new Set<string>();
   private closed = false;
+  /** Work begun by the factory's events and not yet done, waited for as the panel stops (nothing runs after it). */
+  private busy = new Set<Promise<unknown>>();
   private known = new Map<string, string>();
   /** The spec, the prototype, the objectives and the pins, as the project's (A4). */
   readonly parts: ProjectParts;
@@ -300,16 +302,16 @@ export class ChannelInterview {
     const id = session.id;
     const again = () => {
       const now = this.store.get(id);
-      if (now) void this.read(now).catch(() => undefined);
+      if (now) this.track(this.read(now));
     };
     const refresh = (part?: keyof Parts['said']) => {
       const now = this.store.get(id);
-      if (now) void this.refresh(now, part).catch(() => undefined);
+      if (now) this.track(this.refresh(now, part));
     };
     const stop = this.factory.api.follow(`channel.message,channel.decided,agent.slot.connected,agent.slot.away,${PART_TOPICS}`, {
       heard: (event: Heard) => {
         if (event.topic.startsWith('agent.slot.')) return this.presence(id, event);
-        if (event.topic === 'project.file.changed' && event.data.project === where.project && event.data.path === LOOK_FILE) return void this.readLook(where.project);
+        if (event.topic === 'project.file.changed' && event.data.project === where.project && event.data.path === LOOK_FILE) return this.track(this.readLook(where.project));
         if (event.topic.startsWith('channel.')) return event.data.channel === where.channel ? again() : undefined;
         const now = this.store.get(id);
         const part = now && partOf(event, where.project, this.partsOf(now).spec);
@@ -319,12 +321,12 @@ export class ChannelInterview {
       // meanwhile, and who is in the channel now, asked of the factory.
       connected: () => {
         refresh();
-        void this.readLook(where.project);
-        void this.present(id).catch(() => undefined);
+        this.track(this.readLook(where.project));
+        this.track(this.present(id));
       },
       behind: () => {
         refresh();
-        void this.present(id).catch(() => undefined);
+        this.track(this.present(id));
       },
     });
     this.following = { session: id, stop };
@@ -381,7 +383,7 @@ export class ChannelInterview {
     const at = new Date(Number(event.data.left ?? event.data.since ?? Date.now())).toISOString();
     this.store.setChannel(session, { ...where, agents: where.agents.map((one) => (one.name === name ? { ...one, connected, ...(connected ? { joined: one.joined ?? at } : { left: at }) } : one)) });
     this.changed();
-    if (connected) void this.release(session).catch(() => undefined);
+    if (connected) this.track(this.release(session));
   }
 
   /** The agent programs the factory could start for the person: its packages for agents whose program is found on
@@ -531,10 +533,18 @@ export class ChannelInterview {
     return actor.startsWith('agent:') && where.agents.some((one) => one.name === name) ? name : null;
   }
 
-  stop(): void {
+  /** Stops following the factory, and settles once what its events began is done. */
+  async stop(): Promise<void> {
     this.closed = true;
     this.following?.stop();
     this.following = null;
+    while (this.busy.size) await Promise.allSettled([...this.busy]);
+  }
+
+  /** Work an event began, its failure kept to itself (the next event reads again), waited for by `stop`. */
+  private track(work: Promise<unknown>): void {
+    const kept = work.catch(() => undefined).finally(() => this.busy.delete(kept));
+    this.busy.add(kept);
   }
 
   /** Reads the channel again into the session (once at a time; asked meanwhile, once more after). */

@@ -52,6 +52,8 @@ export class Building {
   private following: { project: string; stop: () => void } | null = null;
   private reading: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
+  /** Reads begun and not yet done, waited for as the panel stops. */
+  private busy = new Set<Promise<unknown>>();
   private making: Promise<string> | null = null;
   private programs: Program[] | null = null;
 
@@ -84,21 +86,28 @@ export class Building {
         this.changed();
       }),
     };
-    void this.read(project);
-    void this.factory.programs().then(
-      (found) => {
+    this.track(this.read(project));
+    this.track(
+      this.factory.programs().then((found) => {
         this.programs = found;
         this.changed();
-      },
-      () => undefined,
+      }),
     );
   }
 
-  stop(): void {
+  /** Stops following the board, and settles once the reads begun are done: nothing is told after it. */
+  async stop(): Promise<void> {
     this.closed = true;
     this.following?.stop();
     this.following = null;
     if (this.reading) clearTimeout(this.reading);
+    while (this.busy.size) await Promise.allSettled([...this.busy]);
+  }
+
+  /** A read begun by an event or a watch, its failure kept to itself, waited for by `stop`. */
+  private track(work: Promise<unknown>): void {
+    const kept = work.catch(() => undefined).finally(() => this.busy.delete(kept));
+    this.busy.add(kept);
   }
 
   /** Reads the board again shortly: events come in bursts (a card's after and the other's blocking), read once. */
@@ -106,7 +115,7 @@ export class Building {
     if (this.reading) return;
     this.reading = setTimeout(() => {
       this.reading = null;
-      if (this.following) void this.read(this.following.project);
+      if (this.following) this.track(this.read(this.following.project));
     }, 120);
   }
 
@@ -131,7 +140,10 @@ export class Building {
   /** The session's project, made in the factory where it has none yet (once, however often it is asked meanwhile). */
   project(session: Session): Promise<string> {
     if (session.state.project) return Promise.resolve(session.state.project);
-    this.making ??= this.make(session).finally(() => (this.making = null));
+    if (!this.making) {
+      this.making = this.make(session).finally(() => (this.making = null));
+      this.track(this.making);
+    }
     return this.making;
   }
 
@@ -343,7 +355,7 @@ export class Building {
     const cards = readyNow(board).filter((id) => board.cards.find((card) => card.id === id)?.status === first);
     for (const id of cards) await this.mythwright(() => this.factory.move(id, work.column));
     const entry = this.store.add(session, { kind: 'building', agents: now.map((agent) => agent.name), cards });
-    if (this.following) void this.read(this.following.project);
+    if (this.following) this.track(this.read(this.following.project));
     return { entry, invitations, said };
   }
 
@@ -398,7 +410,7 @@ export class Building {
 
   private record(session: Session, change: string, cards: string[]): Entry {
     const entry = this.store.add(session, { kind: 'plan', by: 'person', change, cards });
-    if (this.following) void this.read(this.following.project);
+    if (this.following) this.track(this.read(this.following.project));
     return entry;
   }
 

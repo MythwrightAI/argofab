@@ -774,8 +774,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     server,
     close: () =>
       new Promise((done) => {
-        building.stop();
-        channelled.stop();
+        // What the factory's events began is let finish first: nothing writes in the data folder after this settles.
+        const settled = Promise.all([building.stop(), channelled.stop()]);
         rebuilt?.close();
         profile.stop();
         look.stop();
@@ -789,7 +789,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         // What the waits were answered has a moment to go out before the connections are let go.
         setTimeout(() => {
           server.closeAllConnections();
-          server.close(() => done());
+          server.close(() => void settled.then(() => done()));
         }, 0);
       }),
   };
