@@ -66,7 +66,7 @@ export function checkTeam(rows: readonly Record<string, unknown>[], review: Reco
     const brought = row.brought === true;
     const program = brought ? '' : String(row.program ?? '').trim().toLowerCase();
     if (!brought && !program) throw new TeamRefused(`${name} has no program: name the Mythwright package it runs on (the programs command lists them), or mark it brought.`);
-    if (!brought && does === 'discuss') throw new TeamRefused(`${name} only discusses: that is for an agent the person brings (brought = true); one the factory runs leads, works or reviews.`);
+    if (!brought && does === 'discuss') throw new TeamRefused(`${name} only discusses: that is for an agent the person brings (brought = true); one Mythwright runs leads, works or reviews.`);
     if (brought && (does === 'lead' || does === 'review')) throw new TeamRefused(`${name} is brought: Mythwright cannot seat an agent it does not start as the lead or a reviewer yet. It may discuss, or work a workstream's cards.`);
     const count = Number(row.count ?? 1);
     if (!Number.isInteger(count) || count < 1 || count > 8 || (brought && count !== 1)) throw new TeamRefused(`${name} is ${row.count} agents; a member is 1 to 8 (a brought one is 1).`);
@@ -75,7 +75,7 @@ export function checkTeam(rows: readonly Record<string, unknown>[], review: Reco
     members.push({ name, does: does as Does, workstreams: list(row.workstreams), program, model: String(row.model ?? '').trim(), count, may, brought, told: String(row.told ?? '').trim().slice(0, 2000) });
   }
   if (members.filter((one) => one.does === 'lead').length > 1) throw new TeamRefused('A team has one lead at most: one keeper of the plan.');
-  if (!members.some((one) => one.does === 'work' && !one.brought)) throw new TeamRefused('A team has at least one worker the factory runs: a brought agent alone cannot take every card.');
+  if (!members.some((one) => one.does === 'work' && !one.brought)) throw new TeamRefused('A team has at least one worker Mythwright runs: a brought agent alone cannot take every card.');
   const reviewers = members.filter((one) => one.does === 'review');
   const programs = new Set(reviewers.map((one) => one.program)).size;
   const seats = Number(review.seats ?? Math.min(2, Math.max(1, programs)));
@@ -180,7 +180,7 @@ export function warnings(team: Team, board: Board | null, programs: readonly Pro
   const labels = [...new Set((board?.cards ?? []).map((one) => one.labels.find((label) => label !== 'checkpoint')).filter(Boolean))] as string[];
   const nobody = labels.filter((one) => !taken.has(one));
   if (nobody.length) said.push(`No member takes ${nobody.join(', ')}: those cards go to ${team.members.find((one) => one.does === 'work' && !one.brought)?.name ?? 'the first worker'}.`);
-  if (programs) for (const one of team.members) if (!one.brought && one.program !== 'builtin' && !programs.some((program) => program.name === one.program && program.available)) said.push(`${one.name} runs on ${one.program}, which ${programs.some((program) => program.name === one.program) ? 'is not on this machine' : 'is not a package of the factory'}: it cannot start until it is.`);
+  if (programs) for (const one of team.members) if (!one.brought && one.program !== 'builtin' && !programs.some((program) => program.name === one.program && program.available)) said.push(`${one.name} runs on ${one.program}, which ${programs.some((program) => program.name === one.program) ? 'is not on this machine' : 'is not a package in Mythwright'}: it cannot start until it is.`);
   const reviewers = team.members.filter((one) => one.does === 'review');
   if (!reviewers.length) said.push('Nobody reviews: each card waits in Review for you.');
   const reviewPrograms = new Set(reviewers.map((one) => one.program));

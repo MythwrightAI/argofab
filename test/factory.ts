@@ -76,7 +76,7 @@ try {
   served = await serve({ port: 0, data, mw: program, mwUrl: factory });
   const panel = await signIn(`http://127.0.0.1:${served.port}`, data);
   const ungranted = await panel(`http://127.0.0.1:${served.port}/api/factory`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-  assert.match(JSON.stringify(await ungranted.json()), /holds no key for the Mythwright factory at .*grant --url http/);
+  assert.match(JSON.stringify(await ungranted.json()), /holds no key for Mythwright at .*grant --url http/);
   const grant = () => {
     const granted = spawnSync(process.execPath, [join(ROOT, 'cli', 'main.ts'), 'grant', '--factory', factory], { env: { ...env, ARGOFAB_CONFIG_DIR: config, ARGOFAB_MW: program }, encoding: 'utf8' });
     assert.equal(granted.status, 0, granted.stderr);

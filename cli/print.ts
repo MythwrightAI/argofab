@@ -234,8 +234,8 @@ export function planTable(board: Board, name: string): string {
 
 /** The programs an agent may run on, as `programs` prints them. */
 export function programsTable(programs: readonly Program[], external: readonly { name: string }[]): string {
-  const lines = ['The programs the factory can run agents on (a team member\'s program is one of these names):'];
-  for (const one of programs) lines.push(`  ${one.name.padEnd(14)} ${one.title}${one.available ? '' : '  (not installed in the factory, or its program is not on this machine: an agent on it cannot start)'}`);
+  const lines = ['The programs Mythwright can run agents on (a team member\'s program is one of these names):'];
+  for (const one of programs) lines.push(`  ${one.name.padEnd(14)} ${one.title}${one.available ? '' : '  (not installed in Mythwright, or its program is not on this machine: an agent on it cannot start)'}`);
   lines.push(external.length ? `Agents the person brought, enrolled in the project: ${external.map((one) => one.name).join(', ')}.` : 'No agent the person brought is enrolled yet: one they bring is a member with brought = true, invited when the build starts.');
   return lines.join('\n');
 }

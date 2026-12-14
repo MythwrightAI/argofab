@@ -20,6 +20,8 @@ repository: nothing to install. It runs:
   before you add. Markdown, lock files and what tools write are not held;
 - **budget**: the last line of `docs/build-history.csv` within `build-budget.toml`, and Cargo.lock's packages within
   `packages`. Nothing is measured yet, and the gate says so;
+- **words**: nothing the panel, its server or its command line says to the person names a factory (decision 0037):
+  their word is project, and Mythwright where the program is meant; code, comments and identifiers keep it;
 - **moonglass**: the moon glass beside this repository is the version `checked-with.toml` says everything here was
   last checked with; after `./check` and the browser check pass against a new one, set it there;
 - **types**: `tsc --noEmit` over the wizard (`shared/`, `server/`, `cli/`, `ui/`, `test/`) and the parts of moon glass

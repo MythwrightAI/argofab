@@ -87,7 +87,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
   const forgettable = Boolean(making?.project && !session?.state.building);
   const rename = () => {
     if (!making?.project || !naming) return;
-    if (!confirm(`Give the Mythwright project ${making.project} the id ${naming.name} (and the title "${naming.title}")?\n\nIts cards keep their ids, and ${making.project} answers for it as an alias for a while. The factory starts again to carry it, and nothing may be working in the project meanwhile.`)) return;
+    if (!confirm(`Give the Mythwright project ${making.project} the id ${naming.name} (and the title "${naming.title}")?\n\nIts cards keep their ids, and ${making.project} answers for it as an alias for a while. Mythwright starts again to carry it, and nothing may be working in the project meanwhile.`)) return;
     send('/api/project/rename').then(() => setError(''), (failed: Error) => setError(failed.message));
   };
   const forget = () => {
@@ -139,7 +139,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
         <div class="plan-empty">
           {making.error ? (
             <div class="plan-notice" role="alert">
-              <strong>{making.project ? 'The board cannot be read.' : 'There is no Mythwright factory to build in.'}</strong>
+              <strong>{making.project ? 'The board cannot be read.' : 'There is no Mythwright project to build in.'}</strong>
               <p>{making.error}</p>
               <button class="mg-button primary" onClick={retry} disabled={trying}>
                 {trying ? 'Trying…' : 'Try again'}
@@ -153,7 +153,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
             <div class="plan-notice">
               <strong>The build is made with Mythwright.</strong>
               <p>
-                Its project is made in the factory at {making.factory} with the plan, or as the spec is approved. This one has none yet: make it now.
+                Its project is made in Mythwright at {making.factory} with the plan, or as the spec is approved. This one has none yet: make it now.
               </p>
               <button class="mg-button primary" onClick={retry} disabled={trying}>
                 {trying ? 'Making it…' : 'Make the Mythwright project'}

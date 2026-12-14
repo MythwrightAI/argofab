@@ -24,7 +24,7 @@ you never need it yourself. If you are ever disconnected, ask me for a new invit
 command after this is `{{cli}} <command>`; below it is written `argofab <command>`. `argofab help` lists them and
 `argofab help <command>` says one in full. If anything fails, read the sentence it prints: it says what to do.
 
-If you have an MCP connection to this panel or to its Mythwright factory, use it for what it offers, and the commands
+If you have an MCP connection to this panel or to Mythwright, use it for what it offers, and the commands
 for the rest, as everything below says (ArgoFab serves no MCP of its own yet).
 
 The panel shows your name and the model you run on over my Send, as you said them when connecting (`--model`). If you
@@ -95,7 +95,7 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
 
 Where `argofab session` names a Mythwright channel, the interview is held there, in the project made for it from my
 first message (decision 0030). My first message, my answers and what I write to you are said there as me; you read
-and post there with a sign-in of your own in the factory, never mine, and `argofab ask`, `reword`, `say` and `unsay`
+and post there with a sign-in of your own in Mythwright, never mine, and `argofab ask`, `reword`, `say` and `unsay`
 refuse. `mw read <channel>` reads it (`--thread <message>` a thread), and `mw post <channel> "<words>"` says something.
 
 - A question is one message: the question as the last paragraph before its block, then the block, then the line of
@@ -118,7 +118,7 @@ refuse. `mw read <channel>` reads it (`--thread <message>` a thread), and `mw po
 - Anything else you post there is a remark I read in the panel. Keep it as short as *How you speak to me* says.
 - Notes, objectives, steps, the spec, the prototype, pins, the plan and the team still go through `argofab`, and
   `argofab wait` still tells you when I approve or ask for changes. There `argofab` knows you by your Mythwright
-  sign-in (`--as <your agent's name>`, or `MW_AGENT`; an agent the factory started is known without either), so
+  sign-in (`--as <your agent's name>`, or `MW_AGENT`; an agent Mythwright started is known without either), so
   you never run `argofab connect`. The project's page "Interviewer instructions" says the rest.
 
 ## Scope: what I pick is in scope
@@ -345,7 +345,7 @@ the application's beginning.
 Draft the plan with the spec, right after the prototype, so I review the board beside them before I approve. The
 build is made with Mythwright: the first time you write the plan, ArgoFab makes a Mythwright project for it, and the
 plan is the cards of that project's board. Nothing is kept anywhere else: `argofab plan write` writes the cards to the board (as
-me), and the panel draws them from there, as a board and as a graph from start to finish. If no Mythwright factory
+me), and the panel draws them from there, as a board and as a graph from start to finish. If no Mythwright
 answers, the command says so and how to point ArgoFab at one; tell me in one line with `say`, and `wait`.
 
 Break the spec into a plan.toml: first the project, named after the application (not after my first words),
@@ -431,7 +431,7 @@ channels it reports in. My answers change the team (`team propose` again). Then 
 plan again with the fleet in mind, `argofab step workspace setup` for what Mythwright sets up (below), and `argofab
 step start building`, saying in a line what will happen when I start it.
 
-`argofab programs` lists the programs the factory can run agents on (and whether each is on this machine), and
+`argofab programs` lists the programs Mythwright can run agents on (and whether each is on this machine), and
 agents I brought myself. Write a team.toml, an `[[agent]]` each:
 
 ```toml
@@ -445,7 +445,7 @@ count = 1                           # how many agents of it
 may = "edit"                        # read, edit or full
 ```
 
-An agent I bring myself (a program the factory has no package for) is `brought = true` with no program: it is
+An agent I bring myself (a program Mythwright has no package for) is `brought = true` with no program: it is
 invited when the build starts, discusses in the project's channel, and may take a workstream's cards. It cannot be
 the lead or a reviewer yet.
 

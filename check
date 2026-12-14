@@ -312,6 +312,91 @@ def name(kept: list[str]) -> tuple[str, list[str]]:
     return f"{said!r} only in brand.toml and prose", problems
 
 
+# Words the app never says to the person (the owner, 2026-12-13: "i don't want to call it factory in the app because it
+# feels like a buzz term"): a project is what they think of as their factory, and Mythwright is named where the program
+# is meant. Held in what the panel, its server and its command line say: strings and the panel's text, not code or
+# comments, and not an identifier inside a string (`/api/factory`, `factory_url`, `--factory`, `{{factory}}`).
+SAID_DIRS = ("ui/", "shared/", "server/", "cli/")
+NEVER_SAID = re.compile(r"(?<![\w./{$-])(factor(?:y|ies))(?![\w}])", re.IGNORECASE)
+
+
+def said_texts(source: str, jsx: bool) -> list[tuple[int, str]]:
+    """What a TypeScript source says: its strings, templates (not their ${...}) and, in .tsx, the text between tags;
+    each with its line. A light reader: comments are skipped, and a regular expression read as code."""
+    out: list[tuple[int, str]] = []
+    i, n, line = 0, len(source), 1
+    depth: list[int] = []  # the brace depth inside each ${ } of the templates open
+
+    def take(start: int, end: int) -> None:
+        out.append((line, source[start:end]))
+
+    while i < n:
+        c = source[i]
+        if c == "\n":
+            line += 1
+            i += 1
+        elif source.startswith("//", i):
+            while i < n and source[i] != "\n":
+                i += 1
+        elif source.startswith("/*", i):
+            end = source.find("*/", i + 2)
+            end = n if end < 0 else end + 2
+            line += source.count("\n", i, end)
+            i = end
+        elif c in "'\"":
+            j = i + 1
+            while j < n and source[j] != c and source[j] != "\n":
+                j += 2 if source[j] == "\\" else 1
+            take(i + 1, j)
+            i = j + 1
+        elif c == "`" or (c == "}" and depth and depth[-1] == 0):
+            if c == "}":
+                depth.pop()
+            j = i + 1
+            start = j
+            while j < n and source[j] != "`" and not source.startswith("${", j):
+                if source[j] == "\n":
+                    line += 1
+                j += 2 if source[j] == "\\" else 1
+            take(start, j)
+            if source.startswith("${", j):
+                depth.append(0)
+                i = j + 2
+            else:
+                i = j + 1
+        elif c == "{" and depth:
+            depth[-1] += 1
+            i += 1
+        elif c == "}" and depth:
+            depth[-1] -= 1
+            i += 1
+        elif jsx and c == ">" and source[i - 1] != "=":
+            j = i + 1
+            while j < n and source[j] not in "<{}":
+                j += 1
+            text = source[i + 1:j]
+            # A type's > before a call, or code after a comparison, is no text.
+            if text.strip() and not text.lstrip().startswith("(") and ";" not in text:
+                out.append((line + text[: len(text) - len(text.lstrip())].count("\n"), text))
+            line += text.count("\n")
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def words(kept: list[str]) -> tuple[str, list[str]]:
+    problems = []
+    for path in kept:
+        if not path.startswith(SAID_DIRS) or not path.endswith((".ts", ".tsx")):
+            continue
+        for line, text in said_texts((ROOT / path).read_text(), path.endswith(".tsx")):
+            found = NEVER_SAID.search(text)
+            if found and text.strip().lower() != found.group(1).lower():
+                problems.append(f"{path}:{line} says {found.group(1)!r} to the person ({text.strip()[:70]!r}): say project, or Mythwright where the program is meant")
+    return "nothing says factory to the person", problems
+
+
 def moonglass(_: list[str]) -> tuple[str, list[str]]:
     """The panel is built on moon glass beside this repository; checked-with.toml says which version of it everything
     here was last checked with, so a moon glass that changed under it is seen before it is shipped."""
@@ -334,7 +419,7 @@ def moonglass(_: list[str]) -> tuple[str, list[str]]:
 
 def main() -> int:
     fast = "--fast" in sys.argv[1:]
-    gates = [ledger, sizes, budget, name, moonglass]
+    gates = [ledger, sizes, budget, name, words, moonglass]
     if not fast:
         tests = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "test").glob("*.test.ts"))
         gates += [

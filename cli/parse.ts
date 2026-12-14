@@ -233,7 +233,7 @@ away. Cards left out stay as they are. A plan whose cards would wait on each oth
   programs: {
     flags: {},
     words: 'none',
-    line: 'the programs the factory can run agents on, and the agents people brought themselves',
+    line: 'the programs Mythwright can run agents on, and the agents people brought themselves',
     usage: `programs
 
 After the plan: what the team may be made of. The Mythwright packages installed and whether each program is on this
@@ -308,7 +308,7 @@ Treat the link as a password until it is used. --window opens it in the panel's 
     usage: `grant [--factory <address>] [--data <folder>]
 
 Asks Mythwright, as you (your own mw, signed in), for a key for the panel with only what it needs, and keeps it in
-your settings for you alone. The panel never reads your own sign-in. The factory is --factory, else the one the panel
+your settings for you alone. The panel never reads your own sign-in. Mythwright is --factory, else the one the panel
 is pointed at (factory_url in the data folder's settings.toml), else 127.0.0.1:7700. mw keys lists the key, and mw key
 revoke takes it away: the panel stops at once, and saying grant again gives it a new one.`,
   },

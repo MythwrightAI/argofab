@@ -87,7 +87,7 @@ export class ProjectParts {
     for (const [name, table] of Object.entries(TABLES)) {
       if (have.has(name)) continue;
       const applied = await this.api.post('/api/apply', { blueprint: 'std/table', project, key: `table-${name}`, params: { name, title: table.title, layout: 'table' }, force: true, wait: true });
-      if (applied.finished && applied.finished.status !== 'ok') throw new MythwrightRefused(`The factory could not make the table ${name}: ${applied.finished.error ?? applied.finished.status}.`, 502);
+      if (applied.finished && applied.finished.status !== 'ok') throw new MythwrightRefused(`Mythwright could not make the table ${name}: ${applied.finished.error ?? applied.finished.status}.`, 502);
       for (const [label, kind] of table.columns) await this.api.post(`/api/collections/${at(project)}/${name}/fields`, { label, kind });
     }
   }

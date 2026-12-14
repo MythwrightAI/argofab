@@ -68,7 +68,7 @@ export function grantSaid(url: string): string {
 
 /** Said where no key is held for the factory: how to grant one. */
 export function noKey(url: string): MythwrightRefused {
-  return new MythwrightRefused(`${brand.name} holds no key for the Mythwright factory at ${url}: grant it one, once, in a terminal (${grantSaid(url)}). Mythwright keeps it as the key ${brand.id}, holding only what ${brand.name} needs; mw keys lists it, and mw key revoke takes it away.`, 401, 'unauthenticated');
+  return new MythwrightRefused(`${brand.name} holds no key for Mythwright at ${url}: grant it one, once, in a terminal (${grantSaid(url)}). Mythwright keeps it as the key ${brand.id}, holding only what ${brand.name} needs; mw keys lists it, and mw key revoke takes it away.`, 401, 'unauthenticated');
 }
 
 /** Where Mythwright is, and with what; the credential is read each time, so a key granted again holds at once. */
@@ -124,7 +124,7 @@ export class Api {
   }
 
   private unreachable(url: string, why: string): MythwrightRefused {
-    return new MythwrightRefused(`No Mythwright factory answers at ${url} (${why}). From the plan on, the build is made with Mythwright: start it (mw up), or point at the one to use with factory_url in ${this.options.settingsFile}.`);
+    return new MythwrightRefused(`Mythwright does not answer at ${url} (${why}). From the plan on, the build is made with Mythwright: start it (mw up), or point at the one to use with factory_url in ${this.options.settingsFile}.`);
   }
 
   /** One request of the API; what it answered, or a sentence saying why not. */
@@ -151,7 +151,7 @@ export class Api {
     }
     if (!response.ok) {
       const error = said?.error ?? {};
-      if (response.status === 401) throw new MythwrightRefused(`The Mythwright factory at ${url} no longer takes ${brand.name}'s key (${error.message ?? 'unauthenticated'}): it was revoked, or this is another factory. Grant it a new one (${grantSaid(url)}).`, 401, 'unauthenticated');
+      if (response.status === 401) throw new MythwrightRefused(`Mythwright at ${url} no longer takes ${brand.name}'s key (${error.message ?? 'unauthenticated'}): it was revoked, or this is another installation of it. Grant it a new one (${grantSaid(url)}).`, 401, 'unauthenticated');
       throw new MythwrightRefused(`Mythwright said: ${error.message ?? `${response.status} ${response.statusText}`}`, response.status, String(error.kind ?? ''));
     }
     return said;

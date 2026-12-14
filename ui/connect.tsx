@@ -79,14 +79,14 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
         {!brief && <p class="lede">Once it has connected, the panel asks what kind of editor you need; your agent waits for your answer and goes on from there.</p>}
         <p class="lede">
           {start?.length
-            ? `${meta.name} runs no agent of its own: the factory starts one for you, on a program found on this machine, or the coding agent you already use joins the project. It asks about the application you want in the project's channel, and ends with a spec for you to approve.`
+            ? `${meta.name} runs no agent of its own: Mythwright starts one for you, on a program found on this machine, or the coding agent you already use joins the project. It asks about the application you want in the project's channel, and ends with a spec for you to approve.`
             : `${meta.name} runs no agent of its own. The coding agent you already use runs the interview, through a small command line on this machine. It asks about the application you want, and ends with a spec for you to approve.`}
         </p>
         <ol class="connect-steps">
           {start && (
             <li class="connect-start">
               <div class="connect-step-head">
-                <span>{start.length ? 'Run one for me: the factory starts your agent behind its wall, on a program found on this machine.' : 'The factory found no agent program on this machine to start; use your own below.'}</span>
+                <span>{start.length ? 'Run one for me: Mythwright starts your agent behind its wall, on a program found on this machine.' : 'Mythwright found no agent program on this machine to start; use your own below.'}</span>
                 <span class="connect-buttons">
                   {start.map((one) => (
                     <button key={one.name} class="mg-button primary" disabled={Boolean(starting)} onClick={() => startIt(one.name)}>

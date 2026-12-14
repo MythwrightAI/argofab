@@ -117,7 +117,7 @@ export function ConnectLines({ shown, opened, close, channel, runOne }: { shown:
           <section class="front-way" aria-label="Run one for me">
             <h2 class="front-way-head">Run one for me</h2>
             {programs === null ? (
-              <p class="front-way-note">Asking the factory what it could start…</p>
+              <p class="front-way-note">Asking Mythwright what it could start…</p>
             ) : programs.length ? (
               <div class="front-way-programs">
                 {programs.map((one) => (
@@ -127,7 +127,7 @@ export function ConnectLines({ shown, opened, close, channel, runOne }: { shown:
                 ))}
               </div>
             ) : (
-              <p class="front-way-note">{addable.length ? `Found here, with no package added in the factory yet: ${addable.map((one) => one.title).join(', ')}. Add one (mw package add ${addable[0]!.name}) to run it, or use your own.` : 'The factory found no agent program on this machine to start: add a package for one (mw package add), or use your own.'}</p>
+              <p class="front-way-note">{addable.length ? `Found here, with no package added in Mythwright yet: ${addable.map((one) => one.title).join(', ')}. Add one (mw package add ${addable[0]!.name}) to run it, or use your own.` : 'Mythwright found no agent program on this machine to start: add a package for one (mw package add), or use your own.'}</p>
             )}
           </section>
           <section class="front-way" aria-label="Copy agent instructions">

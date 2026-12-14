@@ -84,3 +84,4 @@ that exists, and this index to every entry with its status and date.
 | [0034](0034-three-ways-to-bring-an-agent-in.md) | Three ways to bring an agent in, Run one for me first | accepted | 2026-12-13 |
 | [0035](0035-a-key-of-its-own.md) | A key of its own, granted once, never the person's sign-in | accepted | 2026-12-13 |
 | [0036](0036-the-panel-signs-a-browser-in.md) | The panel signs a browser in, as `mw open` does | accepted | 2026-12-13 |
+| [0037](0037-the-person-hears-project-not-factory.md) | The person hears project, never factory | accepted | 2026-12-13 |

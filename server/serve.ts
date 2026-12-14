@@ -117,7 +117,7 @@ export function instructions(url: string): { version: string; text: string } {
 export function message(url: string, code: string, version: string): string {
   return [
     `Interview me through ${brand.name} about an application I want made, and do not build any of it.`,
-    `If you have an MCP connection to this panel or to its Mythwright factory, use it; otherwise go on with the commands below.`,
+    `If you have an MCP connection to this panel or to Mythwright, use it; otherwise go on with the commands below.`,
     `Connect with the command below (its invitation works once, within an hour); it prints your full instructions, version ${version}, and \`${CLI} instructions\` prints them again.`,
     `printf '%s' '${code}' | ${CLI} connect --url ${url} --name "<your name>" --model "<the model you run on, as you name it>"`,
     keepWaiting(CLI),
@@ -244,7 +244,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     const said = request.headers.authorization ?? '';
     if (/^Mythwright\s+/i.test(said)) {
       const name = await channelled.agentOf(openSession(), said.replace(/^Mythwright\s+/i, ''));
-      if (!name) throw new Answer(401, 'The factory does not know this credential as an agent of this interview: the person brings you in from the panel (an invitation, or the factory starting you).');
+      if (!name) throw new Answer(401, 'Mythwright does not know this credential as an agent of this interview: the person brings you in from the panel (an invitation, or Mythwright starting you).');
       return;
     }
     if (!doors.holds(credentialOf(request))) throw new Answer(401, 'This credential lets nobody in: the person disconnected you, or another agent joined since. Ask them for a new invitation from the panel and run connect again.');
@@ -608,7 +608,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     }
     if (path === '/api/agent-start') {
       const session = store.open();
-      if (!session || !store.channelOf(session)) throw new Answer(409, 'Only an interview held in a channel has its agent started by the factory; this one is not.');
+      if (!session || !store.channelOf(session)) throw new Answer(409, 'Only an interview held in a channel has its agent started by Mythwright; this one is not.');
       const started = await built(() => channelled.start(session, `http://127.0.0.1:${port}`, String(body.adapter ?? '')));
       changed();
       return send(response, 200, started);

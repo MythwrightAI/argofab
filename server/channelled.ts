@@ -58,7 +58,7 @@ const TOLD = `You interview the person about an application they want made, in t
 export function templateText(holds: readonly string[] = HOLDS): string {
   const quoted = (said: string) => JSON.stringify(said);
   return [
-    '# An agent template: where a new agent starts (written by the panel once, when the factory had none).',
+    '# An agent template: where a new agent starts (written by the panel once, when Mythwright had none).',
     `title = ${quoted(`${brand.name} interviewer`)}`,
     `says = ${quoted("Interviews the person in its project's channel about an application they want made, and builds none of it.")}`,
     'project = "ask"',
@@ -177,7 +177,7 @@ export class ChannelInterview {
     try {
       const me = await api.get('/api/me');
       const person = String(me.actor ?? (me.account?.id ? `user:${me.account.id}` : ''));
-      if (!person) throw new BuildRefused(503, `The Mythwright factory at ${this.factory.where()} did not say who you are there; sign in again (mw login).`);
+      if (!person) throw new BuildRefused(503, `Mythwright at ${this.factory.where()} did not say who you are there; sign in again (mw login).`);
       const named = firstName(text);
       const project = await this.factory.project(named.id, named.title, ['fleet']);
       const channel = await this.channel(project);
@@ -256,7 +256,7 @@ export class ChannelInterview {
     if (!where) throw new BuildRefused(409, 'This interview is not held in a channel.');
     for (const [path, content] of [[PROTOTYPE_TEMPLATE, template], [PROTOTYPE, html]] as const) {
       const response = await fetch(`${this.factory.where()}/api/projects/${at(where.project)}/file`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content }), signal: AbortSignal.timeout(30_000) });
-      if (!response.ok) throw new BuildRefused(response.status, `The factory did not take the prototype from you: ${((await response.json().catch(() => ({}))) as { error?: { message?: string } }).error?.message ?? response.status}.`);
+      if (!response.ok) throw new BuildRefused(response.status, `Mythwright did not take the prototype from you: ${((await response.json().catch(() => ({}))) as { error?: { message?: string } }).error?.message ?? response.status}.`);
     }
     await this.refresh(session, 'prototype');
   }
@@ -431,7 +431,7 @@ export class ChannelInterview {
     } catch (error) {
       // Saving a template is the factory's owner's (`admin`), which the panel's key never holds: `grant`, run as the
       // person, saves it with the key.
-      if (error instanceof MythwrightRefused && error.status === 403) throw new BuildRefused(409, `The interviewer's template (${TEMPLATE}) is not in the factory as this panel needs it, and saving one is the factory's owner's: grant again, as you (${grantSaid(this.factory.where())}), which saves it.`);
+      if (error instanceof MythwrightRefused && error.status === 403) throw new BuildRefused(409, `The interviewer's template (${TEMPLATE}) is not in Mythwright as this panel needs it, and saving one is its owner's: grant again, as you (${grantSaid(this.factory.where())}), which saves it.`);
       throw error;
     }
   }
@@ -469,8 +469,8 @@ export class ChannelInterview {
       const factory = this.factory.where();
       const lines = [
         `Interview me about an application I want made, in a Mythwright channel, and do not build any of it.`,
-        `If you have Mythwright's mw tool over MCP for this factory, use it, giving it each command's words after mw; otherwise go on with the commands below.`,
-        `Join the factory as the agent ${name} (the invitation works once): printf '%s' '${made.invitation}' | mw agent join --url ${factory} --program "<the program you are>"`,
+        `If you have Mythwright's mw tool over MCP for this project, use it, giving it each command's words after mw; otherwise go on with the commands below.`,
+        `Join the project as the agent ${name} (the invitation works once): printf '%s' '${made.invitation}' | mw agent join --url ${factory} --program "<the program you are>"`,
         `Then read everything you are told: mw --as ${name} page show ${page} --url ${factory}`,
         `Between messages keep mw --as ${name} agent connect --wait 110 --url ${factory} running in the background, so my messages wake you; never end your turn without it.`,
       ].join('\n');
@@ -485,7 +485,7 @@ export class ChannelInterview {
     try {
       const where = this.store.channelOf(session)!;
       const offered = await this.programs();
-      if (adapter !== 'builtin' && !offered.some((one) => one.name === adapter)) throw new Refused(`The factory has no agent program "${adapter}" it could start here: ${offered.length ? `it could start ${offered.map((one) => one.name).join(', ')}` : 'add a package for one (mw package add), or bring your own agent'}.`);
+      if (adapter !== 'builtin' && !offered.some((one) => one.name === adapter)) throw new Refused(`Mythwright has no agent program "${adapter}" it could start here: ${offered.length ? `it could start ${offered.map((one) => one.name).join(', ')}` : 'add a package for one (mw package add), or bring your own agent'}.`);
       const name = this.nameIn(where, adapter);
       await this.template();
       const page = await this.page(session, panel, name);

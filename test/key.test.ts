@@ -47,7 +47,7 @@ test('with no key, the panel says how to grant one, and asks nothing of the fact
   process.env.ARGOFAB_CONFIG_DIR = join(scratch, 'none');
   const api = new Api({ url: () => 'http://127.0.0.1:1', settingsFile: 'settings.toml' });
   await assert.rejects(api.get('/api/me'), (error: Error) => {
-    assert.match(error.message, /holds no key for the Mythwright factory at http:\/\/127\.0\.0\.1:1: grant it one, once, in a terminal \(.* grant --url http:\/\/127\.0\.0\.1:1\)\./);
+    assert.match(error.message, /holds no key for Mythwright at http:\/\/127\.0\.0\.1:1: grant it one, once, in a terminal \(.* grant --url http:\/\/127\.0\.0\.1:1\)\./);
     assert.ok(error.message.includes(`Mythwright keeps it as the key ${brand.id}, holding only what ${brand.name} needs; mw keys lists it, and mw key revoke takes it away.`));
     return true;
   });

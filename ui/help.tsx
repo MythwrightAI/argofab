@@ -138,7 +138,7 @@ function ProfileSection() {
         <div class="help-field">
           <span>The Mythwright account this panel acts as</span>
           {account === 'unreached' ? (
-            <small class="dim">The factory does not answer now.</small>
+            <small class="dim">Mythwright does not answer now.</small>
           ) : (
             <div class="help-path">
               <span class="help-account">

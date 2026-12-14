@@ -23,7 +23,7 @@ test('a team is held to one lead, a worker the factory runs, programs for those 
   assert.equal(team.needed, 2, 'both needed, so the other program always approves');
   assert.deepEqual(team.members.find((one) => one.name === 'review-a')!.may, 'read');
   assert.throws(() => checkTeam([{ name: 'one', does: 'lead', program: 'claude' }, { name: 'two', does: 'lead', program: 'claude' }, { name: 'w', program: 'claude' }]), /one lead at most/);
-  assert.throws(() => checkTeam([{ name: 'w', does: 'work', brought: true }]), /at least one worker the factory runs/);
+  assert.throws(() => checkTeam([{ name: 'w', does: 'work', brought: true }]), /at least one worker Mythwright runs/);
   assert.throws(() => checkTeam([{ name: 'w', does: 'work' }]), /has no program/);
   assert.throws(() => checkTeam([{ name: 'w', program: 'claude' }, { name: 'g', does: 'review', brought: true }]), /cannot seat an agent it does not start/);
   assert.throws(() => checkTeam([{ name: 'w', program: 'claude' }, { name: 'r', does: 'review', program: 'codex' }], { seats: 2 }), /needs as many reviewers/);
