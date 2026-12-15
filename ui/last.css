@@ -67,12 +67,6 @@
   background: var(--w-panel);
 }
 
-.field:focus,
-.front-field:focus {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--w-focus);
-}
-
 .option {
   background: var(--w-raised);
 }
@@ -87,11 +81,6 @@
 
 .option-key {
   background: rgba(255, 255, 255, 0.06);
-}
-
-.option:focus-visible {
-  outline: 2px solid var(--w-focus);
-  outline-offset: 2px;
 }
 
 .log {
@@ -249,8 +238,8 @@
 }
 
 /* Typing shows no ring: the caret says where the words go. moon glass's composer draws one round its row while its
-   field has the keyboard, and the theme rings whatever has focus; neither is drawn on a field. Buttons, choices and
-   the steps bar keep their ring when the keyboard reaches them (:focus-visible), never on a click. */
+   field has the keyboard, and its soft glow on whatever has focus; neither is drawn on a field. Buttons, choices and
+   the steps bar glow when the keyboard reaches them (:focus-visible, focus.css), never on a click. */
 .mg-composer-row:focus-within {
   outline: none;
   box-shadow: none;

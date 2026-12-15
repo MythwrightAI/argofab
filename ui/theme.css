@@ -107,11 +107,6 @@ body {
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
 }
 
-:root :focus-visible {
-  outline: 2px solid var(--w-focus);
-  outline-offset: 2px;
-}
-
 /* The one motion: a new question fades in, briefly. None at flat or where the system asks for reduced motion. */
 .arrive {
   animation: arrive 180ms ease-out both;

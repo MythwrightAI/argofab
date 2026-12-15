@@ -82,10 +82,6 @@
   cursor: default;
 }
 
-.plan-crumb:focus-visible {
-  outline: 2px solid var(--w-focus);
-}
-
 .plan-crumbs-say {
   margin-left: 8px;
   font-size: 12px;
@@ -93,7 +89,8 @@
 
 .plan-node-face.is-epic {
   background: #2a2c31;
-  box-shadow: inset 3px 0 0 #8ab4f8;
+  --card-bars: inset 3px 0 0 #8ab4f8;
+  box-shadow: var(--card-bars);
 }
 
 .plan-node-parts {
@@ -416,8 +413,8 @@
   color: var(--w-faint);
 }
 
-/* The models the agent offers (argofab-27): its model a quiet word button, as the prototype's version is, no box and
-   no ring; pointed at or reached by the keys, only its words lighten. */
+/* The models the agent offers (argofab-27): its model a quiet word button, as the prototype's version is, no box;
+   pointed at, only its words lighten, and reached by the keys they glow too (focus.css). */
 .agent-line .agent-line-models {
   padding: 0;
   border: 0;
@@ -430,7 +427,6 @@
 
 .agent-line .agent-line-models:is(:hover, :focus-visible) {
   color: var(--w-ink);
-  outline: none;
 }
 
 .agent-line-twist {

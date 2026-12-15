@@ -1,0 +1,73 @@
+/* Where the keyboard is (argofab-61): moon glass's soft glow in the accent, `--mg-focus-glow`, which its own rule draws
+   on whatever has focus, in that thing's own shape (a round one glows round). What follows is only for the panel's
+   controls that have a shadow of their own, or none on purpose, at rest: the glow is drawn with it. The ring under the
+   glow is the kit's too, `--mg-focus-ring`: transparent at full and reduced, the accent at flat, and the system's
+   colour in forced colours, so focus is never lost. Last of the panel's styles; no other file draws a focus. */
+
+:root
+  :is(
+    .column-item,
+    .column-name,
+    .mg-button,
+    .about-choice,
+    .option,
+    .segment,
+    .rail-button,
+    .plan-crumb,
+    .plan-card,
+    .plan-node-face,
+    .interviews-one,
+    .agent-line .agent-line-models,
+    .spec-title .version-pick,
+    .steprail .mg-outline-line,
+    .slides .mg-stage-nav
+  ):focus-visible {
+  outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
+  outline-offset: 1px;
+  box-shadow: var(--mg-focus-glow);
+}
+
+/* Glass with a light edge along its top keeps it under the glow. */
+:root :is(.rail-button, .slides .mg-stage-nav):focus-visible {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--mg-focus-glow);
+}
+
+/* What is marked by a bar along its left edge keeps the bar. */
+:root .option[aria-checked='true']:focus-visible,
+:root .interviews-one.is-open:focus-visible {
+  box-shadow: inset 3px 0 0 var(--w-accent), var(--mg-focus-glow);
+}
+
+:root .steprail .mg-outline-line.is-in-view:focus-visible {
+  box-shadow: inset 2px 0 0 var(--w-accent), var(--mg-focus-glow);
+}
+
+/* A card of the plan keeps the bars that say what it is: ready, on the critical path, an epic. */
+:root :is(.plan-card, .plan-node-face):focus-visible {
+  box-shadow: var(--card-bars, 0 0 #0000), var(--mg-focus-glow);
+}
+
+/* The spec's headings have the one mark that glides, not a bar each. */
+:root .steprail.spec-index .mg-outline-line.is-in-view:focus-visible {
+  box-shadow: var(--mg-focus-glow);
+}
+
+/* The plan's graph fills its view: the glow is inside it. */
+:root .plan-graph:focus-visible {
+  outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
+  outline-offset: -2px;
+  box-shadow: var(--mg-focus-glow-inset);
+}
+
+/* A section's heading and the version beside a title are words: they lighten, with no ground and no glow (the owner,
+   2026-12-14); the ring at flat is theirs all the same. */
+:root .steprail .mg-outline-line.mg-outline-line-section:focus-visible,
+:root .spec-title .version-pick:focus-visible {
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  :root[data-tier] {
+    --mg-focus-ring: Highlight;
+  }
+}

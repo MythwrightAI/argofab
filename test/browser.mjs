@@ -41,6 +41,7 @@ import { noFlash } from './browser-flash.mjs';
 import { markDrawn, specIndex } from './browser-index.mjs';
 import { simulationPlayed } from './browser-simulation.mjs';
 import { scaledWhole } from './browser-scaled.mjs';
+import { focusGlows } from './browser-focus.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -123,6 +124,7 @@ try {
   said((await page.locator('.front .front-connect').textContent()).trim() === 'Connect agent' && (await page.locator('.front .mg-composer-send').count()) === 0 , 'Connect agent stands where Send is until an agent is connected');
   await page.screenshot({ path: join(shots, '0-front.png') });
   await scrollsNowhere('the front screen', '.front');
+  await focusGlows({ page, said, shots, where: 'the front screen', shot: { item: '.column-item', connect: '.front-connect', attach: '.mg-composer-button' } });
   // The bubbles behind it (moon glass's backdrop): drawn at the full tier, gone at flat.
   const layer = () => page.evaluate(() => { const found = document.querySelector('.mg-backdrop-layer'); return found ? getComputedStyle(found).visibility : 'none'; });
   said((await layer()) === 'visible', 'bubbles drift behind the front screen at the full tier');
@@ -753,6 +755,7 @@ try {
         .then(() => true, () => false);
       said(back, 'Try again loads it');
     }
+    if (asked === 3) await focusGlows({ page, said, shots, where: 'the interview', shot: { option: '.option', objective: '.mg-outline-line:not(.mg-outline-line-section)', chevron: '.mg-stage-nav:not(:disabled)', segment: '.segment', agent: '.agent-line-models' } });
     if (asked === 3) await wordsJudged({ page, said, shown }).then(() => modelChosen({ page, said, shown }));
     else {
       await page.focus('.card button.option >> nth=0');
@@ -781,6 +784,7 @@ try {
   said((await page.locator(`${shown} .spec-page h3`).count()) === 12 && /a dark and a light look, following the system/.test(await page.textContent(`${shown} .spec-page`)), 'with its twelve sections, Keys and gestures and Extensions among them, its look and feel dark and light, following the system (argofab-28)');
   said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Design') && (await page.locator('#seg-spec').textContent()).trim() === 'Design' && !(await page.locator('#seg-spec').getAttribute('class')).includes('is-dim'), 'the Design segment comes alive, chosen, and says Design alone, no version mark (argofab-57)');
   await specIndex({ page, said, shown });
+  await focusGlows({ page, said, shots, where: 'the spec', shot: { heading: '.spec-index .mg-outline-line', action: '.spec-actions button' } });
   // With the spec out, the Interview reads the whole interview from the top: every objective with its questions and
   // answers; and an answer may be changed from there, reaching the agent as a changed answer.
   await page.keyboard.press('Control+1');

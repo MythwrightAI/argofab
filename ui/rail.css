@@ -46,9 +46,7 @@
 }
 
 .steprail .mg-outline-line:focus-visible {
-  outline: none;
   background: none;
-  box-shadow: 0 0 0 1.5px var(--w-focus);
   color: var(--w-ink);
 }
 
@@ -117,7 +115,6 @@
 
 :root .steprail .mg-outline-line.is-in-view:focus-visible {
   background: var(--w-raised);
-  box-shadow: inset 2px 0 0 var(--w-accent), 0 0 0 1.5px var(--w-focus);
 }
 
 /* The objectives every interview ends with, in Build setup: dim until the spec is approved. */
@@ -296,10 +293,6 @@
 
 .spec-index .mg-outline-line:hover {
   background: color-mix(in srgb, var(--w-raised) 80%, transparent);
-}
-
-.spec-index .mg-outline-line.is-in-view:focus-visible {
-  box-shadow: 0 0 0 1.5px var(--w-focus);
 }
 
 .spec-index-mark {

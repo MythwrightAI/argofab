@@ -13,7 +13,7 @@ export async function versionsAndAlone({ page, said, shown, data }) {
   await page.waitForSelector(pick);
   // A quiet word button (argofab-30): "v2 · latest ▾" in the head's type, no ring and no box, pointed at, reached by the
   // keys or pressed; only its words lighten.
-  const quiet = () => page.evaluate((at) => { const button = document.querySelector(at); const style = getComputedStyle(button); return { words: button.textContent.trim(), ring: style.outlineStyle === 'none' || parseFloat(style.outlineWidth) === 0 ? 'none' : style.outline, shadow: style.boxShadow, border: parseFloat(style.borderTopWidth), ground: style.backgroundColor, ink: style.color, visible: button.matches(':focus-visible') }; }, pick);
+  const quiet = () => page.evaluate((at) => { const button = document.querySelector(at); const style = getComputedStyle(button); return { words: button.textContent.trim(), ring: style.outlineStyle === 'none' || parseFloat(style.outlineWidth) === 0 || /, 0\)$|^transparent$/.test(style.outlineColor) ? 'none' : style.outline, shadow: style.boxShadow, border: parseFloat(style.borderTopWidth), ground: style.backgroundColor, ink: style.color, visible: button.matches(':focus-visible') }; }, pick);
   const resting = await quiet();
   await page.click(pick);
   const pressed = await quiet();
