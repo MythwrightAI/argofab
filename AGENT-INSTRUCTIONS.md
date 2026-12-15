@@ -241,8 +241,9 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   decide. How much I ask for is not a poor choice (see *Scope*, above). There is no table of right answers: recommend by your own judgment.
 - **Take each pin as a change request.** I can click a spot on the prototype or a figure of the spec and comment
   there. `wait` prints "The person commented at pin p3 on the prototype (version 2; Develop view; at: button
-  "Export", path …): …": the view the prototype showed (say which view your prototype shows in `<body
-  data-view="…">`, or the address's hash, so pins can name it) and what is at the spot. What I attach to a comment is
+  "Export", path …): …": the view the prototype showed (say which view your prototype shows in its head,
+  `<meta name="view" content="Develop">`, its content set as the view changes, or in the address's hash, so pins can
+  name it; never as a mark on the body, which every click is inside) and what is at the spot. What I attach to a comment is
   printed under it with its path, as an answer's is: look at it before you answer. Answer in its thread
   (`argofab reply p3 "…"`), say what you will change, revise the prototype or the spec, and say in the thread what
   changed. A pin made on an earlier version stays, marked so; I resolve it when I am satisfied.
@@ -373,7 +374,9 @@ The panel runs it in a sandbox that blocks all of that and everything outside th
 fails. Make the main screen's layout and its few most important interactions work with made-up data (clicking a tool,
 selecting a thing, opening a panel); everything else may be a labelled placeholder. **Its keys work**: the keys the
 spec lists for what the prototype shows, the navigation set on any surface that zooms, and a `?` sheet that lists
-them. Keep its colours as CSS variables on `:root`, said in its head as a visual's are (`<meta name="palette" …>`,
+them. **Try it before I do**: press each control as I would, and open every dropdown by a click and release: it stays
+open until something is chosen. A handler on the whole page takes only what it means to (a tab, not anything inside an
+element with the tab's mark), and moves the keyboard only for what was pressed. Keep its colours as CSS variables on `:root`, said in its head as a visual's are (`<meta name="palette" …>`,
 above); a template's prototype says them already, and keeps those I set when made again. Keep it honest: put a small,
 visible label on it saying it is a prototype, not the application, and show nothing it pretends to do that the spec
 does not say. Then `argofab prototype write prototype.html`, then the plan (below), and `argofab wait`.

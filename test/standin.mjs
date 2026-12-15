@@ -121,7 +121,7 @@ draw slowly. A desktop window around the same page.${changes ? `\n\n${changes}` 
 `;
 
 const PROTOTYPE = (version, changes) => `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Tile Forge: a prototype</title>
+<html lang="en"><head><meta charset="utf-8"><title>Tile Forge: a prototype</title><meta name="view" content="Level">
 <style>
   body { margin: 0; font: 15px system-ui, sans-serif; display: grid; grid-template-columns: 180px 1fr; height: 100vh; }
   aside { background: #222; color: #eee; padding: 12px; }
@@ -135,8 +135,8 @@ const PROTOTYPE = (version, changes) => `<!doctype html>
   main { transform-origin: 0 0; }
 </style></head>
 <body>
-  <aside><h2>Tiles</h2><div id="tiles"></div><p id="picked">Picked: grass</p>${changes ? `<p id="changed">${changes}</p>` : ''}</aside>
-  <main id="grid" aria-label="The level"></main>
+  <aside><h2>Tiles</h2><div id="tiles"></div><p id="picked">Picked: grass</p><select id="theme" aria-label="Theme" style="width:140px"><option>System</option><option>Dark</option><option>Light</option></select><p><button data-view="Level">Level</button> <button data-view="Tiles">Tiles</button></p>${changes ? `<p id="changed">${changes}</p>` : ''}</aside>
+  <main id="grid" aria-label="The level" tabindex="-1"></main>
   <div class="label">Prototype, version ${version}: not the application · ? for keys</div>
   <div id="keys" role="dialog" aria-label="Keys"><h2>Keys</h2><p>Ctrl + / - or Ctrl+wheel: zoom · 0: fit · 1: 100% · arrows: pan · ?: this sheet · Esc: close</p></div>
 <script>
@@ -151,8 +151,16 @@ const PROTOTYPE = (version, changes) => `<!doctype html>
   }
   let zoom = 1, x = 16, y = 16;
   const grid = document.getElementById('grid');
+  // A view's tab, taken by a handler on the whole page: the view is said in the head, and the level given the keyboard.
+  document.addEventListener('click', (event) => {
+    const view = event.target.closest('[data-view]')?.dataset.view;
+    if (!view) return;
+    document.querySelector('meta[name="view"]').content = view;
+    if (view === 'Level') grid.focus();
+  });
   const place = () => (grid.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')');
   addEventListener('keydown', (event) => {
+    if (event.target.matches?.('select')) return;
     const mod = event.ctrlKey || event.metaKey;
     if (event.key === '?') document.getElementById('keys').classList.toggle('on');
     else if (event.key === 'Escape') document.getElementById('keys').classList.remove('on');

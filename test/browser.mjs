@@ -35,6 +35,7 @@ import { signInByLink } from './browser-signin.mjs';
 import { goldenHeld } from './browser-golden.mjs';
 import { pillHeld } from './browser-pill.mjs';
 import { attachTo, pinFiles } from './browser-pinfiles.mjs';
+import { dropdownStays } from './browser-dropdown.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -843,6 +844,7 @@ try {
   const inside = page.frameLocator('iframe.prototype-frame');
   await inside.locator('#tile-stone').click();
   said((await inside.locator('#picked').textContent()) === 'Picked: stone', 'the prototype is clickable');
+  await dropdownStays({ page, said });
   await inside.locator('#grid').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('?');
   said(await inside.locator('#keys.on').count() === 1, 'and has its own ? sheet of keys');
@@ -864,7 +866,7 @@ try {
   await page.waitForSelector(`${shown} .mg-pin[data-pin="p1"]`);
   said((await page.locator(`${shown} .mg-pins.is-active`).count()) === 0, 'comment mode, a click on the prototype, and Post pin a numbered marker there');
   const pinned = (await (await fetch(`${url}/api/state`)).json()).session.state.pins[0];
-  said(pinned.spot?.path.includes('aside') && pinned.view !== undefined, `the pin keeps what was at the spot (${pinned.spot?.role} ${pinned.spot?.path})`);
+  said(pinned.spot?.path.includes('aside') && pinned.view === 'Level', `the pin keeps what was at the spot, and the view the prototype says in its head (${pinned.spot?.role} ${pinned.spot?.path}, ${pinned.view})`);
   await page.click(`${shown} .mg-pin[data-pin="p1"]`);
   // Taken by the agent's wait, it is at work on it under the thread, until it answers there (argofab-25).
   const atWork = await page.waitForSelector(`${shown} .mg-pin-note:has-text("is at work on it")`, { timeout: 8_000 }).then(() => true, () => false);

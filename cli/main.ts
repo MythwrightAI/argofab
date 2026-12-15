@@ -15,7 +15,7 @@ import { missingSections, stepIndex, stepName } from '../shared/steps.ts';
 import type { Asked } from './parse.ts';
 import { help, Misread, optionsOf, parse, secondsOf } from './parse.ts';
 import type { Seen } from './print.ts';
-import { describe, extensionsSection, filesTable, next, pinsTable, planTable, programsTable, remarkWarnings, setupTable, standing, stepsTable, teamTable } from './print.ts';
+import { describe, extensionsSection, filesTable, next, pinsTable, planTable, programsTable, prototypeWarnings, remarkWarnings, setupTable, standing, stepsTable, teamTable } from './print.ts';
 import type { Program } from '../shared/team.ts';
 import { readTeam } from '../shared/team.ts';
 import { readSetup } from '../shared/setup.ts';
@@ -470,8 +470,7 @@ async function run(argv: string[]): Promise<void> {
       } else html = await readAll();
       const answer = await call(url, 'POST', '/api/agent/prototype', { html });
       console.log(`Prototype version ${answer.entry.version} is shown to the person beside the spec, in a sandbox: it runs its own scripts and reaches nothing else.`);
-      const fetched = [...new Set(html.match(/(?:src|href|action)\s*=\s*["']?(?:https?:)?\/\/[^"'\s>]+|url\(\s*["']?(?:https?:)?\/\/[^)"']+|@import\s+["']?(?:https?:)?\/\/[^"';]+/gi) ?? [])];
-      if (fetched.length) console.log(`It names addresses on the network, which the sandbox blocks: ${fetched.slice(0, 5).join(', ')}${fetched.length > 5 ? ', …' : ''}. Put what it needs inside the file.`);
+      for (const one of prototypeWarnings(html)) console.log(one);
       console.log(`Next: ${NAME} wait for the person to try it, and approve or ask for changes.`);
       return;
     }

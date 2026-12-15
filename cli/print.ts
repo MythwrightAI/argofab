@@ -301,3 +301,12 @@ export function remarkWarnings(text: string, name: string): string[] {
   return said;
 }
 
+/** What the agent is told of a prototype it wrote that would trip the person up: a warning, not a refusal. */
+export function prototypeWarnings(html: string): string[] {
+  const said: string[] = [];
+  const fetched = [...new Set(html.match(/(?:src|href|action)\s*=\s*["']?(?:https?:)?\/\/[^"'\s>]+|url\(\s*["']?(?:https?:)?\/\/[^)"']+|@import\s+["']?(?:https?:)?\/\/[^"';]+/gi) ?? [])];
+  if (fetched.length) said.push(`It names addresses on the network, which the sandbox blocks: ${fetched.slice(0, 5).join(', ')}${fetched.length > 5 ? ', …' : ''}. Put what it needs inside the file.`);
+  // A click anywhere is inside the body: a handler that takes [data-view] for a tab runs on each (argofab-53).
+  if (/<body\b[^>]*\sdata-view\b/i.test(html) || /\bbody\.dataset\.view\s*=(?!=)/.test(html)) said.push('Its body is marked data-view, and every click is inside the body: a handler that takes [data-view] for a tab runs on each one, and closes an open dropdown. Say the view in its head instead, <meta name="view" content="…">, its content set as the view changes, and write it again.');
+  return said;
+}
