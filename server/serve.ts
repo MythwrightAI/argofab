@@ -1,12 +1,13 @@
 // The wizard's local server: the panel's page, a small JSON API for the panel and for the agent's command line, and
 // what changed pushed to the page as server-sent events (the page never polls). Node's own `http`, nothing else.
 //
-// It answers on this machine only (127.0.0.1), and only requests that name it as their host, so a page elsewhere
+// It answers on this machine only (127.0.0.1), and only requests that name it as their host (localhost for a prototype that runs by itself alone), so a page elsewhere
 // cannot reach it by a name that resolves here. The person's routes take JSON alone, which a page of another origin
 // cannot send without asking first, and nothing here answers that asking. They answer only a page signed in here, by
 // a link, a cookie and a page key (signin.ts, decision 0036), so no other process of this machine is lent the
 // factory's key the panel holds. The agent's routes take its credential.
 
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, watch, writeFileSync } from 'node:fs';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
@@ -16,7 +17,8 @@ import { writePlan } from '../shared/plan.ts';
 import type { Asked, Entry } from '../shared/session.ts';
 import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, titleOf, VISUAL_NAME } from '../shared/session.ts';
 import { Doors } from './auth.ts';
-import { PROTOTYPE_POLICY, prototype, VISUAL_TYPES, withShown } from './framed.ts';
+import { prototype, VISUAL_TYPES, withShown } from './framed.ts';
+import { alone, around, FRAMED_HEADERS, PANEL_HEADERS, pictured } from './policies.ts';
 import { guides, instructions, message } from './instructions.ts';
 import { Listening } from './listening.ts';
 import { Draft } from './draft.ts';
@@ -38,7 +40,7 @@ import { Store } from './store.ts';
 import { Watched } from './watched.ts';
 import { checkedProfile, NO_PROFILE, profileToml, readProfile, saysAnything } from '../shared/profile.ts';
 import { writeWhole } from './files.ts';
-import { opensRun, runPage, runTitle, writeRun } from './run.ts';
+import { framedSecret, opensRun, runPage, runTitle, writeRun } from './run.ts';
 import { Commands, entryLines, fileLines, newestFirst } from './devtools.ts';
 import { withTourScript } from '../../moonglass/src/core/tourbridge.ts';
 import { openWindow, WINDOW_WHERE } from '../cli/window.ts';
@@ -277,11 +279,22 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   const route = async (request: IncomingMessage, response: ServerResponse) => {
     const url = new URL(request.url ?? '/', 'http://here');
     const host = request.headers.host ?? '';
-    if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) throw new Answer(421, `This server answers as 127.0.0.1:${port} only.`);
+    // The panel answers as 127.0.0.1 and nothing else, and a prototype that runs by itself as localhost and nothing else:
+    // two sites to a browser, so nothing kept for the one is sent to the other (decision 0047).
+    const runs = host === `localhost:${port}`;
+    if (host !== `127.0.0.1:${port}` && !runs) throw new Answer(421, `This server answers as 127.0.0.1:${port} only.`);
     const origin = request.headers.origin;
     if (origin && origin !== `http://${host}`) throw new Answer(403, 'Requests from other pages are refused.');
     const method = request.method ?? 'GET';
     const path = url.pathname;
+    if (runs !== path.startsWith('/run/')) throw new Answer(421, runs ? `The panel is at http://127.0.0.1:${port}, and only there.` : 'A prototype that runs by itself is not shown at this address.');
+    // A page that runs, asked for by itself (a tab): ours around it, which lets it go nowhere (policies.ts).
+    const byItself = alone(request.headers['sec-fetch-dest']);
+    const within = (title: string, src = `${path}${url.search}`) => {
+      const page = around(src, title);
+      response.writeHead(200, page.headers);
+      response.end(page.html);
+    };
     // Who asks: a page signed in here, by its cookie and its key (or, for what the browser fetches by itself, the value
     // its address says beside the cookie). Anything else is refused before it is read, with the command that signs a
     // browser in.
@@ -298,17 +311,21 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const session = store.get(shown[1]!);
       const html = session && store.prototype(session, Number(shown[2]));
       if (!html) throw new Answer(404, 'There is no such prototype.');
+      if (byItself) return within(runTitle(titleOf(session!.state), Number(shown[2])));
       // To be toured (a simulation played, argofab-49), the page's side of moon glass's tour is written in.
       return prototype(response, url.searchParams.get('tour') ? withTourScript(html, brand.id) : html, url.searchParams.has('press'));
     }
     // A prototype run as an application of its own (argofab-44, decision 0043): its window has no sign-in of the panel's,
     // so its address carries a secret that opens that one version alone, held as a prototype is.
-    const run = method === 'GET' && path.match(/^\/run\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([0-9]+)\/([A-Za-z0-9_-]{16,64})$/);
+    const run = method === 'GET' && path.match(/^\/run\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([0-9]+)\/([A-Za-z0-9_-]{16,64})(\/page)?$/);
     if (run) {
       const session = store.get(run[1]!);
-      const html = session && opensRun(join(store.dir, 'sessions', session.id), Number(run[2]), run[3]!) && store.prototype(session, Number(run[2]));
+      const html = session && opensRun(join(store.dir, 'sessions', session.id), Number(run[2]), run[3]!, Boolean(run[4])) && store.prototype(session, Number(run[2]));
       if (!session || !html) throw new Answer(404, 'There is no such run of a prototype: press Run in the panel again.');
-      return prototype(response, runPage(html, runTitle(titleOf(session.state), Number(run[2]))));
+      const title = runTitle(titleOf(session.state), Number(run[2]));
+      if (!run[4]) return within(title, `/run/${run[1]}/${run[2]}/${framedSecret(run[3]!)}/page`);
+      if (byItself) throw new Answer(404, 'This page is shown inside its window only.');
+      return prototype(response, runPage(html, title));
     }
     const visual = method === 'GET' && path.match(/^\/visual\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([^/]+)$/);
     if (visual) {
@@ -317,15 +334,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const name = decodeURIComponent(visual[2]!);
       const file = join(store.dir, 'sessions', visual[1]!, 'visuals', name);
       if (!VISUAL_NAME.test(name) || !existsSync(file)) throw new Answer(404, 'There is no such visual.');
-      response.writeHead(200, {
-        'content-type': VISUAL_TYPES[extname(name).toLowerCase()] ?? 'application/octet-stream',
-        'cache-control': 'no-store',
-        'content-security-policy': PROTOTYPE_POLICY,
-        'x-content-type-options': 'nosniff',
-        'referrer-policy': 'no-referrer',
-      });
+      if (byItself) return within(name);
+      const nonce = randomBytes(16).toString('base64');
+      response.writeHead(200, { ...(extname(name).toLowerCase() === '.svg' ? pictured(nonce) : FRAMED_HEADERS), 'content-type': VISUAL_TYPES[extname(name).toLowerCase()] ?? 'application/octet-stream' });
       // Opened alone (`whole`), it scrolls as a page does; in a question's box it is scaled whole (argofab-41).
-      return void response.end(withShown(name, readFileSync(file), url.searchParams.has('whole')));
+      return void response.end(withShown(name, readFileSync(file), url.searchParams.has('whole'), nonce));
     }
     const attached = method === 'GET' && path.match(/^\/api\/files\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/(f[0-9]+)$/);
     if (attached) {
@@ -609,7 +622,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const html = Number.isInteger(version) ? store.prototype(session, version) : null;
       if (!html) throw new Answer(404, `There is no version ${String(body.version)} of the prototype to run.`);
       const written = writeRun(join(store.dir, 'sessions', session.id), session, version, html);
-      const opened = openWindow(`http://127.0.0.1:${port}/run/${session.id}/${version}/${written.secret}`, { id: written.id, title: written.title });
+      const opened = openWindow(`http://localhost:${port}/run/${session.id}/${version}/${written.secret}`, { id: written.id, title: written.title });
       return send(response, 200, { folder: written.folder, ...('ran' in opened ? { ran: true } : { missing: `No window to run it in was found (${WINDOW_WHERE}). It is saved in ${written.folder}; it opens here meanwhile.` }) });
     }
     if (path === '/api/model') {
@@ -973,6 +986,6 @@ function file(response: ServerResponse, dist: string, path: string): void {
     if (!existsSync(join(dist, 'index.html'))) throw new Answer(404, `The panel is not built: run ./build, or start the server without --no-build.`);
     throw new Answer(404, `There is nothing at ${path}.`);
   }
-  response.writeHead(200, { 'content-type': TYPES[extname(full)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+  response.writeHead(200, { ...PANEL_HEADERS, 'content-type': TYPES[extname(full)] ?? 'application/octet-stream' });
   response.end(readFileSync(full));
 }

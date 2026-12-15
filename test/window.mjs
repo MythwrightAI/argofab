@@ -13,9 +13,11 @@ import { join } from 'node:path';
 import { rig, root } from './rig.mjs';
 import { commandLine, windowArgs, windowProgram } from '../cli/window.ts';
 
+// The one named, and no other: a check never opens what it finds on the machine.
+process.env.ARGOFAB_CHECK = '1';
 const program = windowProgram();
 if (!program) {
-  console.log('window check skipped: no moonglass-window found (build it in ../moonglass/desktop, or name it in ARGOFAB_WINDOW)');
+  console.log('window check skipped: no moonglass-window found (name it in ARGOFAB_WINDOW)');
   process.exit(0);
 }
 const { link, end } = await rig();

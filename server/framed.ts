@@ -5,23 +5,10 @@ import type { ServerResponse } from 'node:http';
 import { extname } from 'node:path';
 import { brand } from '../shared/brand.ts';
 import { servedPalette } from '../shared/palette.ts';
+import { FRAMED_HEADERS, locked } from './policies.ts';
 
 /** What a visual is served as. */
 export const VISUAL_TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
-
-/** What a framed page may do: run its own scripts, and nothing else (AGENTS.md, Security). */
-export const PROTOTYPE_POLICY = [
-  "default-src 'none'",
-  "script-src 'unsafe-inline'",
-  "style-src 'unsafe-inline'",
-  'img-src data: blob:',
-  'font-src data:',
-  'media-src data: blob:',
-  "frame-ancestors 'self'",
-  "form-action 'none'",
-  "base-uri 'none'",
-  'sandbox allow-scripts',
-].join('; ');
 
 /**
  * What the panel adds to a prototype it serves: a few lines that answer the panel's "what is at x, y" (a postMessage)
@@ -77,14 +64,15 @@ const SHOWN = `<script>addEventListener('load',()=>parent.postMessage({type:'arg
  */
 export const SHOWN_SIZED = `<script>(()=>{let last='',later=0;const size=()=>{const d=document.documentElement,b=document.body,H=innerHeight,W=innerWidth;d.style.overflow='hidden';if(b)b.style.overflow='hidden';let h=d.scrollHeight;if(b&&H)for(const e of [...b.querySelectorAll('*')].slice(0,3000)){const more=e.scrollHeight-e.clientHeight;if(more<2||e.clientHeight<H*0.8)continue;const r=e.getBoundingClientRect(),o=getComputedStyle(e).overflowY;if(r.bottom<H*0.9)continue;if(o==='hidden'||o==='clip'||((o==='auto'||o==='scroll')&&r.width>=W*0.9))h=Math.max(h,Math.ceil(r.top+e.scrollHeight+(H-r.bottom>0?H-r.bottom:0)))}return[d.scrollWidth,h,W,H]};const say=(always)=>{const[w,h,W,H]=size(),now=[w,h,W,H].join();if(!always&&now===last)return;last=now;parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate,width:w,height:h,room:[W,H]},'*')};const soon=()=>{if(!later)later=setTimeout(()=>{later=0;say(false)},200)};addEventListener('load',()=>{say(true);if(!document.body)return;new MutationObserver(soon).observe(document.body,{childList:true,subtree:true,characterData:true});if(window.ResizeObserver)new ResizeObserver(soon).observe(document.body)});addEventListener('resize',()=>say(true))})()</script>`;
 
-/** A visual as it is served: an HTML page or an SVG (both drawn in a frame) with the line that says it loaded. */
-export function withShown(name: string, bytes: Buffer, whole = false): Buffer {
+/** A visual as it is served: an HTML page or an SVG (both drawn in a frame) with the line that says it loaded, the only
+ *  script of an SVG that runs (`nonce`). */
+export function withShown(name: string, bytes: Buffer, whole = false, nonce = ''): Buffer {
   const kind = extname(name).toLowerCase();
   if (kind === '.svg') {
     const text = bytes.toString('utf8');
     const at = text.toLowerCase().lastIndexOf('</svg>');
     // In an SVG the script is its own element, its words those of the HTML line (nothing in them to escape).
-    const line = `<script>(()=>{const say=()=>{const d=document.documentElement,b=d.getBoundingClientRect();parent.postMessage({type:'argofab:shown',width:Math.max(d.scrollWidth||0,b.width),height:Math.max(d.scrollHeight||0,b.height),room:[innerWidth,innerHeight]},'*')};addEventListener('load',say);addEventListener('resize',say)})()</script>`;
+    const line = `<script nonce="${nonce}">(()=>{const say=()=>{const d=document.documentElement,b=d.getBoundingClientRect();parent.postMessage({type:'argofab:shown',width:Math.max(d.scrollWidth||0,b.width),height:Math.max(d.scrollHeight||0,b.height),room:[innerWidth,innerHeight]},'*')};addEventListener('load',say);addEventListener('resize',say)})()</script>`;
     return at < 0 ? bytes : Buffer.from(text.slice(0, at) + line + text.slice(at));
   }
   if (kind !== '.html' && kind !== '.htm') return bytes;
@@ -92,7 +80,7 @@ export function withShown(name: string, bytes: Buffer, whole = false): Buffer {
   const text = servedPalette(bytes.toString('utf8'), brand.id);
   const at = text.toLowerCase().lastIndexOf('</body>');
   const line = whole ? SHOWN : SHOWN_SIZED;
-  return Buffer.from(at < 0 ? text + line : text.slice(0, at) + line + text.slice(at));
+  return Buffer.from(locked(at < 0 ? text + line : text.slice(0, at) + line + text.slice(at)));
 }
 
 /**
@@ -102,11 +90,8 @@ export function withShown(name: string, bytes: Buffer, whole = false): Buffer {
  */
 export function prototype(response: ServerResponse, html: string, pressed = false): void {
   response.writeHead(200, {
+    ...FRAMED_HEADERS,
     'content-type': 'text/html; charset=utf-8',
-    'cache-control': 'no-store',
-    'content-security-policy': PROTOTYPE_POLICY,
-    'x-content-type-options': 'nosniff',
-    'referrer-policy': 'no-referrer',
   });
-  response.end(pressed ? withHelper(html) + PRESSES : withHelper(html));
+  response.end(locked(pressed ? withHelper(html) + PRESSES : withHelper(html)));
 }

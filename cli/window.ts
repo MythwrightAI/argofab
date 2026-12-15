@@ -36,11 +36,20 @@ function windowsProgram(): string | null {
   return null;
 }
 
+/**
+ * Whether this runs in a check: node's own test runner says so to every program it starts, and what else the checks start
+ * is told by CHECK. A check opens no window on anyone's screen, whatever it forgot to say: the one it names stands in,
+ * and with none named there is none, however many are on the machine.
+ */
+export const inCheck = (): boolean => Boolean(process.env.NODE_TEST_CONTEXT || env('CHECK'));
+const NO_WINDOW_IN_CHECKS = `This is a check, and a check opens no window: name its stand-in in ${brand.id.toUpperCase()}_WINDOW.`;
+
 /** The window's program, where there is one; null where none is found. */
 export function windowProgram(): string | null {
   // One named is that one or none: a check names its stand-in, and one named and not there is never another found.
   const given = env('WINDOW');
   if (given) return existsSync(given) ? given : null;
+  if (inCheck()) return null;
   if (isWsl()) {
     const windows = windowsProgram();
     if (windows) return windows;
@@ -91,7 +100,7 @@ export function openWindow(url: string, as?: Named): { ran: string } | { missing
   const program = windowProgram();
   if (!program)
     return {
-      missing: `No ${NAME} was found: ${WINDOW_WHERE}. The panel is served all the same; open ${url} in a browser.`,
+      missing: inCheck() && !env('WINDOW') ? NO_WINDOW_IN_CHECKS : `No ${NAME} was found: ${WINDOW_WHERE}. The panel is served all the same; open ${url} in a browser.`,
     };
   const args = windowArgs(program, url, [], as);
   const child = spawn(program, args, { detached: true, stdio: 'ignore' });

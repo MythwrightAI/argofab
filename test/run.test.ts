@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { brand, ROOT } from '../shared/brand.ts';
+import { brand, envName, ROOT } from '../shared/brand.ts';
+import { inCheck, openWindow, windowProgram } from '../cli/window.ts';
 import { opensRun, runId, runPage, slugOf, writeRun } from '../server/run.ts';
 import type { Session } from '../server/store.ts';
 
@@ -50,4 +51,17 @@ test('a run is written to its folder, and its address opens that version alone, 
   assert.ok(!opensRun(folder, 1, first.secret), 'not another version');
   assert.ok(!opensRun(folder, 2, first.secret.slice(0, -1) + (first.secret.endsWith('x') ? 'y' : 'x')), 'not another secret');
   assert.equal(writeRun(folder, session, 2, '<html><head></head><body>v2</body></html>').secret, first.secret);
+});
+
+test("a check that names no stand-in opens no window, whatever the machine has", () => {
+  const was = process.env[envName('WINDOW')];
+  delete process.env[envName('WINDOW')];
+  try {
+    assert.equal(inCheck(), true);
+    assert.equal(windowProgram(), null);
+    const opened = openWindow('http://127.0.0.1:1/');
+    assert.match('missing' in opened ? opened.missing : '', /^This is a check, and a check opens no window: name its stand-in in ARGOFAB_WINDOW\./);
+  } finally {
+    if (was !== undefined) process.env[envName('WINDOW')] = was;
+  }
 });

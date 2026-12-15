@@ -54,7 +54,7 @@ export async function rig({ interview = 'files', prepare = null } = {}) {
   // (test/standin-engine.mjs), which the server starts and stops; its board is a file of the scratch folder.
   // Never as whoever runs the check: their own Mythwright credential and address (an agent's slot sets them) left out.
   const own = new Set(['MW_TOKEN', 'MW_TOKEN_FILE', 'MW_URL', 'MW_PROJECT', 'MW_SLOT']);
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !own.has(name))), [`${ENV}_CONFIG_DIR`]: join(scratch, 'config'), [`${ENV}_DIST`]: join(scratch, 'dist'), [`${ENV}_ENGINE`]: join(root, 'test', 'standin-engine.mjs'), STANDIN_FACTORY: join(scratch, 'mw.json'), STANDIN_MW_STATE: join(scratch, 'mw-ran.json'), [`${ENV}_WINDOW`]: windowAt(scratch), STANDIN_WINDOW_LOG: join(scratch, 'window.jsonl') };
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !own.has(name))), [`${ENV}_CONFIG_DIR`]: join(scratch, 'config'), [`${ENV}_DIST`]: join(scratch, 'dist'), [`${ENV}_ENGINE`]: join(root, 'test', 'standin-engine.mjs'), STANDIN_FACTORY: join(scratch, 'mw.json'), STANDIN_MW_STATE: join(scratch, 'mw-ran.json'), [`${ENV}_CHECK`]: '1', [`${ENV}_WINDOW`]: windowAt(scratch), STANDIN_WINDOW_LOG: join(scratch, 'window.jsonl') };
   mkdirSync(join(scratch, 'window'), { recursive: true });
   copyFileSync(join(root, 'test', 'standin-window.mjs'), windowAt(scratch));
   chmodSync(windowAt(scratch), 0o755);
@@ -164,4 +164,18 @@ export async function until(page, read, arg = null, { timeout = 30_000 } = {}) {
 export async function settled(page) {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   return page.waitForFunction(() => document.getAnimations().every((one) => one.effect?.getTiming().iterations === Infinity || one.playState !== 'running'));
+}
+
+/** What is on the clipboard, pasted into a page of its own as a person would: the panel may not read it (decision 0047). */
+export async function pasted(page) {
+  const other = await page.context().browser().newPage();
+  try {
+    await other.setContent('<textarea></textarea>');
+    await other.focus('textarea');
+    await other.keyboard.press('Control+v');
+    return await other.inputValue('textarea');
+  } finally {
+    await other.close();
+    await page.bringToFront();
+  }
 }

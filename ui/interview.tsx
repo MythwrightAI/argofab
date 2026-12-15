@@ -232,7 +232,7 @@ function useLoads(all: readonly string[]) {
       if (said?.type !== 'argofab:shown') return;
       const room = Array.isArray(said.room) && said.room.length === 2 && said.room.every((one) => typeof one === 'number' && one > 0) ? (said.room as [number, number]) : null;
       const size = room && typeof said.width === 'number' && typeof said.height === 'number' && said.width > 0 && said.height > 0 && said.width < 20000 && said.height < 20000 ? { w: said.width, h: said.height, room, flows: typeof said.screen === 'boolean' } : undefined;
-      for (const [one, frame] of frames.current) if (frame.contentWindow === event.source) shown(one, said.screen === true, size);
+      for (const [one, frame] of frames.current) if (frame.contentWindow && frame.contentWindow === event.source) shown(one, said.screen === true, size);
     };
     addEventListener('message', heard);
     return () => {

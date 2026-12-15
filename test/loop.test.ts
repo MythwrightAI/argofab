@@ -45,7 +45,8 @@ test('a stand-in agent connects, interviews the person, answers their question a
     const asHost = (host: string, signed = true) =>
       new Promise<number>((resolve, reject) => request({ port: served.port, host: '127.0.0.1', path: '/api/state', headers: { host, ...(signed ? { cookie: fetch.cookie, 'x-page-key': fetch.key } : {}) } }, (answer) => resolve(answer.resume().statusCode ?? 0)).on('error', reject).end());
     assert.equal(await asHost(`evil.example:${served.port}`), 421);
-    assert.equal(await asHost(`localhost:${served.port}`), 200);
+    assert.equal(await asHost(`127.0.0.1:${served.port}`), 200);
+    assert.equal(await asHost(`localhost:${served.port}`), 421, 'localhost is for a prototype that runs by itself');
     assert.equal(await asHost(`127.0.0.1:${served.port}`, false), 401, 'the right host with no cookie or page key, as any local process may send');
     assert.equal((await fetch(`${url}/api/answer`, { method: 'POST', body: 'question=q1' })).status, 415);
     assert.equal((await fetch(`${url}/api/agent/session`)).status, 401);
@@ -334,25 +335,26 @@ async function ranAlone(scratch: string, folder: string, id: string, post: (path
   process.env.STANDIN_WINDOW_LOG = log;
   const lines = async (count: number) => {
     for (let wait = 0; wait < 200 && (!existsSync(log) || readFileSync(log, 'utf8').trim().split('\n').length < count); wait += 1) await new Promise((done) => setTimeout(done, 50));
-    return readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as { args: string[]; id: string; title: string; status: number; policy: string; named: string });
+    return readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as { args: string[]; id: string; title: string; status: number; policy: string; named: string; inside: { status: number; policy: string } });
   };
   try {
     const ran = await post('/api/run', { version: 1 });
     assert.equal(ran.ran, true);
     const page = readFileSync(join(String(ran.folder), 'index.html'), 'utf8');
     assert.ok(String(ran.folder).startsWith(join(folder, 'run')) && String(ran.folder).endsWith('-v1'), String(ran.folder));
-    assert.match(page, /^[\s\S]*<head[^>]*><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';[^"]*form-action 'none'; base-uri 'none'">/);
+    assert.match(page, /^(<!doctype html>)?<script>\(\(\)=>\{for\(const n of \['RTCPeerConnection'[\s\S]*<head[^>]*><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';[^"]*form-action 'none'; base-uri 'none'">/);
     assert.match(page, /<title>[^<]*, prototype v1<\/title>/);
     assert.ok(!page.includes('Add a minimap'), 'version 1, not the latest');
     const [first] = await lines(1);
     assert.equal(first!.status, 200, 'the window is shown the page');
-    assert.match(first!.policy, /default-src 'none'/);
-    assert.match(first!.policy, /sandbox allow-scripts(;|$)/);
+    assert.match(first!.policy, /default-src 'none'.*frame-src 'self'/, 'a page of ours around it, whose frame goes nowhere else');
+    assert.equal(first!.inside.status, 200);
+    assert.match(first!.inside.policy, /default-src 'none'.*sandbox allow-scripts$/);
     assert.match(first!.id, new RegExp(`^${brand.id}-[a-z0-9-]+-v1$`));
     assert.match(first!.title, /, prototype v1$/);
     assert.equal(first!.named, first!.title);
     const address = first!.args[first!.args.indexOf('--url') + 1]!;
-    assert.match(address, new RegExp(`/run/${id}/1/[A-Za-z0-9_-]{16,}$`));
+    assert.match(address, new RegExp(`^http://localhost:\\d+/run/${id}/1/[A-Za-z0-9_-]{16,}$`));
     assert.equal((await fetch(address.replace(/\/1\/([^/]+)$/, '/2/$1'))).status, 404, 'its address opens no other version');
     assert.equal((await fetch(address.replace(/.$/, (last) => (last === 'a' ? 'b' : 'a')))).status, 404, 'nor with another secret');
     await post('/api/run', { version: 1 });

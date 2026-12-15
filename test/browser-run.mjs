@@ -5,7 +5,7 @@
 // wanted is sent; and the Connect screen's three ways, the app's joined once, its tool and its first words.
 
 import { join } from 'node:path';
-import { rig, settled } from './rig.mjs';
+import { pasted, rig, settled } from './rig.mjs';
 
 // The person, signed in to the run's own panel (set as it starts).
 let person = fetch;
@@ -51,11 +51,11 @@ export async function runOneForMe({ said, shots }) {
     await page.waitForSelector('.connect-start', { timeout: 10_000 }).catch(() => {});
     said((await page.locator('.connect-start').textContent())?.includes('Run one for me') && (await page.locator('.connect-start button').allTextContents()).join() === 'Start Claude Code', 'Enter with words makes the project, and Connect your agent offers Run one for me first');
     // From an app over MCP: one action that copies it all, nothing inline, and a link that shows what is copied.
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
+    await page.context().grantPermissions(['clipboard-write'], { origin: url });
     said((await page.locator('.connect-app pre').count()) === 0 && (await page.locator('.connect-app-copy').textContent()) === 'Copy instructions for MCP', 'From an app over MCP is one action, Copy instructions for MCP, with no long text inline');
     await page.click('.connect-app-copy');
     await page.waitForFunction(() => document.querySelector('.connect-app-copy')?.textContent === 'Copied', null, { timeout: 5000 }).catch(() => {});
-    const copied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+    const copied = await pasted(page);
     const config = copied.match(/\{\n {2}"mcpServers"[\s\S]*?\n\}/)?.[0] ?? '{}';
     said(/mw agent join --url/.test(copied) && JSON.parse(config).mcpServers?.mythwright?.args?.[0] === 'mcp' && /do not build any of it/.test(copied), 'and it copies all of it: joined once from a terminal, the MCP tool as that agent, and its first words');
     await page.click('.connect-app-all');

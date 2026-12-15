@@ -22,7 +22,7 @@ function goIn(frame: HTMLIFrameElement | null, at: string): Promise<boolean> {
       window.clearTimeout(late);
       done(there);
     };
-    const heard = (event: MessageEvent) => event.source === target && event.data?.type === 'argofab:go' && event.data.id === id && end(event.data.there === true);
+    const heard = (event: MessageEvent) => Boolean(target) && event.source === target && event.data?.type === 'argofab:go' && event.data.id === id && end(event.data.there === true);
     const late = window.setTimeout(() => end(false), 6_000);
     window.addEventListener('message', heard);
     target.postMessage({ type: 'argofab:go', id, at }, '*');
@@ -126,7 +126,9 @@ export function Pressed({ told }: { told: Told }) {
     if (pressing !== key || !due) return;
     const heard = (event: MessageEvent) => {
       const said = event.data as { type?: unknown; pressed?: unknown; dead?: unknown } | null;
-      if (event.source !== frame.current?.contentWindow || said?.type !== 'argofab:pressed') return;
+      // Taken only from the frame, and only where there is one: without it both sides would be nothing, and alike.
+      const from = frame.current?.contentWindow;
+      if (!from || event.source !== from || said?.type !== 'argofab:pressed') return;
       void send('/api/prototype-pressed', { version, pressed: said.pressed, dead: said.dead }).catch(() => undefined);
     };
     window.addEventListener('message', heard);

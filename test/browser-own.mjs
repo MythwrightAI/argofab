@@ -3,10 +3,12 @@
 import { join } from 'node:path';
 import { runOneForMe } from './browser-run.mjs';
 import { servicesAsked } from './browser-services.mjs';
+import { nothingLeaves } from './browser-leaks.mjs';
 import { waitsShown } from './waiting.mjs';
 
 export async function onTheirOwn({ said, shots }) {
   await runOneForMe({ said, shots });
   await servicesAsked({ said, shots });
+  await nothingLeaves({ said });
   await waitsShown(said, join(shots, 'waiting'));
 }

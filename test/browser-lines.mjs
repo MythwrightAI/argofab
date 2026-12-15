@@ -5,6 +5,7 @@
 // shown inline; See the full instructions shows them, and everything the agent is told after.
 
 import { join } from 'node:path';
+import { pasted } from './rig.mjs';
 
 const focused = (page) =>
   page.evaluate(() => {
@@ -75,7 +76,7 @@ export async function connectLines({ page, url, said, shots }) {
 }
 
 async function linesByKeys({ page, url, said, shots }) {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
+  await page.context().grantPermissions(['clipboard-write'], { origin: url });
   const fieldNow = '.front .mg-composer-field';
   await page.locator(fieldNow).focus();
   await page.fill(fieldNow, '');
@@ -119,7 +120,7 @@ async function linesByKeys({ page, url, said, shots }) {
   await page.waitForFunction(() => !document.querySelector('.front-lines-copy')?.hasAttribute('aria-disabled'), null, { timeout: 5000 }).catch(() => {});
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('.front-lines-copy')?.textContent?.startsWith('Copied'), null, { timeout: 5000 }).catch(() => {});
-  const copied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+  const copied = await pasted(page);
   said((await page.locator('.front-lines-copy').textContent()).startsWith('Copied') && copied === shownCopied && /--url/.test(copied) && /MCP connection to this panel/.test(copied), 'Enter on Copy agent instructions copies the lines See the full instructions shows, the MCP line among them');
   await page.keyboard.press('Escape');
   await page.waitForSelector('.front-lines', { state: 'detached', timeout: 5000 }).catch(() => {});

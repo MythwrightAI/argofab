@@ -83,7 +83,7 @@ export function usePalettes(box: RefObject<HTMLElement | null>, editable: boolea
     const heardOne = (event: MessageEvent) => {
       const palette = paletteHeard(event.data, hostWord());
       if (!palette) return;
-      const found = framesIn(box.current).find(({ frame }) => frame.contentWindow === event.source);
+      const found = framesIn(box.current).find(({ frame }) => frame.contentWindow && frame.contentWindow === event.source);
       if (!found) return;
       setHeard((was) => (JSON.stringify(was[found.of]) === JSON.stringify(palette) ? was : { ...was, [found.of]: palette }));
       // A frame just loaded takes the colours set on it at once.

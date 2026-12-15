@@ -3,16 +3,18 @@
 // head, so it fetches nothing even opened by hand), and started in moon glass's window as a program of its own, its id
 // and title the project's. The window shows it from this server at an address of its own: moon glass's window serves a
 // folder only to pages whose scripts are files of it, and a prototype is one page with its scripts in it. That address
-// opens that one version and nothing else, as a page of no origin: it can reach neither the panel nor its API.
+// opens that one version and nothing else, as a page of no origin: it can reach neither the panel nor its API. What the
+// window is shown is a page of ours around it, at localhost and never at the panel's own address (policies.ts, decision
+// 0047), so it cannot send its own frame elsewhere.
 
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { brand } from '../shared/brand.ts';
 import { titleOf } from '../shared/session.ts';
 import type { Session } from './store.ts';
 import { writeWhole } from './files.ts';
-import { PROTOTYPE_POLICY } from './framed.ts';
+import { locked, PROTOTYPE_POLICY } from './policies.ts';
 
 /** What the page's own head says of its policy: the server's, less what only a header can say. */
 const HEAD_POLICY = PROTOTYPE_POLICY.split('; ')
@@ -81,7 +83,7 @@ export function writeRun(sessionFolder: string, session: Session, version: numbe
   const folder = join(sessionFolder, 'run', `${slugOf(name)}-v${version}`);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const page = join(folder, 'index.html');
-  writeWhole(page, runPage(html, title));
+  writeWhole(page, locked(runPage(html, title)));
   const keys = join(sessionFolder, 'run', 'keys');
   mkdirSync(keys, { recursive: true, mode: 0o700 });
   const kept = join(keys, String(version));
@@ -90,11 +92,16 @@ export function writeRun(sessionFolder: string, session: Session, version: numbe
   return { folder, page, id: runId(name, version), title, secret };
 }
 
-/** Whether `secret` opens the run of `version` of the session in `sessionFolder`. */
-export function opensRun(sessionFolder: string, version: number, secret: string): boolean {
+/** What opens the page inside the window's: it is shown, and says nothing of the secret the window itself was given, which
+ *  the page inside can never read. */
+export const framedSecret = (secret: string) => createHash('sha256').update(`the page inside:${secret}`).digest('base64url');
+
+/** Whether `secret` opens the run of `version` of the session in `sessionFolder`, or the page inside it. */
+export function opensRun(sessionFolder: string, version: number, secret: string, inside = false): boolean {
   const kept = join(sessionFolder, 'run', 'keys', String(version));
   if (!/^[0-9]+$/.test(String(version)) || !existsSync(kept)) return false;
-  const want = Buffer.from(readFileSync(kept, 'utf8').trim());
+  const own = readFileSync(kept, 'utf8').trim();
+  const want = Buffer.from(inside ? framedSecret(own) : own);
   const got = Buffer.from(secret);
   return want.length === got.length && timingSafeEqual(want, got);
 }

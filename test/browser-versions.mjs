@@ -115,7 +115,7 @@ async function runs({ page, said, shown, data }) {
   await page.waitForSelector(`${shown} .run-told:not([hidden])`);
   const told = await page.textContent(`${shown} .run-told`);
   said(
-    looks.words === 'Run' && looks.icon && first?.status === 200 && /, prototype v2$/.test(first.title) && first.named === first.title && /sandbox allow-scripts/.test(first.policy) && /-v2$/.test(first.id) && /^Version 2 runs in a window of its own\. It is saved in .*-v2\.$/.test(told),
+    looks.words === 'Run' && looks.icon && first?.status === 200 && /, prototype v2$/.test(first.title) && first.named === first.title && /frame-src 'self'/.test(first.policy) && first.inside?.status === 200 && /sandbox allow-scripts/.test(first.inside.policy) && /-v2$/.test(first.id) && /^Version 2 runs in a window of its own\. It is saved in .*-v2\.$/.test(told),
     `▶ Run starts the version shown in a window of its own, named after the project, shown its page held as a prototype is, and says where it is saved (${JSON.stringify({ looks, first, told })})`,
   );
 

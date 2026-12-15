@@ -454,4 +454,6 @@ def main() -> int:
 
 if __name__ == "__main__":
     os.environ.setdefault("CARGO_TERM_COLOR", "never")
+    # What it starts opens no window on anyone's screen (cli/window.ts).
+    os.environ[brand_id().upper().replace("-", "_") + "_CHECK"] = "1"
     sys.exit(main())

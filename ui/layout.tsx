@@ -39,7 +39,7 @@ export function useLayoutHeard(frame: RefObject<HTMLIFrameElement | null>, versi
     };
     const heard = (event: MessageEvent) => {
       const said = event.data as { type?: string; layout?: unknown } | null;
-      if (event.source !== target.contentWindow || said?.type !== 'moonglass:layout' || !said.layout) return;
+      if (!target.contentWindow || event.source !== target.contentWindow || said?.type !== 'moonglass:layout' || !said.layout) return;
       if (from === undefined) {
         from = said.layout;
         return;

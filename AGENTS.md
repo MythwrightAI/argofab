@@ -172,7 +172,7 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   says the person's presses there as them. `test/standin-channels.mjs` and `test/standin-parts.mjs` are the stand-in
   factory's channels and parts, driven by `test/channel.test.ts` and `test/channel-parts.test.ts`;
   `test/factory-channel.ts` plays the same against a real factory of its own.
-- `test/standin.mjs`: a stand-in agent. Never start a real agent's program in a check. `test/standin-factory.mjs`: a
+- `test/standin.mjs`: a stand-in agent. Never start a real agent's program in a check, nor open a window: a check that names no stand-in for it (`ARGOFAB_WINDOW`) is refused in a sentence, whatever is on the machine (`inCheck` in `cli/window.ts`). `test/standin-factory.mjs`: a
   stand-in factory over HTTP, `test/standin-mw.mjs` a stand-in `mw` for what is left, and `test/standin-engine.mjs` the two as the program of the panel's own engine; `node test/engine.ts` plays that engine with the real program, on data of its own under `target/`: run it after changing `server/engine.ts` or what is asked with `allowed`; `node test/factory.ts` runs the same door against a real factory of its own on a free port, never
   the person's: run it after changing how the wizard talks to Mythwright.
 
@@ -239,7 +239,10 @@ runtime, and holds one Mythwright key with only the scopes it needs, revocable, 
 ArgoFab. It keeps no rule of its own about who may do what in a factory.
 
 - **The panel server** (`server/serve.ts`) listens on 127.0.0.1 alone. It answers only a `Host` of
-  `127.0.0.1:<port>` or `localhost:<port>` (421 otherwise), so a name made to resolve here reaches nothing. It refuses
+  `127.0.0.1:<port>` (421 otherwise), so a name made to resolve here reaches nothing; `localhost:<port>` answers for a
+  prototype that runs by itself and for nothing else, so to a browser the two are two sites. What each page may do is
+  said in its headers (`server/policies.ts`, decision 0047): the panel's runs its own files, is framed by none, and
+  **shows a frame no address but its own**, which is what keeps a framed page from sending its own frame away. It refuses
   an `Origin` other than its own (403). The person's routes take JSON alone, which a page elsewhere cannot send
   without asking first, and nothing here answers that asking.
 - **The panel's own credential** (decision 0036, `server/signin.ts`). The person's routes answer only a page signed in
@@ -250,12 +253,14 @@ ArgoFab. It keeps no rule of its own about who may do what in a factory.
   a 401 naming the command for a link. A link is a password until it is used: never in a log, a channel or a commit.
 - **What it shows that runs.** A prototype (one made from a template too) and a question's visual are pages of no
   origin: `sandbox allow-scripts` without `allow-same-origin`, `default-src 'none'`, framed only by the panel
-  (`PROTOTYPE_POLICY`). They fetch nothing and reach neither the panel nor its API, and talk to the panel by
+  (`PROTOTYPE_POLICY`), with the locks first in them (`locked`: no peer connection, no frame inside). Opened by
+  themselves, in a tab, they are framed by a page of ours (`around`). They fetch nothing and reach neither the panel nor its API, and talk to the panel by
   `postMessage`, which carries no credential: where it is, what it is laid out as, and its colours (decision 0040),
   which the panel holds to their shape before it shows or sends them. An attached file and a spec's figure are sandboxed and run nothing.
 - **A prototype run as an application** (decision 0043) is shown its version at `/run/<session>/<N>/<secret>`, with
-  no sign-in: the secret, made once a version and kept in the session's `run/keys/`, opens that one page and nothing
-  else, held to the prototype's policy as a page of no origin. Every other route stays behind the sign-in.
+  no sign-in, at `localhost`: the secret, made once a version and kept in the session's `run/keys/`, opens that one page and nothing
+  else: ours, with the prototype in a frame at an address made from the secret, which says nothing of it.
+  `test/browser-leaks.mjs` plays every way out against a listener: run it after changing any of this. Every other route stays behind the sign-in.
 - **The agent's door** (`server/auth.ts`). An invitation is shown once, works once and lasts an hour. It is traded
   for a credential, and only hashes of either are kept, compared in constant time. One agent holds the door at a
   time, and leaving ends its credential. The command line keeps it in the person's settings, one file per address.
