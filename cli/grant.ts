@@ -29,25 +29,29 @@ export async function grantCommand(flags: Record<string, string | boolean | unde
   const key = takes ? held : make(program, url);
   if (!key) return 1;
   if (!takes) keep(file, key);
-  await template(program, url, file, key);
+  const unsaved = await template(program, url, file, key);
   console.log(takes ? `${brand.name} holds its own key for ${url} already, in ${file}: ${KEY_SCOPES.join(', ')}.` : `${brand.name} holds its own key for ${url} now, kept in ${file} for you alone: ${KEY_SCOPES.join(', ')}.`);
   console.log(`Mythwright names what it does as the key ${brand.id}. mw keys lists it; mw key revoke <id> takes it away, and ${brand.name} stops at once.`);
+  // The key is granted all the same: what the template's absence costs is said once, as what is so, never as an error.
+  if (unsaved) console.log(unsaved);
   return 0;
 }
 
 /** A new key, made by the person's own mw; empty where it made none (it said why). */
 function make(program: string, url: string): string {
   const args = ['key', brand.id, ...KEY_SCOPES.flatMap((scope) => ['--scope', scope]), '--url', url];
-  // The key comes on standard output alone (piped, mw prints nothing else there); what mw says of it goes to the
-  // person's terminal as it is.
-  const made = spawnSync(program, args, { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] });
+  // The key comes on standard output alone (piped, mw prints nothing else there). What mw says of it on standard error
+  // ("This is shown once") is about a key shown, and this one never is: it goes to the file. It is said only where mw
+  // made no key, since then it says why (argofab-45).
+  const made = spawnSync(program, args, { encoding: 'utf8', stdio: ['inherit', 'pipe', 'pipe'] });
   if ((made.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') {
     console.error(`grant: there is no \`${program}\` here: install Mythwright, or say where its mw is with ${brand.id.toUpperCase()}_MW.`);
     return '';
   }
   const key = made.stdout.trim();
   if (made.status !== 0 || !key) {
-    console.error(`grant: Mythwright made no key at ${url} (it said why above). Sign in there as yourself first (mw login), then run this again.`);
+    if (made.stderr.trim()) console.error(made.stderr.trimEnd());
+    console.error(`grant: Mythwright made no key at ${url}${made.stderr.trim() ? ' (it said why above)' : ''}. Sign in there as yourself first (mw login), then run this again.`);
     return '';
   }
   return key;
@@ -66,17 +70,33 @@ function keep(file: string, key: string): void {
   }
 }
 
-/** The interviewer's template (decision 0031), saved as the person where the factory has none or an earlier panel's:
- *  a template is the factory's owner's to save, never the key's. */
-async function template(program: string, url: string, file: string, key: string): Promise<void> {
+/**
+ * The interviewer's template (decision 0031), saved as the person where Mythwright has none or an earlier panel's: a
+ * template is its owner's to save, never the key's. What is to be said where it could not be saved comes back, to be
+ * said once after the key (argofab-45); nothing where it was saved or was not needed.
+ */
+async function template(program: string, url: string, file: string, key: string): Promise<string> {
   const kept = await fetch(`${url}/api/agent/templates/${encodeURIComponent(TEMPLATE)}`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(30_000) })
     .then(async (answer) => (answer.status === 404 ? null : answer.ok ? String(((await answer.json()) as { template?: { text?: string } }).template?.text ?? '') : undefined))
     .catch(() => undefined);
-  if (kept !== undefined && templateWanted(kept)) {
-    const text = `${file}.template.toml`;
-    writeFileSync(text, templateText(), { mode: 0o600 });
-    const saved = spawnSync(program, ['agent', 'template', 'save', TEMPLATE, '--file', text, '--url', url], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'inherit'] });
-    rmSync(text, { force: true });
-    if (saved.status !== 0) console.error(`grant: the interviewer's template (${TEMPLATE}) was not saved (mw said why above); an interview held in a channel needs it. Run grant again once you may.`);
-  }
+  if (kept === undefined || !templateWanted(kept)) return '';
+  const text = `${file}.template.toml`;
+  writeFileSync(text, templateText(), { mode: 0o600 });
+  const saved = spawnSync(program, ['agent', 'template', 'save', TEMPLATE, '--file', text, '--url', url], { encoding: 'utf8', stdio: ['inherit', 'pipe', 'pipe'] });
+  rmSync(text, { force: true });
+  return saved.status === 0 ? '' : unsavedSaid(saved.stderr ?? '');
+}
+
+/** What grant says where Mythwright did not save the interviewer's template, from what mw said of it. */
+export function unsavedSaid(said: string): string {
+  // Mythwright keeps a template of one's own as a file of its application project, which a new installation has not got.
+  if (/application project/i.test(said))
+    return `Everything works with this key but an interview held in a channel, which needs the interviewer's template (${TEMPLATE}). Mythwright keeps templates of your own in its application project, which it has not got yet: make it with mw part set-up, then run grant again.`;
+  const why = said
+    .trim()
+    .split('\n')
+    .map((line) => line.replace(/^error:\s*/, '').trim())
+    .filter(Boolean)
+    .join(' ');
+  return `Everything works with this key but an interview held in a channel, which needs the interviewer's template (${TEMPLATE}); Mythwright did not save it${why ? `: ${why}` : ''}. Run grant again once it may.`;
 }
