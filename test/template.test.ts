@@ -128,7 +128,7 @@ test('prototype from writes a template as the prototype in under a second; the l
     assert.doesNotMatch(rootOf(await served(plain!)), /data-light/, 'the dark one is not');
     const follows = await served(system!);
     assert.ok(!/data-light/.test(rootOf(follows)) && follows.includes("matchMedia('(prefers-color-scheme: light)')"), 'the system one follows the browser');
-    assert.doesNotMatch(follows.match(/id="moonglass-template">([^<]*)</)?.[1] ?? '', /"look"/, 'and look is ArgoFab\'s own, never passed to the template');
+    assert.doesNotMatch(follows.match(/id="moonglass-template">([^<]*)</)?.[1] ?? '', /"look"/, 'and look is the panel\'s own, never passed to the template');
     assert.match((await cli(['reword', 'q3', 'Light or dark?', '--options', 'Light::template:video-editor{"theme":"moon","look":"light"}|Dark'])).err, /the theme "moon" has no light variant, so "look":"light" draws it dark: a light look is one of grid-iron, rose-pine, tokyo-midnight/);
     assert.match((await cli(['reword', 'q3', 'Light or dark?', '--options', 'Light::template:video-editor{"look":"bright"}|Dark'])).err, /"look" is one of dark, light, system, not "bright"/);
 

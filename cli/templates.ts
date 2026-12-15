@@ -50,7 +50,7 @@ export function withLook(html: string, look: TemplateLook): string {
 }
 
 /**
- * The options as said, with ArgoFab's own `look` taken out of them (moon glass's script does not know it) and checked
+ * The options as said, with the panel's own `look` taken out of them (moon glass's script does not know it) and checked
  * against the theme: a light or a system look only for a theme that has a light variant. Options not written as JSON
  * (a file's name) are passed on as they are, dark.
  */
