@@ -412,6 +412,13 @@ export class ChannelInterview {
     return [];
   }
 
+  /** Asks the factory again which models a started agent's program offers (argofab-42): told as it answers. */
+  askModels(name: string, session: Session): void {
+    const agent = this.store.channelOf(session)?.agents.find((one) => one.name === name);
+    if (agent?.adapter) this.offers.delete(agent.adapter);
+    if (agent) this.modelsOf(agent);
+  }
+
   /** The model an agent the factory started runs on from its next turn, set there with the panel's key. */
   async setModel(session: Session, name: string, model: string): Promise<void> {
     try {

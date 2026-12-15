@@ -27,9 +27,11 @@ command after this is `{{cli}} <command>`; below it is written `argofab <command
 If you have an MCP connection to this panel or to Mythwright, use it for what it offers, and the commands
 for the rest, as everything below says (ArgoFab serves no MCP of its own yet).
 
-The panel shows your name and the model you run on over my Send, as you said them when connecting (`--model`). If you
-did not say your model, say it now with `argofab model "<the model you run on>"`, as you name it yourself (your model's
-id or display name); say only what you know, never a guess.
+The panel shows your name and the model you run on over my Send, with a menu of the models your program offers, as you
+said them when connecting (`--model`, `--models`). If you left either out, say both now with `argofab model "<the model
+you run on>" --offers "<a model>|<another>"`: your own as you name it yourself (your model's id or display name), the
+others as your program lists them. Say only what you know, never a guess: where your program lists none for you, leave
+`--offers` out.
 
 If you take over a session, read `argofab session` first and continue from the open question; don't start again.
 
@@ -43,7 +45,8 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
 - `argofab model "<the model you run on>" --offers "<a model>|<another>"`: once connected, the model you run on and
   the models your program offers, as it lists them (never guessed). I may choose another on your line; `wait` then
   prints "The person asks you to run on …": switch to it if your program lets you, then say it with `model`; if it
-  does not, say so in a line (`say`) with how I switch it in your program myself.
+  does not, say so in a line (`say`) with how I switch it in your program myself. Where you named none, I may ask:
+  `wait` prints "The person asks which models you offer", and this command answers it.
 - `argofab ask "<question>" --options "a|b|c" --why "<why it matters>"`: a question shown to me as a card with
   choices, and room for my own words always. `--multi` when several may be chosen; leave out `--options` for an open
   question. One question at a time: ask the next only once I have answered. `--wait` waits for my answer at once.

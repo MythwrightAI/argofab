@@ -336,6 +336,10 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     for (const end = Date.now() + 5_000; Date.now() < end && !(await told()).agent.models.length; ) await new Promise((done) => setTimeout(done, 50));
     assert.deepEqual([(await told()).agent.models, (await told()).agent.model], [['small-1', 'large-2'], 'claude'], 'both offered; its program named while no model is set');
     assert.equal((await post('/api/model', { model: 'huge-3' })).status, 409, 'only one it offers');
+    assert.equal((await told()).agent.lists, 'mythwright', 'and asked for there again');
+    assert.equal((await post('/api/model', { list: true })).status, 200);
+    for (const end = Date.now() + 5_000; Date.now() < end && !(await told()).agent.models.length; ) await new Promise((done) => setTimeout(done, 50));
+    assert.deepEqual((await told()).agent.models, ['small-1', 'large-2'], 'the same list, read anew');
     const chosen = await post('/api/model', { model: 'large-2' });
     assert.deepEqual([chosen.status, chosen.body.agent.model, chosen.body.agent.asked], [200, 'large-2', null], JSON.stringify(chosen.body));
     const set = mw().agents.find((one: any) => one.name === started.body.name);

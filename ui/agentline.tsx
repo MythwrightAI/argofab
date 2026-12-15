@@ -118,12 +118,8 @@ export function AgentLine() {
       <button type="button" class="agent-line-name" aria-expanded={open} aria-haspopup="menu" data-tip={`${agent.name}: switch or disconnect`} onClick={() => setOpen(!open)}>
         {agent.name}
       </button>
-      {(agent.model || agent.models.length > 0) && (
-        <>
-          {' '}
-          <ModelButton agent={agent} />
-        </>
-      )}
+      {' '}
+      <ModelButton agent={agent} />
       {working && (
         <>
           {' '}

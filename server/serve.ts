@@ -15,9 +15,9 @@ import { extname, join, resolve, sep } from 'node:path';
 import { brand, CLI, dataDir, env, keepWaiting, PORT, ROOT } from '../shared/brand.ts';
 import { writePlan } from '../shared/plan.ts';
 import type { Asked, Entry } from '../shared/session.ts';
-import { servedPalette } from '../shared/palette.ts';
 import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, VISUAL_NAME } from '../shared/session.ts';
 import { Doors } from './auth.ts';
+import { PROTOTYPE_POLICY, prototype, VISUAL_TYPES, withShown } from './framed.ts';
 import { Listening } from './listening.ts';
 import type { BuildTold } from './building.ts';
 import { BuildRefused, Building } from './building.ts';
@@ -49,9 +49,10 @@ export interface Options {
   listenMs?: number;
 }
 
-/** What the page is told, whole, each time anything changes. */
+/** What the page is told, whole, each time anything changes. The agent's `lists`: who says the models it offers, and so
+ *  can be asked (argofab-42); null for one whose model is chosen in its own program alone. */
 export interface Told {
-  agent: { name: string; joined: string; model: string; models: string[]; asked: string | null; lastListening: string | null; tookOver: string | null } | null;
+  agent: { name: string; joined: string; model: string; models: string[]; asked: string | null; askedList: boolean; lastListening: string | null; tookOver: string | null; lists: 'agent' | 'mythwright' | null } | null;
   /** Which build of the page the server serves: a page built before reloads itself when it sees another. */
   build: string;
   /** The agent is waiting on the person (a `wait` is held open). */
@@ -125,8 +126,8 @@ export function message(url: string, code: string, version: string): string {
   return [
     `Interview me through ${brand.name} about an application I want made, and do not build any of it.`,
     `If you have an MCP connection to this panel or to Mythwright, use it; otherwise go on with the commands below.`,
-    `Connect with the command below (its invitation works once, within an hour); it prints your full instructions, version ${version}, and \`${CLI} instructions\` prints them again.`,
-    `printf '%s' '${code}' | ${CLI} connect --url ${url} --name "<your name>" --model "<the model you run on, as you name it>"`,
+    `Connect with the command below (its invitation works once, within an hour); it prints your full instructions, version ${version}, and \`${CLI} instructions\` prints them again. Leave \`--models\` out where your program lists none.`,
+    `printf '%s' '${code}' | ${CLI} connect --url ${url} --name "<your name>" --model "<the model you run on, as you name it>" --models "<a model your program offers, as it lists them>|<another>"`,
     keepWaiting(CLI),
   ].join('\n');
 }
@@ -207,8 +208,9 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    const own = doors.agent();
+    return { agent: own && { ...own, lists: 'agent' }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
   };
 
   const changed = () => {
@@ -546,8 +548,9 @@ export async function serve(options: Options): Promise<{ port: number; server: S
           throw new Answer(409, `There is no prototype to show yet; write one first (${CLI} prototype write <file.html>).`);
         }
       }
-      // Anything the agent says answers a model the person asked for: it switched, or said why it could not.
-      if (kind === 'say' && doors.agent()?.asked) doors.setAsked(null);
+      // Anything the agent says once it has read it answers what the person asked of its model: done, or why it cannot.
+      const owed = kind === 'say' && doors.agent();
+      if (owed && (owed.asked || owed.askedList) && !store.unread(openSession()).some((one) => one.kind === 'model')) doors.setAsked(null);
       const entry = add({ ...body, kind, ...(kind === 'steps' || kind === 'pin-reply' || kind === 'plan' || kind === 'team' || kind === 'setup' || kind === 'title' ? { by: 'agent' } : {}) } as Asked);
       changed();
       return send(response, 200, { entry, state: openSession().state });
@@ -572,9 +575,19 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const agent = told().agent;
       const model = String(body.model ?? '').trim();
       if (!agent) throw new Answer(409, 'No agent is connected to ask.');
-      if (!agent.models.includes(model)) throw new Answer(409, agent.models.length ? `${agent.name} offers ${agent.models.join(', ')}; choose one of them.` : `${agent.name} has not said which models it offers.`);
       const held = store.open();
-      if (held && store.channelOf(held)) {
+      const inChannel = held && store.channelOf(held);
+      if (body.list === true) {
+        // Which models it offers, asked of whoever says them (argofab-42); once while the agent has not read it.
+        if (!agent.lists) throw new Answer(409, `${agent.name} is your own agent: its model is chosen in its own program.`);
+        if (inChannel) channelled.askModels(agent.name, held);
+        else if (!store.unread(openSession()).some((one) => one.kind === 'model' && !one.model)) add({ kind: 'model', model: '', was: agent.model });
+        if (!inChannel) doors.setAsked(null, true);
+        changed();
+        return send(response, 200, { agent: told().agent });
+      }
+      if (!agent.models.includes(model)) throw new Answer(409, agent.models.length ? `${agent.name} offers ${agent.models.join(', ')}; choose one of them.` : `${agent.name} has not said which models it offers.`);
+      if (inChannel) {
         if (model !== agent.model) await built(() => channelled.setModel(held, agent.name, model));
         return send(response, 200, { agent: told().agent });
       }
@@ -827,11 +840,6 @@ function slim(session: Session): Session {
   return { ...session, entries, state, local: [], heard: session.heard && [] };
 }
 
-/**
- * A prototype, served so that it is a page of no origin of its own, as it is in the panel's frame: sandboxed to run
- * its scripts and nothing more, and held to what it carries itself. It cannot fetch anything, reach the panel or its
- * API, or be framed by another page; opened alone in a tab, it is held the same.
- */
 /** The short guides Help and settings shows: each Markdown page of docs/guides, in order, its first heading its title. */
 function guides(): { id: string; title: string; text: string }[] {
   const folder = join(ROOT, 'docs', 'guides');
@@ -859,77 +867,6 @@ const MOONGLASS = (() => {
     return '';
   }
 })();
-
-/** What a visual is served as. */
-const VISUAL_TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
-
-const PROTOTYPE_POLICY = [
-  "default-src 'none'",
-  "script-src 'unsafe-inline'",
-  "style-src 'unsafe-inline'",
-  'img-src data: blob:',
-  'font-src data:',
-  'media-src data: blob:',
-  "frame-ancestors 'self'",
-  "form-action 'none'",
-  "base-uri 'none'",
-  'sandbox allow-scripts',
-].join('; ');
-
-/**
- * What the panel adds to a prototype it serves: a few lines that answer the panel's "what is at x, y" (a postMessage)
- * with the element there (its role, label and text, and a short path) and the view the prototype says it shows
- * (body data-view, the address's hash, or its title); and, in a template's prototype, opens and marks the panel the hash
- * names (`prototype#inspector` beside a question). Nothing else: no network, nothing kept.
- */
-const HELPER = `<script>(()=>{const roles={BUTTON:'button',A:'link',INPUT:'input',SELECT:'select',TEXTAREA:'textbox',IMG:'image',H1:'heading',H2:'heading',H3:'heading',LI:'item',CANVAS:'canvas'};const say=(e)=>{if(!e)return null;const label=e.getAttribute('aria-label')||e.getAttribute('alt')||e.getAttribute('title')||'';const text=(e.innerText||e.textContent||'').trim().replace(/\\s+/g,' ').slice(0,80);const path=[];for(let n=e;n&&n!==document.body&&path.length<4;n=n.parentElement)path.unshift(n.tagName.toLowerCase()+(n.id?'#'+n.id:'')+(n.classList.length?'.'+[...n.classList].slice(0,2).join('.'):''));return{role:e.getAttribute('role')||roles[e.tagName]||e.tagName.toLowerCase(),label:label.slice(0,80),text,path:path.join(' > ')}};addEventListener('message',(m)=>{const q=m.data;if(!q||q.type!=='argofab:at')return;parent.postMessage({type:'argofab:at',id:q.id,spot:say(document.elementFromPoint(q.x*innerWidth,q.y*innerHeight)),view:(document.body&&document.body.dataset.view)||location.hash.slice(1)||document.title||''},'*')});addEventListener('load',()=>{const h=decodeURIComponent(location.hash.slice(1)),t=window.moonglassTemplate;if(!h||!t||!t.app||!t.app.views.get(h))return;t.app.openView(h);requestAnimationFrame(()=>{const v=document.querySelector('[data-view="'+CSS.escape(h)+'"]'),g=v&&v.closest('.mg-group');if(g){g.style.outline='2px solid var(--mg-accent,#e8a33d)';g.style.outlineOffset='-2px';g.dataset.shown='1'}})})})();</script>`;
-
-/**
- * A prototype with the helper added at its end, and moon glass's page's side of the palette, in the brand's word, where
- * it says one (decision 0040; one made from a moon glass template before its line was written is given it here).
- */
-export function withHelper(html: string): string {
-  const said = servedPalette(html, brand.id);
-  const at = said.toLowerCase().lastIndexOf('</body>');
-  return at < 0 ? said + HELPER + SHOWN : said.slice(0, at) + HELPER + SHOWN + said.slice(at);
-}
-
-/**
- * The line a page drawn in the panel's frame says once it has loaded (card argofab-18): a frame of no origin cannot be
- * read from the panel, so a frame that loads and never says it holds the browser's own error page (a connection reset
- * between the window and the server, as through WSL's forwarding), and the panel says so and tries again. It carries
- * its kind and whether the page is a whole editor from a moon glass template (argofab-23: the panel then draws it at a
- * screen's size, scaled whole into its box, whatever the agent named the file), and nothing else.
- */
-const SHOWN = `<script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate},'*'))</script>`;
-
-/** A visual as it is served: an HTML page or an SVG (both drawn in a frame) with the line that says it loaded. */
-export function withShown(name: string, bytes: Buffer): Buffer {
-  const kind = extname(name).toLowerCase();
-  if (kind === '.svg') {
-    const text = bytes.toString('utf8');
-    const at = text.toLowerCase().lastIndexOf('</svg>');
-    // In an SVG the script is its own element, its words those of the HTML line (nothing in them to escape).
-    const line = `<script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown'},'*'))</script>`;
-    return at < 0 ? bytes : Buffer.from(text.slice(0, at) + line + text.slice(at));
-  }
-  if (kind !== '.html' && kind !== '.htm') return bytes;
-  // A page that says its palette is given moon glass's page's side of it, as a prototype is (decision 0040).
-  const text = servedPalette(bytes.toString('utf8'), brand.id);
-  const at = text.toLowerCase().lastIndexOf('</body>');
-  return Buffer.from(at < 0 ? text + SHOWN : text.slice(0, at) + SHOWN + text.slice(at));
-}
-
-function prototype(response: ServerResponse, html: string): void {
-  response.writeHead(200, {
-    'content-type': 'text/html; charset=utf-8',
-    'cache-control': 'no-store',
-    'content-security-policy': PROTOTYPE_POLICY,
-    'x-content-type-options': 'nosniff',
-    'referrer-policy': 'no-referrer',
-  });
-  response.end(withHelper(html));
-}
 
 /** The build of the page in `dist`: when its script was written and how long it is. */
 function buildOf(dist: string): string {

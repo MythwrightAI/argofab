@@ -20,6 +20,8 @@ export interface Agent {
   models: string[];
   /** The model the person asked it to run on, until it answers (says its model, or says something); none otherwise. */
   asked: string | null;
+  /** The person asked which models it offers (argofab-42), until it answers the same way. */
+  askedList: boolean;
   /** When it last listened: the moment its last `wait` ended, kept once it stopped listening; null before then. */
   lastListening: string | null;
   /** The agent it took over from (Switch agent), or none. */
@@ -86,7 +88,7 @@ export class Doors {
   /** The agent joined, or none. */
   agent(): Agent | null {
     const kept = this.read<Agent & { credential: string }>('agent.json');
-    return kept ? { name: kept.name, joined: kept.joined, model: kept.model ?? '', models: kept.models ?? [], asked: kept.asked ?? null, lastListening: kept.lastListening ?? null, tookOver: kept.tookOver ?? null } : null;
+    return kept ? { name: kept.name, joined: kept.joined, model: kept.model ?? '', models: kept.models ?? [], asked: kept.asked ?? null, askedList: kept.askedList ?? false, lastListening: kept.lastListening ?? null, tookOver: kept.tookOver ?? null } : null;
   }
 
   /** When the agent last listened (its last `wait` ended), kept as it stops listening, as Mythwright keeps
@@ -107,15 +109,16 @@ export class Doors {
   setModel(model: string, models?: readonly unknown[]): Agent | null {
     const kept = this.read<Agent & { credential: string }>('agent.json');
     if (!kept) return null;
-    writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify({ ...kept, model: modelOf(model), ...(models ? { models: modelsOf(models) } : {}), asked: null })}\n`);
+    writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify({ ...kept, model: modelOf(model), ...(models ? { models: modelsOf(models) } : {}), asked: null, askedList: false })}\n`);
     return this.agent();
   }
 
-  /** The model the person asked the agent to run on (one it offers), or null once the agent has answered. */
-  setAsked(model: string | null): Agent | null {
+  /** The model the person asked the agent to run on (one it offers), or null once the agent has answered; `list`: they
+   *  asked which models it offers. */
+  setAsked(model: string | null, list = false): Agent | null {
     const kept = this.read<Agent & { credential: string }>('agent.json');
     if (!kept) return null;
-    writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify({ ...kept, asked: model })}\n`);
+    writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify({ ...kept, asked: model, askedList: list })}\n`);
     return this.agent();
   }
 

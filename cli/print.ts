@@ -103,6 +103,7 @@ export function describe(entry: Entry, state: Folded, name: string): string {
       ].join('\n');
     }
     case 'model':
+      if (!entry.model) return `The person asks which models you offer, to choose among them on your line. Say them as your program lists them, never guessed: ${name} model "${entry.was || '<the model you run on>'}" --offers "<a model>|<another>". If your program does not list them for you, say so (${name} say "..."), with how they switch your model in your program themselves.`;
       return `The person asks you to run on ${entry.model}${entry.was ? ` (you said you run on ${entry.was})` : ''}, one of the models you said you offer. If you can switch your own model, switch, then say it: ${name} model "${entry.model}". If you cannot, say so (${name} say "..."), with how they switch it in your program themselves, and ${name} model "<the one you run on>" to answer the ask.`;
     case 'approved':
       return `The person approved version ${entry.version} of the spec${entry.prototype ? ` and version ${entry.prototype} of the prototype` : ''}. The build is made with Mythwright, and the interview goes on at the agent fleet.${state.plan ? '' : ` First write the plan to the project's board (${name} plan write < plan.toml; ${name} help plan).`} Next: propose the team that builds it (${name} programs, then ${name} team propose < team.toml), draw it (${name} team diagram --out team.svg), and ask about it one question at a time with --show team.svg; then the plan, the workspace's setup and the start, each its objective.`;

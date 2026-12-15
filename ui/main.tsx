@@ -8,7 +8,7 @@ import { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Dock } from '../../moonglass/src/core/dock.ts';
 import { dock, group } from '../../moonglass/src/core/dock.ts';
 import { applyTier, chooseTier } from '../../moonglass/src/core/tiers.ts';
-import { AppDialogs, DesktopChrome, hearKeys, Palette, Tips, Workbench } from '../../moonglass/src/preact/index.ts';
+import { AppDialogs, AppMenus, DesktopChrome, hearKeys, Palette, Tips, Workbench } from '../../moonglass/src/preact/index.ts';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 import { Connect } from './connect.tsx';
 import { Front } from './front.tsx';
@@ -328,8 +328,9 @@ function Shell() {
           <Dock />
         </Guard>
       )}
-      {/* moon glass's Workbench draws the dialogs and the tooltip; with none drawn (the front screen), they are here. */}
+      {/* moon glass's Workbench draws the dialogs, the menus and the tooltip; with none drawn (the front screen), they are here. */}
       {stage !== 'connect' && stage !== 'session' && <AppDialogs dialogs={app.dialogs} />}
+      {stage !== 'connect' && stage !== 'session' && <AppMenus app={app} />}
       <Tips />
       <Guard>
         <Palette app={app} />

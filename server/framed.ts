@@ -1,0 +1,84 @@
+// What the panel shows that runs: a prototype and a question's visual, each a page of no origin of its own, with the
+// few lines the panel adds to it as it is served (what is at a point, that it loaded, its palette).
+
+import type { ServerResponse } from 'node:http';
+import { extname } from 'node:path';
+import { brand } from '../shared/brand.ts';
+import { servedPalette } from '../shared/palette.ts';
+
+/** What a visual is served as. */
+export const VISUAL_TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
+
+/** What a framed page may do: run its own scripts, and nothing else (AGENTS.md, Security). */
+export const PROTOTYPE_POLICY = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  'img-src data: blob:',
+  'font-src data:',
+  'media-src data: blob:',
+  "frame-ancestors 'self'",
+  "form-action 'none'",
+  "base-uri 'none'",
+  'sandbox allow-scripts',
+].join('; ');
+
+/**
+ * What the panel adds to a prototype it serves: a few lines that answer the panel's "what is at x, y" (a postMessage)
+ * with the element there (its role, label and text, and a short path) and the view the prototype says it shows
+ * (body data-view, the address's hash, or its title); and, in a template's prototype, opens and marks the panel the hash
+ * names (`prototype#inspector` beside a question). Nothing else: no network, nothing kept.
+ */
+const HELPER = `<script>(()=>{const roles={BUTTON:'button',A:'link',INPUT:'input',SELECT:'select',TEXTAREA:'textbox',IMG:'image',H1:'heading',H2:'heading',H3:'heading',LI:'item',CANVAS:'canvas'};const say=(e)=>{if(!e)return null;const label=e.getAttribute('aria-label')||e.getAttribute('alt')||e.getAttribute('title')||'';const text=(e.innerText||e.textContent||'').trim().replace(/\\s+/g,' ').slice(0,80);const path=[];for(let n=e;n&&n!==document.body&&path.length<4;n=n.parentElement)path.unshift(n.tagName.toLowerCase()+(n.id?'#'+n.id:'')+(n.classList.length?'.'+[...n.classList].slice(0,2).join('.'):''));return{role:e.getAttribute('role')||roles[e.tagName]||e.tagName.toLowerCase(),label:label.slice(0,80),text,path:path.join(' > ')}};addEventListener('message',(m)=>{const q=m.data;if(!q||q.type!=='argofab:at')return;parent.postMessage({type:'argofab:at',id:q.id,spot:say(document.elementFromPoint(q.x*innerWidth,q.y*innerHeight)),view:(document.body&&document.body.dataset.view)||location.hash.slice(1)||document.title||''},'*')});addEventListener('load',()=>{const h=decodeURIComponent(location.hash.slice(1)),t=window.moonglassTemplate;if(!h||!t||!t.app||!t.app.views.get(h))return;t.app.openView(h);requestAnimationFrame(()=>{const v=document.querySelector('[data-view="'+CSS.escape(h)+'"]'),g=v&&v.closest('.mg-group');if(g){g.style.outline='2px solid var(--mg-accent,#e8a33d)';g.style.outlineOffset='-2px';g.dataset.shown='1'}})})})();</script>`;
+
+/**
+ * A prototype with the helper added at its end, and moon glass's page's side of the palette, in the brand's word, where
+ * it says one (decision 0040; one made from a moon glass template before its line was written is given it here).
+ */
+export function withHelper(html: string): string {
+  const said = servedPalette(html, brand.id);
+  const at = said.toLowerCase().lastIndexOf('</body>');
+  return at < 0 ? said + HELPER + SHOWN : said.slice(0, at) + HELPER + SHOWN + said.slice(at);
+}
+
+/**
+ * The line a page drawn in the panel's frame says once it has loaded (card argofab-18): a frame of no origin cannot be
+ * read from the panel, so a frame that loads and never says it holds the browser's own error page (a connection reset
+ * between the window and the server, as through WSL's forwarding), and the panel says so and tries again. It carries
+ * its kind and whether the page is a whole editor from a moon glass template (argofab-23: the panel then draws it at a
+ * screen's size, scaled whole into its box, whatever the agent named the file), and nothing else.
+ */
+const SHOWN = `<script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate},'*'))</script>`;
+
+/** A visual as it is served: an HTML page or an SVG (both drawn in a frame) with the line that says it loaded. */
+export function withShown(name: string, bytes: Buffer): Buffer {
+  const kind = extname(name).toLowerCase();
+  if (kind === '.svg') {
+    const text = bytes.toString('utf8');
+    const at = text.toLowerCase().lastIndexOf('</svg>');
+    // In an SVG the script is its own element, its words those of the HTML line (nothing in them to escape).
+    const line = `<script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown'},'*'))</script>`;
+    return at < 0 ? bytes : Buffer.from(text.slice(0, at) + line + text.slice(at));
+  }
+  if (kind !== '.html' && kind !== '.htm') return bytes;
+  // A page that says its palette is given moon glass's page's side of it, as a prototype is (decision 0040).
+  const text = servedPalette(bytes.toString('utf8'), brand.id);
+  const at = text.toLowerCase().lastIndexOf('</body>');
+  return Buffer.from(at < 0 ? text + SHOWN : text.slice(0, at) + SHOWN + text.slice(at));
+}
+
+/**
+ * A prototype, served so that it is a page of no origin of its own, as it is in the panel's frame: sandboxed to run
+ * its scripts and nothing more, and held to what it carries itself. It cannot fetch anything, reach the panel or its
+ * API, or be framed by another page; opened alone in a tab, it is held the same.
+ */
+export function prototype(response: ServerResponse, html: string): void {
+  response.writeHead(200, {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+    'content-security-policy': PROTOTYPE_POLICY,
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+  });
+  response.end(withHelper(html));
+}

@@ -3,6 +3,9 @@
 // reaches the agent at wait by its whole name, and the line shows it once the agent says it runs on it. Beside an agent
 // called Stand-in, "Stand-in 2.0" is shown as "2.0" (shared/shortmodel.ts).
 
+import { join } from 'node:path';
+import { until } from './rig.mjs';
+
 export async function modelChosen({ page, said, shown }) {
   const button = `${shown} .agent-line .agent-line-models >> visible=true`;
   await page.locator(button).first().click();
@@ -24,5 +27,36 @@ export async function modelChosen({ page, said, shown }) {
   said(
     asked?.model === 'Stand-in 2.0' && asked.was === 'Stand-in 1.0' && told.agent?.model === 'Stand-in 2.0' && told.agent.asked === null && shownNow && (await page.locator(`${shown} .agent-line-asked`).count()) === 0,
     `choosing the other reaches the agent at wait, and the line shows it once the agent says it runs on it (${JSON.stringify({ asked, agent: told.agent && { model: told.agent.model, asked: told.agent.asked } })})`,
+  );
+}
+
+/** An agent that named no models (argofab-42): its model is a button all the same, whose menu says so and asks for them;
+ *  the ask reaches the agent at its wait, and the menu then holds what it names. */
+export async function modelsAsked({ page, said, shots }) {
+  const button = '.front .agent-line .agent-line-models';
+  const MENU = '.mg-menu[aria-label="Models your agent offers"]';
+  await page.click(button);
+  await page.waitForSelector(MENU, { timeout: 5_000 });
+  const menu = await page.evaluate((at) => {
+    const box = document.querySelector(at);
+    return { items: [...box.querySelectorAll('.mg-menu-item')].map((one) => one.querySelector('.mg-menu-label')?.textContent), words: box.textContent };
+  }, MENU);
+  // Drawn once it has faded in.
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: join(shots, '18-models-asked.png') });
+  said(
+    menu.words.includes('Template agent hasn’t named the models it offers.') && JSON.stringify(menu.items) === JSON.stringify(['Stand-in 1.0', 'Ask Template agent which models it offers']),
+    `an agent that named no models still has its model as a button, its menu saying so with the ask (${JSON.stringify(menu)})`,
+  );
+  await page.click(`${MENU} .mg-menu-item:has-text("Ask Template agent")`);
+  const named = await until(page, async () => (await window.panelState()).agent?.models.length === 2, null, { timeout: 15_000 }).then(() => true, () => false);
+  const told = await page.evaluate(() => window.panelState());
+  await page.click(button);
+  const lines = await page.waitForFunction((at) => document.querySelectorAll(at).length === 2 && [...document.querySelectorAll(at)].map((one) => one.textContent), `${MENU} .mg-menu-item .mg-menu-label`, { timeout: 5_000 }).then((found) => found.jsonValue(), () => []);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(MENU, { state: 'detached', timeout: 5_000 });
+  said(
+    named && told.agent.askedList === false && JSON.stringify(lines) === JSON.stringify(['Stand-in 1.0', 'Stand-in 2.0']),
+    `the ask reaches the agent at its wait, and the menu then holds the models it names (${JSON.stringify(lines)})`,
   );
 }

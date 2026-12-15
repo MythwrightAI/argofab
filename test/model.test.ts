@@ -46,10 +46,30 @@ test('the person asks for another model the agent offers; it reaches wait, and t
     assert.equal((await state()).agent.model, 'Large 2');
     await post('/api/model', { model: 'Small 1' });
     assert.equal((await state()).agent.asked, 'Small 1');
+    // Said before it has read the ask, a word is about something else, and the ask stands.
+    await post('/api/agent/say', { text: 'Still drawing the timeline.' }, credential);
+    assert.equal((await state()).agent.asked, 'Small 1', 'not answered by what it said before reading it');
+    await fetch(`${url}/api/agent/wait?timeout=0`, { headers: { authorization: `Bearer ${credential}` } });
     await post('/api/agent/say', { text: 'I cannot switch myself: choose Small 1 in your program\'s own model setting.' }, credential);
     assert.equal((await state()).agent.asked, null, 'a word from the agent answers the ask');
     // The one it runs on already is no ask at all.
     assert.equal((await post('/api/model', { model: 'Large 2' })).body.agent.asked, null);
+
+    // An agent that named no models (argofab-42): asked for them at its wait, once while it has not read it, and said on
+    // the line until it says them.
+    const again = (await post('/api/invitation')).body;
+    assert.match(again.instructions, /--models "/, 'the line to paste asks for them');
+    const second = (await post('/api/agent/join', { invitation: again.code, name: 'Quiet', model: 'Small 1' })).body.credential;
+    const before = (await state()).agent;
+    assert.deepEqual([before.models, before.lists, before.askedList], [[], 'agent', false]);
+    assert.equal((await post('/api/model', { list: true })).body.agent.askedList, true);
+    assert.equal((await post('/api/model', { list: true })).status, 200);
+    const heard = await (await fetch(`${url}/api/agent/wait?timeout=0`, { headers: { authorization: `Bearer ${second}` } })).json();
+    const asks = heard.entries.filter((one: { kind: string }) => one.kind === 'model');
+    assert.equal(asks.length, 1, 'asked once');
+    assert.match(describe(asks[0], fold(heard.entries), 'argofab'), /^The person asks which models you offer.*never guessed: argofab model "Small 1" --offers "<a model>\|<another>"\./);
+    const named = (await post('/api/agent/model', { model: 'Small 1', models: ['Small 1', 'Large 2'] }, second)).body.agent;
+    assert.deepEqual([named.models, named.askedList], [['Small 1', 'Large 2'], false]);
   } finally {
     await served.close();
     rmSync(scratch, { recursive: true, force: true });

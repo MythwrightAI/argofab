@@ -35,6 +35,8 @@ let began = run(['session']).match(/The person began: "(.*)" \(the purpose/)?.[1
 for (let round = 0; !began && round < 200; round++) {
   const said = run(['wait', '--timeout', '30']);
   if (said.includes('You were replaced')) process.exit(0);
+  // It connected naming no models: asked for them, it says them (argofab-42).
+  if (said.includes('The person asks which models you offer')) run(['model', 'Stand-in 1.0', '--offers', 'Stand-in 1.0|Stand-in 2.0']);
   began = said.match(/began with what they want to build:\n  > (.*)/)?.[1];
 }
 // The person may have named the project already, on the front screen: their name stands, and the title is refused.

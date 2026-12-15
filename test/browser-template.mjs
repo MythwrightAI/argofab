@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { slidesHold } from './browser-slides.mjs';
 import { paletteLive } from './browser-palette.mjs';
+import { modelsAsked } from './browser-model.mjs';
 import { until } from './rig.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,6 +20,8 @@ export async function fromTemplate({ page, said, shown, url, shots, standin, fet
   const invited = await (await fetch(`${url}/api/invitation`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
   const agent = standin(invited.code, 'standin-template.mjs');
   await page.waitForSelector('.front .agent-line.is-listening:has-text("Template agent")', { timeout: 15_000 });
+
+  await modelsAsked({ page, said, shots });
 
   // The project named on the front screen before the first message: a click makes the name a field, Esc leaves it as
   // it was, Enter keeps what is typed; the project is made with that name, and the agent's title is refused.
