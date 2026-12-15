@@ -271,7 +271,9 @@ export interface Layout {
 }
 
 export const CARD_W = 200;
-export const CARD_H = 66;
+export const CARD_H = 78;
+/** The room left of the cards, which each lane's name has to itself: no card and no epic's name comes there. */
+export const LANE_NAMES = 136;
 
 /**
  * Each card's column from start to finish: after everything it waits on, and each milestone's cards in columns of
@@ -315,7 +317,7 @@ export function columns(cards: readonly Pick<PlanCard, 'id' | 'after' | 'milesto
  * The plan laid out from start to finish: left to right by its columns, a lane for each workstream (in the order
  * they first come), cards of one lane and column stacked; each milestone a band over the columns its cards stand in.
  */
-export function layout(cards: readonly PlanCard[], size = { column: 260, row: 86, lanePad: 34 }): Layout {
+export function layout(cards: readonly PlanCard[], size = { column: 260, row: 98, lanePad: 34 }): Layout {
   const depth = columns(cards);
   const lanes: string[] = [];
   for (const card of cards) if (!lanes.includes(laneOf(card))) lanes.push(laneOf(card));
@@ -331,7 +333,7 @@ export function layout(cards: readonly PlanCard[], size = { column: 260, row: 86
       const slot = stacked.get(column) ?? 0;
       stacked.set(column, slot + 1);
       deepest = Math.max(deepest, slot + 1);
-      nodes.push({ id: card.id, x: 24 + column * size.column, y: top + size.lanePad + slot * size.row });
+      nodes.push({ id: card.id, x: LANE_NAMES + column * size.column, y: top + size.lanePad + slot * size.row });
     }
     const height = deepest * size.row + size.lanePad + 16;
     laneRows.push({ name: lane, y: top, height });
@@ -342,9 +344,9 @@ export function layout(cards: readonly PlanCard[], size = { column: 260, row: 86
     if (!card.milestone || milestones.some((one) => one.name === card.milestone)) continue;
     const columns = cards.filter((one) => one.milestone === card.milestone).map((one) => depth.get(one.id) ?? 0);
     const from = Math.min(...columns);
-    milestones.push({ name: card.milestone, x: 12 + from * size.column, width: (Math.max(...columns) - from) * size.column + CARD_W + 24 });
+    milestones.push({ name: card.milestone, x: LANE_NAMES - 12 + from * size.column, width: (Math.max(...columns) - from) * size.column + CARD_W + 24 });
   }
-  const width = 48 + Math.max(0, ...[...depth.values()]) * size.column + CARD_W;
+  const width = LANE_NAMES + 24 + Math.max(0, ...[...depth.values()]) * size.column + CARD_W;
   return { nodes, lanes: laneRows, milestones, width, height: top + 8 };
 }
 

@@ -15,6 +15,9 @@ import type { Board, PlanCard } from '../shared/plan.ts';
 import { CARD_H, CARD_W, criticalPath, layout, wouldCircle } from '../shared/plan.ts';
 import type { Marks } from './plan.tsx';
 import { Chips } from './plan.tsx';
+import { leaves, lineOf, Lines } from './planlines.tsx';
+import { useAsked } from './keys.tsx';
+import { broughtIn, openingView } from '../shared/planview.ts';
 
 interface Props {
   app: MoonGlass;
@@ -22,14 +25,17 @@ interface Props {
   cards: PlanCard[];
   marks: Marks;
   open: (id: string) => void;
+  /** The card whose details are open: marked, its lines lit, and brought into the room the drawer leaves. */
+  opened: string | null;
   act: (body: Record<string, unknown>) => Promise<boolean>;
   pinned: (card: PlanCard, face: ComponentChildren) => ComponentChildren;
   commenting: boolean;
 }
 
 const LIMITS = { min: 0.15, max: 2.5 };
+const wholeOf = (laid: { width: number; height: number }, width: number, height: number) => fitBox({ x: 0, y: 0, width: laid.width, height: laid.height }, width, height, 32, { min: LIMITS.min, max: 1.2 });
 
-export function GraphView({ app, board, cards, marks, open, act, pinned, commenting }: Props) {
+export function GraphView({ app, board, cards, marks, open, opened, act, pinned, commenting }: Props) {
   const surface = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View2D>({ x: 0, y: 0, scale: 1 });
   const [link, setLink] = useState<{ from: string; x: number; y: number; over: string | null } | null>(null);
@@ -39,8 +45,9 @@ export function GraphView({ app, board, cards, marks, open, act, pinned, comment
   const chain = useMemo(() => criticalPath(drawn), [drawn]);
   const at = new Map(laid.nodes.map((one) => [one.id, one]));
   // What the navigation's target reads when the pointer moves: the latest, not what was there when it was made.
-  const latest = useRef({ view, laid, cards, open, act, board });
-  latest.current = { view, laid, cards, open, act, board };
+  const ready = marks.ready;
+  const latest = useRef({ view, laid, cards, open, act, board, ready });
+  latest.current = { view, laid, cards, open, act, board, ready };
   const fitted = useRef(false);
 
   const size = () => ({ width: surface.current?.clientWidth ?? 0, height: surface.current?.clientHeight ?? 0 });
@@ -48,16 +55,29 @@ export function GraphView({ app, board, cards, marks, open, act, pinned, comment
     const { width, height } = size();
     if (!width || !height) return;
     const { laid: now } = latest.current;
-    setView(fitBox({ x: 0, y: 0, width: now.width, height: now.height }, width, height, 32, { min: LIMITS.min, max: 1.2 }));
+    setView(wholeOf(now, width, height));
   };
-  // Fitted the first time it is seen whole (the pane is drawn hidden until chosen).
+  /** What can start now, at a size to read; the whole where that can be read. */
+  const start = () => {
+    const { width, height } = size();
+    const { laid: now, ready } = latest.current;
+    if (width && height) setView(openingView(now, ready, { width, height }, wholeOf(now, width, height)));
+  };
+  useAsked('plan-start', () => surface.current?.offsetParent && start());
+  // A card opened is brought into what its drawer leaves of the surface, moved no further than that takes.
+  useLayoutEffect(() => {
+    const spot = opened && latest.current.laid.nodes.find((one) => one.id === opened);
+    const { width, height } = size();
+    if (spot && width) setView((was) => broughtIn(was, spot, { width, height }));
+  }, [opened]);
+  // Opened on what can start now the first time it is seen (the pane is drawn hidden until chosen).
   useEffect(() => {
     const element = surface.current;
     if (!element) return;
     const seen = new ResizeObserver(() => {
       if (!fitted.current && element.clientWidth) {
         fitted.current = true;
-        fit();
+        start();
       }
     });
     seen.observe(element);
@@ -111,11 +131,6 @@ export function GraphView({ app, board, cards, marks, open, act, pinned, comment
   }, [app, commenting]);
 
   const title = (id: string) => board.cards.find((one) => one.id === id)?.title ?? id;
-  const onChain = (from: string, to: string) => {
-    const here = chain.indexOf(to);
-    return here > 0 && chain[here - 1] === from;
-  };
-  const edges = drawn.flatMap((card) => card.after.filter((one) => at.has(one)).map((from) => ({ from, to: card.id })));
   const epics = [...marks.parts]
     .map(([epic, parts]) => {
       const spots = parts.map((id) => at.get(id)).filter(Boolean) as { x: number; y: number }[];
@@ -125,10 +140,6 @@ export function GraphView({ app, board, cards, marks, open, act, pinned, comment
       return { id: epic, title: title(epic), spots, first };
     })
     .filter(Boolean) as { id: string; title: string; spots: { x: number; y: number }[]; first: { x: number; y: number } }[];
-  const path = (from: { x: number; y: number }, to: { x: number; y: number }) => {
-    const bend = Math.max(40, (to.x - from.x) / 2);
-    return `M${from.x},${from.y} C${from.x + bend},${from.y} ${to.x - bend},${to.y} ${to.x},${to.y}`;
-  };
   const circle = link?.over && link.over !== link.from ? wouldCircle(board.cards, link.over, link.from) : null;
   return (
     <div class="plan-graph-holder">
@@ -160,29 +171,9 @@ export function GraphView({ app, board, cards, marks, open, act, pinned, comment
             </span>
           </div>
         ))}
-        <svg class="plan-edges" width={laid.width} height={laid.height} aria-hidden="true">
-          <defs>
-            <marker id="plan-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
-              <path d="M0,0 L8,4 L0,8 z" class="plan-arrow" />
-            </marker>
-            <marker id="plan-arrow-strong" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
-              <path d="M0,0 L8,4 L0,8 z" class="plan-arrow is-strong" />
-            </marker>
-          </defs>
-          {edges.map(({ from, to }) => {
-            const a = at.get(from)!;
-            const b = at.get(to)!;
-            const strong = onChain(from, to);
-            return (
-              <path key={`${from}-${to}`} class={`plan-edge ${strong ? 'is-strong' : ''} ${marks.done.has(from) ? 'is-done' : ''}`} d={path({ x: a.x + CARD_W, y: a.y + CARD_H / 2 }, { x: b.x - 2, y: b.y + CARD_H / 2 })} marker-end={`url(#${strong ? 'plan-arrow-strong' : 'plan-arrow'})`}>
-                <title>
-                  {title(to)} waits on {title(from)}
-                </title>
-              </path>
-            );
-          })}
-          {link && at.get(link.from) && <path class={`plan-edge is-linking ${circle ? 'is-refused' : ''}`} d={path({ x: at.get(link.from)!.x + CARD_W, y: at.get(link.from)!.y + CARD_H / 2 }, { x: link.x, y: link.y })} />}
-        </svg>
+        <Lines laid={laid} cards={drawn} chain={chain} done={marks.done} opened={opened} title={title}>
+          {link && at.get(link.from) && <path class={`plan-edge is-linking ${circle ? 'is-refused' : ''}`} d={lineOf(leaves(at.get(link.from)!), { x: link.x, y: link.y })} />}
+        </Lines>
         {drawn.map((card) => {
           const spot = at.get(card.id);
           if (!spot) return null;
@@ -195,12 +186,11 @@ export function GraphView({ app, board, cards, marks, open, act, pinned, comment
               {pinned(
                 card,
                 <div
-                  class={`plan-node-face ${marks.done.has(card.id) ? 'is-done' : ''} ${marks.ready.has(card.id) && !marks.done.has(card.id) ? 'is-ready' : ''} ${marks.critical.has(card.id) ? 'is-critical' : ''}`}
+                  class={`plan-node-face ${marks.done.has(card.id) ? 'is-done' : ''} ${marks.ready.has(card.id) && !marks.done.has(card.id) ? 'is-ready' : ''} ${marks.critical.has(card.id) ? 'is-critical' : ''} ${card.id === opened ? 'is-opened' : ''}`}
                   data-card={card.id}
                   tabIndex={0}
                   role="button"
                   aria-label={`${card.title}${card.after.length ? `, waits on ${card.after.map(title).join(', ')}` : ''}${marks.ready.has(card.id) ? ', can start now' : ''}`}
-                  title={card.title}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
                       event.preventDefault();
@@ -224,8 +214,11 @@ export function GraphView({ app, board, cards, marks, open, act, pinned, comment
       )}
       <div class="plan-graph-corner">
         <span class="dim">{Math.round(view.scale * 100)}%</span>
-        <button class="mg-button quiet" onClick={fit} title="Zoom to fit (0)">
-          Fit
+        <button class="mg-button quiet" onClick={start} aria-keyshortcuts="S">
+          Can start now <kbd>S</kbd>
+        </button>
+        <button class="mg-button quiet" onClick={fit} aria-keyshortcuts="0">
+          Whole plan <kbd>0</kbd>
         </button>
       </div>
     </div>

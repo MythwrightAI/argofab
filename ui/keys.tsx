@@ -15,7 +15,7 @@ import { choose, chosenView } from './views.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'preview';
+export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'plan-start' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'preview';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -161,6 +161,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   add('plan.board', 'Show the plan as a board', () => (typing() || !inPlan() ? false : ask('plan-board')), planning);
   add('plan.graph', 'Show the plan as a graph from start to finish', () => (typing() || !inPlan() ? false : ask('plan-graph')), planning);
   add('plan.levels', 'Show the plan in levels, to go into each card\'s parts', () => (typing() || !inPlan() ? false : ask('plan-levels')), planning);
+  add('plan.start', 'Show what can start now on the plan\'s graph, at a size to read', () => (typing() || !inPlan() ? false : ask('plan-start')), planning);
   add('plan.add', 'Add a card to the plan', () => (typing() || !inPlan() || !now()?.making?.board ? false : ask('plan-add')), planning);
   add('plan.rename', 'Rename the project after the application, as the plan names it', () => (typing() || !inPlan() ? false : ask('plan-rename')), () => planning() && Boolean(state()?.naming && state()?.project && state()!.naming!.name !== state()!.project));
   add('plan.forget', 'Forget the draft project, into Mythwright\'s Trash', () => (typing() || !inPlan() ? false : ask('plan-forget')), () => planning() && Boolean(state()?.project && !state()?.building));
@@ -256,6 +257,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         b: 'plan.board',
         g: 'plan.graph',
         l: 'plan.levels',
+        s: 'plan.start',
         n: 'plan.add',
         f: 'plan.filter',
         'alt+r': 'plan.rename',

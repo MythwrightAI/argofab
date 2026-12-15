@@ -274,12 +274,22 @@
 
 .plan-lane-name {
   position: absolute;
-  top: 8px;
-  left: 24px;
-  color: var(--w-faint);
+  top: 34px;
+  left: 14px;
+  display: -webkit-box;
+  width: 100px;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--w-dim);
   font-size: 12px;
   font-weight: 600;
-  text-transform: capitalize;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+.plan-lane-name::first-letter {
+  text-transform: uppercase;
 }
 
 .plan-edges {
@@ -305,6 +315,20 @@
   stroke-width: 2.5;
 }
 
+/* A card open: the lines it has are lit, and the rest dimmed. */
+.plan-edges.has-lit .plan-edge:not(.is-lit, .is-linking) {
+  opacity: 0.22;
+}
+
+.plan-edge.is-lit {
+  stroke: var(--w-accent);
+  stroke-width: 2.5;
+}
+
+.plan-node-face.is-opened {
+  outline: 2px solid var(--w-accent);
+}
+
 .plan-edge.is-linking {
   stroke: var(--w-accent);
   stroke-dasharray: 6 4;
@@ -321,6 +345,10 @@
 
 .plan-arrow.is-strong {
   fill: #f3c26b;
+}
+
+.plan-arrow.is-lit {
+  fill: var(--w-accent);
 }
 
 .plan-node {

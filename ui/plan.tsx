@@ -187,9 +187,11 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
       {face}
     </PinsOn>
   );
+  // A card pressed opens its details; pressed again, puts them away.
+  const press = (id: string) => setOpened((was) => (was === id ? null : id));
   const ready = board.cards.filter((one) => marks.ready.has(one.id) && !marks.done.has(one.id)).length;
   return (
-    <div class="plan" ref={holder}>
+    <div class={`plan ${opened && board.cards.some((one) => one.id === opened) ? 'has-details' : ''}`} ref={holder}>
       <div class="plan-bar">
         <div class="spec-title">
           Plan <span class="dim">· Mythwright project {board.project} · {board.cards.length} cards · {ready} can start now</span>
@@ -249,18 +251,20 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
           )}
         </p>
       )}
-      {!board.cards.length ? (
-        <div class="plan-empty">
-          <p class="dim">Your agent is breaking the spec into cards on the board of Mythwright project {board.project}. They show here as they are written.</p>
-        </div>
-      ) : mode === 'board' ? (
-        <BoardView board={board} cards={shown} marks={marks} grouping={grouping} edit={setOpened} act={act} pinned={pinned} />
-      ) : mode === 'graph' ? (
-        <GraphView app={app} board={board} cards={shown} marks={marks} open={setOpened} act={act} pinned={pinned} commenting={commenting} />
-      ) : (
-        <LevelsView app={app} board={board} cards={shown} marks={marks} open={setOpened} act={act} pinned={pinned} commenting={commenting} />
-      )}
-      {opened && board.cards.some((one) => one.id === opened) && <Details board={board} id={opened} marks={marks} close={() => setOpened(null)} edit={setEditing} act={act} version={session.state.last} />}
+      <div class="plan-body">
+        {!board.cards.length ? (
+          <div class="plan-empty">
+            <p class="dim">Your agent is breaking the spec into cards on the board of Mythwright project {board.project}. They show here as they are written.</p>
+          </div>
+        ) : mode === 'board' ? (
+          <BoardView board={board} cards={shown} marks={marks} grouping={grouping} edit={press} act={act} pinned={pinned} />
+        ) : mode === 'graph' ? (
+          <GraphView app={app} board={board} cards={shown} marks={marks} open={press} opened={opened} act={act} pinned={pinned} commenting={commenting} />
+        ) : (
+          <LevelsView app={app} board={board} cards={shown} marks={marks} open={press} opened={opened} act={act} pinned={pinned} commenting={commenting} />
+        )}
+        <Details board={board} id={opened} marks={marks} close={() => setOpened(null)} edit={setEditing} act={act} version={session.state.last} />
+      </div>
       {editing && <CardEditor board={board} card={board.cards.find((one) => one.id === editing) ?? null} close={() => setEditing(null)} act={act} />}
     </div>
   );

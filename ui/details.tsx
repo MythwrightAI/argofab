@@ -4,8 +4,8 @@
 // on the card, a word to their agent naming the card (the composer), marking it a checkpoint ("show me a prototype
 // here"), going into its parts, or editing it whole.
 
-import { useEffect, useState } from 'preact/hooks';
-import { Composer } from '../../moonglass/src/preact/index.ts';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Composer, Drawer } from '../../moonglass/src/preact/index.ts';
 import type { Board } from '../shared/plan.ts';
 import { CHECKPOINT, isCheckpoint } from '../shared/plan.ts';
 import { get, send, upload } from './live.ts';
@@ -18,7 +18,34 @@ interface Said {
   at: number;
 }
 
-export function Details({ board, id, marks, close, edit, act, version }: { board: Board; id: string; marks: Marks; close: () => void; edit: (id: string) => void; act: (body: Record<string, unknown>) => Promise<boolean>; version: number }) {
+interface DetailsProps {
+  board: Board;
+  marks: Marks;
+  close: () => void;
+  edit: (id: string) => void;
+  act: (body: Record<string, unknown>) => Promise<boolean>;
+  version: number;
+}
+
+/**
+ * The drawer a card opens in: moon glass's, beside the board or the map, which go on being used. It slides in from the
+ * right edge and out again; another card pressed while it is open changes what it says, with no second slide, and as it
+ * leaves it keeps the card it had.
+ */
+export function Details({ id, ...rest }: DetailsProps & { id: string | null }) {
+  const { board, marks, close } = rest;
+  const there = id !== null && board.cards.some((one) => one.id === id);
+  const last = useRef(id);
+  if (there) last.current = id;
+  const card = board.cards.find((one) => one.id === last.current);
+  return (
+    <Drawer open={there} onClose={close} label="card's details" side="right" modal={false} size="min(392px, calc(100vw - 24px))" class="view-drawer plan-details" header={card && <Chips card={card} marks={marks} />}>
+      {card && <Card key={card.id} {...rest} id={card.id} />}
+    </Drawer>
+  );
+}
+
+function Card({ board, id, marks, edit, act, version }: DetailsProps & { id: string }) {
   const card = board.cards.find((one) => one.id === id);
   const [said, setSaid] = useState<Said[] | null>(null);
   const [comment, setComment] = useState('');
@@ -49,13 +76,7 @@ export function Details({ board, id, marks, close, edit, act, version }: { board
     }
   };
   return (
-    <aside class="plan-details" aria-label={`The card ${card.title}`} onKeyDown={(event) => event.key === 'Escape' && !(event.target as Element).closest('textarea, input') && close()}>
-      <div class="plan-details-head">
-        <Chips card={card} marks={marks} />
-        <button class="mg-button quiet" onClick={close} aria-label="Close the card's details">
-          ✕
-        </button>
-      </div>
+    <div class="plan-details-card">
       <h3 class="plan-details-title">{card.title}</h3>
       <p class="dim">
         {card.id} · {columnName(card.status)} · {card.priority}
@@ -150,6 +171,6 @@ export function Details({ board, id, marks, close, edit, act, version }: { board
           {note}
         </p>
       )}
-    </aside>
+    </div>
   );
 }

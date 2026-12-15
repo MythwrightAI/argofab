@@ -24,6 +24,9 @@ import type { Board, Layout, PlanCard } from '../shared/plan.ts';
 import { CARD_H, CARD_W, criticalPath, layout, wouldCircle } from '../shared/plan.ts';
 import type { Marks } from './plan.tsx';
 import { Chips } from './plan.tsx';
+import { leaves, lineOf, Lines } from './planlines.tsx';
+import { useAsked } from './keys.tsx';
+import { broughtIn, openingView } from '../shared/planview.ts';
 import { animationsOff } from './motion.ts';
 
 interface Props {
@@ -32,6 +35,8 @@ interface Props {
   cards: PlanCard[];
   marks: Marks;
   open: (id: string) => void;
+  /** The card whose details are open: marked, its lines lit, and brought into the room the drawer leaves. */
+  opened: string | null;
   act: (body: Record<string, unknown>) => Promise<boolean>;
   pinned: (card: PlanCard, face: ComponentChildren) => ComponentChildren;
   commenting: boolean;
@@ -57,7 +62,7 @@ interface Leaving {
   origin: { x: number; y: number };
 }
 
-export function LevelsView({ app, board, cards, marks, open, act, pinned, commenting }: Props) {
+export function LevelsView({ app, board, cards, marks, open, opened, act, pinned, commenting }: Props) {
   const surface = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLDivElement>(null);
   const passing = useRef<HTMLDivElement>(null);
@@ -73,6 +78,7 @@ export function LevelsView({ app, board, cards, marks, open, act, pinned, commen
   const latest = useRef({ view, laid, shown, board, act, open, parent });
   latest.current = { view, laid, shown, board, act, open, parent };
   const fitted = useRef('');
+  const startNow = useRef(() => {});
 
   const size = () => ({ width: surface.current?.clientWidth ?? 0, height: surface.current?.clientHeight ?? 0 });
   const fitOf = (of: Layout) => {
@@ -83,14 +89,31 @@ export function LevelsView({ app, board, cards, marks, open, act, pinned, commen
     const next = fitOf(latest.current.laid);
     if (next) setView(next);
   };
-  // Each level is fitted the first time it is seen whole (the pane is drawn hidden until chosen).
+  /** Where a level opens: on what can start now at a size to read, or the whole where that can be read. */
+  const openingOf = (of: Layout) => {
+    const whole = fitOf(of);
+    return whole && openingView(of, marks.ready, size(), whole);
+  };
+  const start = () => {
+    const next = openingOf(latest.current.laid);
+    if (next) setView(next);
+  };
+  startNow.current = start;
+  useAsked('plan-start', () => surface.current?.offsetParent && start());
+  // A card opened is brought into what its drawer leaves of the surface, moved no further than that takes.
+  useLayoutEffect(() => {
+    const spot = opened && latest.current.laid.nodes.find((one) => one.id === opened);
+    const { width, height } = size();
+    if (spot && width) setView((was) => broughtIn(was, spot, { width, height }));
+  }, [opened]);
+  // Each level is opened so the first time it is seen (the pane is drawn hidden until chosen).
   useEffect(() => {
     const element = surface.current;
     if (!element) return;
     const seen = new ResizeObserver(() => {
       if (fitted.current !== latest.current.parent && element.clientWidth) {
         fitted.current = latest.current.parent;
-        fit();
+        startNow.current();
       }
     });
     seen.observe(element);
@@ -103,8 +126,8 @@ export function LevelsView({ app, board, cards, marks, open, act, pinned, commen
     setLeaving({ cards: latest.current.shown, laid: latest.current.laid, view: latest.current.view, way, origin: origin ?? { x: width / 2, y: height / 2 } });
     setPath(to);
     const next = layout(levelOf(cards, to.at(-1) ?? ''));
-    const fitted2 = fitOf(next);
-    if (fitted2) setView(fitted2);
+    const opening = openingOf(next);
+    if (opening) setView(opening);
     fitted.current = to.at(-1) ?? '';
     requestAnimationFrame(() => surface.current?.querySelector<HTMLElement>('.plan-level.is-current .plan-node-face')?.focus({ preventScroll: true }));
   };
@@ -248,7 +271,7 @@ export function LevelsView({ app, board, cards, marks, open, act, pinned, commen
       >
         {leaving && (
           <div class="plan-level is-passing" ref={passing} aria-hidden="true">
-            <Level laid={leaving.laid} view={leaving.view} cards={leaving.cards} board={board} marks={marks} chain={[]} />
+            <Level laid={leaving.laid} view={leaving.view} cards={leaving.cards} board={board} marks={marks} chain={[]} opened={null} />
           </div>
         )}
         <div class="plan-level is-current" ref={current} key={parent || 'top'}>
@@ -259,6 +282,7 @@ export function LevelsView({ app, board, cards, marks, open, act, pinned, commen
             board={board}
             marks={marks}
             chain={chain}
+            opened={opened}
             link={link}
             circle={circle}
             node={(card, face) => pinned(card, face)}
@@ -284,8 +308,11 @@ export function LevelsView({ app, board, cards, marks, open, act, pinned, commen
       )}
       <div class="plan-graph-corner">
         <span class="dim">{Math.round(view.scale * 100)}%</span>
-        <button class="mg-button quiet" onClick={fit} title="Zoom to fit (0)">
-          Fit
+        <button class="mg-button quiet" onClick={start} aria-keyshortcuts="S">
+          Can start now <kbd>S</kbd>
+        </button>
+        <button class="mg-button quiet" onClick={fit} aria-keyshortcuts="0">
+          Whole plan <kbd>0</kbd>
         </button>
       </div>
     </div>
@@ -300,6 +327,7 @@ function Level({
   board,
   marks,
   chain,
+  opened,
   link,
   circle,
   node,
@@ -312,6 +340,7 @@ function Level({
   board: Board;
   marks: Marks;
   chain: string[];
+  opened: string | null;
   link?: { from: string; x: number; y: number; over: string | null; parent: boolean } | null;
   circle?: string[] | null;
   node?: (card: PlanCard, face: ComponentChildren) => ComponentChildren;
@@ -320,15 +349,6 @@ function Level({
 }) {
   const at = new Map(laid.nodes.map((one) => [one.id, one]));
   const title = (id: string) => board.cards.find((one) => one.id === id)?.title ?? id;
-  const onChain = (from: string, to: string) => {
-    const here = chain.indexOf(to);
-    return here > 0 && chain[here - 1] === from;
-  };
-  const edges = cards.flatMap((card) => card.after.filter((one) => at.has(one)).map((from) => ({ from, to: card.id })));
-  const curve = (from: { x: number; y: number }, to: { x: number; y: number }) => {
-    const bend = Math.max(40, (to.x - from.x) / 2);
-    return `M${from.x},${from.y} C${from.x + bend},${from.y} ${to.x - bend},${to.y} ${to.x},${to.y}`;
-  };
   return (
     <div class="plan-world" style={{ transform: `scale(${view.scale}) translate(${-view.x}px, ${-view.y}px)`, width: `${laid.width}px`, height: `${laid.height}px` }}>
       {laid.milestones.map((one) => (
@@ -341,29 +361,9 @@ function Level({
           <span class="plan-lane-name">{one.name}</span>
         </div>
       ))}
-      <svg class="plan-edges" width={laid.width} height={laid.height} aria-hidden="true">
-        <defs>
-          <marker id="plan-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
-            <path d="M0,0 L8,4 L0,8 z" class="plan-arrow" />
-          </marker>
-          <marker id="plan-arrow-strong" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
-            <path d="M0,0 L8,4 L0,8 z" class="plan-arrow is-strong" />
-          </marker>
-        </defs>
-        {edges.map(({ from, to }) => {
-          const a = at.get(from)!;
-          const b = at.get(to)!;
-          const strong = onChain(from, to);
-          return (
-            <path key={`${from}-${to}`} class={`plan-edge ${strong ? 'is-strong' : ''} ${marks.done.has(from) ? 'is-done' : ''}`} d={curve({ x: a.x + CARD_W, y: a.y + CARD_H / 2 }, { x: b.x - 2, y: b.y + CARD_H / 2 })} marker-end={`url(#${strong ? 'plan-arrow-strong' : 'plan-arrow'})`}>
-              <title>
-                {title(to)} waits on {title(from)}
-              </title>
-            </path>
-          );
-        })}
-        {link && at.get(link.from) && <path class={`plan-edge is-linking ${circle ? 'is-refused' : ''} ${link.parent ? 'is-parenting' : ''}`} d={curve({ x: at.get(link.from)!.x + CARD_W, y: at.get(link.from)!.y + CARD_H / 2 }, { x: link.x, y: link.y })} />}
-      </svg>
+      <Lines laid={laid} cards={cards} chain={chain} done={marks.done} opened={opened} title={title}>
+        {link && at.get(link.from) && <path class={`plan-edge is-linking ${circle ? 'is-refused' : ''} ${link.parent ? 'is-parenting' : ''}`} d={lineOf(leaves(at.get(link.from)!), { x: link.x, y: link.y })} />}
+      </Lines>
       {cards.map((card) => {
         const spot = at.get(card.id);
         if (!spot) return null;
@@ -371,9 +371,8 @@ function Level({
         const done = parts?.filter((id) => marks.done.has(id)).length ?? 0;
         const face = (
           <div
-            class={`plan-node-face ${marks.done.has(card.id) ? 'is-done' : ''} ${marks.ready.has(card.id) && !marks.done.has(card.id) ? 'is-ready' : ''} ${marks.critical.has(card.id) ? 'is-critical' : ''} ${parts ? 'is-epic' : ''}`}
+            class={`plan-node-face ${marks.done.has(card.id) ? 'is-done' : ''} ${marks.ready.has(card.id) && !marks.done.has(card.id) ? 'is-ready' : ''} ${marks.critical.has(card.id) ? 'is-critical' : ''} ${parts ? 'is-epic' : ''} ${card.id === opened ? 'is-opened' : ''}`}
             data-card={card.id}
-            title={card.title}
             tabIndex={node ? 0 : -1}
             role="button"
             aria-label={`${card.title}${parts ? `, ${parts.length} parts, ${done} done: Enter goes into them` : ''}${card.after.length ? `, waits on ${card.after.map(title).join(', ')}` : ''}${marks.ready.has(card.id) ? ', can start now' : ''}`}

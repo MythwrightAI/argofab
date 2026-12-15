@@ -36,6 +36,55 @@ async function fleetAsked({ page, said, shown, url, agent, fetch }) {
   await page.waitForSelector('#seg-plan[aria-selected="true"]');
 }
 
+/**
+ * The map read and a card opened in it (argofab-83): the lanes' names over no other name, every title whole or ending in
+ * its ellipsis at a line's end; the card's drawer slides in from the right, the map ends where it begins with the card
+ * whole in view, its lines lit and the rest dimmed; Esc slides it out. S and 0 go to what can start now and the whole.
+ */
+async function mapRead({ page, said, shown }) {
+  const names = await page.evaluate((shown) => {
+    const boxes = [...document.querySelectorAll(`${shown} :is(.plan-lane-name, .plan-epic-name, .plan-band-name, .plan-node-face)`)].map((one) => ({ name: one.textContent.slice(0, 20), box: one.getBoundingClientRect() }));
+    const over = [];
+    boxes.forEach((a, at) => boxes.slice(at + 1).forEach((b) => a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom && over.push(`${a.name} / ${b.name}`)));
+    const cut = [...document.querySelectorAll(`${shown} .plan-node-title`)].filter((one) => { const face = one.closest('.plan-node-face').getBoundingClientRect(); return one.getBoundingClientRect().bottom > face.bottom - 4; }).map((one) => one.textContent);
+    return { over, cut, tips: document.querySelectorAll(`${shown} .plan-node-face[title]`).length };
+  }, shown);
+  said(!names.over.length && !names.cut.length && names.tips === 0, `no name of the map lies on another or on a card, no title is cut through a line, and no tip covers a card (${JSON.stringify(names)})`);
+  const face = page.locator(`${shown} .plan-node:has-text("Place and move tiles") .plan-node-face`);
+  const at = await face.boundingBox();
+  await page.evaluate(() => {
+    window.__slid = [];
+    const look = () => {
+      const one = document.querySelector('.plan-details');
+      if (one) window.__slid.push(Math.round(one.getBoundingClientRect().left));
+      if (window.__slid.length < 60) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await page.waitForSelector('.plan-details[data-presence="shown"]');
+  await settled(page);
+  const open = await page.evaluate((shown) => {
+    const rect = (one) => document.querySelector(one).getBoundingClientRect();
+    const drawer = rect('.plan-details');
+    const map = rect(`${shown} .plan-graph`);
+    const card = rect(`${shown} .plan-node-face.is-opened`);
+    const lines = [...document.querySelectorAll(`${shown} .plan-edge`)];
+    return { slid: window.__slid, drawer: Math.round(drawer.left), map: Math.round(map.right), whole: card.left >= map.left && card.right <= map.right && card.top >= map.top && card.bottom <= map.bottom, lit: lines.filter((one) => one.matches('.is-lit')).length, dimmed: lines.filter((one) => !one.matches('.is-lit') && Number(getComputedStyle(one).opacity) < 0.5).length, all: lines.length };
+  }, shown);
+  const slides = new Set(open.slid.filter((left) => left > open.drawer)).size;
+  said(slides >= 3 && open.map <= open.drawer && open.whole && open.lit >= 2 && open.lit + open.dimmed === open.all, `a card pressed opens its drawer sliding in from the right, the map ending where it begins with the card whole in view, its lines lit and the rest dimmed (${JSON.stringify({ ...open, slid: slides })})`);
+  await page.keyboard.press('Escape');
+  const gone = await page.waitForSelector('.plan-details', { state: 'detached', timeout: 5_000 }).then(() => true, () => false);
+  await page.keyboard.press('s');
+  await settled(page);
+  const start = await page.locator(`${shown} .plan-graph-corner .dim`).textContent();
+  await page.click(`${shown} .plan-graph-corner button:has-text("Whole plan")`);
+  await settled(page);
+  const whole = await page.locator(`${shown} .plan-graph-corner .dim`).textContent();
+  said(gone && parseInt(start, 10) >= 80 && parseInt(whole, 10) <= parseInt(start, 10), `Esc puts it away; S shows what can start now at a size to read, and Whole plan all of it (${start}, ${whole})`);
+}
+
 export async function planAndTeam({ page, said, shown, url, shots, agent, agentEnded, fetch }) {
   // The agent writes the plan twice (all of it, then one card changed): its second write done, the board is whole.
   await until(page, async () => ((await window.panelState()).session.state.plan?.version ?? 0) >= 2, null, { timeout: 60_000 });
@@ -86,6 +135,7 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   said((await page.locator(`${shown} .plan-node`).count()) === 9 && (await page.locator(`${shown} .plan-edge.is-strong`).count()) >= 2, 'G shows the graph: every card worked, with the longest chain drawn strong');
   said((await page.locator(`${shown} .plan-epic:has-text("Editing levels")`).count()) === 1, 'and the epic as a halo around its parts');
   await page.screenshot({ path: join(shots, '7-plan-graph.png') });
+  await mapRead({ page, said, shown });
 
   // The plan in levels: L shows the top level (the epic and what stands alone).
   await page.locator(`${shown} .spec-title`).click();
@@ -113,6 +163,8 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   await page.waitForSelector(`${shown} .plan-level.is-passing`, { state: 'detached' });
   said(true, 'Backspace goes back up to the top level');
 
+  // Seen whole to be aimed at: the map opens at a size to read.
+  await page.click(`${shown} .plan-graph-corner button:has-text("Whole plan")`);
   const centre = async (title) => {
     const at = await page.locator(`${level} .plan-node:has-text("${title}")`).boundingBox();
     return { x: at.x + at.width / 2, y: at.y + at.height / 2 };
@@ -191,7 +243,7 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   await page.waitForSelector(`${level} .plan-node:has-text("Minimap") .plan-checkpoint`);
   said(true, 'the card is marked a checkpoint, and the graph shows it');
   await page.screenshot({ path: join(shots, '7-plan-details.png') });
-  await page.click('.plan-details button[aria-label="Close the card\'s details"]');
+  await page.click('.plan-details .mg-drawer-close');
 
   // A comment pinned on a card of the graph, answered by the agent in its thread.
   await page.locator(`${shown} .spec-title`).click();
