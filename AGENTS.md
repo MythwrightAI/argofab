@@ -80,6 +80,12 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   (its docs/parts.md): the glass composer (`look="glass"`), the tooltip (`Tips`, `data-tip`), the pill's gliding pane
   (`Glide`), Help and settings and the projects' dialogs (`app.dialogs`, `Dialog`), the slow motion and the corners'
   tokens.
+- ▶ Run (R) on the Prototype runs the version shown as an application of its own (decision 0043): `server/run.ts`
+  writes it out as a folder of the session's, `run/<project>-v<N>/index.html`, its policy said in its own head, and
+  `serve.ts` starts moon glass's window (`cli/window.ts`'s `openWindow` with the app's own id and title) on
+  `/run/<session>/<N>/<secret>`; with no window found it says so and opens the prototype in a tab as Open alone did.
+  The checks never open a window: `test/standin-window.mjs` stands in for it (`ARGOFAB_WINDOW`, `rig.mjs`'s
+  `windowAt`).
 - The prototype may start from one of moon glass's editor templates (decisions 0027, 0028; the agent chooses it early and
   shows the prototype first with the spec, 0038): `cli/templates.ts` runs moon
   glass's own `scripts/template.mjs` for `templates` and `prototype from`; the panel hears the template's layout from
@@ -204,6 +210,9 @@ Mythwright's record as ArgoFab. It keeps no rule of its own about who may do wha
   (`PROTOTYPE_POLICY`). They fetch nothing and reach neither the panel nor its API, and talk to the panel by
   `postMessage`, which carries no credential: where it is, what it is laid out as, and its colours (decision 0040),
   which the panel holds to their shape before it shows or sends them. An attached file and a spec's figure are sandboxed and run nothing.
+- **A prototype run as an application** (decision 0043) is shown its version at `/run/<session>/<N>/<secret>`, with
+  no sign-in: the secret, made once a version and kept in the session's `run/keys/`, opens that one page and nothing
+  else, held to the prototype's policy as a page of no origin. Every other route stays behind the sign-in.
 - **The agent's door** (`server/auth.ts`). An invitation is shown once, works once and lasts an hour. It is traded
   for a credential, and only hashes of either are kept, compared in constant time. One agent holds the door at a
   time, and leaving ends its credential. The command line keeps it in the person's settings, one file per address.

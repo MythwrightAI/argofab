@@ -15,7 +15,7 @@ import { choose, chosenView } from './views.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'alone';
+export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -191,11 +191,10 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     },
     () => Boolean(state()?.prototype || state()?.spec),
   );
-  // The Prototype view opens it, the version it shows: in a new tab in a browser, filling the window in the panel's own
-  // window, which opens no tab (argofab-26).
-  add('prototype.alone', 'Open the prototype alone', () => {
-    if (!now()?.session?.state.prototype) return false;
-    ask('alone');
+  // The Prototype view runs the version it shows as an application of its own, in a window of its own (argofab-44).
+  add('prototype.run', 'Run the prototype as an application of its own', () => {
+    if (typing() || !now()?.session?.state.prototype) return false;
+    ask('run');
   });
   add('session.new', 'New project', () => actions.fresh());
   add('interviews.show', 'Load project', () => ask('interviews'));
@@ -249,7 +248,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         'alt+shift+f': 'plan.forget',
         'mod+enter': 'spec.approve',
         c: 'spec.changes',
-        o: 'prototype.alone',
+        r: 'prototype.run',
         m: 'comment.toggle',
         'alt+n': 'session.new',
         'alt+i': 'interviews.show',

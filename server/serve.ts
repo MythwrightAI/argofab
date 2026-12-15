@@ -15,7 +15,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import { brand, CLI, dataDir, env, keepWaiting, PORT, ROOT } from '../shared/brand.ts';
 import { writePlan } from '../shared/plan.ts';
 import type { Asked, Entry } from '../shared/session.ts';
-import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, VISUAL_NAME } from '../shared/session.ts';
+import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, titleOf, VISUAL_NAME } from '../shared/session.ts';
 import { Doors } from './auth.ts';
 import { PROTOTYPE_POLICY, prototype, VISUAL_TYPES, withShown } from './framed.ts';
 import { Listening } from './listening.ts';
@@ -31,6 +31,8 @@ import { Watched } from './watched.ts';
 import type { Profile } from '../shared/profile.ts';
 import { checkedProfile, NO_PROFILE, profileToml, readProfile, saysAnything } from '../shared/profile.ts';
 import { writeWhole } from './files.ts';
+import { opensRun, runPage, runTitle, writeRun } from './run.ts';
+import { openWindow, WINDOW_WHERE } from '../cli/window.ts';
 import type { Carried } from './signin.ts';
 import { BY, cookieName, cookieOf, PAGE_KEY, SignIns } from './signin.ts';
 import type { Look } from '../shared/look.ts';
@@ -321,6 +323,15 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       if (!html) throw new Answer(404, 'There is no such prototype.');
       return prototype(response, html);
     }
+    // A prototype run as an application of its own (argofab-44, decision 0043): its window has no sign-in of the panel's,
+    // so its address carries a secret that opens that one version alone, held as a prototype is.
+    const run = method === 'GET' && path.match(/^\/run\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([0-9]+)\/([A-Za-z0-9_-]{16,64})$/);
+    if (run) {
+      const session = store.get(run[1]!);
+      const html = session && opensRun(join(store.dir, 'sessions', session.id), Number(run[2]), run[3]!) && store.prototype(session, Number(run[2]));
+      if (!session || !html) throw new Answer(404, 'There is no such run of a prototype: press Run in the panel again.');
+      return prototype(response, runPage(html, runTitle(titleOf(session.state), Number(run[2]))));
+    }
     const visual = method === 'GET' && path.match(/^\/visual\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([^/]+)$/);
     if (visual) {
       page('frames');
@@ -569,6 +580,16 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // The person's door: JSON alone.
     if (!(request.headers['content-type'] ?? '').startsWith('application/json')) throw new Answer(415, 'Send JSON.');
     const body = await json(request);
+    if (path === '/api/run') {
+      // ▶ Run: the version shown written out as its own folder and started in moon glass's window (argofab-44).
+      const session = openSession();
+      const version = Number(body.version);
+      const html = Number.isInteger(version) ? store.prototype(session, version) : null;
+      if (!html) throw new Answer(404, `There is no version ${String(body.version)} of the prototype to run.`);
+      const written = writeRun(join(store.dir, 'sessions', session.id), session, version, html);
+      const opened = openWindow(`http://127.0.0.1:${port}/run/${session.id}/${version}/${written.secret}`, { id: written.id, title: written.title });
+      return send(response, 200, { folder: written.folder, ...('ran' in opened ? { ran: true } : { missing: `No window to run it in was found (${WINDOW_WHERE}). It is saved in ${written.folder}; it opens here meanwhile.` }) });
+    }
     if (path === '/api/model') {
       // Another of the models the agent offers, chosen on its line: asked of it at wait, said on the line until it
       // answers. The panel cannot change a running program's model (argofab-27). One the factory started is set there.

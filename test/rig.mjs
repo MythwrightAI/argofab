@@ -4,7 +4,7 @@
 // otherwise), and BROWSER_LIBS directories of shared libraries it needs, colon-separated, where the system lacks them.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -27,6 +27,14 @@ function browserPath() {
   return join(cache, shells.at(-1), 'chrome-headless-shell-linux64/chrome-headless-shell');
 }
 
+/**
+ * Where the server finds moon glass's window: the stand-in (test/standin-window.mjs), copied into the check's own folder,
+ * so a check never opens a window on anyone's screen and may take it away to be told there is none (▶ Run, argofab-44).
+ */
+export function windowAt(scratch) {
+  return join(scratch, 'window', 'moonglass-window');
+}
+
 /** Builds the panel, starts a server and a browser; `end()` stops everything it started. */
 /** `interview`: where its interviews are held, written into its settings before it starts ("files" unless said). */
 export async function rig({ interview = 'files' } = {}) {
@@ -47,7 +55,10 @@ export async function rig({ interview = 'files' } = {}) {
   });
   // Never as whoever runs the check: their own Mythwright credential and address (an agent's slot sets them) left out.
   const own = new Set(['MW_TOKEN_FILE', 'MW_URL', 'MW_PROJECT', 'MW_SLOT']);
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !own.has(name))), [`${ENV}_CONFIG_DIR`]: join(scratch, 'config'), [`${ENV}_DIST`]: join(scratch, 'dist'), [`${ENV}_MW`]: join(root, 'test', 'standin-mw.mjs'), [`${ENV}_MW_URL`]: factoryUrl, MW_TOKEN: 'standin-token', STANDIN_MW_STATE: join(scratch, 'mw-ran.json') };
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !own.has(name))), [`${ENV}_CONFIG_DIR`]: join(scratch, 'config'), [`${ENV}_DIST`]: join(scratch, 'dist'), [`${ENV}_MW`]: join(root, 'test', 'standin-mw.mjs'), [`${ENV}_MW_URL`]: factoryUrl, MW_TOKEN: 'standin-token', STANDIN_MW_STATE: join(scratch, 'mw-ran.json'), [`${ENV}_WINDOW`]: windowAt(scratch), STANDIN_WINDOW_LOG: join(scratch, 'window.jsonl') };
+  mkdirSync(join(scratch, 'window'), { recursive: true });
+  copyFileSync(join(root, 'test', 'standin-window.mjs'), windowAt(scratch));
+  chmodSync(windowAt(scratch), 0o755);
   if (spawnSync(join(root, 'build'), { stdio: 'inherit', env }).status !== 0) throw new Error('the panel did not build');
   const server = spawn(process.execPath, [join(root, id), 'serve', '--port', '0', '--data', join(scratch, 'data'), '--no-build'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
   const url = await new Promise((done, fail) => {

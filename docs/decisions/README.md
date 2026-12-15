@@ -90,3 +90,4 @@ that exists, and this index to every entry with its status and date.
 | [0040](0040-a-preview-says-its-palette-and-the-person-sets-it.md) | A preview says its palette, and the colours the person sets are an answer | accepted | 2026-12-14 |
 | [0041](0041-a-process-is-a-blueprint-small-ones-composed.md) | A process is a Mythwright blueprint, small ones composed | accepted | 2026-12-13 |
 | [0042](0042-the-views-pill-is-the-windows.md) | The views' pill is the window's, at its middle in every view | accepted | 2026-12-14 |
+| [0043](0043-run-a-prototype-as-an-application-of-its-own.md) | Run a prototype as an application of its own, shown from the panel at an address of its own | accepted | 2026-12-15 |

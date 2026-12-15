@@ -586,7 +586,8 @@
   position: relative;
 }
 
-.layout-told {
+.layout-told,
+.run-told {
   position: absolute;
   left: 50%;
   bottom: 16px;
@@ -603,6 +604,27 @@
   pointer-events: none;
 }
 
-.layout-told[hidden] {
+.layout-told[hidden],
+.run-told[hidden] {
   display: none;
+}
+
+/* What came of ▶ Run (argofab-44), over what the agent was told of the layout where both are said. */
+.run-told {
+  bottom: 60px;
+  pointer-events: auto;
+  user-select: text;
+}
+
+/* ▶ Run: its play mark before its word, in the word's ink. */
+.run-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.run-icon {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
 }

@@ -227,6 +227,7 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.equal(fromNowhere, 403, 'a page of no origin is refused');
 
     const folder = join(scratch, 'data', 'sessions', session.id);
+    await ranAlone(scratch, folder, session.id, post);
     assert.match(readFileSync(join(folder, 'brief.md'), 'utf8'), /## Platform\n\n- Platform: Desktop/);
     assert.match(readFileSync(join(folder, 'spec.md'), 'utf8'), /^# Tile Forge/);
     assert.match(readFileSync(join(folder, 'prototype.html'), 'utf8'), /Prototype, version 2: not the application/);
@@ -318,3 +319,48 @@ test('a stand-in agent connects, interviews the person, answers their question a
     rmSync(scratch, { recursive: true, force: true });
   }
 });
+
+/**
+ * ▶ Run (argofab-44): an earlier version written out as its own folder, its page held to the prototype's policy in its
+ * own head, and started in the window (stood in) at an address that opens that version alone, as a page of no origin;
+ * run again, the same address; with no window found, said in a sentence, the folder saved all the same.
+ */
+async function ranAlone(scratch: string, folder: string, id: string, post: (path: string, body?: unknown) => Promise<Record<string, unknown>>) {
+  const log = join(scratch, 'window.jsonl');
+  process.env[envName('WINDOW')] = join(ROOT, 'test', 'standin-window.mjs');
+  process.env.STANDIN_WINDOW_LOG = log;
+  const lines = async (count: number) => {
+    for (let wait = 0; wait < 200 && (!existsSync(log) || readFileSync(log, 'utf8').trim().split('\n').length < count); wait += 1) await new Promise((done) => setTimeout(done, 50));
+    return readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as { args: string[]; id: string; title: string; status: number; policy: string; named: string });
+  };
+  try {
+    const ran = await post('/api/run', { version: 1 });
+    assert.equal(ran.ran, true);
+    const page = readFileSync(join(String(ran.folder), 'index.html'), 'utf8');
+    assert.ok(String(ran.folder).startsWith(join(folder, 'run')) && String(ran.folder).endsWith('-v1'), String(ran.folder));
+    assert.match(page, /^[\s\S]*<head[^>]*><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';[^"]*form-action 'none'; base-uri 'none'">/);
+    assert.match(page, /<title>[^<]*, prototype v1<\/title>/);
+    assert.ok(!page.includes('Add a minimap'), 'version 1, not the latest');
+    const [first] = await lines(1);
+    assert.equal(first!.status, 200, 'the window is shown the page');
+    assert.match(first!.policy, /default-src 'none'/);
+    assert.match(first!.policy, /sandbox allow-scripts(;|$)/);
+    assert.match(first!.id, new RegExp(`^${brand.id}-[a-z0-9-]+-v1$`));
+    assert.match(first!.title, /, prototype v1$/);
+    assert.equal(first!.named, first!.title);
+    const address = first!.args[first!.args.indexOf('--url') + 1]!;
+    assert.match(address, new RegExp(`/run/${id}/1/[A-Za-z0-9_-]{16,}$`));
+    assert.equal((await fetch(address.replace(/\/1\/([^/]+)$/, '/2/$1'))).status, 404, 'its address opens no other version');
+    assert.equal((await fetch(address.replace(/.$/, (last) => (last === 'a' ? 'b' : 'a')))).status, 404, 'nor with another secret');
+    await post('/api/run', { version: 1 });
+    const again = await lines(2);
+    assert.equal(again[1]!.args[again[1]!.args.indexOf('--url') + 1], address, 'run again, the same address, so a window still open goes on showing it');
+    process.env[envName('WINDOW')] = join(scratch, 'no-window-here');
+    const missing = await post('/api/run', { version: 2 });
+    assert.match(String(missing.missing), /^No window to run it in was found \(.*\)\. It is saved in .*-v2; it opens here meanwhile\.$/);
+    assert.ok(existsSync(join(String(missing.folder), 'index.html')));
+  } finally {
+    delete process.env[envName('WINDOW')];
+    delete process.env.STANDIN_WINDOW_LOG;
+  }
+}

@@ -38,8 +38,9 @@ function windowsProgram(): string | null {
 
 /** The window's program, where there is one; null where none is found. */
 export function windowProgram(): string | null {
+  // One named is that one or none: a check names its stand-in, and one named and not there is never another found.
   const given = env('WINDOW');
-  if (given) return given;
+  if (given) return existsSync(given) ? given : null;
   if (isWsl()) {
     const windows = windowsProgram();
     if (windows) return windows;
@@ -62,9 +63,15 @@ function pathFor(program: string, path: string): string {
   return said.status === 0 ? said.stdout.trim() : path;
 }
 
-/** What the window is started with, for the panel at `url`. */
-export function windowArgs(program: string, url: string, more: readonly string[] = []): string[] {
-  return ['--url', url, '--id', brand.id, '--title', brand.name, '--icon', pathFor(program, ICON), ...more];
+/** What a window is named: its own id (its place, its storage and its one window are kept by it) and its title. */
+export interface Named {
+  id: string;
+  title: string;
+}
+
+/** What the window is started with, for the page at `url`: the panel's, unless another app's name is given. */
+export function windowArgs(program: string, url: string, more: readonly string[] = [], as: Named = { id: brand.id, title: brand.name }): string[] {
+  return ['--url', url, '--id', as.id, '--title', as.title, '--icon', pathFor(program, ICON), ...more];
 }
 
 /** A command line as it would be typed, each part quoted where it needs to be. */
@@ -73,14 +80,20 @@ export function commandLine(program: string, args: readonly string[]): string {
   return [program, ...args].map(quote).join(' ');
 }
 
-/** Opens the panel at `url` in the window, started apart; the command it ran, or a sentence of what to do. */
-export function openWindow(url: string): { ran: string } | { missing: string } {
+/** Where the window's program is found, said where none is. */
+export const WINDOW_WHERE = `build it in moon glass (cd ../moonglass/desktop && cargo build --offline --release), put it on the PATH, or name it in ${brand.id.toUpperCase()}_WINDOW`;
+
+/**
+ * Opens the page at `url` in the window, started apart: the panel, or another app of its own where `as` names it (a
+ * prototype run, argofab-44). The command it ran, or a sentence of what to do.
+ */
+export function openWindow(url: string, as?: Named): { ran: string } | { missing: string } {
   const program = windowProgram();
   if (!program)
     return {
-      missing: `No ${NAME} was found: build it in moon glass (cd ../moonglass/desktop && cargo build --offline --release), put it on the PATH, or name it in ${brand.id.toUpperCase()}_WINDOW. The panel is served all the same; open ${url} in a browser.`,
+      missing: `No ${NAME} was found: ${WINDOW_WHERE}. The panel is served all the same; open ${url} in a browser.`,
     };
-  const args = windowArgs(program, url);
+  const args = windowArgs(program, url, [], as);
   const child = spawn(program, args, { detached: true, stdio: 'ignore' });
   child.on('error', () => undefined);
   child.unref();

@@ -105,7 +105,7 @@ export function Verdict({
   commenting,
   setCommenting,
   versions,
-  onAlone,
+  onRun,
 }: {
   told: Told;
   meta: Meta;
@@ -114,7 +114,8 @@ export function Verdict({
   setCommenting?: (on: boolean) => void;
   /** The prototype's versions, the one shown and how another is chosen (argofab-26). */
   versions?: Versions;
-  onAlone?: () => void;
+  /** ▶ Run: the version shown as an application of its own (argofab-44). */
+  onRun?: () => void;
 }) {
   const session = told.session!;
   const state = session.state;
@@ -182,9 +183,12 @@ export function Verdict({
               {commenting ? 'Commenting: click a spot' : 'Comment'}
             </button>
           )}
-          {what === 'prototype' && prototype && onAlone && (
-            <button class="mg-button quiet" onClick={onAlone} title="Open alone (O)">
-              Open alone ↗
+          {what === 'prototype' && prototype && onRun && (
+            <button class="mg-button quiet run-button" onClick={onRun} title="Run it as an application of its own (R)">
+              <svg class="run-icon" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M5 3.5v9l7.5-4.5z" />
+              </svg>
+              Run
             </button>
           )}
           {state.phase === 'spec' && spec && !asking && (
@@ -268,13 +272,28 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   const version = viewing !== null && viewing < latest ? viewing : latest;
   const layoutTold = useLayoutHeard(frame, version, Boolean(prototype?.template) && session?.state.phase !== 'approved' && version === latest);
   const address = session && prototype ? addressed(`/prototype/${session.id}/${version}`, 'frames') : '';
-  // Open alone: a new tab in a browser; in the panel's own window, which opens no tab, the prototype alone filling it.
+  // Where no window to run it in is found: a new tab in a browser; in the panel's own window, which opens no tab, the
+  // prototype alone filling it, as Open alone did before Run (argofab-26).
   const openAlone = () => {
     if (!address) return;
     if (isDesktop()) setAlone(true);
     else window.open(address, '_blank', 'noopener,noreferrer');
   };
-  useAsked('alone', openAlone);
+  // ▶ Run (argofab-44, decision 0043): the version shown written out as its own folder and started in moon glass's window
+  // as a program of its own; what came of it said under the prototype until another version is shown.
+  const [ran, setRan] = useState<{ version: number; said: string } | null>(null);
+  const run = () => {
+    if (!address) return;
+    const shownNow = version;
+    send<{ folder: string; ran?: boolean; missing?: string }>('/api/run', { version: shownNow }).then(
+      (answer) => {
+        setRan({ version: shownNow, said: answer.missing ?? `Version ${shownNow} runs in a window of its own. It is saved in ${answer.folder}.` });
+        if (answer.missing) openAlone();
+      },
+      (failed: Error) => setRan({ version: shownNow, said: failed.message }),
+    );
+  };
+  useAsked('run', run);
   // The frame is shown once its page has loaded, so one still coming is never seen half drawn (argofab-50); one that
   // never says so is shown all the same after a while.
   const [loaded, setLoaded] = useState('');
@@ -294,7 +313,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   const versions = session.entries.filter((one) => one.kind === 'prototype').map((one) => ({ version: (one as { version: number }).version, at: String((one as { at?: string }).at ?? '') }));
   return (
     <div class="prototype" ref={held}>
-      <Verdict told={told} meta={meta} what="prototype" commenting={commenting} setCommenting={setCommenting} versions={{ all: versions, shown: version, choose: (one) => (setCommenting(false), setViewing(one)) }} onAlone={openAlone} />
+      <Verdict told={told} meta={meta} what="prototype" commenting={commenting} setCommenting={setCommenting} versions={{ all: versions, shown: version, choose: (one) => (setCommenting(false), setViewing(one)) }} onRun={run} />
       <PinsOn
         told={told}
         pins={pins}
@@ -331,6 +350,9 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
           <iframe class="prototype-alone-frame" title={`Prototype, version ${version}, alone`} src={address} sandbox="allow-scripts" referrerpolicy="no-referrer" />
         </div>
       )}
+      <p class="run-told" role="status" aria-live="polite" hidden={ran?.version !== version}>
+        {ran?.version === version && ran.said}
+      </p>
       <p class="layout-told" role="status" aria-live="polite" hidden={!layoutTold}>
         {layoutTold && `Your agent was told: ${layoutTold}.`}
       </p>
