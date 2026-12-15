@@ -255,8 +255,7 @@ export class Engine implements Way {
   /** The kept key: the one there is while the engine takes it, else a new one. */
   private async keyed(): Promise<void> {
     const kept = this.read('key');
-    const takes = kept && (await fetch(`${this.where()}/api/me`, { headers: { authorization: `Bearer ${kept}` }, signal: AbortSignal.timeout(10_000) }).then((answer) => answer.ok, () => false));
-    if (takes) this.token = kept;
+    if (kept && (await this.takes(kept))) this.token = kept;
     else {
       await this.asOwner(async (owner) => {
         const made = await this.ask(owner, 'POST', '/api/credentials', { name: brand.id, scopes: [...KEY_SCOPES] });
@@ -269,6 +268,22 @@ export class Engine implements Way {
     // Keys a panel that was killed could not revoke.
     const left = this.read('unrevoked').split('\n').filter(Boolean);
     if (left.length) await this.asOwner((owner) => this.revoke(owner, left));
+  }
+
+  /** Whether the engine takes a key: refused by it only where it says so. No answer says nothing of the key (a request
+   *  sent down a connection to the one before it, on the same port, fails once), and is asked again. */
+  private async takes(key: string): Promise<boolean> {
+    for (let tried = 0; ; tried += 1) {
+      try {
+        const answer = await fetch(`${this.where()}/api/me`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10_000) });
+        if (answer.ok) return true;
+        if (answer.status === 401 || answer.status === 403) return false;
+      } catch (error) {
+        if (tried >= 50) throw error;
+      }
+      if (tried >= 50) throw new Error('it does not say whether it takes the key it gave');
+      await pause(100);
+    }
   }
 
   private session = () => join(this.at('settings'), 'mythwright', 'session.json');
