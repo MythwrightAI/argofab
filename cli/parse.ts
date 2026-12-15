@@ -227,8 +227,9 @@ that fit a description, the best first. Start the prototype from one: prototype 
 Keeps a simulation of the prototype's latest version: moon glass's tour as JSON, { "steps": [ { "target": "#roof-tool",
 "do": "press", "title": "Draw the roof", "says": "…" } ], "pace": 3500 }. A step's do is point (the usual), press, type
 (with "words"), drag (with "to") or wait (with "until", a selector the page shows then); its target is a selector in
-the prototype. The panel plays it to the person over the prototype when it is ready, and again from Play simulation;
-where they left it reaches your wait. A real job of theirs, every main screen once, no more than about twelve steps.
+the prototype, and is all that is lit: for a panel behind a tab, press the tab in one step and target the panel in the
+next. The panel offers it to the person when it is ready and plays it over the prototype on their word, and again from
+Play simulation; where they left it reaches your wait. A real job of theirs, every main screen once, no more than about twelve steps.
 Write it after each prototype: it is that version's.`,
   },
   pins: {

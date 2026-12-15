@@ -118,13 +118,16 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
 - `argofab prototype write prototype.html`: shows me a prototype you made yourself (or hand it on standard input),
   only for a kind no template covers. Each `from` or `write` is a new version.
 - `argofab simulation simulation.json`: with each version of the prototype, a played simulation of it, which the panel
-  plays to me over the prototype when it is ready and again from ▶ Play simulation beside the spec. Write it after the
-  prototype: it is that version's. It is moon glass's tour as JSON, `{ "steps": [ { "target": "#roof-tool", "do":
+  offers me when it is ready (I may say not now) and plays over the prototype on my word, again from ▶ Play simulation
+  beside the spec. Write it after the prototype: it is that version's. It is moon glass's tour as JSON, `{ "steps": [ { "target": "#roof-tool", "do":
   "press", "title": "Draw the roof", "says": "Press the roof tool, then drag over the plan." } ] }`: each step a
   target (a selector in the prototype), what it does (`point`, `press`, `type` with `words`, `drag` with `to`, or
   `wait` with `until`), a short title and a line. Make it a real job of mine from the interview, done as I would do it:
   open it, draw, read the result, send it; every main screen once, and no more than about twelve steps. Make sure each
-  target is in the prototype: a step whose target is not there shows nothing. I am told where I left it, and so are you.
+  target is in the prototype: a step whose target is not there shows nothing. **Light what the stop speaks of**: only
+  its target is lit, the rest dims and its card stands beside it. A stop about a panel has the panel itself as its
+  target, never the tab that opens it: press the tab in one stop, then light the panel in the next. I am told where I
+  left it, and so are you.
 
 ## When the interview is held in a channel
 

@@ -1,7 +1,8 @@
 // The played simulation (argofab-49), called by browser.mjs with the prototype's version 2 shown beside the spec, before
 // approval: ▶ Play simulation stands beside "Spec · version N", disabled with why while there is none; the agent's
-// `simulation` is played by itself over a fresh copy of the version, filling the panel, the person's presses there
-// reaching nothing else; left mid-way, the spec is shown and the agent told where; the button plays it again.
+// `simulation` is offered, never while the person writes, and nothing moves until they say so (argofab-80); shown, it is
+// played over a fresh copy of the version where the Prototype view draws it, the person's presses there reaching nothing
+// else; left mid-way, they are back where they were and the agent told where; the button plays it again.
 
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -44,15 +45,61 @@ export async function simulationPlayed({ page, said, shown, cli, data, agent, sh
   const before = await page.evaluate((at) => { const one = document.querySelector(at); return one && { off: one.getAttribute('aria-disabled'), tip: one.dataset.tip }; }, button);
   said(before?.off === 'true' && /no simulation of prototype version 2 yet/.test(before.tip), `▶ Play simulation stands beside the spec's version, disabled, saying why, while there is none (${JSON.stringify(before)})`);
 
-  // Written by the agent: it plays by itself, the version's page filling the panel and the tour over it.
-  await page.locator(`${shown} .spec-title`).click({ position: { x: 4, y: 6 } });
+  // Written by the agent as the person writes to it: nothing comes across their words. Their field left empty, a small
+  // card asks, with the view as it was; nothing plays until they say so.
+  const offer = '.simulation-offer';
+  const chosen = () => page.evaluate(() => document.querySelector('.segments [aria-selected="true"]')?.id);
+  await page.click('#seg-interview');
+  const field = page.locator('.pane:not([hidden]) .slides-foot .mg-composer-field');
+  await field.fill('One more thing');
   const file = join(dirname(data), 'simulation.json');
   writeFileSync(file, JSON.stringify(TOUR));
   const kept = cli(['simulation', file]);
-  const shows = await page.waitForSelector('.simulation iframe.simulation-frame', { timeout: 10_000 }).then(() => true, () => false);
+  await until(page, async () => Boolean((await window.panelState()).session.state.simulations['2']));
+  await page.waitForTimeout(1_200);
+  const across = await page.locator(offer).count();
+  await field.fill('');
+  const asks = await page.waitForSelector(offer, { timeout: 5_000 }).then((one) => one.innerText(), () => '');
+  if (shots) await page.screenshot({ path: join(shots, 'simulation-offer.png') });
+  const unmoved = { view: await chosen(), playing: await page.locator('.simulation').count(), keyboard: await field.evaluate((one) => document.activeElement === one) };
+  said(/simulation of prototype version 2 is kept, 4 steps/.test(kept) && across === 0 && /is ready\. Take a short tour\?/.test(asks) && /About 4 minutes, 4 stops\./.test(asks) && unmoved.view === 'seg-interview' && unmoved.playing === 0 && unmoved.keyboard, `the agent's simulation is offered once the person's words are out of the field, and nothing moves (${JSON.stringify({ across, asks: asks.replace(/\s+/g, ' '), unmoved })})`);
+
+  // Not now: put away with Esc, said once where it is, and not asked again for this version.
+  await page.keyboard.press('Escape');
+  const noted = await page.waitForSelector('.simulation-noted:has-text("Play simulation")', { timeout: 3_000 }).then(() => true, () => false);
+  await page.reload();
+  await page.waitForSelector('#seg-spec');
+  await page.waitForTimeout(1_500);
+  const asked = await page.locator(offer).count();
+  said(noted && asked === 0, `Esc puts it away, saying once where Play simulation is, and it is not asked again for that version (${JSON.stringify({ noted, asked })})`);
+
+  // Asked afresh (this browser's memory of it taken away), Enter shows it: the Prototype view first, still, then the copy
+  // exactly over its frame, then the rest dims, and only then the first stop.
+  await page.evaluate(() => localStorage.removeItem('panel.simulation-asked'));
+  await page.reload();
+  await page.waitForSelector(offer, { timeout: 10_000 });
+  await page.evaluate(() => {
+    window.__in = [];
+    const look = () => {
+      const stands = document.querySelector('.simulation')?.dataset.stands;
+      const tour = document.querySelector('.mg-tour');
+      const now = [document.querySelector('.segments [aria-selected="true"]')?.id.slice(4), stands ?? '', tour ? (tour.dataset.tourStep === '-1' ? 'dims' : 'stop') : ''].filter(Boolean).join(' ');
+      if (now !== window.__in.at(-1)) window.__in.push(now);
+    };
+    look();
+    window.__inSeen = new MutationObserver(look);
+    window.__inSeen.observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
+  const from = await chosen();
+  await page.keyboard.press('Enter');
   await page.waitForSelector(`${card} [data-tour-count]:has-text("1 of 4")`, { timeout: 15_000 });
-  const whole = await page.evaluate(() => { const box = document.querySelector('.simulation').getBoundingClientRect(); return box.width === innerWidth && box.height === innerHeight; });
-  said(/simulation of prototype version 2 is kept, 4 steps/.test(kept) && shows && whole, `the agent's simulation is kept and plays by itself, the prototype filling the panel (${kept.split('\n')[0]}; ${JSON.stringify({ shows, whole })})`);
+  await page.waitForSelector('.mg-tour[data-tour-step="0"]', { timeout: 15_000 });
+  const way = await page.evaluate(() => (window.__inSeen.disconnect(), window.__in.filter((one) => !/ stop$/.test(one))));
+  const over = await page.evaluate(() => {
+    const [a, b] = ['.simulation', '#pane-prototype .prototype-frame'].map((one) => document.querySelector(one).getBoundingClientRect());
+    return Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width), Math.abs(a.height - b.height));
+  });
+  said(from === 'seg-spec' && way.join(' > ').startsWith('spec > ') && way.join(' > ').endsWith('prototype coming > prototype still > prototype still dims') && over < 1, `Enter shows it, a thing at a time: the prototype first, still; the copy exactly over it; the rest dimming; then the first stop (${JSON.stringify({ from, way, over })})`);
 
   // Its first step presses a tile in the simulation's own copy; the Prototype view's frame is untouched.
   await page.waitForSelector('.mg-tour[data-tour-settled="0"]', { timeout: 15_000 });
@@ -65,16 +112,16 @@ export async function simulationPlayed({ page, said, shown, cli, data, agent, sh
   const own = await page.frameLocator('#pane-prototype iframe.prototype-frame').locator('#picked').textContent();
   said(pressed === 'Picked: stone' && own === 'Picked: grass', `the tour presses inside its own copy of the page, the prototype shown in the panel untouched (${pressed}; ${own})`);
 
-  // Left at its second step: the spec is shown, and where it was left is the agent's.
+  // Left at its second step: the person is back at the spec they came from, and where it was left is the agent's.
   await page.waitForSelector('.mg-tour[data-tour-settled="1"]', { timeout: 15_000 });
   await page.keyboard.press('Escape');
   const gone = await page.waitForSelector('.simulation', { state: 'detached', timeout: 5_000 }).then(() => true, () => false);
   const spec = (await page.locator('#seg-spec[aria-selected="true"]').count()) === 1;
   const left = await until(page, async () => (await window.panelState()).session.state.played[0], null, { timeout: 10_000 });
-  said(gone && spec && left.version === 2 && left.how === 'left' && left.step === 1, `left at its second step, the spec is shown and the step is kept (${JSON.stringify({ gone, spec, left })})`);
+  said(gone && spec && left.version === 2 && left.how === 'left' && left.step === 1, `left at its second step, the person is back at the spec they came from and the step is kept (${JSON.stringify({ gone, spec, left })})`);
   said(await waitFor(() => agent?.printed.includes('left it at step 2 of 4 ("What is picked")')), "and the agent's wait says where it was left, by its step's title");
 
-  // ▶ Play simulation beside the spec plays it again, from its start; it does not play by itself a second time. Played
+  // ▶ Play simulation beside the spec plays it again, from its start; it is not offered again. Played
   // through to its end this time, its card and pointer on top at every step.
   await page.click(button);
   const again = await page.waitForSelector(`${card} [data-tour-count]:has-text("1 of 4")`, { timeout: 15_000 }).then(() => true, () => false);

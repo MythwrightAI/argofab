@@ -15,6 +15,7 @@ import { Markdown } from './markdown.tsx';
 import { animationsOff, followSystem, followingSystem, listenAnimations, systemReduces, toggleAnimations } from './motion.ts';
 import { background, chooseBackground, listenBackground } from './bubbles.tsx';
 import { chooseLayout, layout, listenLayout } from './golden.ts';
+import { chooseSimulationWhen, listenSimulation, simulationWhen } from './simulation.tsx';
 import { Connectors } from './connectors.tsx';
 
 /** A duration as the settings write it, from milliseconds: "45s", "2m". */
@@ -24,6 +25,7 @@ function Appearance() {
   useFollowing(listenAnimations, animationsOff);
   useFollowing(listenBackground, background);
   useFollowing(listenLayout, layout);
+  useFollowing(listenSimulation, simulationWhen);
   return (
     <div class="help-settings">
       <button type="button" class="mg-switch help-switch" role="switch" aria-checked={animationsOff()} onClick={toggleAnimations}>
@@ -56,6 +58,17 @@ function Appearance() {
           ))}
         </div>
         <small class="dim">An experiment: the column, the stage, the question and the field in proportions of φ.</small>
+      </div>
+      <div class="help-field" role="radiogroup" aria-label="When a simulation is ready">
+        <span>When a simulation is ready</span>
+        <div class="help-choices">
+          {(['ask', 'always', 'never'] as const).map((one) => (
+            <button key={one} type="button" role="radio" class="help-choice help-simulation" data-simulation-choice={one} aria-checked={simulationWhen() === one} onClick={() => chooseSimulationWhen(one)}>
+              {{ ask: 'Ask me', always: 'Play it', never: 'Leave it' }[one]}
+            </button>
+          ))}
+        </div>
+        <small class="dim">A short tour of the prototype in use. ▶ Play simulation (P) plays it whenever.</small>
       </div>
     </div>
   );

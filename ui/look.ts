@@ -44,6 +44,11 @@ export function frontExamples(): readonly string[] {
   return tokens?.lines('front-examples') ?? (LOOK_DEFAULTS.front_examples as string[]);
 }
 
+/** What is done when a simulation is ready, as look.toml says it (`simulation`); a browser's own word stands over it. */
+export function simulationSaid(): string {
+  return tokens?.choice('simulation') ?? 'ask';
+}
+
 export function backdropChosen(): string {
   return tokens?.choice('backdrop') ?? 'bubbles';
 }

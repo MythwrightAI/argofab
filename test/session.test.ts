@@ -400,9 +400,9 @@ test("a simulation is kept as the prototype version's, held to moon glass's tour
   const left = [...entries, { ...admit(state, { kind: 'played', version: 2, how: 'left', step: 1 }), seq: 99, at: 't' } as Entry];
   const after = fold(left);
   assert.deepEqual(after.played.map(({ version, how, step, of }) => [version, how, step, of]), [[2, 'left', 1, 3]]);
-  assert.match(describe(left.at(-1)!, after, 'argofab'), /^The person played the simulation of prototype version 2 and left it at step 2 of 3 \("Read the quote"\); the spec is shown to them now\. If it was left early, ask/);
+  assert.match(describe(left.at(-1)!, after, 'argofab'), /^The person played the simulation of prototype version 2 and left it at step 2 of 3 \("Read the quote"\); they are back where they were\. If it was left early, ask/);
   const done = { ...admit(after, { kind: 'played', version: 2, how: 'done', step: 9 }), seq: 100, at: 't' } as Entry;
-  assert.match(describe(done, fold([...left, done]), 'argofab'), /played the simulation of prototype version 2 to its end \(3 steps\); the spec is shown/);
+  assert.match(describe(done, fold([...left, done]), 'argofab'), /played the simulation of prototype version 2 to its end \(3 steps\); they are back where they were/);
 });
 
 test('a comment on an area keeps its box and what lies in it, a spot none, and the agent is told the area', () => {

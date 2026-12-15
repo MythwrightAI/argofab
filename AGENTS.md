@@ -89,9 +89,12 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
 - The played simulation (argofab-49): the agent's `argofab simulation <file.json>` keeps moon glass's tour (its decision
   0165) as the latest prototype version's (`simulation` in `shared/session.ts`, `readTour` holding it; in a channel the
   project's file `prototype/simulation.json`, read by `projected.ts`). `ui/simulation.tsx` plays it with `TourPlayer`
-  over a fresh copy of that version filling the panel, the page's side of the tour written in by the server
-  (`/prototype/…?tour=1`): by itself the first time one is there beside the spec, again from ▶ Play simulation beside
-  "Spec · version N" (P). Where it ends or is left goes to the agent as `played`, and the spec is shown.
+  over a fresh copy of that version standing exactly over the Prototype view's own frame, the page's side of the tour
+  written in by the server (`/prototype/…?tour=1`). It is offered, not sprung (argofab-80): a small card on the page the
+  person is on, once for a version (`unoffered` in `shared/simulation.ts`), never while they write or have a comment
+  open; look.toml's `simulation` or Help and settings says ask, always or never. ▶ Play simulation beside
+  "Spec · version N" (P) plays it whenever. Where it ends or is left goes to the agent as `played`, and the person is
+  back where they were.
 - A comment on an area (argofab-46): in Comment mode a drag, or the arrows with Enter and Enter (the keyboard on the
   surface), draws a box, as moon glass's Pins does since its 0.180 (argofab-59): the pin keeps `w` and `h` beside `x`
   and `y`, with what lies in it asked of the prototype's helper (`argofab:in` in `server/framed.ts`), and Pins draws

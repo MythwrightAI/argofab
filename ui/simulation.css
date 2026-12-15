@@ -1,0 +1,142 @@
+/* A simulation of the prototype, offered and played (simulation.tsx; argofab-49, argofab-80): a fresh copy of the version
+   exactly over the Prototype view's own frame, moon glass's tour over it. The tour's layer is on the body at moon glass's
+   own height (--mg-tour-z, 90), under this one: while one plays, it is raised over it (argofab-58). */
+:root:has(.simulation) {
+  --mg-tour-z: 950;
+}
+
+/* Unseen until the view under it has been drawn and still for a moment; then the same picture in the same place. */
+.simulation {
+  position: fixed;
+  z-index: 900;
+  background: var(--w-page);
+}
+
+.simulation[data-stands='coming']:not(:has(.simulation-problem)) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.simulation-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--w-page);
+}
+
+/* The way in: the rest dims slowly, with no card and no pointer until the first stop is lit. */
+:root:has(.simulation[data-stands='still']) .mg-tour-dim {
+  animation: simulation-dims 800ms ease-in-out both;
+}
+
+:root .mg-tour[data-tour-step='-1'] .mg-tour-card {
+  opacity: 0;
+}
+
+:root:has(.simulation) .mg-tour-card {
+  transition: opacity 320ms ease-out;
+}
+
+:root:has(.simulation) .mg-tour-pointer {
+  animation: simulation-enters 320ms ease-out both;
+}
+
+/* The way out: the dimming goes, and the prototype stands lit a moment before the view changes. */
+.simulation[data-stands='leaving']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--mg-bg) 62%, transparent);
+  animation: simulation-dims 300ms ease-out reverse both;
+}
+
+@keyframes simulation-dims {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes simulation-enters {
+  from {
+    opacity: 0;
+  }
+}
+
+:root:is([data-motion='calm'], [data-tier='flat']) :is(.mg-tour-dim, .mg-tour-card, .mg-tour-pointer) {
+  animation: none !important;
+  transition: none !important;
+}
+
+:root:is([data-motion='calm'], [data-tier='flat']) .simulation[data-stands='leaving']::after {
+  display: none;
+}
+
+.simulation-problem {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 520px;
+  padding: 16px 18px;
+  border: 1px solid var(--w-rule-strong);
+  background: var(--w-raised);
+  color: var(--w-ink);
+}
+
+/* The offer: a small card at the foot of whichever view the person is on, over nothing they are writing. */
+.simulation-offer {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 800;
+  display: grid;
+  gap: 4px;
+  max-width: min(400px, calc(100vw - 48px));
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: var(--w-radius);
+  background: var(--w-raised);
+  color: var(--w-ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.simulation-offer p {
+  margin: 0;
+}
+
+.simulation-offer-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.simulation-offer-said {
+  color: var(--w-dim);
+}
+
+.simulation-offer-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.simulation-noted {
+  display: block;
+  color: var(--w-dim);
+}
+
+/* ▶ Play simulation beside "Spec · version N", its play mark before its word; faint where there is none to play. */
+.play-simulation {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 10px;
+}
+
+.play-simulation[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}

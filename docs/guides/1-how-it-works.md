@@ -7,8 +7,8 @@ ArgoFab turns what you want an editor for into a project to build, with your own
    series of questions on **Chat**, one at a time, each on its own slide. The column on the left shows the objectives
    it proposed after your first answer; Edit objectives (T) changes them.
 2. **The spec and the prototype.** When the idea is sharp, the agent writes a spec, read on **Design**, and a clickable
-   prototype, tried on **Prototype**. It may play you a short simulation of the prototype in use, which ▶ Play
-   simulation beside the spec plays again. Comment (M) pins a comment to a spot or an area of either, and Ask for
+   prototype, tried on **Prototype**. When a short simulation of the prototype in use is ready, a small card asks
+   whether you want to see it; ▶ Play simulation beside the spec plays it whenever. Comment (M) pins a comment to a spot or an area of either, and Ask for
    changes asks for a new version; ▶ Run (R) opens a version as an application of its own.
 3. **The plan, with Mythwright.** The agent drafts the build plan as cards on a Mythwright board and proposes the team
    that builds it. You approve the spec, the prototype and the plan together, then start the build; the team takes

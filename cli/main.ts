@@ -501,7 +501,7 @@ async function run(argv: string[]): Promise<void> {
       }
       const answer = await call(url, 'POST', '/api/agent/simulation', { tour });
       const steps = (answer.entry.tour as { steps: unknown[] }).steps.length;
-      console.log(`The simulation of prototype version ${answer.entry.version} is kept, ${steps} ${steps === 1 ? 'step' : 'steps'}: the person sees it played over the prototype when it is ready, and again from Play simulation.`);
+      console.log(`The simulation of prototype version ${answer.entry.version} is kept, ${steps} ${steps === 1 ? 'step' : 'steps'}: the person is asked whether to see it, and Play simulation plays it whenever.`);
       if (steps > SIMULATION_STEPS) console.log(`It has ${steps} steps; about ${SIMULATION_STEPS} at most keeps it short enough to watch. Leave out what repeats, keeping every main screen once.`);
       console.log(`Next: ${NAME} wait: where the person leaves it reaches you.`);
       return;
