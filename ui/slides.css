@@ -461,6 +461,17 @@
   margin: 0;
 }
 
+/* Which choice the picture beside them is of: a dot at its end, which is not the choosing of it. */
+.q-shows .option[data-shown]::after {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--w-accent);
+}
+
 /* Which choice the picture is, under it at its left, over the picture on the panel's ground (card argofab-19). */
 .q-visual-said {
   position: absolute;

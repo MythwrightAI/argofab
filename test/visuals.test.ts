@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { SHOWN_SIZED } from '../server/framed.ts';
 import { serve } from '../server/serve.ts';
 import { signIn } from './signed.ts';
 import { ROOT } from '../shared/brand.ts';
@@ -55,7 +56,9 @@ test('a question carries a visual and one for each choice, sent first and served
     assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'none'.*sandbox allow-scripts/);
     // As it was sent, with the one line that tells the panel it loaded (argofab-18) and its natural size, its own
     // scrolling off (argofab-41), and nothing else; opened alone (`whole`), it scrolls as a page does.
-    assert.equal(await page.text(), `<!doctype html><p>The layout</p><script>(()=>{const say=()=>{const d=document.documentElement;d.style.overflow='hidden';if(document.body)document.body.style.overflow='hidden';parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate,width:d.scrollWidth,height:d.scrollHeight,room:[innerWidth,innerHeight]},'*')};addEventListener('load',say);addEventListener('resize',say)})()</script>`);
+    const text = await page.text();
+    assert.equal(text, `<!doctype html><p>The layout</p>${SHOWN_SIZED}`);
+    assert.match(text, /d\.style\.overflow='hidden'.*type:'argofab:shown'.*height:h,room:\[W,H\]/);
     const whole = await fetch(`${url}/visual/${((await (await fetch(`${url}/api/state`)).json()) as any).session.id}/layout.html?whole=1`);
     assert.equal(await whole.text(), `<!doctype html><p>The layout</p><script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate},'*'))</script>`);
   } finally {

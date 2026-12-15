@@ -131,6 +131,9 @@ export async function paletteLive({ page, said, shown, shots, agent }) {
   await page.waitForSelector(`${slide} .q-visual iframe[data-visual="visual:plain.html"]:not([hidden])`, { timeout: 5_000 });
   const empty = (await page.locator(bar).count()) === 0;
   said(empty, 'a visual that says no palette shows no bar');
+  // It stays as the pointer leaves (argofab-72); Dark pointed at again for what follows.
+  await page.hover(dark);
+  await page.waitForSelector(`${slide} .q-visual iframe[data-visual="visual:dark.html"]:not([hidden])`, { timeout: 5_000 });
   await page.mouse.move(0, 0);
 
   // The preview larger and the choices one narrow column beside it, at three widths (card argofab-22).

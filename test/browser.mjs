@@ -41,7 +41,7 @@ import { noFlash } from './browser-flash.mjs';
 import { markDrawn, specIndex } from './browser-index.mjs';
 import { simulationPlayed } from './browser-simulation.mjs';
 import { devTools } from './browser-devtools.mjs';
-import { scaledWhole } from './browser-scaled.mjs';
+import { previewStays, scaledWhole } from './browser-scaled.mjs';
 import { focusGlows } from './browser-focus.mjs';
 import { connectorsThere } from './browser-connectors.mjs';
 
@@ -707,9 +707,7 @@ try {
       await page.waitForSelector(`${shown} .slide.stage .q-visual iframe`);
       said((await visible()).endsWith('look.html'), `the question shows its visual in a frame beside its choices (${await visible()})`);
       said((await page.getAttribute(`${shown} .slide.stage .q-visual iframe:not([hidden])`, 'sandbox')) === 'allow-scripts', 'sandboxed, as the prototype is');
-      await page.hover('.card button.option >> nth=1');
-      said((await visible()).endsWith('other.html'), `pointing at a choice shows its own (${await visible()})`);
-      await page.mouse.move(5, 5);
+      await previewStays({ page, said, shown, visible });
       // Moving through the choices by the keys shows each as it goes, and the picture says whose it is (argofab-19).
       const caption = () => page.evaluate(() => document.querySelector('.pane:not([hidden]) .slide.stage .q-visual-said')?.textContent ?? '');
       await page.focus('.card button.option >> nth=0');

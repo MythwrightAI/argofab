@@ -154,7 +154,7 @@ async function looksWhole({ page, said, shown, shots }) {
     await page.waitForTimeout(600);
   };
   // None pointed at or chosen: the first choice's picture, captioned with it, none marked chosen (argofab-38); pointing
-  // at the third shows the third, and leaving the choices shows the first again.
+  // at the third shows the third, which stays as the pointer leaves the choices (argofab-72).
   await page.mouse.move(5, 5);
   await settle();
   const resting = await look();
@@ -165,7 +165,7 @@ async function looksWhole({ page, said, shown, shots }) {
   await page.mouse.move(5, 5);
   await settle();
   const back = await look();
-  said(resting.frames[0]?.startsWith('visual:dark.html') && resting.said === 'Dark' && marked === 0 && third.frames[0]?.startsWith('visual:plain.html') && back.frames[0]?.startsWith('visual:dark.html'), `with no choice pointed at or chosen, the first choice's picture is shown, captioned, none chosen; pointing shows another and leaving shows the first again (${JSON.stringify({ resting: [resting.frames, resting.said], marked, third: third.frames, back: back.frames })})`);
+  said(resting.frames[0]?.startsWith('visual:dark.html') && resting.said === 'Dark' && marked === 0 && third.frames[0]?.startsWith('visual:plain.html') && back.frames[0]?.startsWith('visual:plain.html'), `with no choice pointed at or chosen, the first choice's picture is shown, captioned, none chosen; pointing shows another, which stays as the pointer leaves (${JSON.stringify({ resting: [resting.frames, resting.said], marked, third: third.frames, back: back.frames })})`);
   for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 800]]) {
     await page.setViewportSize({ width, height });
     await page.locator(`${shown} .slide.stage button.option >> nth=0`).focus();

@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Entry, Folded, Question } from '../shared/session.ts';
 import type { Told } from './live.ts';
 import { send, shown, upload, useTold } from './live.ts';
-import { nudgeAfterMs } from './look.ts';
+import { nudgeAfterMs, previewAfterMs } from './look.ts';
 import { Composer, FitText, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
 import { NudgeCopy, Unheard } from './unheard.tsx';
@@ -48,7 +48,7 @@ export function useAnswer(question: Question, revising?: Revising) {
     const words = field.current?.querySelector<HTMLElement>('textarea');
     const here = Boolean(at && (choices.current?.closest('.interview, .card')?.contains(at) || field.current?.contains(at)));
     if (!revising && (!at || at === document.body) && words) words.focus({ preventScroll: true });
-    else if (revising || !at || at === document.body || here) (choices.current?.querySelector<HTMLElement>('.option') ?? words)?.focus({ preventScroll: true });
+    else if (revising || !at || at === document.body || here) (choices.current?.querySelector<HTMLElement>('.option[aria-checked="true"]') ?? choices.current?.querySelector<HTMLElement>('.option') ?? words)?.focus({ preventScroll: true });
   }, [question.id]);
 
   // Reworded with other choices, a choice no longer offered is let go; what was typed stays.
@@ -433,22 +433,59 @@ export function useCutTips(on: boolean, options: readonly string[]) {
   return list;
 }
 
+/**
+ * The choice last looked at, by its place; none before any is, and none again for another question. The keys look at
+ * once. The pointer looks once it has rested on a choice for look.toml's `preview_after`: crossing one on the way to
+ * the preview is no rest, however slow, while the pointer heads for the preview rather than along the list.
+ */
+function useLooked(question: string) {
+  const [at, setAt] = useState<{ question: string; choice: number } | null>(null);
+  const rest = useRef<{ choice: number; timer: number; x: number; y: number } | null>(null);
+  const off = () => {
+    window.clearTimeout(rest.current?.timer);
+    rest.current = null;
+  };
+  useEffect(() => off, []);
+  const look = (choice: number) => {
+    off();
+    setAt({ question, choice });
+  };
+  const over = (choice: number, event: MouseEvent) => {
+    const was = rest.current;
+    if (was?.choice === choice) {
+      // Where the preview is, seen from the choices: at their side, or above them in a narrow window.
+      const shows = (event.currentTarget as HTMLElement).closest('.q-shows');
+      const preview = shows?.querySelector('.q-visual')?.getBoundingClientRect();
+      const here = (event.currentTarget as HTMLElement).getBoundingClientRect();
+      const [dx, dy] = [event.clientX - was.x, event.clientY - was.y];
+      if (Math.abs(dx) + Math.abs(dy) < 3) return;
+      const beside = preview && preview.right <= here.left + 1;
+      const heading = preview && (beside ? -dx > Math.abs(dy) : -dy > Math.abs(dx));
+      was.x = event.clientX;
+      was.y = event.clientY;
+      if (!heading) return;
+    }
+    off();
+    rest.current = { choice, x: event.clientX, y: event.clientY, timer: window.setTimeout(() => look(choice), previewAfterMs()) };
+  };
+  return { looked: at?.question === question ? at.choice : null, look, over, off };
+}
+
 /** The question, why it matters and its choices; beside them, what it shows, where it shows something. */
 export function Choices({ a }: { a: Answering }) {
   const { question, chosen } = a;
-  // What is shown: the choice pointed at (hovered, or holding the keyboard: the arrows and the number keys move it),
-  // else the last chosen with a visual of its own, else the question's own, else the first choice's; and which choice
-  // that is, said under it.
-  const [pointed, setPointed] = useState<number | null>(null);
-  const focused = useRef<number | null>(null);
+  // What is shown: the choice last looked at (rested on by the pointer, or reached by the keys), which stays until
+  // another is, so the pointer can go into the preview (argofab-72); before any is, the last chosen with a visual of
+  // its own, else the question's own, else the first choice's. Which choice that is is said under it, and marked on it.
+  const { looked, look, over, off } = useLooked(question.id);
   const shows = question.shows ?? [];
   const chosenAt = chosen.map((one) => question.options.indexOf(one)).filter((at) => shows[at]).at(-1) ?? null;
   // With none pointed at or chosen, the first choice with a picture is previewed, never marked chosen (argofab-38):
   // the box is never blank where the choices carry pictures and the question has none of its own.
   const first = shows.findIndex(Boolean);
   const resting = chosenAt ?? (question.show || first < 0 ? null : first);
-  // A choice pointed at with no picture of its own shows the question's, where it has one.
-  const from = pointed === null ? resting : shows[pointed] ? pointed : question.show ? null : resting;
+  // A choice looked at with no picture of its own shows the question's, where it has one.
+  const from = looked === null || looked >= question.options.length ? resting : shows[looked] ? looked : question.show ? null : resting;
   const showing = (from !== null ? shows[from] : null) || question.show || null;
   const said = from !== null ? (question.options[from] ?? null) : null;
   const all = [...new Set([question.show, ...shows].filter((one): one is string => Boolean(one)))];
@@ -468,17 +505,12 @@ export function Choices({ a }: { a: Answering }) {
             role={question.multi ? 'checkbox' : 'radio'}
             aria-checked={chosen.includes(option)}
             disabled={a.sending}
+            data-shown={all.length > 0 && from === at ? 'true' : undefined}
             onClick={() => a.choose(option)}
-            onMouseEnter={() => setPointed(at)}
-            onMouseLeave={() => setPointed(focused.current)}
-            onFocus={() => {
-              focused.current = at;
-              setPointed(at);
-            }}
-            onBlur={() => {
-              focused.current = null;
-              setPointed(null);
-            }}
+            onMouseEnter={(event) => over(at, event)}
+            onMouseMove={(event) => over(at, event)}
+            onMouseLeave={off}
+            onFocus={() => look(at)}
           >
             {key && (
               <span class="option-key" aria-hidden="true">

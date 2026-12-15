@@ -48,6 +48,7 @@ export const LOOK_KEYS: readonly Key[] = [
   { key: 'clamp_lines', kind: 'number', says: "Past that, it is cut to this many lines, with \"more\" (the second fit level)", fallback: 3, least: 1, most: 12, token: 'fit-lines' },
   { key: 'remark_lines', kind: 'number', says: 'A long remark of the agent stands as this many lines, with "more"', fallback: 2, least: 1, most: 12, token: 'clamp-lines' },
   { key: 'slide_ms', kind: 'ms', says: "How long going from one slide to another takes (the crossfade and its drift)", fallback: 560, least: 0, most: 3000, token: 'slide-ms' },
+  { key: 'preview_after', kind: 'ms', says: 'How long the pointer rests on a choice before its picture is shown beside the choices; crossing one on the way to the picture shows nothing new', fallback: 120, least: 0, most: 1000, token: 'preview-after' },
   { key: 'backdrop', kind: 'choice', says: 'What is drawn behind the front screen and the interview, until a browser chooses in Help and settings', fallback: 'bubbles', choices: ['bubbles', 'flowers', 'none'], token: 'backdrop' },
   { key: 'bubbles_density', kind: 'number', scene: 'bubbles', token: 'backdrop-density', says: "How many bubbles, as a share of the number the window's size is given", fallback: 1, least: 0, most: 4 },
   { key: 'bubbles_speed', kind: 'number', scene: 'bubbles', token: 'backdrop-speed', says: 'How fast the bubbles drift, as a share', fallback: 1, least: 0, most: 4 },
@@ -131,6 +132,7 @@ export function lookToml(): string {
  * chosen.
  */
 export const OWN_TOKENS = [
+  { id: 'preview-after', kind: 'ms', says: 'How long the pointer rests on a choice before its picture is shown', init: 120, least: 0, most: 1000 },
   { id: 'nudge-after', kind: 'ms', says: 'How long what the person sent may sit unread before the nudge', init: 45_000, least: 1000, most: 3_600_000 },
   { id: 'front-line', kind: 'text', says: "The front screen's line", init: 'Describe your next workspace', most: 400 },
   { id: 'front-examples', kind: 'list', says: "The examples the front screen's field types out in turn", init: EXAMPLES.map((one) => one.text), least: 1, longest: 400 },

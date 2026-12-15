@@ -20,6 +20,11 @@ export function nudgeAfterMs(): number {
   return tokens?.number('nudge-after') ?? 45_000;
 }
 
+/** How long the pointer rests on a choice before its picture is shown (`preview_after`). */
+export function previewAfterMs(): number {
+  return tokens?.number('preview-after') ?? 120;
+}
+
 /** The front screen's line and examples, and the backdrop look.toml chooses: their tokens. */
 export function frontLine(): string {
   return tokens?.text('front-line') ?? String(LOOK_DEFAULTS.front_line);

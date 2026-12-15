@@ -257,8 +257,14 @@ const visuals = mkdtempSync(join(tmpdir(), 'standin-visuals-'));
 const page = (title, ground, ink = '#ddd', tall = '100vh') => `<!doctype html><html><body style="margin:0;background:${ground};color:${ink};font:14px system-ui"><main data-view="${title}" style="display:grid;grid-template:40px 1fr 70px/160px 1fr;height:${tall}"><header style="grid-column:1/3;padding:10px">${title}</header><nav style="padding:10px">Tiles</nav><section style="padding:10px">The level</section><footer style="grid-column:1/3;padding:10px">Layers</footer></main></body></html>`;
 writeFileSync(join(visuals, 'look.html'), page('The editor, dark and calm', '#16181c'));
 writeFileSync(join(visuals, 'calm.html'), page('The dark look, as it ships', '#101215'));
-// Taller than any box it is shown in: scaled whole into it, never scrolled (argofab-41).
-writeFileSync(join(visuals, 'other.html'), page('The light look, as it ships', '#e8eaee', '#22252b', '1600px'));
+// Taller than any box it is shown in: scaled whole into it, never scrolled (argofab-41); drawn a moment after the page
+// has loaded, in a part as tall as the window that hides the rest, which was cut (argofab-72), with a control to press.
+writeFileSync(
+  join(visuals, 'other.html'),
+  page('The light look, as it ships', '#e8eaee', '#22252b', '1600px')
+    .replace('</header>', ` <button id="press" onclick="this.textContent='Pressed'">Press</button></header>`)
+    .replace(/<main[^]*<\/main>/, (drawn) => `<div id="room" style="height:100vh;overflow:hidden"></div><template id="drawn">${drawn}</template><script>addEventListener('load',()=>setTimeout(()=>document.getElementById('room').append(document.getElementById('drawn').content.cloneNode(true)),300))</script>`),
+);
 for (const question of QUESTIONS.slice(1)) {
   run(['step', question.step]);
   const shown = question.step === 'look-and-feel' ? ['--show', join(visuals, 'look.html'), '--options', `Keep both as they are::${join(visuals, 'calm.html')}|Change the light look::${join(visuals, 'other.html')}|A theme of my own`] : [];

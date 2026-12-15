@@ -59,8 +59,10 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   question. One question at a time: ask the next only once I have answered. `--wait` waits for my answer at once.
   `--why` is a line under the question: use it only where the reason helps me answer, never on the first question.
   `--show <file>` draws something beside the choices (a small `.html` simulation, an `.svg` or a picture) and
-  `--show prototype#timeline` the prototype at that anchor; a choice shows its own while I point at it or choose it,
-  `--options "Ripple::ripple.html|Free tracks::free.html"`. `template:<id>{options}` in place of a file draws an
+  `--show prototype#timeline` the prototype at that anchor; a choice shows its own once I rest on it, which then stays so I can try it,
+  `--options "Ripple::ripple.html|Free tracks::free.html"`. A page there has a box about 750 px wide and 400 high: lay
+  it out to fit. A larger one is shown smaller, whole, until its words are hard to read, and nothing in it is scrolled
+  to, so leave no part of it below the fold. `template:<id>{options}` in place of a file draws an
   editor template as that choice would make it, `--options 'Dark::template:video-editor{"look":"dark"}|Light::…'`,
   with no file of yours, carrying the project's title and the options your prototype of that template was written
   with unless its own options say otherwise. Every theme ships dark and light (`system`, `moon`, `neutral`, `calm`, `grid-iron`,

@@ -55,9 +55,12 @@ const SHOWN = `<script>addEventListener('load',()=>parent.postMessage({type:'arg
 /**
  * The line a question's visual says it loaded with (argofab-41): with its natural size, so the panel scales it whole into
  * its box, never scrolled and never cut, and its own scrolling turned off, so no scrollbar is drawn in it. Said again
- * as its window changes size: a frame not shown yet loads with no room, and measures only once it is shown.
+ * as its window changes size (a frame not shown yet loads with no room, and measures only once it is shown), and as
+ * the page itself grows: one that draws its result after it has loaded was cut at the size it had (argofab-72). A part
+ * as tall as the window that holds more than it shows (a page laid out to the window's height) counts with all it
+ * holds, since nothing in a picture is scrolled to.
  */
-const SHOWN_SIZED = `<script>(()=>{const say=()=>{const d=document.documentElement;d.style.overflow='hidden';if(document.body)document.body.style.overflow='hidden';parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate,width:d.scrollWidth,height:d.scrollHeight,room:[innerWidth,innerHeight]},'*')};addEventListener('load',say);addEventListener('resize',say)})()</script>`;
+export const SHOWN_SIZED = `<script>(()=>{let last='',later=0;const size=()=>{const d=document.documentElement,b=document.body,H=innerHeight,W=innerWidth;d.style.overflow='hidden';if(b)b.style.overflow='hidden';let h=d.scrollHeight;if(b&&H)for(const e of [...b.querySelectorAll('*')].slice(0,3000)){const more=e.scrollHeight-e.clientHeight;if(more<2||e.clientHeight<H*0.8)continue;const r=e.getBoundingClientRect(),o=getComputedStyle(e).overflowY;if(r.bottom<H*0.9)continue;if(o==='hidden'||o==='clip'||((o==='auto'||o==='scroll')&&r.width>=W*0.9))h=Math.max(h,Math.ceil(r.top+e.scrollHeight+(H-r.bottom>0?H-r.bottom:0)))}return[d.scrollWidth,h,W,H]};const say=(always)=>{const[w,h,W,H]=size(),now=[w,h,W,H].join();if(!always&&now===last)return;last=now;parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate,width:w,height:h,room:[W,H]},'*')};const soon=()=>{if(!later)later=setTimeout(()=>{later=0;say(false)},200)};addEventListener('load',()=>{say(true);if(!document.body)return;new MutationObserver(soon).observe(document.body,{childList:true,subtree:true,characterData:true});if(window.ResizeObserver)new ResizeObserver(soon).observe(document.body)});addEventListener('resize',()=>say(true))})()</script>`;
 
 /** A visual as it is served: an HTML page or an SVG (both drawn in a frame) with the line that says it loaded. */
 export function withShown(name: string, bytes: Buffer, whole = false): Buffer {
