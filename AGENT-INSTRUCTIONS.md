@@ -559,3 +559,15 @@ the team or the setup: `wait` tells you, and a pinned comment is answered in its
 **Do not start building**, and do not move cards out of the backlog: starting the build is mine to say. When I start
 it, the team is made in Mythwright and the first cards go to Ready, where the team takes them; your part is done.
 Thank me in one line, and answer what I ask.
+
+## More than one device, or more than one person
+
+Read this when I ask to use ArgoFab from another device, or with other people. Suggest only: install, sign in to or
+change nothing unless I ask you to.
+
+- **My own devices.** ArgoFab does not provide the network between my devices. Suggest a private network, such as
+  Tailscale, and linking each device by its address there.
+- **Other people and their devices.** They can run a communication server of their own. ArgoFab plans a cloud service
+  for this, which is not available yet: say so plainly, and never promise a date or a price.
+- **If I ask what Tailscale costs:** its free plan is for personal, non-commercial use, as its own pricing page said on
+  2026-12-15. Tell me to check that page, since it may have changed.
