@@ -81,7 +81,7 @@ export async function channelled(factory: string, scratch: string, program: stri
     assert.equal(earlier.status, 200, JSON.stringify(earlier.body));
     const refused = await post('/api/invitation', {});
     assert.equal(refused.status, 409, JSON.stringify(refused.body));
-    assert.match(refused.body.error, /The interviewer's template \(argofab-interviewer\) is not in Mythwright as this panel needs it, and saving one is its owner's: grant again, as you \(.* grant --url http.*\), which saves it\./);
+    assert.match(refused.body.error, /The interviewer's template \(argofab-interviewer\) is not in Mythwright as this panel needs it, and saving one is its owner's: grant again, as you \(.* grant --factory http.*\), which saves it\./);
     grant();
     const invited = await post('/api/invitation', {});
     assert.equal(invited.status, 200, JSON.stringify(invited.body));

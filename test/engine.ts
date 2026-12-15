@@ -191,6 +191,36 @@ try {
   const who = spawnSync(join(data, 'engine', 'mw'), ['--as', invited.agent, 'whoami'], { encoding: 'utf8' });
   assert.ok(who.stdout.includes(`agent:${invited.agent}`), who.stdout + who.stderr);
   said('an interview held in a channel there has its agent invited, and the line it is given joins it to this engine alone');
+  // What the agent makes there and the person says of it (argofab-67's list): the prototype its file, the spec its page
+  // with a figure, a comment on an area of each, read as the agent reads it and answered, and the simulation played.
+  const mwAs = (args: string[], input?: string) => {
+    const done = spawnSync(join(data, 'engine', 'mw'), ['--as', invited.agent, ...args], { encoding: 'utf8', input });
+    assert.equal(done.status, 0, `mw ${args.join(' ')}: ${done.stderr}`);
+    return done.stdout;
+  };
+  // Connected, it is said the person's first words, held for it until then.
+  mwAs(['agent', 'connect', '--wait', '2']);
+  await panel.until('the first words said', (now) => now.channel && !now.channel.held);
+  const held = (await panel.until('the channel', (now) => Boolean(now.channel))).channel;
+  const write = (name: string, text: string) => (writeFileSync(join(scratch, name), text), join(scratch, name));
+  mwAs(['file', 'write', held.project, 'prototype/index.html', '--from', write('p.html', '<!doctype html><title>P</title><button id="crop">Crop</button>')]);
+  await panel.until('the prototype', (now) => now.session?.state.prototype?.version === 1);
+  const area = { target: 'prototype', version: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.25, view: 'Main', inside: [{ role: 'button', label: 'Crop', text: 'Crop', path: 'button#crop' }], text: 'Make this row taller' };
+  await panel.post('/api/pin', area);
+  const pinned = (await panel.until('the pin', (now) => now.session?.state.pins.length === 1)).session.state.pins[0];
+  assert.deepEqual([pinned.x, pinned.y, pinned.w, pinned.h, pinned.inside?.[0]?.label, pinned.thread[0].text], [0.1, 0.2, 0.3, 0.25, 'Crop', area.text], JSON.stringify(pinned));
+  const row = JSON.parse(mwAs(['record', 'list', held.project, 'pins', '--json'])).records[0];
+  assert.deepEqual([Number(row.data.w), Number(row.data.h), JSON.parse(row.data.inside)[0].path], [0.3, 0.25, 'button#crop'], JSON.stringify(row.data));
+  mwAs(['record', 'comment', row.id, 'It is 48 px now.']);
+  await panel.until('the reply', (now) => JSON.stringify(now.session?.state.pins[0]).includes('It is 48 px now.'));
+  said('a comment on an area of the prototype is kept there with its size and what lies in it, read by the agent and answered');
+  mwAs(['file', 'write', held.project, 'prototype/simulation.json', '--from', write('s.json', JSON.stringify({ steps: [{ target: '#crop', do: 'press', title: 'Crop it', says: 'Cuts the row.' }] }))]);
+  await panel.until('the simulation', (now) => now.session?.state.simulations['1']?.steps[0]?.title === 'Crop it');
+  await panel.post('/api/played', { version: 1, how: 'done', step: 0 });
+  let told = '';
+  for (const end = Date.now() + 10_000; Date.now() < end && !told.includes('I played the simulation'); await new Promise((done) => setTimeout(done, 100))) told = mwAs(['read', held.channel]);
+  assert.match(told, /I played the simulation of prototype version 1 to its end/);
+  said('its simulation is played from the file beside it, and the agent reads in the channel that it was');
   const left = ((await asKey('GET', '/api/credentials')).body.credentials ?? []).filter((one: any) => String(one.name).endsWith('-once') && !one.revoked);
   assert.deepEqual(left, [], 'every key made for one act is revoked');
 

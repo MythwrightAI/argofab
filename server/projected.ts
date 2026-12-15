@@ -32,7 +32,7 @@ export const SIMULATION = 'prototype/simulation.json';
 /** The project's tables, and the columns each is made with beside its title. */
 export const TABLES = {
   objectives: { title: 'Objectives', columns: [['Step', 'text'], ['Learn', 'text'], ['Order', 'number'], ['Fixed', 'flag'], ['Notes', 'text']] },
-  pins: { title: 'Pins', columns: [['Pin', 'text'], ['Target', 'text'], ['Figure', 'text'], ['Version', 'number'], ['X', 'number'], ['Y', 'number'], ['View', 'text'], ['Spot', 'text'], ['Resolved', 'flag']] },
+  pins: { title: 'Pins', columns: [['Pin', 'text'], ['Target', 'text'], ['Figure', 'text'], ['Version', 'number'], ['X', 'number'], ['Y', 'number'], ['W', 'number'], ['H', 'number'], ['Inside', 'text'], ['View', 'text'], ['Spot', 'text'], ['Resolved', 'flag']] },
 } as const;
 /** What the factory is followed for, beside the channel's own events. */
 export const PART_TOPICS = 'topic.revised,topic.decided,record.created,record.updated,record.removed,record.commented,project.file.changed';

@@ -155,6 +155,14 @@ test('the spec, the prototype, the objectives and the pins are the project’s',
     now = await until('the files with the comments', (one) => one.session.state.pins[1]?.thread.length === 2 && one.session.state.pins[1].thread.every((each: any) => each.files?.length));
     assert.deepEqual(now.session.state.pins[1].thread.map((one: any) => [one.text, one.files.map((each: any) => each.name)]), [['These colours', ['palette.png']], ['And this', ['logo.png']]]);
 
+    // A comment on an area (argofab-46): its size and what lies in it are the row's too, where the agent reads them.
+    const inside = [{ role: 'button', label: 'Crop', text: 'Crop', path: 'button#crop' }];
+    assert.equal((await post('/api/pin', { target: 'prototype', x: 0.1, y: 0.2, w: 0.3, h: 0.25, inside, view: 'main', text: 'Taller' })).status, 200);
+    const boxed = mw().tables[`${project}/pins`].records[2];
+    assert.deepEqual([boxed.data.w, boxed.data.h, JSON.parse(boxed.data.inside)], [0.3, 0.25, inside]);
+    now = await until('the area', (one) => one.session.state.pins[2]?.w === 0.3);
+    assert.deepEqual([now.session.state.pins[2].h, now.session.state.pins[2].inside], [0.25, inside]);
+
     // The panel's old verbs are the project's here: refused to the agent, with what to do.
     for (const [verb, says] of [['spec', /mw page make Spec/], ['prototype', /mw file write/], ['objectives', /objectives/], ['note', /notes=/], ['reply', /mw record comment/]] as const) {
       const refused = await post(`/api/agent/${verb}`, { text: 'x', html: '<p/>', steps: [] }, `Mythwright ${agent}`);
