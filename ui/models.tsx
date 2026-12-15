@@ -3,6 +3,7 @@
 // panel cannot change a running program's model); the line says so until the agent answers, with the model it runs
 // on now or a word why it cannot. Every name is the agent's own: none is written here.
 
+import { shortModel } from '../shared/shortmodel.ts';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Menus } from '../../moonglass/src/core/menu.ts';
 import { send } from './live.ts';
@@ -16,7 +17,7 @@ interface Offered {
 }
 
 let menus: Menus | null = null;
-let listing: Offered | null = null;
+let listing: (Offered & { name: string }) | null = null;
 
 /** Registers the models' menu with the app's menus, which `Workbench` draws. */
 export function wireModels(app: MoonGlass): void {
@@ -27,7 +28,7 @@ export function wireModels(app: MoonGlass): void {
     items: () =>
       (listing?.models ?? []).map((one) => ({
         id: `model-${one}`,
-        label: one,
+        label: listing ? shortModel(listing.name, one) : one,
         ...(one === listing?.asked ? { said: 'asked' } : {}),
         checked: one === listing?.model,
         run: () => void send('/api/model', { model: one }).catch((failed: Error) => alert(failed.message)),
@@ -37,7 +38,7 @@ export function wireModels(app: MoonGlass): void {
 
 /** The model the agent runs on, as a button where it offers others; plain words where it offers none. */
 export function ModelButton({ agent }: { agent: Offered & { name: string } }) {
-  if (!agent.models.length) return agent.model ? <span class="agent-line-model">{agent.model}</span> : null;
+  if (!agent.models.length) return agent.model ? <span class="agent-line-model" aria-label={agent.model}>{shortModel(agent.name, agent.model)}</span> : null;
   const open = (button: HTMLElement, byKeys: boolean) => {
     listing = agent;
     const box = button.getBoundingClientRect();
@@ -53,7 +54,7 @@ export function ModelButton({ agent }: { agent: Offered & { name: string } }) {
         data-tip={`The models ${agent.name} offers`}
         onClick={(event) => open(event.currentTarget, event.detail === 0)}
       >
-        {agent.model || 'Choose a model'} <span class="agent-line-twist" aria-hidden="true">▾</span>
+        {agent.model ? shortModel(agent.name, agent.model) : 'Choose a model'} <span class="agent-line-twist" aria-hidden="true">▾</span>
       </button>
       {agent.asked && (
         <span class="agent-line-asked" role="status">

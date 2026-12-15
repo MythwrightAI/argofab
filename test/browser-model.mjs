@@ -18,7 +18,7 @@ export async function modelChosen({ page, said, shown }) {
   for (const until = Date.now() + 15_000; Date.now() < until && told.agent?.model !== 'Stand-in 2.0'; told = await state()) await page.waitForTimeout(200);
   const asked = told.session.entries.find((one) => one.kind === 'model');
   const shownNow = await page
-    .waitForFunction((at) => [...document.querySelectorAll(at)].some((one) => one.offsetParent && one.textContent.startsWith('Stand-in 2.0')), `${shown} .agent-line .agent-line-models`, { timeout: 5_000 })
+    .waitForFunction((at) => [...document.querySelectorAll(at)].some((one) => one.offsetParent && one.textContent.startsWith('2.0')), `${shown} .agent-line .agent-line-models`, { timeout: 5_000 })
     .then(() => true, () => false);
   said(
     asked?.model === 'Stand-in 2.0' && asked.was === 'Stand-in 1.0' && told.agent?.model === 'Stand-in 2.0' && told.agent.asked === null && shownNow && (await page.locator(`${shown} .agent-line-asked`).count()) === 0,
