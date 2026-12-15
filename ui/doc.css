@@ -41,15 +41,36 @@
   white-space: nowrap;
 }
 
-/* The prototype's versions, a menu in the head's words (argofab-26). */
+/* The prototype's versions (argofab-26): a quiet word button in the head's own type, no box and no ring, which opens
+   moon glass's menu (argofab-30). Pointed at or reached by the keys, only its words lighten, as the steps column's. */
 .spec-title .version-pick {
-  padding: 2px 6px;
-  border: 1px solid var(--w-rule-strong);
-  border-radius: var(--w-radius);
-  background: var(--w-panel);
-  color: var(--w-dim);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+  color: inherit;
   font: inherit;
-  font-weight: 400;
+  cursor: pointer;
+}
+
+.spec-title .version-pick:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--w-ink);
+  outline: none;
+  box-shadow: none;
+}
+
+.spec-title .version-pick-twist {
+  font-size: 0.8em;
+}
+
+/* Its menu opens over the prototype's frame, which glass would show through: solid, dark as the panel, as the
+   palette is (theme.css). */
+:root[data-tier] .mg-menu[aria-label='Versions of the prototype'] {
+  background: var(--w-panel);
+  backdrop-filter: none;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
 }
 
 .spec-title .tag.older {

@@ -18,6 +18,7 @@ import type { Meta, Told } from './live.ts';
 import { follow, isLost, isStale, listen, meta as readMeta, now, send, setHostWord, signIn, useFollowing, useTold } from './live.ts';
 import { SignIn } from './signin.tsx';
 import { ask, Sheet, wireKeys } from './keys.tsx';
+import { wireVersions } from './versions.tsx';
 import { Interviews, NewProject } from './sessions.tsx';
 import { FrontColumn } from './column.tsx';
 import { Help } from './help.tsx';
@@ -206,6 +207,7 @@ heardConnect.add(() => {
   }
 });
 wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect: disconnectAgent, reconnect });
+wireVersions(app);
 
 // The layout follows the stage; a new spec comes forward, as does a prototype made for changes the person asked for.
 // The first prototype joins as a segment marked new, leaving the spec in front to be read first.

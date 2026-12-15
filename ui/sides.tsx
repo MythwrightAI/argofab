@@ -22,6 +22,8 @@ import { animationsOff } from './motion.ts';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 import { useAtWork } from './atwork.ts';
 import { usePalettes } from './palette.tsx';
+import { VersionButton } from './versions.tsx';
+import type { Versions } from './versions.tsx';
 
 export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   const session = told.session;
@@ -106,7 +108,7 @@ export function Verdict({
   commenting?: boolean;
   setCommenting?: (on: boolean) => void;
   /** The prototype's versions, the one shown and how another is chosen (argofab-26). */
-  versions?: { all: { version: number; at: string }[]; shown: number; choose: (version: number | null) => void };
+  versions?: Versions;
   onAlone?: () => void;
 }) {
   const session = told.session!;
@@ -132,7 +134,6 @@ export function Verdict({
   const [onChanges] = useAtWork(told, asked ? [{ seq: asked.seq, answered: false }] : []);
   const latest = prototype?.version ?? 0;
   const older = what === 'prototype' && versions !== undefined && versions.shown < latest;
-  const when = (at: string) => (at ? new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
   const bar = useRef<HTMLDivElement>(null);
   // A key asks the Verdict of the view in front: the one whose bar can be seen.
   const inFront = () => Boolean(bar.current && bar.current.offsetParent !== null);
@@ -147,18 +148,9 @@ export function Verdict({
         <div class="spec-title">
           {what === 'spec' ? 'Spec' : 'Prototype'}{' '}
           {what === 'prototype' && versions && versions.all.length > 1 ? (
-            // Every version the agent wrote, each with when; an earlier one is shown as it was, read only.
+            // Every version the agent wrote, in moon glass's menu; an earlier one is shown as it was, read only.
             <span class="dim">
-              ·{' '}
-              <select class="version-pick" aria-label="Which version of the prototype is shown" value={versions.shown} onChange={(event) => versions.choose(Number((event.target as HTMLSelectElement).value))}>
-                {[...versions.all].reverse().map((one) => (
-                  <option key={one.version} value={one.version}>
-                    version {one.version}
-                    {one.version === latest ? ', the latest' : ''}
-                    {one.at ? ` · ${when(one.at)}` : ''}
-                  </option>
-                ))}
-              </select>
+              · <VersionButton versions={versions} latest={latest} />
             </span>
           ) : (
             <span class="dim">· version {shown?.version}</span>
@@ -393,6 +385,9 @@ export function PinsOn({
       ...(note ? { note } : {}),
     };
   });
+  // moon glass's Pins keeps a resolved pin's thread open, hidden, with its Esc listener still taking every first Esc
+  // (a menu's, the slides'): drawn again on a resolve, nothing is left open (argofab-30).
+  const [resolves, setResolves] = useState(0);
   const post = async (path: string, body: unknown) => {
     try {
       await send(path, body);
@@ -404,6 +399,7 @@ export function PinsOn({
   };
   return (
     <Pins
+      key={resolves}
       pins={shown}
       active={commenting}
       names={{ person: 'You', agent: told.agent?.name ?? 'Your agent' }}
@@ -415,7 +411,10 @@ export function PinsOn({
         return kept;
       }}
       onReply={(id, sent) => post('/api/pin-reply', { pin: id, text: sent.text })}
-      onResolve={(id, resolved) => void post('/api/pin-resolve', { pin: id, resolved })}
+      onResolve={(id, resolved) => {
+        if (resolved) setResolves((was) => was + 1);
+        void post('/api/pin-resolve', { pin: id, resolved });
+      }}
     >
       {children}
     </Pins>
