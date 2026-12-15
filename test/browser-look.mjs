@@ -46,7 +46,7 @@ export async function lookLive({ browser, url, data, said }) {
     // Help and settings from the column, inline or in its drawer where the column is folded.
     if (await page.locator('.rail-button').count()) await page.click('.rail-button');
     await page.click('.pane:not([hidden]) .column-help, #mg-drawer-column .column-help');
-    await page.click('.mg-dialog-section:has-text("Settings")');
+    await page.click('.mg-dialog-section:has-text("Profile")');
     const problem = await page.waitForSelector('.help-look-problem', { timeout: 5_000 }).then((one) => one.textContent(), () => '');
     await page.keyboard.press('Escape');
     said(/chevron_gap is a number of pixels .* not "wide"\. The last good look\.toml is kept/.test(problem) && (await measured(page)).gap === 40, `a value that is not one keeps the last good, and Help and settings says why (${problem})`);

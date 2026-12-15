@@ -51,7 +51,7 @@ export async function motionKept({ browser, url, said }) {
     // Follow the system, in Help and settings: the choice forgotten, the system's reduced motion followed again.
     await page.keyboard.press('Alt+a');
     await page.click('.front-column .column-help');
-    await page.click('.mg-dialog-section:has-text("Settings")');
+    await page.click('.mg-dialog-section:has-text("Appearance")');
     await page.waitForSelector('.help-follow');
     said((await page.getAttribute('.help-follow', 'aria-checked')) === 'false' && (await page.getAttribute('.help-switch:not(.help-follow)', 'aria-checked')) === 'false', 'Help and settings says animations are on and the system is not followed');
     await page.click('.help-follow');
@@ -64,7 +64,7 @@ export async function motionKept({ browser, url, said }) {
     // The background, the same way: each choice kept across a reload.
     for (const [choice, scene] of [['None', null], ['Flowers', 'flowers'], ['Bubbles', 'bubbles']]) {
       await page.click('.front-column .column-help');
-      await page.click('.mg-dialog-section:has-text("Settings")');
+      await page.click('.mg-dialog-section:has-text("Appearance")');
       await page.waitForSelector('.help-choice');
       await page.click(`.help-choice:has-text("${choice}")`);
       await page.keyboard.press('Escape');

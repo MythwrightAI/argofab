@@ -158,13 +158,13 @@ try {
     tabs.push(`${await page.locator('.mg-dialog-section[aria-selected="true"]').textContent()}: ${(await page.locator('.mg-dialog-body').textContent()).slice(0, 40)}`);
     await page.keyboard.press('ArrowDown');
   }
-  said(['Profile', 'Settings', 'Keyboard shortcuts', 'Guides', 'About'].every((one, at) => tabs[at]?.startsWith(`${one}: ${one}`)) && tabs[2].includes('Anywhere'), `every section is reached by the keyboard, the shortcuts inline (${tabs.map((one) => one.split(':')[0]).join(', ')})`);
+  said(['Profile', 'Appearance', 'Keyboard shortcuts', 'Guides', 'About'].every((one, at) => tabs[at]?.startsWith(`${one}: ${one}`)) && tabs[2].includes('Anywhere'), `every section is reached by the keyboard, the shortcuts inline (${tabs.map((one) => one.split(':')[0]).join(', ')})`);
   said((await page.locator('.help-about').textContent()).includes('commit'), 'About says the commit');
   await page.keyboard.press('ArrowUp');
   await page.waitForSelector('.help-guide:has-text("works")');
   await page.click('.help-guide:has-text("works")');
   said((await page.locator('.help-guide-text').textContent()).includes('The interview'), 'a guide opens in place');
-  await page.click('.mg-dialog-section:has-text("Settings")');
+  await page.click('.mg-dialog-section:has-text("Appearance")');
   said((await page.getAttribute('[aria-label="Background"] .help-choice[aria-checked="true"]', 'role')) === 'radio' && (await page.locator('[aria-label="Background"] .help-choice[aria-checked="true"]').textContent()) === 'Bubbles', 'Settings offers the background, bubbles to start');
   await page.click('.help-choice:has-text("None")');
   said(await page.waitForSelector('.mg-backdrop-layer', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'None takes the background away');

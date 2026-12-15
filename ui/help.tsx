@@ -1,7 +1,7 @@
 // Help and settings (F1, Alt+,, the column's foot): moon glass's dialog (`app.dialogs`), its sections listed down the
 // left and registered by name, so an editor made later can take the same shell with sections of its own. The panel's are
-// Profile (the person's name and about them, profile.toml), Settings (Turn off animations, the background, the layout,
-// the nudge's wait, the data folder), Keyboard shortcuts (the ? sheet's, inline),
+// Profile (the person's name and about them, profile.toml, then the nudge's wait, the look file and the data folder),
+// Appearance (Turn off animations, following the system, the background, the layout), Keyboard shortcuts (the ? sheet's, inline),
 // Guides (docs/guides, and everything the agent is told) and About (the commit, the moon glass checked with, the
 // repositories and licences, as text: nothing is fetched).
 
@@ -19,19 +19,10 @@ import { chooseLayout, layout, listenLayout } from './golden.ts';
 /** A duration as the settings write it, from milliseconds: "45s", "2m". */
 const durationOf = (ms: number) => (ms % 60_000 === 0 ? `${ms / 60_000}m` : `${Math.round(ms / 1000)}s`);
 
-function Settings({ meta }: { meta: Meta }) {
-  const told = useTold();
+function Appearance() {
   useFollowing(listenAnimations, animationsOff);
   useFollowing(listenBackground, background);
   useFollowing(listenLayout, layout);
-  const [nudge, setNudge] = useState(durationOf(meta.nudgeAfter ?? 45_000));
-  const [said, setSaid] = useState('');
-  const [copied, setCopied] = useState(false);
-  const save = () =>
-    send<{ nudgeAfterMs: number }>('/api/settings', { nudge_after: nudge }).then(
-      (answer) => setSaid(`Kept: the nudge waits ${durationOf(answer.nudgeAfterMs)}.`),
-      (failed: Error) => setSaid(failed.message),
-    );
   return (
     <div class="help-settings">
       <button type="button" class="mg-switch help-switch" role="switch" aria-checked={animationsOff()} onClick={toggleAnimations}>
@@ -65,6 +56,23 @@ function Settings({ meta }: { meta: Meta }) {
         </div>
         <small class="dim">An experiment: the column, the stage, the question and the field in proportions of φ.</small>
       </div>
+    </div>
+  );
+}
+
+/** What the panel keeps for this person beside the profile: the nudge's wait, the look file and the data folder (Profile). */
+function PanelFiles({ meta }: { meta: Meta }) {
+  const told = useTold();
+  const [nudge, setNudge] = useState(durationOf(meta.nudgeAfter ?? 45_000));
+  const [said, setSaid] = useState('');
+  const [copied, setCopied] = useState(false);
+  const save = () =>
+    send<{ nudgeAfterMs: number }>('/api/settings', { nudge_after: nudge }).then(
+      (answer) => setSaid(`Kept: the nudge waits ${durationOf(answer.nudgeAfterMs)}.`),
+      (failed: Error) => setSaid(failed.message),
+    );
+  return (
+    <>
       <label class="help-field">
         <span>How long what you send may sit unread before the nudge to your agent</span>
         <input
@@ -99,7 +107,7 @@ function Settings({ meta }: { meta: Meta }) {
           </button>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -108,7 +116,7 @@ function Settings({ meta }: { meta: Meta }) {
  * the file changes) and read by their agent at the start of every new interview; held in a channel, the Mythwright
  * account the panel acts as, read only, with a way to it.
  */
-function ProfileSection() {
+function ProfileSection({ meta }: { meta: Meta }) {
   const told = useTold();
   const kept = told?.profile ?? { name: '', about: '', problem: '' };
   const [name, setName] = useState(kept.name);
@@ -165,6 +173,7 @@ function ProfileSection() {
         </div>
       )}
       <small class="dim">Kept in the data folder's profile.toml; a change made there holds at once.</small>
+      <PanelFiles meta={meta} />
     </div>
   );
 }
@@ -232,8 +241,8 @@ export function Help({ app, meta }: { app: MoonGlass; meta: Meta }) {
   useEffect(() => {
     const gone = [
       app.dialogs.add({ id: 'help', title: 'Help and settings', key: 'f1', size: 'large' }),
-      app.dialogs.addSection('help', { id: 'profile', title: 'Profile', body: () => <ProfileSection /> }),
-      app.dialogs.addSection('help', { id: 'settings', title: 'Settings', body: () => <Settings meta={meta} /> }),
+      app.dialogs.addSection('help', { id: 'profile', title: 'Profile', body: () => <ProfileSection meta={meta} /> }),
+      app.dialogs.addSection('help', { id: 'settings', title: 'Appearance', body: () => <Appearance /> }),
       app.dialogs.addSection('help', { id: 'keys', title: 'Keyboard shortcuts', body: () => <ShortcutGroups groups={shortcutGroups(app)} /> }),
       app.dialogs.addSection('help', { id: 'guides', title: 'Guides', body: () => <Guides /> }),
       app.dialogs.addSection('help', { id: 'about', title: 'About', body: () => <About meta={meta} /> }),

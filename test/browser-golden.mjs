@@ -110,7 +110,7 @@ export async function chosenInSettings(page, said) {
   const settings = async () => {
     // Help and settings from the column's foot, beside the stage under Golden ratio.
     await page.click('.pane:not([hidden]) .steprail .column-foot button');
-    await page.click('.mg-dialog-section:has-text("Settings")');
+    await page.click('.mg-dialog-section:has-text("Appearance")');
     await page.waitForSelector('.help-layout');
   };
   await settings();
