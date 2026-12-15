@@ -45,10 +45,15 @@ test('the profile is kept in profile.toml, followed as the file changes, and rea
     return state();
   };
   try {
-    assert.deepEqual((await state()).profile, { name: '', about: '', problem: '' }, 'none written: an empty profile');
+    assert.deepEqual((await state()).profile, { name: '', about: '', developer: false, problem: '' }, 'none written: an empty profile');
     const saved = await post('/api/profile', { name: '  Ada ', about: 'Solo creator, new to video editing' });
     assert.ok(saved.ok, JSON.stringify(saved.answer));
-    assert.deepEqual((await state()).profile, { name: 'Ada', about: 'Solo creator, new to video editing', problem: '' }, 'kept as written, trimmed');
+    assert.deepEqual((await state()).profile, { name: 'Ada', about: 'Solo creator, new to video editing', developer: false, problem: '' }, 'kept as written, trimmed');
+    // Developer tools (argofab-36): a switch kept in the same file, what else it holds left as it was.
+    assert.equal((await post('/api/profile', { developer: true })).ok, true);
+    assert.deepEqual((await state()).profile, { name: 'Ada', about: 'Solo creator, new to video editing', developer: true, problem: '' }, 'turned on, the rest kept');
+    assert.match(readFileSync(join(data, 'profile.toml'), 'utf8'), /^developer_tools = true$/m);
+    assert.equal((await post('/api/profile', { developer: false })).ok, true);
     const file = join(data, 'profile.toml');
     assert.match(readFileSync(file, 'utf8'), /^# How the panel and your agent address you/m, 'the file says what each key is for');
     assert.equal((await post('/api/profile', { about: 'x'.repeat(601) })).ok, false, 'a profile too long is refused with a sentence');

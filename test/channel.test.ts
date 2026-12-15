@@ -317,6 +317,16 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     now = await told();
     assert.deepEqual([now.agent.name, now.listening], [started.body.name, true]);
 
+    // Developer tools (argofab-36): what runs the interview as Mythwright has it, each line opening there.
+    const hood = (await (await fetch(`${url}/api/devtools`)).json()) as any;
+    const kinds = new Set(hood.lines.map((one: any) => one.kind));
+    for (const kind of ['entry', 'file', 'message', 'process', 'turn']) assert.ok(kinds.has(kind), `${kind}: ${[...kinds].join(', ')}`);
+    const message = hood.lines.find((one: any) => one.kind === 'message');
+    assert.equal(message.link, `${factory.url}/channels/${encodeURIComponent(second.channel)}`);
+    assert.match(hood.lines.find((one: any) => one.kind === 'process').link, new RegExp(`^${factory.url}/instance/`));
+    assert.match(hood.lines.find((one: any) => one.kind === 'turn').title, new RegExp(`^${started.body.name} · chat · done: The brief`));
+    assert.deepEqual(hood.lines.map((one: any) => one.at), [...hood.lines.map((one: any) => one.at)].sort().reverse(), 'the newest first');
+
     // Started by the factory, its ⏳ on the person's words says it is at work on them while its turn runs, and nothing
     // else does (argofab-31): there as the panel reads the channel, and as it is put on and taken off.
     const asked = now.session.entries.find((one: any) => one.kind === 'brief');

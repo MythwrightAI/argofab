@@ -140,7 +140,7 @@ function PanelFiles({ meta }: { meta: Meta }) {
  */
 function ProfileSection({ meta }: { meta: Meta }) {
   const told = useTold();
-  const kept = told?.profile ?? { name: '', about: '', problem: '' };
+  const kept = told?.profile ?? { name: '', about: '', developer: false, problem: '' };
   const [name, setName] = useState(kept.name);
   const [about, setAbout] = useState(kept.about);
   const [said, setSaid] = useState('');
@@ -175,6 +175,23 @@ function ProfileSection({ meta }: { meta: Meta }) {
         <small id="help-profile-said" class="dim">
           {said || 'Your role and what you know well. Your agent reads it at the start of every new interview, and does not ask again what it says.'}
         </small>
+      </label>
+      <label class="help-field help-check">
+        <span>
+          <input
+            type="checkbox"
+            class="help-developer"
+            checked={kept.developer}
+            onChange={(event) =>
+              void send('/api/profile', { developer: (event.target as HTMLInputElement).checked }).then(
+                () => setSaid(''),
+                (failed: Error) => setSaid(failed.message),
+              )
+            }
+          />{' '}
+          Developer tools
+        </span>
+        <small class="dim">A view beside Chat, Design and Prototype (Alt+7) of what runs the interview under the hood: its entries, your agent's commands and its files, and in Mythwright its channel, processes and turns. Read only.</small>
       </label>
       {kept.problem && <p class="help-problem" role="status">{kept.problem}</p>}
       {account && (

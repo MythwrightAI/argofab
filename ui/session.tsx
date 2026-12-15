@@ -18,12 +18,13 @@ const ICONS: Record<ViewId, string> = {
   interview: 'M4 5h16v10H9l-5 4z',
   spec: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5',
   prototype: 'M4 5h16v14H4zM4 9h16M9 9v10',
+  devtools: 'M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12',
   plan: 'M3 5h5v5H3zM16 5h5v5h-5zM9.5 14h5v5h-5zM8 7.5h8M18.5 10v3l-4 3.5M5.5 10v3l4 3.5',
   setup: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1',
   team: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 11a2.5 2.5 0 1 0 0-5M18 14c2 .5 3 2 3 5',
 };
 
-export const VIEW_NAMES: Record<ViewId, string> = { interview: 'Chat', spec: 'Design', prototype: 'Prototype', plan: 'Plan', setup: 'Setup', team: 'Team' };
+export const VIEW_NAMES: Record<ViewId, string> = { interview: 'Chat', spec: 'Design', prototype: 'Prototype', devtools: 'Developer tools', plan: 'Plan', setup: 'Setup', team: 'Team' };
 
 /** What a view not ready yet waits for, said in its tooltip. */
 const NOT_YET: Partial<Record<ViewId, string>> = {
@@ -32,7 +33,7 @@ const NOT_YET: Partial<Record<ViewId, string>> = {
 };
 
 /** Each view's key, as the ? sheet shows them. */
-const VIEW_KEYS: Record<ViewId, string> = { interview: 'Alt+1', spec: 'Alt+2', prototype: 'Alt+3', plan: 'Alt+4', setup: 'Alt+5', team: 'Alt+6' };
+const VIEW_KEYS: Record<ViewId, string> = { interview: 'Alt+1', spec: 'Alt+2', prototype: 'Alt+3', devtools: 'Alt+7', plan: 'Alt+4', setup: 'Alt+5', team: 'Alt+6' };
 
 function Icon({ view }: { view: ViewId }) {
   return (
@@ -116,7 +117,7 @@ export function SessionHead({ told, views }: { told: Told; views: ViewId[] }) {
   // Setup and the Team once they are there.
   const state = told.session?.state;
   if (!state || state.brief === null) return null;
-  const there = views.filter((view) => view === 'interview' || view === 'spec' || view === 'prototype' || (view === 'plan' && told.making) || (view === 'team' && (state.plan || state.team)) || (view === 'setup' && (state.phase === 'approved' || state.setup)));
+  const there = views.filter((view) => view === 'interview' || view === 'spec' || view === 'prototype' || view === 'devtools' || (view === 'plan' && told.making) || (view === 'team' && (state.plan || state.team)) || (view === 'setup' && (state.phase === 'approved' || state.setup)));
   return (
     <div class="session-head" data-drag-region>
       <Segments told={told} views={there} />

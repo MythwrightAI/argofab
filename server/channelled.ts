@@ -16,6 +16,7 @@ import type { Profile } from '../shared/profile.ts';
 import type { Look } from '../shared/look.ts';
 import { readLook } from '../shared/look.ts';
 import { NO_PROFILE, profileSaid, saysAnything } from '../shared/profile.ts';
+import type { DevLine } from './devtools.ts';
 import type { ChannelMessage, FromChannel } from '../shared/fromchannel.ts';
 import { askedIn, entriesFromChannel, SKIPPED } from '../shared/fromchannel.ts';
 import type { Asked, Attached } from '../shared/session.ts';
@@ -396,6 +397,29 @@ export class ChannelInterview {
    * or under a pin (argofab-31). The person's own agent puts one there only where it chooses to (the factory activates
    * nothing for it): with none, null, and the panel says no more than it knows.
    */
+  /**
+   * What runs the interview in Mythwright, for Developer tools (argofab-36), read only with the panel's key: the
+   * channel's last messages, the project's processes and each agent's turns, each with its address in Mythwright.
+   */
+  async hood(session: Session): Promise<DevLine[]> {
+    const where = this.store.channelOf(session);
+    if (!where) return [];
+    const api = this.factory.api;
+    const there = this.factory.where();
+    const when = (value: unknown) => (typeof value === 'number' ? new Date(value).toISOString() : String(value ?? ''));
+    const short = (text: unknown) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    const [messages, processes, ...turns] = await Promise.all([
+      api.get(`/api/channels/${at(where.channel)}/messages?limit=${PAGE}`).then((said) => (said.messages ?? []) as ChannelMessage[]),
+      api.get(`/api/processes?project=${at(where.project)}`).then((said) => (said.instances ?? []) as Record<string, unknown>[]),
+      ...where.agents.map((one) => api.get(`/api/agents/${at(one.name)}/turns`).then((said) => ((said.turns ?? []) as Record<string, unknown>[]).map((turn): Record<string, unknown> => ({ ...turn, agent: one.name })))),
+    ]);
+    return [
+      ...messages.map((one) => ({ id: `message-${one.id}`, kind: 'message', at: when(one.created), title: `${one.author_name ?? one.author}: ${short(one.body)}`, data: one, link: `${there}/channels/${at(where.channel)}` })),
+      ...processes.map((one) => ({ id: `process-${String(one.id)}`, kind: 'process', at: when(one.updated ?? one.created), title: `${String(one.blueprint ?? one.behaviour ?? 'process')} · ${String(one.state ?? one.status ?? '')}`, data: one, link: `${there}/instance/${at(String(one.id))}` })),
+      ...turns.flat().map((one) => ({ id: `turn-${String(one.id)}`, kind: 'turn', at: when(one.finished ?? one.started ?? one.created), title: `${String(one.agent)} · ${String(one.kind ?? 'turn')} · ${String(one.status ?? '')}: ${short(one.prompt)}`, data: one, link: one.channel ? `${there}/channels/${at(String(one.channel))}` : `${there}/channels/${at(where.channel)}` })),
+    ];
+  }
+
   atWork(session: Session, agent: Channelled['agents'][number] | undefined): number[] | null {
     if (!agent) return null;
     const on = session.entries.filter((one) => one.from === 'person' && one.message && this.marks.has(one.message, agent.name)).map((one) => one.seq);

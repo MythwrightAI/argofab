@@ -7,17 +7,17 @@
 // a link, a cookie and a page key (signin.ts, decision 0036), so no other process of this machine is lent the
 // factory's key the panel holds. The agent's routes take its credential.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, watch, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, watch, writeFileSync } from 'node:fs';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
-import { createHash } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
-import { brand, CLI, dataDir, keepWaiting, PORT, ROOT } from '../shared/brand.ts';
+import { brand, CLI, dataDir, PORT, ROOT } from '../shared/brand.ts';
 import { writePlan } from '../shared/plan.ts';
 import type { Asked, Entry } from '../shared/session.ts';
 import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, titleOf, VISUAL_NAME } from '../shared/session.ts';
 import { Doors } from './auth.ts';
 import { PROTOTYPE_POLICY, prototype, VISUAL_TYPES, withShown } from './framed.ts';
+import { guides, instructions, message } from './instructions.ts';
 import { Listening } from './listening.ts';
 import type { BuildTold } from './building.ts';
 import { BuildRefused, Building } from './building.ts';
@@ -37,6 +37,7 @@ import type { Profile } from '../shared/profile.ts';
 import { checkedProfile, NO_PROFILE, profileToml, readProfile, saysAnything } from '../shared/profile.ts';
 import { writeWhole } from './files.ts';
 import { opensRun, runPage, runTitle, writeRun } from './run.ts';
+import { Commands, entryLines, fileLines, newestFirst } from './devtools.ts';
 import { withTourScript } from '../../moonglass/src/core/tourbridge.ts';
 import { openWindow, WINDOW_WHERE } from '../cli/window.ts';
 import type { Carried } from './signin.ts';
@@ -131,28 +132,6 @@ class Answer extends Error {
   }
 }
 
-/**
- * Everything the agent is told (decision 0022): AGENT-INSTRUCTIONS.md with its opening comment left out and its blanks
- * filled, its version (the first eight of its text's SHA-256) said at the top. `connect` prints it, `instructions`
- * prints it again, and the panel shows the same text.
- */
-export function instructions(url: string): { version: string; text: string } {
-  const body = readFileSync(join(ROOT, 'AGENT-INSTRUCTIONS.md'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '').replaceAll('{{cli}}', CLI).replaceAll('{{url}}', url);
-  const version = createHash('sha256').update(body).digest('hex').slice(0, 8);
-  return { version, text: `${brand.name}'s instructions, version ${version} (${CLI} instructions prints them again).\n\n${body}` };
-}
-
-/** What the person pastes to their agent: a few lines, the rest reaching the agent through the command line. */
-export function message(url: string, code: string, version: string): string {
-  return [
-    `Interview me through ${brand.name} about an application I want made, and do not build any of it. It runs on Mythwright, the engine for agents and devops work, which you reach through it.`,
-    `If you have an MCP connection to this panel or to Mythwright, use it; otherwise go on with the commands below.`,
-    `Connect with the command below (its invitation works once, within an hour); it prints your full instructions, version ${version}, and \`${CLI} instructions\` prints them again. Leave \`--models\` out where your program lists none.`,
-    `printf '%s' '${code}' | ${CLI} connect --url ${url} --name "<your name>" --model "<the model you run on, as you name it>" --models "<a model your program offers, as it lists them>|<another>"`,
-    keepWaiting(CLI),
-  ].join('\n');
-}
-
 export async function serve(options: Options): Promise<{ port: number; server: Server; engine: Engine | null; close: () => Promise<void> }> {
   const store = new Store(options.data, options.now);
   // A session from before objectives began with the seven steps; where they were never touched and no question has
@@ -171,6 +150,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   let port = options.port;
   // How often each figure has arrived, by `<session>/<version>/<name>` (argofab-56).
   const arrived = new Map<string, number>();
+  // The agent's commands as they came, for Developer tools (argofab-36).
+  const commands = new Commands(options.now);
   const figuredOf = (session: string | undefined) => (session ? Object.fromEntries([...arrived].filter(([key]) => key.startsWith(`${session}/`)).map(([key, count]) => [key.slice(session.length + 1), count])) : {});
   // Whether the agent listens, works or has gone quiet: server/listening.ts (argofab-39).
   const agentState = new Listening({ graceMs: options.listenMs ?? 10_000, workingFor: () => settings(store.dir).workingForMs, stopped: (at) => void doors.setLastListening(at.toISOString()), changed: () => changed() });
@@ -421,6 +402,14 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     }
     if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir, commit: COMMIT, moonglass: MOONGLASS, nudgeAfter: told().nudgeAfterMs, workingFor: settings(store.dir).workingForMs });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
+    if (method === 'GET' && path === '/api/devtools') {
+      // Developer tools (argofab-36): what runs the interview, read only, the newest first; in a channel, Mythwright's too.
+      const session = store.open();
+      if (!session) return send(response, 200, { lines: [] });
+      const own = [...entryLines(session), ...commands.lines(), ...fileLines(join(store.dir, 'sessions', session.id))];
+      const theirs = store.channelOf(session) ? await channelled.hood(session).catch((error: Error) => [{ id: 'hood-unread', kind: 'problem', at: new Date().toISOString(), title: `Mythwright was not read: ${error.message}`, data: {} }]) : [];
+      return send(response, 200, { lines: newestFirst([...own, ...theirs]) });
+    }
     if (method === 'GET' && path === '/api/instructions') {
       // Held in a channel: what the agent is told is the project's page, as it was first written here.
       const held = store.open() && store.channelOf(store.open()!);
@@ -474,6 +463,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (path.startsWith('/api/agent/')) {
       await asAgent(request);
       const what = path.slice('/api/agent/'.length);
+      commands.add(method, what + url.search);
       if (what !== 'wait' && what !== 'leave') agentState.heard();
       if (what === 'instructions') return send(response, 200, instructions(`http://127.0.0.1:${port}`));
       if (what === 'session') {
@@ -653,7 +643,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (path === '/api/profile') {
       // Help and settings' Profile: <data>/profile.toml written whole, and in use at once.
       try {
-        const asked = checkedProfile(body);
+        // What is not said is kept: Profile's fields and its Developer tools switch are sent apart.
+        const asked = checkedProfile({ ...profile.value, ...body });
         writeWhole(join(store.dir, 'profile.toml'), profileToml(asked));
         profile.load();
         changed();
@@ -724,7 +715,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       try {
         const files = filesFor(session, body.files);
         const asked = purposeAsked(session.state) ? session.state.open : null;
-        const entry = store.add(session, { kind: 'brief', text: String(body.text ?? ''), files, ...(saysAnything(profile.value) ? { profile: profile.value } : {}) });
+        const entry = store.add(session, { kind: 'brief', text: String(body.text ?? ''), files, ...(saysAnything(profile.value) ? { profile: { name: profile.value.name, about: profile.value.about } } : {}) });
         if (asked) store.add(session, { kind: 'answer', question: asked.id, text: entry.kind === 'brief' ? entry.text : '', files });
         changed();
         return send(response, 200, { entry, session: session.id });
@@ -907,20 +898,6 @@ function slim(session: Session): Session {
   const state = { ...session.state, prototype: session.state.prototype && { ...session.state.prototype, html: '' } };
   // The transcript's own and what the channel said are in the entries already: not sent twice.
   return { ...session, entries, state, local: [], heard: session.heard && [] };
-}
-
-/** The short guides Help and settings shows: each Markdown page of docs/guides, in order, its first heading its title. */
-function guides(): { id: string; title: string; text: string }[] {
-  const folder = join(ROOT, 'docs', 'guides');
-  if (!existsSync(folder)) return [];
-  return readdirSync(folder)
-    .filter((one) => one.endsWith('.md'))
-    .sort()
-    .map((one) => {
-      const text = readFileSync(join(folder, one), 'utf8');
-      const title = text.match(/^#\s+(.+)$/m)?.[1]?.trim() ?? one;
-      return { id: one.replace(/^\d+-|\.md$/g, ''), title, text: text.replace(/^#\s+.+\n+/, '') };
-    });
 }
 
 /** The commit the server runs, for Help and settings' About; empty where this is no git checkout. */

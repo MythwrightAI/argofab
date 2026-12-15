@@ -227,6 +227,11 @@ test('a stand-in agent connects, interviews the person, answers their question a
 
     const folder = join(scratch, 'data', 'sessions', session.id);
     await ranAlone(scratch, folder, session.id, post);
+    // Developer tools (argofab-36), on its own: the session's entries, the agent's commands as they came, its files.
+    const hood = (await (await fetch(`${url}/api/devtools`)).json()) as { lines: { kind: string; title: string; data: any }[] };
+    assert.ok(hood.lines.some((one) => one.kind === 'entry' && one.data.kind === 'spec'), 'its entries');
+    assert.ok(hood.lines.some((one) => one.kind === 'command' && /^POST spec/.test(one.title)) && hood.lines.some((one) => one.kind === 'command' && /^GET wait/.test(one.title)), "the agent's commands");
+    assert.ok(hood.lines.some((one) => one.kind === 'file' && one.title === 'spec.md' && one.data.path === join(folder, 'spec.md')), 'its files, by their paths');
     assert.match(readFileSync(join(folder, 'brief.md'), 'utf8'), /## Platform\n\n- Platform: Desktop/);
     assert.match(readFileSync(join(folder, 'spec.md'), 'utf8'), /^# Tile Forge/);
     assert.match(readFileSync(join(folder, 'prototype.html'), 'utf8'), /Prototype, version 2: not the application/);

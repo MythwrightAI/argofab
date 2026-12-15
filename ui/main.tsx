@@ -21,6 +21,7 @@ import { ask, Sheet, wireKeys } from './keys.tsx';
 import { wireVersions } from './versions.tsx';
 import { wireEarlierPins } from './earlier.tsx';
 import { SimulationPlayer } from './simulation.tsx';
+import { DevTools } from './devtools.tsx';
 import { wireModels } from './models.tsx';
 import { Interviews, NewProject } from './sessions.tsx';
 import { FrontColumn } from './column.tsx';
@@ -124,7 +125,8 @@ function Live({ draw }: { draw: (told: Told) => preact.ComponentChildren }) {
 
 /** The session: its views behind the segmented control, each drawn always and shown when chosen. */
 function SessionViews({ told }: { told: Told }) {
-  const views: ViewId[] = ['interview', 'spec', 'prototype', 'plan', 'setup', 'team'];
+  // Developer tools beside Chat, Design and Prototype, where the person turned them on in Profile (argofab-36).
+  const views: ViewId[] = ['interview', 'spec', 'prototype', ...(told.profile?.developer ? (['devtools'] as const) : []), 'plan', 'setup', 'team'];
   return (
     <div class="session">
       {!told.agent && (
@@ -152,6 +154,11 @@ function SessionViews({ told }: { told: Told }) {
         <Pane view="prototype">
           <Prototype told={told} meta={meta} />
         </Pane>
+        {told.profile?.developer && (
+          <Pane view="devtools">
+            <DevTools told={told} />
+          </Pane>
+        )}
         <Pane view="plan">
           <Plan told={told} app={app} />
         </Pane>

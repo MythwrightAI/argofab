@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { appWay, interviewerPage } from '../server/channelled.ts';
-import { instructions, message } from '../server/serve.ts';
+import { instructions, message } from '../server/instructions.ts';
 
 const first = (text: string, lines: number) => text.split('\n').slice(0, lines).join(' ').replace(/\s+/g, ' ');
 

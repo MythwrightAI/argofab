@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { instructions } from '../server/serve.ts';
+import { instructions } from '../server/instructions.ts';
 import { LONG_REMARK, prototypeWarnings, remarkWarnings } from '../cli/print.ts';
 
 test('the instructions hold the stance: short remarks, no caveats, nothing of the tools behind the panel, no invented name, the prototype fitted', () => {

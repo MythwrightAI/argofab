@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { instructions, serve } from '../server/serve.ts';
+import { instructions } from '../server/instructions.ts';
+import { serve } from '../server/serve.ts';
 import { signIn } from './signed.ts';
 import { ROOT } from '../shared/brand.ts';
 

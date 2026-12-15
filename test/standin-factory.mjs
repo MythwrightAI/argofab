@@ -306,6 +306,12 @@ export async function standinFactory({ file, token, port = 0, engine = null }) {
       return ((all) => ({ packages: all.filter((one) => !engine || (state.added ?? []).includes(one.name)), offered: [...all.filter((one) => engine && !(state.added ?? []).includes(one.name)), { name: 'kimi', title: 'Kimi', agent: true, available: false }] }))([{ name: 'claude', title: 'Claude Code', program: 'claude', agent: true, available: true }]);
     if (method === 'POST' && path === '/api/packages') return (state.added = [...(state.added ?? []), body.name]), { name: body.name };
     if (method === 'POST' && path === '/api/parts/workspace') return (state.workspace = true), { application: 'mythwright-application', internal: 'mythwright-internal' };
+    // An agent's turns, as Mythwright lists them: one, its brief, for each agent the stand-in knows.
+    if ((found = path.match(/^\/api\/agents\/([^/]+)\/turns$/)) && method === 'GET') {
+      const agent = state.agents.find((one) => one.name === decodeURIComponent(found[1]));
+      if (!agent) throw new Refused(404, `there is no agent called \`${decodeURIComponent(found[1])}\``, 'not_found');
+      return { turns: [{ id: `turn_${agent.name}_1`, slot: agent.name, kind: 'chat', status: 'done', prompt: 'The brief, said in the channel', channel: agent.channel ?? null, created: Date.now() }] };
+    }
     if (method === 'GET' && path === '/api/agents')
       // Of one it does not start, whether it stands connected (a stream of its own open) as Mythwright says it.
       return { agents: state.agents.map((one) => (one.adapter === 'external' ? { ...one, external: { joined: true, connected: open.get(one.name)?.since ?? null, last_connected: open.has(one.name) ? null : (left.get(one.name) ?? null) } } : one)), adapters: ['builtin', 'claude'] };

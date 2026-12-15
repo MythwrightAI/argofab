@@ -3,14 +3,14 @@
 
 import type { Told } from './live.ts';
 
-export type ViewId = 'interview' | 'spec' | 'prototype' | 'plan' | 'setup' | 'team';
+export type ViewId = 'interview' | 'spec' | 'prototype' | 'devtools' | 'plan' | 'setup' | 'team';
 
 type Heard = () => void;
 const heard = new Set<Heard>();
 let chosen: ViewId = 'interview';
 /** What each view showed when last in front: an entry count, or a spec or prototype version. */
-const seen: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0, plan: 0, setup: 0, team: 0 };
-const latest: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0, plan: 0, setup: 0, team: 0 };
+const seen: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0, devtools: 0, plan: 0, setup: 0, team: 0 };
+const latest: Record<ViewId, number> = { interview: 0, spec: 0, prototype: 0, devtools: 0, plan: 0, setup: 0, team: 0 };
 
 export function listenViews(one: Heard): () => void {
   heard.add(one);

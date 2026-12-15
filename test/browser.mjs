@@ -40,6 +40,7 @@ import { dropdownStays } from './browser-dropdown.mjs';
 import { noFlash } from './browser-flash.mjs';
 import { markDrawn, specIndex } from './browser-index.mjs';
 import { simulationPlayed } from './browser-simulation.mjs';
+import { devTools } from './browser-devtools.mjs';
 import { scaledWhole } from './browser-scaled.mjs';
 import { focusGlows } from './browser-focus.mjs';
 import { connectorsThere } from './browser-connectors.mjs';
@@ -881,6 +882,7 @@ try {
   said((await page.frameLocator('iframe.prototype-frame').locator('#changed').textContent()) === 'Changed as asked: Add a minimap', 'C asks for changes and Ctrl+Enter sends them: the prototype came back as version 2');
   await versionsAndAlone({ page, said, shown, data });
   await simulationPlayed({ page, said, shown, cli, data, agent, shots });
+  await devTools({ page, said });
   // On the head's word, not its middle, where the versions' menu stands and would take the keys.
   await page.locator(`${shown} .spec-title`).click({ position: { x: 4, y: 6 } });
   await page.keyboard.press('Control+2');

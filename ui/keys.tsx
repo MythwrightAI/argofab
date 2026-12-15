@@ -153,6 +153,8 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   add('view.interview', 'Show the instructions', view('interview', switching), switching);
   add('view.spec', 'Show the design', view('spec', () => Boolean(state()?.spec)), () => switching() && Boolean(state()?.spec));
   add('view.prototype', 'Show the prototype', view('prototype', () => Boolean(state()?.prototype)), () => switching() && Boolean(state()?.prototype));
+  const developing = () => switching() && Boolean(now()?.profile?.developer);
+  add('view.devtools', 'Show the developer tools: what runs the interview under the hood', view('devtools', developing), developing);
   const planning = () => !actions.connecting() && Boolean(now()?.making);
   const inPlan = () => planning() && chosenView() === 'plan';
   add('view.plan', 'Show the plan', view('plan', planning), planning);
@@ -236,6 +238,8 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         'alt+3': 'view.prototype',
         'mod+4': 'view.plan',
         'alt+4': 'view.plan',
+        'mod+7': 'view.devtools',
+        'alt+7': 'view.devtools',
         'mod+5': 'view.setup',
         'alt+5': 'view.setup',
         'mod+6': 'view.team',
