@@ -10,6 +10,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withLook } from '../cli/templates.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const id = readFileSync(join(root, 'brand.toml'), 'utf8').match(/^id\s*=\s*"([^"]+)"/m)[1];
@@ -26,7 +27,7 @@ function run(args, input) {
 }
 
 // A choice too long for the narrow column beside a preview: it ends in an ellipsis, its words in a tip (argofab-22).
-const FOLLOW = 'Follow the system, as the computer it runs on is set from morning to evening';
+const FOLLOW = 'Neither: keep both as they ship, following the system from morning to evening';
 const LONG = 'When a trailer is cut, the music usually leads: the cuts land on its beats, the loud parts carry the action and the quiet parts hold the titles, so the editor could listen to the track and propose where each cut goes, or leave every cut to you on the timeline as a classic editor does, or do both and let you accept its suggestions one by one. Which way should cutting work?';
 
 run(['connect', '--name', 'Template agent', '--model', 'Stand-in 1.0'], readFileSync(0, 'utf8'));
@@ -72,13 +73,13 @@ if (answered()) {
   const looks = mkdtempSync(join(tmpdir(), 'standin-looks-'));
   const script = join(process.env[`${id.toUpperCase()}_MOONGLASS`] ?? join(root, '..', 'moonglass'), 'scripts', 'template.mjs');
   for (const [name, theme] of [['dark', 'grid-iron'], ['light', 'grid-iron']]) spawnSync(process.execPath, [script, 'image-editor', '--out', join(looks, `${name}.html`), '--options', JSON.stringify({ theme })]);
-  // The light one in its look's light variant, as an agent marks it in its own file (moon glass's data-light).
-  const light = join(looks, 'light.html');
-  writeFileSync(light, readFileSync(light, 'utf8').replace(/<html\b/i, '<html data-light="true"'));
+  // Each in its look, handed to the page as the person's kept choice, as the panel draws template:<id>{"look":…}
+  // (argofab-28: every look ships dark and light, and a template follows the system unless told).
+  for (const name of ['dark', 'light']) writeFileSync(join(looks, `${name}.html`), withLook(readFileSync(join(looks, `${name}.html`), 'utf8'), name));
   // Following the system shows a page of its own that says no palette, so no colours to set over it (decision 0040);
   // its words too long for the narrow column beside a preview (argofab-22).
   writeFileSync(join(looks, 'plain.html'), '<!doctype html><title>System</title><body style="background:#f4f4f4"><p>As the system is set</p></body>');
-  if (answered()) run(['ask', 'Which look should it have?', '--options', `Dark::${join(looks, 'dark.html')}|Light::${join(looks, 'light.html')}|${FOLLOW}::${join(looks, 'plain.html')}`]);
+  if (answered()) run(['ask', 'Which look would you change? It ships dark and light, following the system.', '--options', `Dark::${join(looks, 'dark.html')}|Light::${join(looks, 'light.html')}|${FOLLOW}::${join(looks, 'plain.html')}`]);
   if (answered()) {
     run(['step', 'approve the spec']);
     // A remark too long for the panel's two lines: it is drawn clamped, with "more".

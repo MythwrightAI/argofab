@@ -14,7 +14,7 @@ const SIZES = [
 ];
 /** The least share of the row the preview takes beside its choices now. */
 const LEAST_SHARE = 0.68;
-const LONG = 'Follow the system, as the computer it runs on is set from morning to evening';
+const LONG = 'Neither: keep both as they ship, following the system from morning to evening';
 
 export async function previewLarger({ page, said, shown, shots }) {
   const slide = `${shown} .slide.stage`;
@@ -49,7 +49,7 @@ export async function previewLarger({ page, said, shown, shots }) {
   }
 
   // A choice too long for the column: one line ending in …, its words whole in a tip as it is pointed at, and its name.
-  const long = `${slide} button.option:has-text("Follow the system")`;
+  const long = `${slide} button.option:has-text("Neither")`;
   const cut = await page.locator(long).evaluate((one) => {
     const text = one.querySelector('.option-text');
     return { cut: text.scrollWidth > text.clientWidth, ending: getComputedStyle(text).textOverflow, lines: Math.round(text.getBoundingClientRect().height / parseFloat(getComputedStyle(text).lineHeight || '20')), tip: one.dataset.tip ?? '' };

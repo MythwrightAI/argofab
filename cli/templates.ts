@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { env, envName, ROOT } from '../shared/brand.ts';
-import { hasLight, LIGHT_THEMES } from '../../moonglass/src/core/looks.ts';
+import { APPEARANCE_KEY, hasLight, LIGHT_THEMES } from '../../moonglass/src/core/looks.ts';
 
 /** The moon glass whose templates are used. */
 export function moonglassDir(): string {
@@ -33,40 +33,40 @@ export function listTemplates(find?: string): string {
   return ran(find ? ['--find', find] : ['--list']).out.trimEnd();
 }
 
-/** A template's look: dark (as every theme is drawn), its light variant, or as the browser it is shown in asks. */
+/** A template's look: dark, light, or following the system as the browser it is shown in asks. */
 export type TemplateLook = 'dark' | 'light' | 'system';
 export const TEMPLATE_LOOKS: readonly TemplateLook[] = ['dark', 'light', 'system'];
 
 /**
- * The page's root set to the look (argofab-24): every moon glass theme is dark as written, and a look with a light
- * variant (`LIGHT_THEMES`) is light where its root carries `data-light`, which no template sets. `system` sets it as
- * the browser asks (prefers-color-scheme), before the page is drawn and as it changes.
+ * The page started in the look (argofab-24, argofab-28). Every look moon glass ships is dark and light (its 0.159), and
+ * every template wears the person's choice of the three as it loads, kept in the page's storage, following the system
+ * where none is kept. A page of no origin (a question's visual, the prototype) keeps nothing, so the choice is handed
+ * to it as kept: storage of its own, in memory, holding the look, before the template's script reads it. Its View menu
+ * then shows that look chosen, and the person may change it there.
  */
 export function withLook(html: string, look: TemplateLook): string {
-  if (look === 'light') return html.replace(/<html\b/i, '<html data-light="true"');
-  if (look !== 'system') return html;
-  const follow = `<script>(()=>{const m=matchMedia('(prefers-color-scheme: light)'),r=document.documentElement,set=()=>m.matches?r.setAttribute('data-light','true'):r.removeAttribute('data-light');set();m.addEventListener('change',set)})()</script>`;
-  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (head) => head + follow) : follow + html;
+  const kept = `<script>(()=>{const m=new Map([[${JSON.stringify(APPEARANCE_KEY)},${JSON.stringify(look)}]]);const s={getItem:(k)=>(m.has(k)?m.get(k):null),setItem:(k,v)=>void m.set(k,String(v)),removeItem:(k)=>void m.delete(k),clear:()=>m.clear(),key:(i)=>[...m.keys()][i]??null,get length(){return m.size}};try{Object.defineProperty(window,'localStorage',{value:s,configurable:true})}catch{}})()</script>`;
+  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (head) => head + kept) : kept + html;
 }
 
 /**
  * The options as said, with the panel's own `look` taken out of them (moon glass's script does not know it) and checked
- * against the theme: a light or a system look only for a theme that has a light variant. Options not written as JSON
- * (a file's name) are passed on as they are, dark.
+ * against the theme. No look said is none handed on: the template follows the system, as every editor does unless the
+ * person says otherwise. Options not written as JSON (a file's name) are passed on as they are.
  */
-export function lookOf(options: string | undefined): { options: string | undefined; look: TemplateLook } {
-  if (!options?.trim().startsWith('{')) return { options, look: 'dark' };
+export function lookOf(options: string | undefined): { options: string | undefined; look: TemplateLook | null } {
+  if (!options?.trim().startsWith('{')) return { options, look: null };
   let given: Record<string, unknown>;
   try {
     given = JSON.parse(options) as Record<string, unknown>;
   } catch {
-    return { options, look: 'dark' };
+    return { options, look: null };
   }
-  if (!('look' in given)) return { options, look: 'dark' };
+  if (!('look' in given)) return { options, look: null };
   const look = given.look as TemplateLook;
   if (!TEMPLATE_LOOKS.includes(look)) throw new Error(`"look" is one of ${TEMPLATE_LOOKS.join(', ')}, not ${JSON.stringify(given.look)}.`);
   delete given.look;
-  const theme = String(given.theme ?? 'moon');
+  const theme = String(given.theme ?? 'system');
   if (look !== 'dark' && !hasLight(theme)) throw new Error(`the theme "${theme}" has no light variant, so "look":"${look}" draws it dark: a light look is one of ${LIGHT_THEMES.join(', ')}.`);
   return { options: JSON.stringify(given), look };
 }
@@ -87,7 +87,8 @@ export function writeTemplate(id: string, given: { options?: string; title?: str
       args.push('--layout', file);
     }
     const { warned } = ran(args);
-    return { html: withLook(readFileSync(out, 'utf8'), look), warned };
+    const html = readFileSync(out, 'utf8');
+    return { html: look ? withLook(html, look) : html, warned };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

@@ -47,11 +47,11 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   `--show <file>` draws something beside the choices (a small `.html` simulation, an `.svg` or a picture) and
   `--show prototype#timeline` the prototype at that anchor; a choice shows its own while I point at it or choose it,
   `--options "Ripple::ripple.html|Free tracks::free.html"`. `template:<id>{options}` in place of a file draws an
-  editor template as that choice would make it, `--options 'Dark::template:video-editor{"theme":"moon"}|Light::…'`,
-  with no file of yours. Every theme is dark as it stands (`moon`, `neutral`, `calm`, `grid-iron`, `rose-pine`,
-  `tokyo-midnight`); `"look":"light"` draws `grid-iron`, `rose-pine` or `tokyo-midnight` in its light variant and
-  `"look":"system"` as my system asks (`Light::template:video-editor{"theme":"grid-iron","look":"light"}`); the
-  other three have no light variant. `prototype from --options` takes `look` too. Each file is self-contained and fetches nothing, as the prototype (below). Keep a
+  editor template as that choice would make it, `--options 'Dark::template:video-editor{"look":"dark"}|Light::…'`,
+  with no file of yours. Every theme ships dark and light (`system`, `moon`, `neutral`, `calm`, `grid-iron`,
+  `rose-pine`, `tokyo-midnight`), and a template follows my system between them unless `"look"` says `"dark"` or
+  `"light"` (`Light::template:video-editor{"theme":"grid-iron","look":"light"}`). `prototype from --options`
+  takes `look` too. Each file is self-contained and fetches nothing, as the prototype (below). Keep a
   page's colours as CSS variables on `:root` and say them in its head, `<meta name="palette" content="background: --bg;
   text: --text; accent: --accent">` (a name, then the variables that hold it): I can then change each over the preview,
   and each change reaches `wait`. A page that says none shows me no colours to set; a template's says its own.
@@ -155,9 +155,9 @@ This is the interview's stance on how much I ask for. It holds here, in this int
   the question (`--show layout.html`). Once the prototype is there, a question may point at it too (`--show
   prototype#timeline`; in a template's prototype the anchor is a panel, which opens marked).
 - **Choices that look or move differently each show their own.** One picture for choices I would see differently
-  (a dark or a light look, two layouts, ripple or free tracks) is wrong: give each its own (`--options
+  (two layouts, ripple or free tracks, the dark and the light look) is wrong: give each its own (`--options
   "Ripple::ripple.html|Free tracks::free.html"`). A template drawn as each choice makes it costs no file
-  (`"Dark::template:<id>{\"theme\":\"grid-iron\"}|Light::template:<id>{\"theme\":\"grid-iron\",\"look\":\"light\"}"`, its
+  (`"Dark::template:<id>{\"look\":\"dark\"}|Light::template:<id>{\"look\":\"light\"}"`, its
   options as `templates` lists them), drawn whole and scaled to fit. The panel shows each as I move through them and
   says which it is.
 - **My layout is an answer.** Once I have the prototype, each change I make to a template's panels reaches `wait` in
@@ -216,7 +216,7 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   know well). Address me by that name, and do not ask what the profile already answers (whether I am new to the
   field, who I am); confirm anything in it that is particular to this project, as a guess to confirm.
 - **Confirm more than you quiz.** Most people want to say what they want once, see it understood, and confirm. Where
-  you can make a sound guess, say it and ask me to confirm it ("I would make it a desktop app with a dark look; is
+  you can make a sound guess, say it and ask me to confirm it ("I would make it a desktop app that works offline; is
   that right?", options `Yes|Change it`) rather than asking me to choose from nothing. A few good questions beat many
   small ones; a short interview of eight to fifteen questions is usually right.
 - **Features are chosen from a list.** When it comes to what the application should do, do not propose a first
@@ -265,6 +265,11 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   `wait` prints it as "The person wrote to you". An answer to your question may also hold a question for you, in my
   own words. Either way, answer it with `say` before you go on. `say` is for answering, recommending and pushing
   back, nothing else: no greetings, no running commentary, no instructions about the panel.
+- **Every editor ships dark and light, and follows my system.** Never ask me to choose one, and never ask whether I
+  want both: the spec says so without asking. At the look step, show me the editor in both, a choice each
+  (`"Keep both as they are::template:<id>{\"look\":\"dark\"}|Change the light look::template:<id>{\"look\":\"light\"}|A theme of my own"`),
+  say in the question that both ship, and ask only what I want changed or added: their colours, which I can set over
+  the preview, or a theme of my own beside them.
 - **Record what you learn.** Note as you go, so the brief reads as a summary of the application and the spec can
   draw from it. The panel does not show the notes for now; they are kept with the session.
 
@@ -302,7 +307,8 @@ section in this order:
 3. **Screens and panels**: each screen or panel, what it shows and what is done there.
 4. **Must-haves for a first version**: everything I picked, each a thing a person can do; where one is heavy, a fact
    on it (what it needs, and that it is its own cards in the plan), never a reason to leave it out.
-5. **Look and feel**: the feel in words, the tiers, anything it must or must not look like.
+5. **Look and feel**: the feel in words; the looks it ships, always dark and light, following the system until
+   whoever uses it switches (and any theme I made, with its colours); the tiers; anything it must or must not look like.
 6. **Keys and gestures**: every command with its key (and a `?` sheet that lists them); for any surface that zooms,
    the standard navigation set (below); the touch gestures; and any command left without a key, marked
    *palette-only*, with the reason.

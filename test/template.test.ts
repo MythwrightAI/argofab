@@ -115,21 +115,21 @@ test('prototype from writes a template as the prototype in under a second; the l
     const lightPage = await (await fetch(`${url}/visual/${id}/${encodeURIComponent(String(light).slice('visual:'.length))}`)).text();
     assert.ok(lightPage.includes('"theme":"grid-iron"'), 'drawn with that choice\'s options');
     assert.match((await cli(['ask', 'Again?', '--options', 'A::template:no-such|B'])).err, /template:no-such could not be drawn: .*there is no template "no-such"/);
-    // A template's look among its options (argofab-24): light sets moon glass's data-light on the page's root, system
-    // sets it as the browser asks, dark leaves it; a theme with no light variant is refused a light look.
+    // A template's look among its options (argofab-24, argofab-28): every look is dark and light, and the template
+    // follows the system unless the look is handed to it as the person's kept choice, before its script reads it.
     await post('/api/answer', { question: 'q2', chosen: ['Dark'] });
     await cli(['wait', '--timeout', '1']);
-    const lit = await cli(['ask', 'Light or dark?', '--options', 'Dark::template:video-editor{"theme":"grid-iron","look":"dark"}|Light::template:video-editor{"theme":"grid-iron","look":"light"}|Follow the system::template:video-editor{"theme":"grid-iron","look":"system"}']);
+    const lit = await cli(['ask', 'What would you change?', '--options', 'Keep both::template:video-editor{"theme":"moon","look":"dark"}|Change the light look::template:video-editor{"theme":"moon","look":"light"}|Follow the system::template:video-editor{"theme":"moon"}']);
     assert.ok(lit.ok, lit.err);
     const [plain, bright, system] = ((await state()).open.shows as string[]).map((one) => one.slice('visual:'.length));
     const served = async (name: string) => (await fetch(`${url}/visual/${id}/${encodeURIComponent(name)}`)).text();
-    const rootOf = (page: string) => page.match(/<html[^>]*>/i)?.[0] ?? '';
-    assert.match(rootOf(await served(bright!)), /data-light="true"/, 'the light one is drawn light');
-    assert.doesNotMatch(rootOf(await served(plain!)), /data-light/, 'the dark one is not');
+    const handed = (page: string) => page.match(/new Map\(\[\["moonglass\.look\.appearance","(\w+)"\]\]\)/)?.[1] ?? null;
+    assert.equal(handed(await served(bright!)), 'light', 'the light one is handed light, moon included (moon glass 0.159)');
+    assert.equal(handed(await served(plain!)), 'dark', 'the dark one dark');
     const follows = await served(system!);
-    assert.ok(!/data-light/.test(rootOf(follows)) && follows.includes("matchMedia('(prefers-color-scheme: light)')"), 'the system one follows the browser');
-    assert.doesNotMatch(follows.match(/id="moonglass-template">([^<]*)</)?.[1] ?? '', /"look"/, 'and look is the panel\'s own, never passed to the template');
-    assert.match((await cli(['reword', 'q3', 'Light or dark?', '--options', 'Light::template:video-editor{"theme":"moon","look":"light"}|Dark'])).err, /the theme "moon" has no light variant, so "look":"light" draws it dark: a light look is one of grid-iron, rose-pine, tokyo-midnight/);
+    assert.equal(handed(follows), null, 'and one with no look follows the system, as every template does');
+    assert.doesNotMatch((await served(bright!)).match(/id="moonglass-template">([^<]*)</)?.[1] ?? '', /"look"/, "and look is the panel's own, never passed to the template");
+    assert.match((await cli(['reword', 'q3', 'Light or dark?', '--options', 'Light::template:video-editor{"theme":"no-such","look":"light"}|Dark'])).err, /the theme "no-such" has no light variant/);
     assert.match((await cli(['reword', 'q3', 'Light or dark?', '--options', 'Light::template:video-editor{"look":"bright"}|Dark'])).err, /"look" is one of dark, light, system, not "bright"/);
 
     // A remark that names the tools behind the panel is said, with a warning.

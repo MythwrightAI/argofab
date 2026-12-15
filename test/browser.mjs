@@ -696,7 +696,7 @@ try {
       await page.keyboard.press('2');
       const two = [await visible(), await caption()];
       said(
-        first[0].endsWith('calm.html') && first[1] === 'Yes' && down[0].endsWith('other.html') && down[1] === 'Change it' && one[0].endsWith('calm.html') && one[1] === 'Yes' && one[2].includes('Yes') && two[0].endsWith('other.html') && two[1] === 'Change it',
+        first[0].endsWith('calm.html') && first[1] === 'Keep both as they are' && down[0].endsWith('other.html') && down[1] === 'Change the light look' && one[0].endsWith('calm.html') && one[1] === 'Keep both as they are' && one[2].includes('Keep both') && two[0].endsWith('other.html') && two[1] === 'Change the light look',
         `the arrows and the number keys show each choice's own at once, said under it (${JSON.stringify({ first, down, one, two })})`,
       );
       for (const [width, height] of [[1000, 605], [1920, 1080]]) {
@@ -767,7 +767,7 @@ try {
   await page.waitForSelector('.lightbox', { state: 'detached' });
   said(true, 'a figure opens full size, and Esc closes it');
   said(await page.evaluate(() => { const rail = document.querySelector('.pane:not([hidden]) .steprail'); const box = rail?.getBoundingClientRect(); return Boolean(box && box.left >= 0 && box.width > 150); }), 'the objectives bar beside the spec stands whole, not cut at the edge');
-  said((await page.locator(`${shown} .spec-page h3`).count()) === 12, 'with its twelve sections, Keys and gestures and Extensions among them');
+  said((await page.locator(`${shown} .spec-page h3`).count()) === 12 && /a dark and a light look, following the system/.test(await page.textContent(`${shown} .spec-page`)), 'with its twelve sections, Keys and gestures and Extensions among them, its look and feel dark and light, following the system (argofab-28)');
   said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Design') && (await page.locator('#seg-spec').textContent()).includes('v1') && !(await page.locator('#seg-spec').getAttribute('class')).includes('is-dim'), 'the Design segment comes alive, chosen, and says v1');
   said((await nameOf(`${shown} .steprail .mg-outline-line.is-now`)) === 'Approve the spec', 'its objectives bar marks Approve the spec');
   // With the spec out, the Interview reads the whole interview from the top: every objective with its questions and

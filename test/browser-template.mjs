@@ -180,7 +180,7 @@ export async function themesTrue({ page, said, shots }) {
   const tab = await page.context().browser().newPage();
   const ground = async (theme, look, scheme = 'dark') => {
     const file = join(folder, `${theme}-${look}.html`);
-    writeFileSync(file, writeTemplate('image-editor', { options: JSON.stringify({ theme, look }) }).html);
+    writeFileSync(file, writeTemplate('image-editor', { options: JSON.stringify(look ? { theme, look } : { theme }) }).html);
     await tab.emulateMedia({ colorScheme: scheme });
     await tab.goto(`file://${file}`);
     await tab.waitForTimeout(300);
@@ -189,22 +189,16 @@ export async function themesTrue({ page, said, shots }) {
       return Math.round(((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255) * 100) / 100;
     });
   };
+  // Every look is dark and light (moon glass 0.159): "look" hands the template that choice; with none it follows the
+  // system, as every editor does by default (argofab-28).
   const measured = {};
-  for (const theme of THEMES) {
-    measured[theme] = { dark: await ground(theme, 'dark') };
-    try {
-      measured[theme].light = await ground(theme, 'light');
-    } catch {
-      measured[theme].light = null; // refused: no light variant
-    }
-  }
-  const light = THEMES.filter((theme) => (measured[theme].light ?? 0) > 0.6);
-  const allDark = THEMES.every((theme) => measured[theme].dark < 0.2);
-  const system = { light: await ground('grid-iron', 'system', 'light'), dark: await ground('grid-iron', 'system', 'dark') };
+  for (const theme of THEMES) measured[theme] = { dark: await ground(theme, 'dark'), light: await ground(theme, 'light') };
+  const system = { light: await ground('system', undefined, 'light'), dark: await ground('system', undefined, 'dark') };
   await tab.close();
-  const told = readFileSync(join(root, 'AGENT-INSTRUCTIONS.md'), 'utf8').match(/`"look":"light"` draws ([^]*?) in its light variant/)?.[1] ?? '';
+  const told = readFileSync(join(root, 'AGENT-INSTRUCTIONS.md'), 'utf8').match(/Every theme ships dark and light \(([^)]*)\)/)?.[1] ?? '';
   const called = [...told.matchAll(/`([a-z-]+)`/g)].map((one) => one[1]).sort();
-  said(allDark && light.length > 0 && system.light > 0.6 && system.dark < 0.2 && called.join() === [...light].sort().join(), `each theme drawn as said: all dark as written, light where it has a light variant, system as the browser asks, and the instructions call light exactly ${light.join(', ')} (${JSON.stringify({ measured, system, called })})`);
+  const both = THEMES.every((theme) => measured[theme].dark < 0.2 && measured[theme].light > 0.6);
+  said(both && system.light > 0.6 && system.dark < 0.2 && called.join() === [...THEMES].sort().join(), `every theme drawn dark and light as said, one with no look following the system, and the instructions name every theme (${JSON.stringify({ measured, system, called })})`);
 }
 
 async function waitFor(check, ms = 10_000) {

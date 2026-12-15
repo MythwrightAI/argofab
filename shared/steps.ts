@@ -46,7 +46,7 @@ export const DEFAULT_STEPS: readonly Step[] = [
   { id: 'purpose', name: 'Purpose', learn: 'What the application is for, in a sentence, and what it replaces or improves.' },
   { id: 'users', name: 'Users', learn: 'Who uses it, how often, and what they already know.' },
   { id: 'must-haves', name: 'Must-haves', learn: 'What the first version must let a person do; what can wait.' },
-  { id: 'look-and-feel', name: 'Look and feel', learn: 'How it should feel to use and look, and anything it must or must not resemble.' },
+  { id: 'look-and-feel', name: 'Look and feel', learn: 'How it should feel to use; how to make its dark and light looks its own (both ship, never one asked for); anything it must or must not resemble.' },
   { id: 'platform', name: 'Platform', learn: 'Desktop, web or both, the systems it runs on, and what it falls back to.' },
   { id: 'data-and-files', name: 'Data and files', learn: 'What it keeps, opens and saves, where, and what it talks to.' },
   { id: 'confirm', name: 'Confirm', learn: 'Play back the whole idea, settle what is open, and agree on the spec.' },

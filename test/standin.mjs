@@ -42,7 +42,8 @@ const QUESTIONS = [
   { step: 'purpose', label: 'For', ask: ['What kind of editor do you need?', '--options', 'A level editor for a 2D game|A dashboard for a running program|Something else', '--why', 'It decides what the canvas draws.'] },
   { step: 'users', label: 'Used by', ask: ['Who will use it?', '--options', 'Just me|My team|Customers|Students|Anyone with the link'] },
   { step: 'must-haves', label: 'First version', ask: ['Which of these must the first version do?', '--multi', '--options', 'Place and move tiles|Layers|Undo and redo|Export to JSON|Copy and paste|A minimap|Search the level|Themes|Playtest in place|Tile sets|Comments on a level|Version history'] },
-  { step: 'look-and-feel', label: 'Look', ask: ['I would give it a dark, calm look that drops its glass effects on slower machines. Is that right?', '--options', 'Yes|Change it'] },
+  // The look: it ships dark and light, following the system; the question asks only what to change (argofab-28).
+  { step: 'look-and-feel', label: 'Look', ask: ['It ships with a dark and a light look, following your system. What would you change?', '--options', 'Keep both as they are|Change the light look|A theme of my own'] },
   { step: 'platform', label: 'Platform', ask: ['A desktop app, the web, or both?', '--options', 'Desktop|Web|Both'] },
   { step: 'data-and-files', label: 'Files', ask: ['I would keep each level as a JSON file next to the game. Is that right?', '--options', 'Yes|No, something else'] },
 ];
@@ -79,7 +80,8 @@ The person who asked, working alone, a few hours a week.
 
 ## Look and feel
 
-Dark and calm, moon glass's full tier on a capable machine and flat where motion is reduced.
+Calm, in a dark and a light look, following the system until the person switches; moon glass's full tier on a capable
+machine and flat where motion is reduced.
 
 ## Keys and gestures
 
@@ -237,13 +239,13 @@ run(['objectives', 'set'], [
 run(['step', 'purpose']);
 // The look is shown, not described: a small page of the layout beside the question, and each choice its own.
 const visuals = mkdtempSync(join(tmpdir(), 'standin-visuals-'));
-const page = (title, ground) => `<!doctype html><html><body style="margin:0;background:${ground};color:#ddd;font:14px system-ui"><main data-view="${title}" style="display:grid;grid-template:40px 1fr 70px/160px 1fr;height:100vh"><header style="grid-column:1/3;padding:10px">${title}</header><nav style="padding:10px">Tiles</nav><section style="padding:10px">The level</section><footer style="grid-column:1/3;padding:10px">Layers</footer></main></body></html>`;
+const page = (title, ground, ink = '#ddd') => `<!doctype html><html><body style="margin:0;background:${ground};color:${ink};font:14px system-ui"><main data-view="${title}" style="display:grid;grid-template:40px 1fr 70px/160px 1fr;height:100vh"><header style="grid-column:1/3;padding:10px">${title}</header><nav style="padding:10px">Tiles</nav><section style="padding:10px">The level</section><footer style="grid-column:1/3;padding:10px">Layers</footer></main></body></html>`;
 writeFileSync(join(visuals, 'look.html'), page('The editor, dark and calm', '#16181c'));
-writeFileSync(join(visuals, 'calm.html'), page('Yes: dark and calm', '#101215'));
-writeFileSync(join(visuals, 'other.html'), page('Change it: lighter', '#3a3f48'));
+writeFileSync(join(visuals, 'calm.html'), page('The dark look, as it ships', '#101215'));
+writeFileSync(join(visuals, 'other.html'), page('The light look, as it ships', '#e8eaee', '#22252b'));
 for (const question of QUESTIONS.slice(1)) {
   run(['step', question.step]);
-  const shown = question.step === 'look-and-feel' ? ['--show', join(visuals, 'look.html'), '--options', `Yes::${join(visuals, 'calm.html')}|Change it::${join(visuals, 'other.html')}`] : [];
+  const shown = question.step === 'look-and-feel' ? ['--show', join(visuals, 'look.html'), '--options', `Keep both as they are::${join(visuals, 'calm.html')}|Change the light look::${join(visuals, 'other.html')}|A theme of my own`] : [];
   run(['ask', ...question.ask.filter((one, at, all) => !shown.length || (one !== '--options' && all[at - 1] !== '--options')), ...shown]);
   const said = waitForAnswer();
   run(['note', `${question.label}: ${answerOf(said)}`]);

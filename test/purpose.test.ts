@@ -103,3 +103,13 @@ test('the instructions have the agent judge words typed under a question before 
   assert.ok(!text.includes('Words with no choice are the answer'), 'words alone are no longer the answer');
   assert.ok(text.includes('**Words with no choice pressed are not yet an answer**'), 'and the commands say so where answers are described');
 });
+
+test('the instructions ship every editor dark and light, following the system, and the look step asks only what to change (argofab-28)', () => {
+  const { text } = instructions('http://127.0.0.1:1');
+  const rule = text.slice(text.indexOf('**Every editor ships dark and light, and follows my system.**'), text.indexOf('**Record what you learn.**'));
+  assert.ok(rule.length > 0 && rule.length < 900, 'one short rule, among how the interview is run');
+  for (const said of ['Never ask me to choose one', 'the spec says so without asking', 'show me the editor in both, a choice each', 'say in the question that both ship', 'ask only what I want changed or added', 'a theme of my own']) assert.ok(rule.includes(said), said);
+  const spec = text.slice(text.indexOf('5. **Look and feel**'), text.indexOf('6. **Keys and gestures**'));
+  for (const said of ['always dark and light', 'following the system', 'any theme I made']) assert.ok(spec.includes(said), `the spec's look and feel: ${said}`);
+  assert.ok(!/with a dark look; is/.test(text) && !/Every theme is dark as it stands/.test(text), 'and nothing asks for one look, or calls a theme dark only');
+});

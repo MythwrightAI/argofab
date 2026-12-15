@@ -86,7 +86,7 @@ export async function paletteLive({ page, said, shown, shots, agent }) {
   said(glass !== '' && (await page.locator(`${bar} .mg-colourbar-reset`).count()) === 0, 'with nothing set, Reset is not offered');
 
   // A visual that says no palette: pointed at, the bar is empty and takes no room.
-  await page.hover(`${slide} button.option:has-text("Follow the system")`);
+  await page.hover(`${slide} button.option:has-text("Neither")`);
   await page.waitForSelector(`${slide} .q-visual iframe[data-visual="visual:plain.html"]:not([hidden])`, { timeout: 5_000 });
   const empty = (await page.locator(bar).count()) === 0;
   said(empty, 'a visual that says no palette shows no bar');
