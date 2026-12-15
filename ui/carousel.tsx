@@ -8,7 +8,7 @@
 // slides.css), under the stage, so no slide's content reaches them and they never move. In the foot
 // stands the one composer (argofab-71, decision 0045): the same on every slide, where it is and as it is, with what is
 // half written in it, whichever slide is in view. On an earlier slide a small "Back to the question" stands over its
-// left end, on the agent's line. What was said is shown on the stage as words (history.tsx); changed, the change is
+// right end, across from the agent's line. What was said is shown on the stage as words (history.tsx); changed, the change is
 // written in that same place, the composer's own words kept under it until it is sent or left, and the line over it
 // says what is being changed. A slide too tall for the stage has its question (moon glass's FitText) a type step smaller, then clamped with
 // "more"; past that it scrolls inside the stage, with fades at its edges. Going to a slide is a crossfade and a short

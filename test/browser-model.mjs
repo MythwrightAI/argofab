@@ -82,4 +82,23 @@ export async function modelsListed({ page, said, url, fetch, shots }) {
   );
   await page.keyboard.press('Escape');
   await page.waitForSelector(MENU, { state: 'detached', timeout: 5_000 });
+  // On the front screen too the line begins at the field's left end, and what opens from it is within the window
+  // (argofab-78), at three widths.
+  const was = page.viewportSize();
+  const ends = [];
+  for (const width of [1920, 1255, 820]) {
+    await page.setViewportSize({ width, height: 870 });
+    await page.waitForTimeout(250);
+    await page.click('.front .agent-line .agent-line-name');
+    await page.waitForSelector('.front .agent-pop', { timeout: 5_000 }).catch(() => undefined);
+    ends.push(await page.evaluate(() => {
+      const box = (at) => document.querySelector(`.front ${at}`)?.getBoundingClientRect();
+      const pop = box('.agent-pop');
+      return { width: innerWidth, dot: Math.round(box('.agent-line .dot').left - box('.mg-composer-row').left), pop: pop && pop.left >= 0 && pop.right <= innerWidth };
+    }));
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.front .agent-pop', { state: 'detached', timeout: 5_000 }).catch(() => undefined);
+  }
+  await page.setViewportSize(was);
+  said(ends.every((one) => Math.abs(one.dot - 6) <= 1 && one.pop), `on the front screen the agent's line begins at the field's left end, its popover within the window (${JSON.stringify(ends)})`);
 }

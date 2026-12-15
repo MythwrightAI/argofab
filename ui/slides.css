@@ -165,16 +165,16 @@
     visibility 0s;
 }
 
-/* What stands over the composer's left end, on the agent's line: the way back from an earlier slide, or what is being
+/* What stands over the composer's right end, at the other end of the agent's line: the way back from an earlier slide, or what is being
    changed and the way to leave it. With no agent connected there is no such line, and it stands just over the field. */
 .slides-over {
   position: absolute;
   top: 0;
-  left: 6px;
+  right: 6px;
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: 60%;
+  max-width: 45%;
   font-size: 12px;
   line-height: 17px;
 }

@@ -1,5 +1,5 @@
 // The agent over the person's Send: its name and the model it runs on, as it said them (never guessed), with its dot,
-// small and quiet, right-aligned over the field, on each screen with a composer. The dot is lit while the agent
+// small and quiet, over the field's left end (argofab-78), on each screen with a composer. The dot is lit while the agent
 // listens (a `wait` held open, or within the grace after one); it breathes, and the line says working, while the agent is
 // at work on what it was handed; grey and "(inactive)" only once it has been silent for longer than `working_for`, with
 // when it last listened in its title (argofab-39). The name opens a small popover with Disconnect. Nothing while no agent is connected
@@ -77,7 +77,7 @@ export function AgentLine() {
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
-  const pop = usePresence(open, { kind: 'pop', origin: 'bottom right' });
+  const pop = usePresence(open, { kind: 'pop', origin: 'bottom left' });
   // Switch agent (Alt+Shift+W, the palette): the popover opens with the lines for a new agent.
   useAsked('switch', () => {
     if (!holder.current?.offsetParent) return;

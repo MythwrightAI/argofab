@@ -326,12 +326,12 @@
   }
 }
 
-/* The agent over the person's Send: small and quiet, right-aligned over the field, with its dot (blue while it
-   waits on the person). */
+/* The agent over the composer's left end (argofab-78): small and quiet, its dot (blue while it waits on the person) in
+   line with the field's edge, its name and model still as what it says grows to the right. */
 .agent-line {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 6px;
   margin: 0 6px 6px;
   color: var(--w-dim);
@@ -443,6 +443,6 @@
 /* On the front screen it floats over the field, so nothing there moves as an agent connects. */
 .front-composer .agent-line {
   position: absolute;
-  right: 0;
+  left: 0;
   bottom: 100%;
 }

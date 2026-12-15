@@ -313,11 +313,11 @@ try {
     const placed = await page.evaluate(() => {
       const box = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`)?.getBoundingClientRect();
       const last = box('.slide.stage .option:last-child'), field = box('.slides-foot .mg-composer-row'), before = box('.mg-stage-nav.is-before:not(:disabled)');
-      return { top: Math.round(field.top), rise: Math.round(field.top - (before.top + before.bottom) / 2), gap: Math.round(field.left - before.right), last: Math.round(last.bottom) };
+      return { top: Math.round(field.top), rise: Math.round(field.top - (before.top + before.bottom) / 2), gap: Math.round(field.left - before.right), last: Math.round(last.bottom), dot: Math.round(box('.slides-foot .agent-line .dot').left - field.left) };
     });
     // Lower than on the front screen by the room a picture takes, on every slide alike (argofab-74).
     const moved = frontTop[`${width}x${height}`] === undefined ? 0 : Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`] - lower(height)));
-    said(moved <= 2 && placed.rise >= 22 && placed.rise <= 26 && placed.gap >= 24 && placed.gap <= 28, `at ${width}x${height}, the field stands the room of a picture lower than on the front screen (${moved} px from that), and ‹ stands just outside its left edge, a little over its top line (${JSON.stringify(placed)})`);
+    said(moved <= 2 && placed.rise >= 22 && placed.rise <= 26 && placed.gap >= 24 && placed.gap <= 28 && Math.abs(placed.dot - 6) <= 1, `at ${width}x${height}, the field stands the room of a picture lower than on the front screen (${moved} px from that), and ‹ stands just outside its left edge, over its top line, the agent's line beginning at its left end (${JSON.stringify(placed)})`);
   }
   await lookLive({ browser, url, data, said });
   await page.setViewportSize({ width: 1920, height: 1080 });
