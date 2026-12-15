@@ -39,7 +39,7 @@ server of its own on a free port with data under `target/`, runs the stand-in ag
 as the person (screenshots in `target/shots/`). Run it after changing the panel or the command line. `node
 test/shots.mjs` shoots the front screen and an interview at 1920×1080, 1275×800 and a phone's width into `docs/shots/`: run it after
 changing how the panel looks, look at the shots, and commit them. Both share `test/rig.mjs`. `test/browser.mjs` calls its parts in
-`test/browser-*.mjs`: the plan and the team (`-plan`), a prototype from a template, its colours set over a question's preview (`-palette`), that preview larger beside one narrow column of choices at three widths (`-preview`), a question's picture taller than its box scaled whole into it with no scrollbar at three widths, the picture last looked at staying as the pointer goes into it, and the picture seen large and back (`-scaled`), and the slides held in place through
+`test/browser-*.mjs`: the plan, its map and the team (`-plan`; `test/plan-shots.mjs` takes the map's pictures on thirty cards), the drawer of changes (`-changes`), what can be tried (`-tries`), the services' cards (`-services`), a prototype from a template, its colours set over a question's preview (`-palette`), that preview larger beside one narrow column of choices at three widths (`-preview`), a question's picture taller than its box scaled whole into it with no scrollbar at three widths, the picture last looked at staying as the pointer goes into it, and the picture seen large and back (`-scaled`), and the slides held in place through
 many round trips under the views' pill, the stage holding still (`-template`, `-slides`), the column's one left edge
 and its first item clear of the page's top and of the window's strip (`-column`), bubbles that go round new content without jitter (`-jitter`), the glass field's letters on its
 middle (`-field`), the pill's gliding pane (`-glide`) and its place at the window's middle in every view (`-pill`, decision 0042), a dropdown in the prototype staying open (`-dropdown`), every frame drawn as Prototype opens, none white (`-flash`), a comment pinned on the prototype, its thread kept open after Send until a press outside it, Esc, a press in the prototype or leaving the view (`-pins`, files in it `-pinfiles`), a comment on an area, a box dragged or drawn by the keys on the prototype and a figure (`-areas`), a comment on an earlier version kept on it and listed on the latest (`-versions`), the agent's simulation played by itself, left mid-way and played again from its button (`-simulation`), Developer tools switched on in Profile and off again, its lines filtered and opened (`-devtools`), the column on Design the spec's index, its mark following the page and a press going to a section (`-index`) and animations and the background kept as the person chose them
@@ -100,6 +100,14 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   open; look.toml's `simulation` or Help and settings says ask, always or never. ▶ Play simulation beside
   "Spec · version N" (P) plays it whenever. Where it ends or is left goes to the agent as `played`, and the person is
   back where they were.
+- Ask for changes (argofab-85) is one drawer over Design, Prototype and Plan (`ui/changes.tsx`, moon glass's `Drawer`): a
+  list kept in the browser until it is sent as one `changes` entry with its `items` and `parts` (`shared/changes.ts`),
+  and what became of each asking. A comment's thread stays where it is pinned; the drawer lists it and goes to it.
+- What can be tried in a prototype (argofab-81): `argofab prototype try` keeps the agent's list for the version
+  (`shared/tries.ts`, `ui/tries.tsx`), the must-haves it leaves out said to be missing. `Pressed` draws a copy of each new
+  version no one sees (`?press=1`), whose script presses each control once and names those nothing comes of.
+- The services the person named (argofab-77) are one question of several choices with a card each
+  (`ask --services`, `shared/services.ts`, `ui/services.tsx`); what is said on a card goes with the answer's words.
 - A comment on an area (argofab-46): in Comment mode a drag, or the arrows with Enter and Enter (the keyboard on the
   surface), draws a box, as moon glass's Pins does since its 0.180 (argofab-59): the pin keeps `w` and `h` beside `x`
   and `y`, with what lies in it asked of the prototype's helper (`argofab:in` in `server/framed.ts`), and Pins draws
