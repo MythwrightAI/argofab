@@ -321,6 +321,9 @@ export function Visuals({ showing, all, said = null, large = false, onLarge }: {
     const seen = new ResizeObserver(measure);
     seen.observe(at);
     if (upper) seen.observe(upper);
+    // The question over it wraps as the window narrows, and moves it down.
+    const question = at.closest('.card-choices')?.querySelector('.card-question');
+    if (question) seen.observe(question);
     return () => seen.disconnect();
   }, []);
   const loads = useLoads(all);

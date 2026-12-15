@@ -133,7 +133,7 @@
   width: 100%;
   height: auto !important;
   aspect-ratio: 1.618034 / 1;
-  max-height: max(120px, 76.3932cqh - 89px);
+  max-height: max(120px, 76.3932cqh - 109px);
 }
 
 :root[data-layout='golden'] .interview-rail .options {

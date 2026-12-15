@@ -37,7 +37,7 @@ const FRONT = 'calc(max(50% - 12px + 1vh, var(--mg-stage-first-line) + var(--mg-
  * question takes (argofab-74), as far as the field keeps its own under it. Golden ratio (golden.css) sets its own,
  * `--golden-upper`, on an element round the stage.
  */
-const UPPER = `var(--golden-upper, min(calc(${FRONT} + min(var(--look-preview-room, 20) * 1vh, 200px)), max(${FRONT}, 100% - 150px)))`;
+const UPPER = `var(--golden-upper, min(calc(${FRONT} + min(var(--look-preview-room, 20) * 1vh, 200px)), max(${FRONT}, 100% - 140px)))`;
 
 /** The answer being changed, for the slides: which, how one begins and is left, and where its field is drawn. */
 export const Editing = createContext<{ editing: string | null; edit: (slide: string) => void; leave: () => void; slot: { current: HTMLElement | null } }>({ editing: null, edit: () => undefined, leave: () => undefined, slot: { current: null } });

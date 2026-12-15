@@ -4,7 +4,7 @@
 // (the backdrop chosen, the front screen's line and examples) is read from the look here by those who use it.
 
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
-import { LOOK_DEFAULTS, lookTokens, OWN_TOKENS } from '../shared/look.ts';
+import { durationOf, LOOK_DEFAULTS, lookTokens, OWN_TOKENS } from '../shared/look.ts';
 import type { Look } from '../shared/look.ts';
 import { listen, now } from './live.ts';
 
@@ -20,9 +20,10 @@ export function nudgeAfterMs(): number {
   return tokens?.number('nudge-after') ?? 45_000;
 }
 
-/** How long the agent may be at what the person wrote, with no word, before the panel says since when (`slow_after`). */
+/** How long the agent may be at what the person wrote, with no word, before the panel says since when (`slow_after`):
+ *  read of the look itself, since what is drawn as it changes is drawn before its tokens are set. */
 export function slowAfterMs(): number {
-  return tokens?.number('slow-after') ?? 60_000;
+  return durationOf(String(look().slow_after)) ?? 60_000;
 }
 
 /** The tallest the picture beside a question is drawn (`preview_tallest`), in pixels. */
