@@ -17,6 +17,7 @@ import { planAndTeam } from './browser-plan.mjs';
 import { fromTemplate } from './browser-template.mjs';
 import { versionsAndAlone } from './browser-versions.mjs';
 import { wordsJudged } from './browser-words.mjs';
+import { quietAgent } from './browser-quiet.mjs';
 import { modelChosen } from './browser-model.mjs';
 import { clearOfTop, oneEdge } from './browser-column.mjs';
 import { bubbleTurns } from './browser-jitter.mjs';
@@ -807,33 +808,11 @@ try {
   await page.waitForSelector('.remark.agent:has-text("no network")');
   said(true, 'with no question open, / brings the keyboard to the same composer, and what is sent reaches the agent, which answers');
   said(JSON.stringify(await glassOf(`${shown} .talk .mg-composer-row`)) === JSON.stringify(frontGlass), 'and that composer is the front screen\'s glass too');
-  said((await page.locator(`${shown} .agent-line.is-listening`).count()) === 1 && !(await page.locator(`${shown} .agent-line`).textContent()).includes('(inactive)'), 'the agent listening, its dot is lit and the line says nothing more');
+  await page.waitForSelector(`${shown} .agent-line.is-listening`, { timeout: 5_000 });
+  said((await page.locator(`${shown} .agent-line.is-listening`).count()) === 1 && !/inactive|working/.test(await page.locator(`${shown} .agent-line`).textContent()), 'the agent listening, its dot is lit and the line says nothing more');
 
-  // The agent's turn ends with no wait open: once the grace is over the line says so, and what the person sends then
-  // is marked unheard, with a nudge to copy, until the agent runs wait again and picks it up.
-  await until(page, async () => (await window.panelState()).waiting);
-  writeFileSync(hold, '');
-  await page.locator(`${shown} .talk .mg-composer-field`).fill('One more thing');
-  await page.keyboard.press('Enter');
-  await page.waitForSelector(`${shown} .agent-line:has-text("(inactive)")`, { timeout: 20_000 });
-  const inactive = await page.getAttribute(`${shown} .agent-line .dot`, 'data-tip');
-  said(inactive.startsWith('Inactive, last listening'), `not listening, the line says (inactive), its dot grey, and when it last listened (${inactive})`);
-  said((await page.locator(`${shown} .unheard`).count()) === 0, 'what it picked up before it stopped listening is not marked');
-  // The nudge waits for what was sent to sit unread a while: three seconds here (45 to start), read from the settings.
-  writeFileSync(join(data, 'settings.toml'), 'nudge_after = "3s"\n');
-  await page.locator(`${shown} .talk .mg-composer-field`).fill('Are you there?');
-  await page.keyboard.press('Enter');
-  await until(page, async () => (await window.panelState()).session.entries.at(-1)?.text === 'Are you there?');
-  said((await page.locator(`${shown} .unheard`).count()) === 0 && (await page.locator(`${shown} .stage-title:has-text("Sent to Stand-in agent")`).count()) === 1, 'sent, the status says so, and the nudge waits a while first');
-  await page.waitForSelector(`${shown} .stage-title.unheard:has-text("Stand-in agent isn't listening.")`, { timeout: 8_000 });
-  said((await page.locator(`${shown} .stage-sub`).count()) === 0 && (await page.locator(`${shown} .slides-foot .unheard`).count()) === 0, 'one voice: the status says it isn\'t listening, nothing says it may still be working, and nothing under the field');
-  await page.waitForFunction(() => (document.querySelector('.pane:not([hidden]) .unheard-copy')?.getAttribute('title') ?? '') !== '', null, { timeout: 5_000 }).catch(() => {});
-  const nudge = await page.getAttribute(`${shown} .unheard-copy`, 'title');
-  said((await page.locator(`${shown} .unheard-copy`).textContent()) === 'Copy nudge' && nudge.includes(' wait` and answer'), `unread past nudge_after while it does not listen, the status offers a nudge to copy (${nudge})`);
-  rmSync(hold, { force: true });
-  await page.waitForSelector(`${shown} .unheard`, { state: 'detached', timeout: 20_000 });
-  writeFileSync(join(data, 'settings.toml'), '');
-  said(!(await page.locator(`${shown} .agent-line`).textContent()).includes('(inactive)'), 'the agent waits again and picks it up: the line goes, and the agent listens');
+  // Between waits the agent is at work, and inactive only once it has been silent too long (argofab-39).
+  await quietAgent({ page, said, shown, data, hold, shots });
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
   await page.waitForSelector('#seg-prototype .segment-dot');

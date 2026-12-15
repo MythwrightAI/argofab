@@ -18,11 +18,12 @@ import type { Asked, Entry } from '../shared/session.ts';
 import { servedPalette } from '../shared/palette.ts';
 import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, VISUAL_NAME } from '../shared/session.ts';
 import { Doors } from './auth.ts';
+import { Listening } from './listening.ts';
 import type { BuildTold } from './building.ts';
 import { BuildRefused, Building } from './building.ts';
 import { ChannelInterview, interviewerPage, LOOK_FILE } from './channelled.ts';
 import { Factory } from './factory.ts';
-import { isPicture, keep, kept, PICTURES, setNudgeAfter, settings } from './uploads.ts';
+import { isPicture, keep, kept, PICTURES, setDuration, settings } from './uploads.ts';
 import { spawnSync } from 'node:child_process';
 import type { Session } from './store.ts';
 import { Store } from './store.ts';
@@ -58,14 +59,15 @@ export interface Told {
   /** The agent is listening: a `wait` is held open under its credential, or one ended within the grace (its next is
    *  on the way). Inactive otherwise: what the person sends sits unread until the agent runs `wait` again. */
   listening: boolean;
+  /** The agent is at work: handed something, or heard from, since it last waited, and not silent for longer than
+   *  `working_for` (argofab-39); in a channel, its ⏳ is on something the person said. */
+  working: boolean;
   /** How long what the person sent may sit unread before the panel offers a nudge (`nudge_after` in the settings). */
   nudgeAfterMs: number;
   /** The front screen's line and the examples its field types (`front_line`, `front_examples` in the settings). */
   front: { line: string; examples: string[] };
   /** How far the agent has read what the person said: the number of the last entry `wait` handed it. */
   read: number;
-  /** When `wait` last handed it what the person said (argofab-25: the panel says it is at work from then), or none. */
-  readAt: string | null;
   /** In a channel, what the person said that the agent has its ⏳ on (argofab-31); null where its wait tells. */
   atWork: number[] | null;
   session: (Session & { brief: string }) | null;
@@ -146,24 +148,9 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   const waiters = new Set<() => void>();
   let port = options.port;
   let figured = 0;
-  // Listening is Mythwright's "connected or away" for an external agent, by the connection's lifetime: the agent
-  // listens while a `wait` is held open under its credential. A `wait` is a long poll, answered and asked again, so
-  // one short grace (ten seconds) lies between one and the next; only when it runs out with none held is the agent
-  // inactive, and the moment its last `wait` ended kept as when it last listened.
-  const listenMs = options.listenMs ?? 10_000;
-  let lastWaited = -Infinity;
-  let quiet: ReturnType<typeof setTimeout> | undefined;
-  const waitEnded = () => {
-    lastWaited = Date.now();
-    clearTimeout(quiet);
-    quiet = setTimeout(() => {
-      // A wait held again, or a new agent joined since (nothing of the one before is kept as its own): nothing to keep.
-      if (waiters.size > 0 || !Number.isFinite(lastWaited)) return changed();
-      doors.setLastListening(new Date(lastWaited).toISOString());
-      changed();
-    }, listenMs + 20);
-    quiet.unref?.();
-  };
+  // Whether the agent listens, works or has gone quiet: server/listening.ts (argofab-39).
+  const agentState = new Listening({ graceMs: options.listenMs ?? 10_000, workingFor: () => settings(store.dir).workingForMs, stopped: (at) => void doors.setLastListening(at.toISOString()), changed: () => changed() });
+  if (store.open()) agentState.resumed(store.cursorAt(store.open()!), doors.agent()?.lastListening ?? null);
   const factory = new Factory({
     program: options.mw ?? env('MW') ?? 'mw',
     url: () => options.mwUrl ?? env('MW_URL') ?? settings(store.dir).factoryUrl,
@@ -220,8 +207,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt: null, atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt: session ? store.cursorAt(session) : null, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
   };
 
   const changed = () => {
@@ -267,7 +254,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     };
     const now = store.unread(session);
     if (now.length || seconds <= 0) {
-      waitEnded();
+      agentState.answered(now.length > 0);
       deliver(now, session);
       return changed();
     }
@@ -278,7 +265,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       ending.delete(early);
       clearTimeout(timer);
       waiters.delete(check);
-      waitEnded();
+      agentState.ended(entries.length > 0);
       deliver(entries, from, how);
       changed();
     };
@@ -298,10 +285,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       done = true;
       clearTimeout(timer);
       waiters.delete(check);
-      waitEnded();
+      agentState.ended(false);
       changed();
     });
     waiters.add(check);
+    agentState.waits();
     changed();
   };
 
@@ -394,7 +382,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       response.setHeader('set-cookie', `${cookieName(brand.id, port)}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`);
       return send(response, 200, {});
     }
-    if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir, commit: COMMIT, moonglass: MOONGLASS, nudgeAfter: told().nudgeAfterMs });
+    if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir, commit: COMMIT, moonglass: MOONGLASS, nudgeAfter: told().nudgeAfterMs, workingFor: settings(store.dir).workingForMs });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
     if (method === 'GET' && path === '/api/instructions') {
       // Held in a channel: what the agent is told is the project's page, as it was first written here.
@@ -432,7 +420,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const was = doors.agent();
       const credential = doors.join(String(body.invitation ?? ''), String(body.name ?? ''), String(body.model ?? ''), Array.isArray(body.models) ? body.models : []);
       if (!credential) throw new Answer(401, 'That invitation lets nobody in: it is mistyped, used already or more than an hour old. Ask the person for a new one from the panel.');
-      lastWaited = -Infinity;
+      agentState.joined();
       // Another agent taking over (Switch agent): the one before stays until now, its credential withdrawn by the
       // join; a wait it holds is answered that it was replaced, so it stops there.
       if (was) for (const early of [...ending]) early({ replaced: doors.agent()!.name });
@@ -448,6 +436,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (path.startsWith('/api/agent/')) {
       await asAgent(request);
       const what = path.slice('/api/agent/'.length);
+      if (what !== 'wait' && what !== 'leave') agentState.heard();
       if (what === 'instructions') return send(response, 200, instructions(`http://127.0.0.1:${port}`));
       if (what === 'session') {
         const held = store.channelOf(openSession());
@@ -608,12 +597,14 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       }
     }
     if (path === '/api/settings') {
-      // The panel's Help and settings: the nudge's wait, written to <data>/settings.toml.
+      // The panel's Help and settings: the nudge's wait and how long an agent may work unheard, written to <data>/settings.toml.
       try {
         if (body.nudge_after !== undefined && typeof lookTold().set.nudge_after === 'string') throw new Error(`${lookTold().file} sets nudge_after to ${lookTold().set.nudge_after}, which wins over this: change it there, or take its line out.`);
-        const ms = body.nudge_after === undefined ? settings(store.dir).nudgeAfterMs : setNudgeAfter(store.dir, String(body.nudge_after));
+        if (body.nudge_after !== undefined) setDuration(store.dir, 'nudge_after', String(body.nudge_after));
+        if (body.working_for !== undefined) setDuration(store.dir, 'working_for', String(body.working_for));
         changed();
-        return send(response, 200, { nudgeAfterMs: ms });
+        const { nudgeAfterMs, workingForMs } = settings(store.dir);
+        return send(response, 200, { nudgeAfterMs, workingForMs });
       } catch (error) {
         throw new Answer(409, (error as Error).message);
       }
@@ -811,9 +802,9 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         look.stop();
         clearTimeout(settle);
         // Listening as it stops (a wait held, or within the grace): kept as when it last listened, as it stops.
-        const listened = waiters.size > 0 || Date.now() - lastWaited < listenMs;
+        const listened = agentState.stop();
         for (const early of [...ending]) early({ stopping: true });
-        clearTimeout(quiet);
+        agentState.stop();
         if (listened) doors.setLastListening(new Date().toISOString());
         for (const stream of streams) stream.end();
         // What the waits were answered has a moment to go out before the connections are let go.

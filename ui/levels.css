@@ -354,6 +354,29 @@
   background: var(--w-accent);
 }
 
+/* At work between one wait and the next: the dot breathes, and the dots after "working" keep their room, so the line,
+   which ends at the right, never moves as they come and go. Still with less motion. */
+.agent-line.is-working .dot {
+  background: var(--w-accent);
+  animation: agent-working 1.8s ease-in-out infinite;
+}
+
+.agent-line-dots {
+  display: inline-block;
+  width: 1.2em;
+  text-align: left;
+}
+
+@keyframes agent-working {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+:root[data-motion='calm'] .agent-line.is-working .dot {
+  animation: none;
+}
+
 /* What was sent sits unread: the stage's status says so, its nudge to copy beside it; under an open question, one
    quiet centred line. */
 .unheard {

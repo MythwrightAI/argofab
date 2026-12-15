@@ -495,14 +495,17 @@ const SENDING = new Set(['answer', 'message', 'brief', 'rebrief', 'changes', 're
 function owed(told: Told, entries: readonly Entry[]) {
   const sent = entries.findLast((one) => one.from === 'person' && SENDING.has(one.kind));
   const answered = entries.findLast((one) => one.from === 'agent' && ANSWERING.has(one.kind));
-  if (!sent || (answered && answered.seq > sent.seq)) return null;
-  return { read: (told.read ?? 0) >= sent.seq, late: Date.parse(sent.at) + nudgeAfterMs() };
+  if (!sent) return null;
+  // What it has not read it has not answered: a reply to what came before may land after it (argofab-39).
+  const read = (told.read ?? 0) >= sent.seq;
+  if (read && answered && answered.seq > sent.seq) return null;
+  return { read, late: Date.parse(sent.at) + nudgeAfterMs() };
 }
 
 /**
  * The stage's one voice where no question is open: where the interview stands, and what became of what the person
- * sent: sent; the agent working on it (it read it, or it listens); or, unread past `nudge_after` with the agent not
- * listening, that it isn't, with a nudge to copy.
+ * sent: sent; the agent working on it (it read it and is at work, or it listens); read by an agent gone quiet since; or,
+ * unread past `nudge_after` with the agent neither listening nor at work, that it isn't listening, with a nudge to copy.
  */
 function headline(told: Told, state: Folded, name: string, entries: readonly Entry[], now: number): { title: string; sub: string; busy: boolean; thinking: boolean; nudge?: boolean } {
   const agent = told.agent?.name ?? 'Your agent';
@@ -511,10 +514,10 @@ function headline(told: Told, state: Folded, name: string, entries: readonly Ent
   if (state.phase === 'approved') return plain('Approved.', `${name} stops here in this version: nothing is built yet.`);
   const pending = owed(told, entries);
   if (pending) {
-    if (!pending.read && !told.listening && now >= pending.late) return { title: `${agent} isn't listening.`, sub: '', busy: false, thinking: false, nudge: true };
+    if (!pending.read && !told.listening && !told.working && now >= pending.late) return { title: `${agent} isn't listening.`, sub: '', busy: false, thinking: false, nudge: true };
     // In a channel the agent's own ⏳ says whether it is at work (argofab-31); else it read it, or it listens.
-    const working = told.atWork ? told.atWork.length > 0 : pending.read || told.listening;
-    const sub = working ? `${agent} is working on it.` : told.atWork ? `It waits for ${agent}'s next turn.` : 'It reads it the moment it next listens.';
+    const working = told.atWork ? told.atWork.length > 0 : (pending.read && told.working) || told.listening;
+    const sub = working ? `${agent} is working on it.` : pending.read && !told.atWork && !told.channel ? `${agent} read it, and has been quiet since.` : told.atWork ? `It waits for ${agent}'s next turn.` : 'It reads it the moment it next listens.';
     if (state.phase === 'changes') return { title: `${agent} is making your changes`, sub, busy: true, thinking: true };
     return { title: `Sent to ${agent}`, sub, busy: true, thinking: true };
   }
@@ -698,7 +701,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const now = headline(told, state, name, session.entries, Date.now());
   const stageKey = open ? open.id : `${state.phase}-${now.thinking}`;
   const said = lately.map((entry) =>
-    entry.kind === 'say' ? <Remark key={entry.seq} who={told.agent?.name ?? 'Your agent'} text={entry.text} kind="agent" /> : entry.kind === 'message' ? <Remark key={entry.seq} who="You asked" text={entry.text} kind="person" /> : null,
+    entry.kind === 'say' ? <Remark key={entry.seq} who={told.agent?.name ?? 'Your agent'} text={entry.text} kind="agent" /> : entry.kind === 'message' ? <Remark key={entry.seq} who="You said" text={entry.text} kind="person" /> : null,
   );
   const frame = (main: ComponentChildren, foot: ComponentChildren, question: Question | null) => (
     <Carousel

@@ -17,6 +17,7 @@ export interface Meta {
   moonglass?: string;
   /** How long what was sent may sit unread before the nudge, in milliseconds. */
   nudgeAfter?: number;
+  workingFor?: number;
 }
 
 // The page's credential (decision 0036): its key, sent with everything it asks beside the cookie, and the two values an

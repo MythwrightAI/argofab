@@ -4,7 +4,8 @@
 //
 // How large a file may be is a setting: `max_file_mb` in `<data>/settings.toml` (20 to start). The same file says
 // which Mythwright factory the spec is built in (`factory_url`), and how long what the person sent may sit unread
-// before the panel offers a nudge for their agent (`nudge_after`, 45 seconds to start), and where an interview is held
+// before the panel offers a nudge for their agent (`nudge_after`, 45 seconds to start), how long the agent may
+// work unheard before it reads as inactive (`working_for`, 10 minutes to start), and where an interview is held
 // (`interview`: `files`, the default, or `channel`, decision 0030).
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -19,6 +20,8 @@ export interface Settings {
   factoryUrl: string;
   /** How long what the person sent may sit unread before the panel offers a nudge to paste to the agent. */
   nudgeAfterMs: number;
+  /** How long the agent may work without a word before the panel calls it inactive (argofab-39). */
+  workingForMs: number;
   /** The front screen's line, and the examples its field types out in turn. */
   frontLine: string;
   frontExamples: string[];
@@ -31,6 +34,7 @@ export const FRONT_LINE = 'Describe your next workspace';
 export const FRONT_EXAMPLES = EXAMPLES.map((one) => one.text);
 
 const NUDGE_AFTER_MS = 45_000;
+const WORKING_FOR_MS = 10 * 60_000;
 
 /** A duration as the settings write it ("45s", "1m", "500ms"), in milliseconds; null where it is not one. */
 export function durationMs(said: string): number | null {
@@ -43,31 +47,40 @@ export function durationMs(said: string): number | null {
 export function settings(data: string): Settings {
   const file = join(data, 'settings.toml');
   if (!existsSync(file)) {
-    writeWhole(file, `# What the panel's server holds to. Read each time it is needed, so a change holds at once.\n\n# How large one attached file may be, in megabytes.\nmax_file_mb = 20\n\n# The Mythwright the approved spec is built in (decision 0019), as http://127.0.0.1:7700; empty: the one\n# \`mw\` finds by itself.\nfactory_url = ""\n\n# How long what you sent may sit unread by your agent before the panel offers a nudge to paste to it.\nnudge_after = "45s"\n\n# The front screen's line, and the examples its field types out in turn (one a line in the list).\nfront_line = "${FRONT_LINE}"\nfront_examples = [\n${FRONT_EXAMPLES.map((one) => `  "${one}",`).join('\n')}\n]\n\n# Where an interview is held: "files", in its own files here, needing no Mythwright; "channel", in a Mythwright\n# project's channel from its first message (at factory_url above). A session keeps where it began.\ninterview = "files"\n`);
-    return { maxFileMb: 20, factoryUrl: '', nudgeAfterMs: NUDGE_AFTER_MS, frontLine: FRONT_LINE, frontExamples: FRONT_EXAMPLES, interview: 'files' };
+    writeWhole(file, `# What the panel's server holds to. Read each time it is needed, so a change holds at once.\n\n# How large one attached file may be, in megabytes.\nmax_file_mb = 20\n\n# The Mythwright the approved spec is built in (decision 0019), as http://127.0.0.1:7700; empty: the one\n# \`mw\` finds by itself.\nfactory_url = ""\n\n# How long what you sent may sit unread by your agent before the panel offers a nudge to paste to it.\nnudge_after = "45s"\n\n# How long your agent may work on what you sent, saying nothing, before the panel calls it inactive. The nudge\n# waits for that too.\nworking_for = "10m"\n\n# The front screen's line, and the examples its field types out in turn (one a line in the list).\nfront_line = "${FRONT_LINE}"\nfront_examples = [\n${FRONT_EXAMPLES.map((one) => `  "${one}",`).join('\n')}\n]\n\n# Where an interview is held: "files", in its own files here, needing no Mythwright; "channel", in a Mythwright\n# project's channel from its first message (at factory_url above). A session keeps where it began.\ninterview = "files"\n`);
+    return { maxFileMb: 20, factoryUrl: '', nudgeAfterMs: NUDGE_AFTER_MS, workingForMs: WORKING_FOR_MS, frontLine: FRONT_LINE, frontExamples: FRONT_EXAMPLES, interview: 'files' };
   }
   const text = readFileSync(file, 'utf8');
   const found = text.match(/^\s*max_file_mb\s*=\s*(\d+(?:\.\d+)?)/m);
   const factory = text.match(/^\s*factory_url\s*=\s*"([^"]*)"/m);
   const nudge = text.match(/^\s*nudge_after\s*=\s*"([^"]*)"/m);
+  const working = text.match(/^\s*working_for\s*=\s*"([^"]*)"/m);
   const line = text.match(/^\s*front_line\s*=\s*"([^"]*)"/m)?.[1]?.trim();
   // A list of strings, one a line (as written by default), or one string with | between them.
   const listed = text.match(/^\s*front_examples\s*=\s*\[([\s\S]*?)\]/m)?.[1];
   const examples = (listed !== undefined ? [...listed.matchAll(/"([^"]*)"/g)].map((one) => one[1]!) : text.match(/^\s*front_examples\s*=\s*"([^"]*)"/m)?.[1]?.split('|'))?.map((one) => one.trim()).filter(Boolean);
   const interview = text.match(/^\s*interview\s*=\s*"([^"]*)"/m)?.[1]?.trim() === 'channel' ? 'channel' : 'files';
-  return { maxFileMb: found ? Number(found[1]) : 20, factoryUrl: factory?.[1]?.trim() ?? '', nudgeAfterMs: (nudge && durationMs(nudge[1]!)) ?? NUDGE_AFTER_MS, frontLine: line || FRONT_LINE, frontExamples: examples?.length ? examples : FRONT_EXAMPLES, interview };
+  return { maxFileMb: found ? Number(found[1]) : 20, factoryUrl: factory?.[1]?.trim() ?? '', nudgeAfterMs: (nudge && durationMs(nudge[1]!)) ?? NUDGE_AFTER_MS, workingForMs: (working && durationMs(working[1]!)) ?? WORKING_FOR_MS, frontLine: line || FRONT_LINE, frontExamples: examples?.length ? examples : FRONT_EXAMPLES, interview };
 }
 
-/** How long what the person sent may sit unread before the nudge, set from the panel's Help and settings: the line in
- *  `<data>/settings.toml` written in place (or added), the rest of the file as it was. */
-export function setNudgeAfter(data: string, said: string): number {
+/** The durations Help and settings sets, each with its bounds and what it is, as a refusal says it. */
+const DURATIONS = {
+  nudge_after: { least: 1000, most: 3_600_000, refused: 'is not a wait the nudge can have: say it as 45s, 2m or 90s, between a second and an hour' },
+  working_for: { least: 10_000, most: 7_200_000, refused: 'is not how long an agent may work unheard: say it as 90s, 10m or 30m, between ten seconds and two hours' },
+};
+
+/** One of them set from the panel's Help and settings: its line in `<data>/settings.toml` written in place (or added),
+ *  the rest of the file as it was. */
+export function setDuration(data: string, key: keyof typeof DURATIONS, said: string): number {
+  const { least, most, refused } = DURATIONS[key];
   const ms = durationMs(said);
-  if (ms === null || ms < 1000 || ms > 3_600_000) throw new Error(`"${said}" is not a wait the nudge can have: say it as 45s, 2m or 90s, between a second and an hour.`);
+  if (ms === null || ms < least || ms > most) throw new Error(`"${said}" ${refused}.`);
   settings(data);
   const file = join(data, 'settings.toml');
   const text = readFileSync(file, 'utf8');
-  const line = `nudge_after = "${said.trim()}"`;
-  writeWhole(file, /^\s*nudge_after\s*=.*$/m.test(text) ? text.replace(/^\s*nudge_after\s*=.*$/m, line) : `${text.replace(/\n*$/, '\n')}\n${line}\n`);
+  const line = `${key} = "${said.trim()}"`;
+  const there = new RegExp(`^\\s*${key}\\s*=.*$`, 'm');
+  writeWhole(file, there.test(text) ? text.replace(there, line) : `${text.replace(/\n*$/, '\n')}\n${line}\n`);
   return ms;
 }
 

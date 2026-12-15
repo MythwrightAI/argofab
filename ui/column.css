@@ -383,7 +383,7 @@
   margin-left: 6px;
 }
 
-.help-nudge {
+:is(.help-nudge, .help-working) {
   width: 120px;
 }
 

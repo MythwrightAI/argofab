@@ -1,12 +1,14 @@
 // The agent over the person's Send: its name and the model it runs on, as it said them (never guessed), with its dot,
 // small and quiet, right-aligned over the field, on each screen with a composer. The dot is lit while the agent
-// listens (a `wait` held open, or within the grace after one); grey and "(inactive)" while it does not, with when it
-// last listened in its title. The name opens a small popover with Disconnect. Nothing while no agent is connected
+// listens (a `wait` held open, or within the grace after one); it breathes, and the line says working, while the agent is
+// at work on what it was handed; grey and "(inactive)" only once it has been silent for longer than `working_for`, with
+// when it last listened in its title (argofab-39). The name opens a small popover with Disconnect. Nothing while no agent is connected
 // (Connect agent stands in Send's place then).
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { mac, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import { send, useTold } from './live.ts';
+import { useDots } from './atwork.ts';
 import { useAsked } from './keys.tsx';
 import { ModelButton } from './models.tsx';
 
@@ -104,11 +106,14 @@ export function AgentLine() {
     };
   }, [open]);
   const agent = told?.agent;
+  // At work before listening: a wait that just brought it something is over, and its grace says nothing.
+  const working = Boolean(told?.working);
+  const dots = useDots(Boolean(agent) && working);
   if (!agent) return null;
-  const listening = Boolean(told?.listening);
-  const said = listening ? 'Your agent is listening' : agent.lastListening ? `Inactive, last listening ${ago(agent.lastListening, Date.now())}` : 'Inactive: not listening yet';
+  const listening = !working && Boolean(told?.listening);
+  const said = working ? 'Your agent is working; it reads what you send when it next listens' : listening ? 'Your agent is listening' : agent.lastListening ? `Inactive, last listening ${ago(agent.lastListening, Date.now())}` : 'Inactive: not listening yet';
   return (
-    <div class={`agent-line ${listening ? 'is-listening' : ''}`} ref={holder}>
+    <div class={`agent-line ${working ? 'is-working' : listening ? 'is-listening' : ''}`} ref={holder}>
       <span class="dot" role="img" aria-label={said} data-tip={said} />
       <button type="button" class="agent-line-name" aria-expanded={open} aria-haspopup="menu" data-tip={`${agent.name}: switch or disconnect`} onClick={() => setOpen(!open)}>
         {agent.name}
@@ -119,7 +124,15 @@ export function AgentLine() {
           <ModelButton agent={agent} />
         </>
       )}
-      {!listening && (
+      {working && (
+        <>
+          {' '}
+          <span class="agent-line-state">
+            working<span class="agent-line-dots" aria-hidden="true">{dots}</span>
+          </span>
+        </>
+      )}
+      {!listening && !working && (
         <>
           {' '}
           <span class="agent-line-state">(inactive)</span>

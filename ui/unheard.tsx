@@ -1,5 +1,6 @@
 // Once what the person sent has sat unread a while (`nudge_after` in the settings, 45 seconds to start): "Claude isn't
-// listening", with a nudge to paste into the agent's terminal. Until then the stage's "Sent to …" says it; it leaves
+// listening", with a nudge to paste into the agent's terminal; never while the agent is at work, which reads it as it next
+// waits (argofab-39). Until then the stage's "Sent to …" says it; it leaves
 // the moment the agent reads what was sent, and never comes where the agent read it in time.
 
 import { useEffect, useState } from 'preact/hooks';
@@ -44,7 +45,7 @@ export function Unheard() {
   const told = useTold();
   const [, again] = useState(0);
   const found = told?.agent && told.session ? unheard(told.session.entries, told.read ?? 0, nudgeAfterMs(), Date.now()) : null;
-  const shown = usePresence(Boolean(found?.now), { kind: 'fade' });
+  const shown = usePresence(Boolean(found?.now) && !told?.working, { kind: 'fade' });
   // Drawn again when the while runs out (one timer, for that moment alone).
   useEffect(() => {
     if (!found || found.now) return;

@@ -64,6 +64,8 @@ function Appearance() {
 function PanelFiles({ meta }: { meta: Meta }) {
   const told = useTold();
   const [nudge, setNudge] = useState(durationOf(meta.nudgeAfter ?? 45_000));
+  const [quiet, setQuiet] = useState(durationOf(meta.workingFor ?? 600_000));
+  const [quietSaid, setQuietSaid] = useState('');
   const [said, setSaid] = useState('');
   const [copied, setCopied] = useState(false);
   const save = () =>
@@ -71,8 +73,27 @@ function PanelFiles({ meta }: { meta: Meta }) {
       (answer) => setSaid(`Kept: the nudge waits ${durationOf(answer.nudgeAfterMs)}.`),
       (failed: Error) => setSaid(failed.message),
     );
+  const saveQuiet = () =>
+    send<{ workingForMs: number }>('/api/settings', { working_for: quiet }).then(
+      (answer) => setQuietSaid(`Kept: your agent reads as working for ${durationOf(answer.workingForMs)} without a word.`),
+      (failed: Error) => setQuietSaid(failed.message),
+    );
   return (
     <>
+      <label class="help-field">
+        <span>How long your agent may work without a word before it reads as inactive</span>
+        <input
+          class="field help-working"
+          value={quiet}
+          aria-describedby="help-working-said"
+          onInput={(event) => setQuiet((event.target as HTMLInputElement).value)}
+          onKeyDown={(event) => event.key === 'Enter' && void saveQuiet()}
+          onBlur={() => void saveQuiet()}
+        />
+        <small id="help-working-said" class="dim">
+          {quietSaid || 'As 5m, 10m or 30m. The nudge below waits for that too.'}
+        </small>
+      </label>
       <label class="help-field">
         <span>How long what you send may sit unread before the nudge to your agent</span>
         <input

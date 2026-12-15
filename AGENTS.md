@@ -44,7 +44,7 @@ many round trips under the views' pill, the stage holding still (`-template`, `-
 and its first item clear of the page's top and of the window's strip (`-column`), bubbles that go round new content without jitter (`-jitter`), the glass field's letters on its
 middle (`-field`), the pill's gliding pane (`-glide`) and animations and the background kept as the person chose them
 over a system that asks for reduced motion (`-motion`), and Help and settings' Profile, reached by the keyboard and kept
-in `profile.toml` (`-profile`), look.toml taken up by an open page with no reload (`-look`), the column's groups folding by click and keys, kept per session and folded once at approval (`-groups`), the lines to paste and the keyboard in them (`-lines`), the three ways to bring an agent in with the interview held in a channel, on a server of its own (`-run`), and Layout: Golden ratio, its proportions read from the boxes at 1920×1080, 1440×900 and 1280×800 and chosen in Settings (`-golden`, decision 0039). `node test/golden.mjs` shoots the usual and the golden layout at those sizes into `docs/shots/golden/` for comparing them.
+in `profile.toml` (`-profile`), look.toml taken up by an open page with no reload (`-look`), the column's groups folding by click and keys, kept per session and folded once at approval (`-groups`), the lines to paste and the keyboard in them (`-lines`), the agent's line between one wait and the next and the nudge (`-quiet`), the three ways to bring an agent in with the interview held in a channel, on a server of its own (`-run`), and Layout: Golden ratio, its proportions read from the boxes at 1920×1080, 1440×900 and 1280×800 and chosen in Settings (`-golden`, decision 0039). `node test/golden.mjs` shoots the usual and the golden layout at those sizes into `docs/shots/golden/` for comparing them.
 
 ## The wizard
 
@@ -53,7 +53,8 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
 - `shared/`: plain values and pure functions every part uses: the name (`brand.ts`), the steps and the spec's
   sections (`steps.ts`), a session's entries, their fold and the checks each new one passes (`session.ts`).
 - `server/`: the local server (`serve.ts`: the page, the JSON API, server-sent events), the session files
-  (`store.ts`, decision 0014), the agent's door (`auth.ts`, decision 0013) and what the person attaches
+  (`store.ts`, decision 0014), the agent's door (`auth.ts`, decision 0013), whether the agent listens, works or has gone
+  quiet (`listening.ts`, the one place that says so: `working_for` in `<data>/settings.toml`) and what the person attaches
   (`uploads.ts`: each session's `files/`, the size limit in `<data>/settings.toml`). A file of the data folder in
   use as it changes is a `Watched` (`watched.ts`: fs.watch on its folder, the last good value kept with one sentence
   why): the person's profile, `<data>/profile.toml` (`shared/profile.ts`), which Help and settings' Profile writes and
