@@ -26,3 +26,14 @@
 .q-visual :is(iframe, img)[hidden] {
   display: none;
 }
+
+/* New theme, beside the colours: its name asked in the bar. */
+.new-theme-naming {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.new-theme-naming .mg-input {
+  width: 150px;
+}

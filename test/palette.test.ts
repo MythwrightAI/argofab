@@ -104,6 +104,22 @@ test("the person's colours reach the agent's wait in words and as JSON, are kept
     const paper = await post('/api/palette', { of: 'visual:light.html', colours: [{ name: 'paper', vars: ['--paper'], value: '#eeeeee', was: '#fafafa' }] });
     assert.equal(paper.status, 200, JSON.stringify(paper.body));
     assert.match((await cli(['wait', '--timeout', '1'])).out, /set the colours of the visual light\.html: paper to #eeeeee/);
+
+    // A theme of the person's own, from the prototype's colours as they stand: a choice of the open question, and an
+    // answer to the agent at once.
+    const stood = readPalette(KIT_PALETTE).map((one) => ({ name: one.name, vars: one.vars, value: one.name === 'accent' ? '#ff3030' : '#101418' }));
+    assert.equal((await post('/api/theme', { of: 'prototype', version: 2, name: '  ', colours: stood })).status, 409, 'a theme is named');
+    assert.equal((await post('/api/theme', { of: 'prototype', version: 2, name: 'Dark', colours: stood })).status, 409, 'and not as a choice already there');
+    const made = await post('/api/theme', { of: 'prototype', version: 2, name: 'Ember', colours: stood });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    const open = (await state()).state.open;
+    assert.deepEqual(open.options.slice(-1), ['Ember'], 'the theme is a choice of the question open');
+    const heardTheme = (await cli(['wait', '--timeout', '1'])).out;
+    assert.match(heardTheme, /made a theme of their own from the colours of the prototype \(version 2\), "Ember": background #101418, .*accent #ff3030\. It is now a choice of q\d+ \(Dark or light\?\)/);
+    assert.ok(heardTheme.includes('"name":"Ember"') && heardTheme.includes("beside dark and light"), heardTheme);
+    assert.ok((await cli(['reword', open.id, 'Which look?', '--options', 'Dark|Light'])).ok);
+    assert.deepEqual((await state()).state.open.options, ['Dark', 'Light', 'Ember'], 'reworded, the question keeps the theme as a choice');
+    assert.equal((await post('/api/answer', { question: open.id, chosen: ['Ember'] })).status, 200, 'and it may be chosen');
   } finally {
     await served.close();
     rmSync(scratch, { recursive: true, force: true });

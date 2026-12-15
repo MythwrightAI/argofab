@@ -149,6 +149,8 @@ export function usePreviewPalette(box: RefObject<HTMLElement | null>, showing: s
   const of = showing ? ofShown(showing) : null;
   const palette = (editable && of && palettes.heard[of]) || null;
   return {
+    of,
+    version: of === 'prototype' ? (told?.session?.state.prototype?.version ?? 0) : 0,
     palette,
     colours: of ? palettes.setOn(of) : {},
     change: (name: string, hex: string) => of && palettes.change(of, name, hex),

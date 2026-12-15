@@ -10,8 +10,8 @@ import type { SetupItem } from './setup.ts';
 import { checkSetup, setupChange, SetupRefused } from './setup.ts';
 import type { Layout } from './layout.ts';
 import { layoutChange, readLayout } from './layout.ts';
-import type { ColourSet } from './palette.ts';
-import { paletteChange, readColours } from './palette.ts';
+import type { ColourSet, ThemeColour } from './palette.ts';
+import { paletteChange, readColours, readTheme } from './palette.ts';
 import type { Profile } from './profile.ts';
 import { checkedProfile, saysAnything } from './profile.ts';
 
@@ -125,6 +125,8 @@ export type Said =
   | { kind: 'layout'; from: 'person'; version: number; template: string; layout: Layout; change: string }
   /** The colours the person set on a preview (decision 0040), whole each time, and what changed in words; none is Reset. */
   | { kind: 'palette'; from: 'person'; of: string; version: number; colours: ColourSet[]; change: string }
+  /** A theme the person made from a preview's colours as they stood, named, and a choice of the question open then. */
+  | { kind: 'theme'; from: 'person'; name: string; of: string; version: number; colours: ThemeColour[]; question: string | null }
   /** The Mythwright project the spec is built in, made for it (decision 0020). */
   | { kind: 'project'; from: 'system'; project: string; name: string }
   /** The project's id and title as the agent names the application, with the plan: `photo-editor`, "Photo editor". */
@@ -186,6 +188,8 @@ export interface Question {
   dropped?: string | null;
   /** The person's last words written under it while it was open with no choice pressed, until it is answered. */
   words?: { text: string; seq: number } | null;
+  /** The themes the person made while it was open, each one of its choices after the agent's. */
+  themes?: string[];
 }
 
 export interface Note {
@@ -283,7 +287,7 @@ export function fold(entries: readonly Entry[]): Folded {
           asked.question = entry.text;
           // Other choices let go of the visuals the old ones had; the question's own stays, unless new ones are said.
           if (entry.options && entry.options.join('|') !== asked.options.join('|')) asked.shows = null;
-          if (entry.options) asked.options = entry.options;
+          if (entry.options) asked.options = [...entry.options, ...(asked.themes ?? []).filter((one) => !entry.options!.includes(one))];
           if (entry.why !== null) asked.why = entry.why;
           if (entry.show) asked.show = entry.show;
           if (entry.shows) asked.shows = entry.shows;
@@ -416,6 +420,14 @@ export function fold(entries: readonly Entry[]): Folded {
       case 'layout':
         state.layout = { version: entry.version, template: entry.template, layout: entry.layout, change: entry.change, seq: entry.seq };
         break;
+      case 'theme': {
+        const asked = entry.question ? state.questions.find((one) => one.id === entry.question) : undefined;
+        if (asked && !asked.options.includes(entry.name)) {
+          asked.themes = [...(asked.themes ?? []), entry.name];
+          asked.options = [...asked.options, entry.name];
+        }
+        break;
+      }
       case 'palette':
         state.palettes = { ...state.palettes, [entry.of]: { version: entry.version, colours: entry.colours, seq: entry.seq } };
         break;
@@ -503,6 +515,7 @@ export type Asked =
   | { kind: 'prototype'; html: string; template?: string }
   | { kind: 'layout'; version: number; layout: unknown; before?: unknown }
   | { kind: 'palette'; of: string; version?: number; colours: unknown }
+  | { kind: 'theme'; of: string; version?: number; name: string; colours: unknown }
   | { kind: 'project'; project: string; name: string }
   | { kind: 'naming'; name: string; title?: string }
   | { kind: 'title'; text: string; by?: 'person' | 'agent' }
@@ -825,6 +838,21 @@ export function admit(state: Folded, asked: Asked): Said {
       const change = paletteChange(kept && kept.version === version ? kept.colours : [], colours);
       if (!change) throw new Refused('The colours are as they were.');
       return { kind: 'palette', from: 'person', of, version, colours, change };
+    }
+    case 'theme': {
+      stopped();
+      const of = String(asked.of ?? '');
+      if (of !== 'prototype' && !/^visual:.+\.html?$/i.test(of)) throw new Refused('A theme is made from the prototype or a visual page, as visual:layout.html.');
+      if (of === 'prototype' && (!state.prototype || asked.version !== state.prototype.version)) throw new Refused('That theme is of a prototype that is not the one shown now.');
+      let theme: ReturnType<typeof readTheme>;
+      try {
+        theme = readTheme(asked.name, asked.colours);
+      } catch (error) {
+        throw new Refused((error as Error).message);
+      }
+      const open = state.open && !state.open.answer ? state.open : null;
+      if (open?.options.includes(theme.name)) throw new Refused(`"${theme.name}" is a choice already; name the theme otherwise.`);
+      return { kind: 'theme', from: 'person', ...theme, of, version: of === 'prototype' ? state.prototype!.version : 0, question: open?.id ?? null };
     }
     case 'project':
       drafting(state);

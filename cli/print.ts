@@ -9,7 +9,7 @@ import type { Program } from '../shared/team.ts';
 import { warnings } from '../shared/team.ts';
 import { line } from '../shared/setup.ts';
 import { profileSaid } from '../shared/profile.ts';
-import { paletteSaid } from '../shared/palette.ts';
+import { paletteSaid, themeSaid } from '../shared/palette.ts';
 
 const quoted = (text: string) => text.split('\n').map((line) => `  > ${line}`).join('\n');
 
@@ -72,6 +72,8 @@ export function describe(entry: Entry, state: Folded, name: string): string {
       return `The person commented at pin ${entry.id} on ${where(entry, state)}:\n${quoted(entry.text)}\nTake it as a change request: answer in its thread (${name} reply ${entry.id} "..."), ${entry.target === 'plan' ? `change the plan (${name} plan toml, then ${name} plan write)` : `revise the ${entry.target === 'figure' ? 'spec' : 'prototype'}`}, and say in the thread what changed.`;
     case 'layout':
       return `The person changed the prototype's layout (${entry.template}): ${entry.change}.\nThe layout, as JSON: ${JSON.stringify(entry.layout)}\nTake it into the spec where it says how the screen is laid out; ${name} prototype from ${entry.template} keeps it when you make the prototype again. Ask only if a change leaves you unsure what they want.`;
+    case 'theme':
+      return themeSaid(entry, state.questions.find((one) => one.id === entry.question)?.question);
     case 'palette':
       return paletteSaid(entry, entry.change, name, entry.of === 'prototype' ? state.prototype?.template : undefined);
     case 'pin-reply':

@@ -33,6 +33,10 @@ so the previews a question shows are mostly the agent's pages and editors drawn 
 - **What the person sets is an answer**: once the moving has rested, an entry `palette` (the preview, its version, the
   colours set whole with each one's variables and the page's own), which `wait` prints in words and as JSON. Reset
   sends none. `prototype from` writes the colours set on the prototype into the new file, as it keeps the layout.
+- **New theme**, a tool beside the colours (the owner, the same day: "let them add a new theme if they want"): the
+  colours as they now stand, saved under a name the person gives, are an entry `theme`, at once a choice of the
+  question open then (kept through a rewording) and an answer the agent hears; the spec takes it as the editor's own
+  theme beside dark and light. The saving and naming are the panel's; the bar only holds the tool.
 
 ## Reasons
 

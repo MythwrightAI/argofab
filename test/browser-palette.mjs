@@ -63,6 +63,20 @@ export async function paletteLive({ page, said, shown, shots, agent }) {
   const glow = await page.locator(`${bar} .mg-colourbar-swatch[data-name="accent"]`).evaluate((one) => getComputedStyle(one).boxShadow);
   said(/^rgba?\([^)]*\) 0px -2px 0px 0px inset$/.test(glow), `what is set is a straight bar under it, no glow (${glow})`);
 
+  // New theme: the colours as they stand, named, a choice of the question and an answer to the agent at once.
+  await page.click(`${bar} .new-theme`);
+  const naming = page.locator(`${bar} .new-theme-naming .mg-input`);
+  await naming.waitFor();
+  const focused = await page.waitForFunction(() => document.activeElement?.closest('.new-theme-naming'), null, { timeout: 3_000 }).then(() => true, () => false);
+  said(focused, 'New theme asks its name in the bar, the keyboard in the box');
+  await naming.fill('Ember');
+  await naming.press('Enter');
+  const chosen = await page.waitForSelector(`${slide} button.option:has(.option-text:text-is("Ember"))`, { timeout: 5_000 }).then(() => true, () => false);
+  said(chosen, 'New theme, named Ember, is a choice of the question at once');
+  const themeHeard = await until(() => /made a theme of their own from the colours of the visual dark\.html, "Ember": .*accent #ff3030/.test(agent.printed) && agent.printed.includes('"name":"Ember"'), 10_000);
+  said(themeHeard, "and the agent's next wait carries it in words and as JSON, for the spec's look beside dark and light");
+  await page.screenshot({ path: join(shots, '16-new-theme.png') });
+
   // Reset: the agent's colours back, in the frame and in the agent's wait.
   await page.click(`${bar} .mg-colourbar-reset`);
   const back = await until(async () => (await accent()) === before);

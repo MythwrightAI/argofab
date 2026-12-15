@@ -90,3 +90,30 @@ export function paletteSaid(set: PaletteSet, change: string, name: string, templ
   const keep = set.of === 'prototype' && template ? `${name} prototype from ${template} keeps them when you make the prototype again; ` : '';
   return `The person set the colours of ${where}: ${change}.\nThe colours they set, as JSON: ${json}\nTake them into the spec's look and feel; ${keep}a page you write yourself takes them as its :root variables. Ask only if a change leaves you unsure what they want.`;
 }
+
+/** One colour of a theme the person made: its name, the variables that hold it, and its colour as it stood. */
+export interface ThemeColour {
+  name: string;
+  vars: string[];
+  value: string;
+}
+
+/**
+ * A theme the person made from a preview's colours as they stood (the owner, 2026-12-14: "let them add a new theme if
+ * they want"): its name, held to a choice's length, and every colour whole; a mistake thrown as a sentence.
+ */
+export function readTheme(name: unknown, colours: unknown): { name: string; colours: ThemeColour[] } {
+  const said = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : '';
+  if (!said) throw new Error('Name the theme, as Dusk.');
+  if (said.length > 40) throw new Error('Keep the theme\'s name to 40 characters.');
+  if (!Array.isArray(colours) || !colours.length) throw new Error('A theme is the colours of a preview that says its palette.');
+  const read = readColours(colours.map((one: unknown) => ({ ...(one as object), was: (one as { value?: unknown })?.value })));
+  return { name: said, colours: read.map(({ name: colour, vars, value }) => ({ name: colour, vars, value })) };
+}
+
+/** A theme the person made, as `wait` prints it to the agent. */
+export function themeSaid(theme: { name: string; of: string; version: number; colours: ThemeColour[]; question: string | null }, question: string | undefined): string {
+  const json = JSON.stringify({ name: theme.name, of: theme.of, version: theme.version, colours: theme.colours });
+  const choice = theme.question ? ` It is now a choice of ${theme.question}${question ? ` (${question})` : ''}, beside yours.` : '';
+  return `The person made a theme of their own from the colours of ${ofWords(theme)}, "${theme.name}": ${theme.colours.map((one) => `${one.name} ${one.value}`).join(', ')}.${choice}\nThe theme, as JSON: ${json}\nTake it into the spec's look and feel as the editor's own theme, beside dark and light, named as they named it.`;
+}
