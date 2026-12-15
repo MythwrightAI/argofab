@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { slidesHold } from './browser-slides.mjs';
 import { paletteLive } from './browser-palette.mjs';
-import { modelsAsked } from './browser-model.mjs';
+import { modelsAsked, modelsListed } from './browser-model.mjs';
 import { until } from './rig.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,6 +17,7 @@ export async function fromTemplate({ page, said, shown, url, shots, standin, fet
   await page.click('.away button:has-text("New project")');
   await page.click('.projects-modal.confirm button:has-text("Start new project")');
   await page.waitForSelector('.front-line');
+  await modelsListed({ page, said, url, fetch, shots });
   const invited = await (await fetch(`${url}/api/invitation`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();
   const agent = standin(invited.code, 'standin-template.mjs');
   await page.waitForSelector('.front .agent-line.is-listening:has-text("Template agent")', { timeout: 15_000 });

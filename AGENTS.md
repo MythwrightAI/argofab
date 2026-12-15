@@ -102,6 +102,10 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   glass's own `scripts/template.mjs` for `templates` and `prototype from`; the panel hears the template's layout from
   its frame (`ui/layout.tsx`) and the person's changes go to the agent as the entry `layout`, said in words by
   `shared/layout.ts`. `test/standin-template.mjs` is the stand-in that does so, driven by `test/browser-template.mjs`.
+- The models a person's own agent may run on are its own to name; where it named none, Mythwright lists them for its
+  program (argofab-60): `shared/offered.ts` matches the agent to a package by the name it gave, `server/offered.ts` asks
+  `GET /api/providers/<name>/models`, as the agent connects where Mythwright has that package, and in the panel's own
+  engine as the person opens the menu, since a package is added there only at their press. The panel starts no program.
 - Above a question's preview is moon glass's `PaletteBar` (`ui/previewbar.tsx`; decision 0040, moon glass's 0157), a
   row the panel adds tools to, the preview's colours first (`ui/palette.tsx`): a page says its palette in its head
   (`<meta name="palette" …>`; a template's prototype its tokens), the server writes moon glass's page's side into it as

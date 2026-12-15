@@ -119,7 +119,7 @@ export function AgentLine() {
         {agent.name}
       </button>
       {' '}
-      <ModelButton agent={agent} />
+      <ModelButton agent={agent} inactive={!listening && !working} />
       {working && (
         <>
           {' '}

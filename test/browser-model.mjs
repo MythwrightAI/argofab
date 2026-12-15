@@ -60,3 +60,26 @@ export async function modelsAsked({ page, said, shots }) {
     `the ask reaches the agent at its wait, and the menu then holds the models it names (${JSON.stringify(lines)})`,
   );
 }
+
+/** An agent whose program Mythwright knows, naming no models (argofab-60): opened, its menu fills in with what Mythwright
+ *  lists for that program, the one in use checked and whose list it is said under them, with nothing sent to the agent. */
+export async function modelsListed({ page, said, url, fetch, shots }) {
+  const MENU = '.mg-menu[aria-label="Models your agent offers"]';
+  const post = async (path, body = {}) => (await fetch(url + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+  const { code } = await post('/api/invitation');
+  await post('/api/agent/join', { invitation: code, name: 'Claude Code', model: 'Claude Large 2.1' });
+  const button = '.front .agent-line:has-text("Claude Code") .agent-line-models';
+  await page.click(button);
+  const asking = await page.waitForSelector(`${MENU}:has-text("Asking Claude Code which models it offers…")`, { timeout: 10_000 }).then(() => true, () => false);
+  const filled = await page.waitForSelector(`${MENU} .mg-menu-item:has-text("Small 1")`, { timeout: 15_000 }).then(() => true, () => false);
+  const menu = await page.evaluate((at) => ({ items: [...document.querySelectorAll(`${at} .mg-menu-item`)].map((one) => [one.querySelector('.mg-menu-label')?.textContent, one.getAttribute('aria-checked')]), words: document.querySelector(at)?.textContent ?? '' }), MENU);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(shots, '18-models-listed.png') });
+  const asked = (await page.evaluate(() => window.panelState())).session?.entries.filter((one) => one.kind === 'model') ?? [];
+  said(
+    asking && filled && JSON.stringify(menu.items.slice(0, 2)) === JSON.stringify([['Small 1', 'false'], ['Large 2', 'true']]) && menu.items.at(-1)[0] === 'Refresh' && menu.words.includes('As Claude Code lists them on this computer.') && asked.length === 0,
+    `a connected agent's models are listed by Mythwright for its program, the one in use checked, the menu saying it is asking until then, with nothing sent to the agent (${JSON.stringify({ menu, asked: asked.length })})`,
+  );
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(MENU, { state: 'detached', timeout: 5_000 });
+}

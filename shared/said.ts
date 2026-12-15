@@ -137,7 +137,7 @@ export type Said =
   /** The project's name: the agent's short title, or the person's (its heading, F2), which the agent never overwrites. */
   | { kind: 'title'; from: 'person' | 'agent'; text: string }
   /** The person asks the agent to run on another of the models it offers (argofab-27), or, `model` empty, which it offers (argofab-42); `was` the one it ran on. */
-  | { kind: 'model'; from: 'person'; model: string; was: string }
+  | { kind: 'model'; from: 'person'; model: string; was: string; /** What its program calls it, where Mythwright listed it and not the agent (argofab-60). */ listed?: string }
   /** The project given its new id in Mythwright (the old answering as an alias): the session follows it. */
   | { kind: 'renamed'; from: 'system'; was: string; project: string }
   /** The draft project taken out of the factory by the person (into its Trash): its plan with it. */

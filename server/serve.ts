@@ -26,6 +26,8 @@ import type { EngineTold } from './engine.ts';
 import { Engine } from './engine.ts';
 import { Factory } from './factory.ts';
 import { connected, either } from './mythwright.ts';
+import { Offered } from './offered.ts';
+import { cannotSwitch, inUse } from '../shared/offered.ts';
 import { isPicture, keep, kept, PICTURES, setDuration, settings } from './uploads.ts';
 import { spawnSync } from 'node:child_process';
 import type { Session } from './store.ts';
@@ -59,9 +61,11 @@ export interface Options {
 }
 
 /** What the page is told, whole, each time anything changes. The agent's `lists`: who says the models it offers, and so
- *  can be asked (argofab-42); null for one whose model is chosen in its own program alone. */
+ *  can be asked (argofab-42); null for one whose model is chosen in its own program alone. `offered`: the models are
+ *  Mythwright's list for its program and not the agent's own (argofab-60): whose program, what each is called, and which
+ *  is the one it says it runs on; `asking` while its program is asked. `cannot`: why it could not switch to the one last asked, in its words. */
 export interface Told {
-  agent: { name: string; joined: string; model: string; models: string[]; asked: string | null; askedList: boolean; lastListening: string | null; tookOver: string | null; lists: 'agent' | 'mythwright' | null } | null;
+  agent: { name: string; joined: string; model: string; models: string[]; asked: string | null; askedList: boolean; lastListening: string | null; tookOver: string | null; lists: 'agent' | 'mythwright' | null; offered: { by: string; labels: Record<string, string>; using: string | null } | null; asking: boolean; cannot: string | null } | null;
   /** Which build of the page the server serves: a page built before reloads itself when it sees another. */
   build: string;
   /** The agent is waiting on the person (a `wait` is held open). */
@@ -180,6 +184,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   // One that sets nothing (as it was first written) is written again, so its comments name the keys there are now.
   if (!existsSync(lookFile) || (lookSetsNothing(readFileSync(lookFile, 'utf8')) && readFileSync(lookFile, 'utf8') !== lookToml())) writeWhole(lookFile, lookToml());
   const look = new Watched(lookFile, (text) => readLook(text), {} as Partial<Look>, () => changed());
+  const offered = new Offered(factory, () => changed());
   const building = new Building(store, factory, () => changed());
   const channelled = new ChannelInterview(store, factory, () => changed(), () => profile.value);
   // The page is told when the panel is built again with the server running (a change to the page alone): it reloads
@@ -222,9 +227,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null, offered: null, asking: false, cannot: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
     const own = doors.agent();
-    return { agent: own && { ...own, lists: 'agent' }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
+    // Its own list stands; where it named none, what Mythwright lists for its program.
+    const listed = own && !own.models.length ? offered.of(own) : null;
+    return { agent: own && { ...own, lists: 'agent', models: listed ? listed.models.map((one) => one.id) : own.models, offered: listed && { by: listed.by, labels: Object.fromEntries(listed.models.map((one) => [one.id, one.label])), using: inUse(own.model, listed.models) }, asking: offered.isAsking(own), cannot: own.asked ? null : cannotSwitch(session?.entries ?? [], own.model) }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
   };
 
   const changed = () => {
@@ -613,6 +620,12 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       if (!agent) throw new Answer(409, 'No agent is connected to ask.');
       const held = store.open();
       const inChannel = held && store.channelOf(held);
+      if (body.opened === true || body.refresh === true) {
+        // The menu opened, or its Refresh pressed: what Mythwright lists for its program (argofab-60).
+        const own = inChannel ? null : doors.agent();
+        if (own && !own.models.length) await (body.refresh === true ? built(() => offered.again(own).catch((error: Error) => Promise.reject(new BuildRefused(502, error.message)))) : offered.opened(own));
+        return send(response, 200, { agent: told().agent });
+      }
       if (body.list === true) {
         // Which models it offers, asked of whoever says them (argofab-42); once while the agent has not read it.
         if (!agent.lists) throw new Answer(409, `${agent.name} is your own agent: its model is chosen in its own program.`);
@@ -627,8 +640,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         if (model !== agent.model) await built(() => channelled.setModel(held, agent.name, model));
         return send(response, 200, { agent: told().agent });
       }
-      if (model === agent.model) return send(response, 200, { agent: doors.setAsked(null) });
-      const entry = add({ kind: 'model', model, was: agent.model });
+      if (model === (agent.offered ? agent.offered.using : agent.model)) return send(response, 200, { agent: doors.setAsked(null) });
+      const entry = add({ kind: 'model', model, was: agent.model, ...(agent.offered ? { listed: agent.offered.labels[model] ?? model } : {}) });
       const now = doors.setAsked(model);
       changed();
       return send(response, 200, { entry, agent: now });

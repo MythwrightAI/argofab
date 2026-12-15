@@ -315,7 +315,14 @@ export async function standinFactory({ file, token, port = 0, engine = null }) {
       state.agents.push({ name: body.name, project: idOf(body.project), adapter: 'external', role: '', active: true, template: body.template ?? null });
       return { agent: { name: body.name }, invitation: `enrol_standin_${body.name}` };
     }
-    if (method === 'GET' && path === '/api/providers/claude/models') return { models: ['small-1', 'large-2'] };
+    if (path === '/api/providers/claude/models' && (method === 'GET' || method === 'POST')) {
+      if (engine && !(state.added ?? []).includes('claude')) throw new Refused(404, 'nothing called `claude` runs agents here', 'not_found');
+      // Each ask of the program is kept, so a check sees how often it was started.
+      state.listed = [...(state.listed ?? []), method];
+      // A program takes a moment to start and say.
+      await new Promise((done) => setTimeout(done, 700));
+      return { models: [{ id: 'small-1', label: 'Claude Small 1' }, { id: 'large-2', label: 'Claude Large 2', note: 'the larger' }, ...(method === 'POST' ? [{ id: 'huge-3', label: 'Claude Huge 3' }] : [])] };
+    }
     if (method === 'POST' && path === '/api/agents') {
       // One that is there is changed, and what is left unsaid stays as it was.
       const there = state.agents.find((one) => one.name === body.name);

@@ -286,7 +286,7 @@ export type Asked =
   | { kind: 'project'; project: string; name: string }
   | { kind: 'naming'; name: string; title?: string }
   | { kind: 'title'; text: string; by?: 'person' | 'agent' }
-  | { kind: 'model'; model: string; was?: string }
+  | { kind: 'model'; model: string; was?: string; listed?: string }
   | { kind: 'renamed'; was: string; project: string }
   | { kind: 'forgotten' }
   | { kind: 'plan'; change: string; cards: string[]; by?: 'person' | 'agent' }
@@ -634,7 +634,7 @@ export function admit(state: Folded, asked: Asked): Said {
       if (state.project) throw new Refused(`The spec is built in Mythwright project ${state.project} already.`);
       return { kind: 'project', from: 'system', project: words(asked.project, 'The project', 80), name: words(asked.name, "The project's name", 120) };
     case 'model':
-      return { kind: 'model', from: 'person', model: asked.model === '' ? '' : words(asked.model, 'The model', 80), was: String(asked.was ?? '').slice(0, 80) };
+      return { kind: 'model', from: 'person', model: asked.model === '' ? '' : words(asked.model, 'The model', 80), was: String(asked.was ?? '').slice(0, 80), ...(asked.model && asked.listed ? { listed: String(asked.listed).slice(0, 80) } : {}) };
     case 'title': {
       const text = words(asked.text, "The project's name", 80);
       if (asked.by === 'agent') {
