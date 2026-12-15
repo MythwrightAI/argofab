@@ -20,8 +20,9 @@ export async function triesShown({ page, said, shown, cli, shots }) {
   await page.waitForSelector(`${shown} .tries-over .mg-drawer[data-presence="shown"]`);
   await settled(page);
   if (shots) await page.screenshot({ path: join(shots, '3-tries.png') });
+  const under = await page.evaluate((shown) => Math.round(document.querySelector(`${shown} .tries-over .mg-drawer`).getBoundingClientRect().top - document.querySelector(`${shown} .spec-bar`).getBoundingClientRect().bottom), shown);
   const lists = await page.locator(`${shown} .tries-over .tries-list`).allTextContents();
-  said(lists.length === 3 && /Place and erase tiles/.test(lists[0]) && /Layers drawn, not working yet/.test(lists[1]) && /Undo and redo/.test(lists[2]) && !/Layers/.test(lists[2]), `Y shows what can be tried, what is only shown and why, and what the spec has that is in neither (${JSON.stringify(lists)})`);
+  said(Math.abs(under) <= 1 && lists.length === 3 && /Place and erase tiles/.test(lists[0]) && /Layers drawn, not working yet/.test(lists[1]) && /Undo and redo/.test(lists[2]) && !/Layers/.test(lists[2]), `Y shows what can be tried, what is only shown and why, and what the spec has that is in neither, under the bar (${under} px; ${JSON.stringify(lists)})`);
   await page.click(`${shown} .tries-list button:has-text("See the keys")`);
   const outlined = await page.frameLocator(`${shown} iframe.prototype-frame`).locator('#picked').evaluate(async (one) => { for (let n = 0; n < 20 && !one.style.outline; n++) await new Promise((done) => setTimeout(done, 50)); return one.style.outline; });
   await page.click(`${shown} .tries-list button:has-text("Save and open levels")`);

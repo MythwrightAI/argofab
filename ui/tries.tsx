@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Drawer } from '../../moonglass/src/preact/index.ts';
 import type { Try } from '../shared/tries.ts';
 import { leftOut } from '../shared/tries.ts';
+import { useUnderBar } from './changes.tsx';
 import type { Told } from './live.ts';
 import { send, shown as addressed } from './live.ts';
 
@@ -44,10 +45,11 @@ export function TriesDrawer({ told, version, open, close, frame }: { told: Told;
   const tries = state.tries?.[String(version)] ?? [];
   const missing = state.spec && version === state.prototype?.version && tries.length ? leftOut(state.spec.text, tries) : [];
   const [lost, setLost] = useState('');
+  const top = useUnderBar(open, 'prototype', '.prototype');
   useEffect(() => setLost(''), [version, open]);
   const go = async (one: Try) => setLost(!one.at || (await goIn(frame.current, one.at)) ? '' : one.what);
   return (
-    <div class="tries-over">
+    <div class="tries-over" style={{ top: `${top}px` }}>
       <Drawer open={open && tries.length > 0} onClose={close} label="what you can try" side="right" modal={false} size="min(340px, calc(100vw - 24px))" class="view-drawer" header={<h2>You can try</h2>}>
         <ul class="tries-list">
           {tries

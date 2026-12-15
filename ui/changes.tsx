@@ -116,6 +116,23 @@ export function ChangesButton({ session }: { session: string }) {
 
 const PART_NAMES: Record<Part, string> = { spec: 'The spec', prototype: 'The prototype', plan: 'The plan' };
 
+/** Where a drawer over the view in front begins: under its bar, whose buttons stay in reach however many lines it wraps
+ *  to; from the top of what holds the views (`within`). */
+export function useUnderBar(open: boolean, view: ViewId, within = '.session-body'): number {
+  const [top, setTop] = useState(0);
+  useLayoutEffect(() => {
+    const bar = open ? document.querySelector<HTMLElement>(`#pane-${view} :is(.spec-bar, .plan-bar)`) : null;
+    const body = bar?.closest(within);
+    if (!bar || !body) return;
+    const measure = () => setTop(Math.max(0, Math.round(bar.getBoundingClientRect().bottom - body.getBoundingClientRect().top)));
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(bar);
+    return () => seen.disconnect();
+  }, [open, view]);
+  return top;
+}
+
 /** The drawer over whichever of the three views is in front; on another it waits. */
 export function ChangesDrawer({ told, approve }: { told: Told; approve: () => void }) {
   useHeard();
@@ -134,23 +151,12 @@ export function ChangesDrawer({ told, approve }: { told: Told; approve: () => vo
     return () => window.removeEventListener('keydown', away);
   }, [stands]);
   const open = may && OVER.includes(view) && (stands === 'open' || stands === 'approving');
-  // Under the view's bar, whose buttons stay in reach, however many lines it wraps to.
-  const [top, setTop] = useState(0);
-  useLayoutEffect(() => {
-    const bar = open ? document.querySelector<HTMLElement>('.pane:not([hidden]) :is(.spec-bar, .plan-bar)') : null;
-    const body = bar?.closest('.session-body');
-    if (!bar || !body) return;
-    const measure = () => setTop(Math.max(0, Math.round(bar.getBoundingClientRect().bottom - body.getBoundingClientRect().top)));
-    measure();
-    const seen = new ResizeObserver(measure);
-    seen.observe(bar);
-    return () => seen.disconnect();
-  }, [open, view]);
+  const top = useUnderBar(open, view);
   return (
     <div class="changes-over" style={{ top: `${top}px` }}>
-    <Drawer open={open} onClose={() => stand('shut')} label="changes to ask for" side="right" modal={false} size="min(392px, calc(100vw - 24px))" class="view-drawer changes-drawer" header={<h2>Ask for changes</h2>} footer={open && <Foot told={told} approve={approve} />}>
-      <Changes key={session.id} told={told} view={view} />
-    </Drawer>
+      <Drawer open={open} onClose={() => stand('shut')} label="changes to ask for" side="right" modal={false} size="min(392px, calc(100vw - 24px))" class="view-drawer changes-drawer" header={<h2>Ask for changes</h2>} footer={open && <Foot told={told} approve={approve} />}>
+        <Changes key={session.id} told={told} view={view} />
+      </Drawer>
     </div>
   );
 }
