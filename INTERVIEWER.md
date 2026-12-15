@@ -95,6 +95,8 @@ I see each in ArgoFab's panel the moment the factory says it changed.
   {{project}} pins`), the comment its `title`. What I attach to one is attached to its row, and the comment
   ends by naming it (`[attached to this row: …]`): `mw record attachments <row>` lists it, and `mw attachment <id> --out
   <file>` writes it out; look at it before you answer. Answer on the row: `mw record comment <row> "<words>"`.
+  A row with `w` and `h` is a comment on an area, not a spot: from `x`, `y` (fractions of the surface) that wide and
+  high, and `inside` lists, as JSON, the elements wholly or mostly in it, the largest first.
 
 ## The plan and the team, through ArgoFab
 

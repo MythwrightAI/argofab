@@ -25,6 +25,8 @@ import { usePalettes } from './palette.tsx';
 import { VersionButton } from './versions.tsx';
 import { EarlierPins } from './earlier.tsx';
 import { PlayButton } from './simulation.tsx';
+import type { Area } from './areas.tsx';
+import { AreaBoxes, useAreas } from './areas.tsx';
 import type { Versions } from './versions.tsx';
 
 export function Spec({ told, meta }: { told: Told; meta: Meta }) {
@@ -347,6 +349,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
         done={() => setCommenting(false)}
         target={{ target: 'prototype' }}
         look={(x, y) => whatIsAt(frame.current, x, y)}
+        lookIn={(area) => whatIsIn(frame.current, area)}
       >
         <iframe
           key={version}
@@ -385,6 +388,26 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   );
 }
 
+/** Asks the prototype's helper what lies in an area (fractions of its frame): the elements wholly or mostly inside it. */
+function whatIsIn(frame: HTMLIFrameElement | null, area: Area): Promise<Spot[]> {
+  const target = frame?.contentWindow;
+  if (!target) return Promise.resolve([]);
+  const id = Math.random().toString(36).slice(2);
+  return new Promise((done) => {
+    const heard = (event: MessageEvent) => {
+      if (event.source !== target || event.data?.type !== 'argofab:in' || event.data.id !== id) return;
+      window.removeEventListener('message', heard);
+      done(Array.isArray(event.data.inside) ? event.data.inside.filter((one: unknown) => typeof one === 'object' && one !== null).slice(0, 12) : []);
+    };
+    window.addEventListener('message', heard);
+    target.postMessage({ type: 'argofab:in', id, x: area.x, y: area.y, w: area.w, h: area.h }, '*');
+    window.setTimeout(() => {
+      window.removeEventListener('message', heard);
+      done([]);
+    }, 800);
+  });
+}
+
 /** Asks the prototype's helper what is at a spot (fractions of its frame): its element and the view it shows. */
 function whatIsAt(frame: HTMLIFrameElement | null, x: number, y: number): Promise<{ spot: Spot | null; view: string }> {
   const target = frame?.contentWindow;
@@ -417,6 +440,7 @@ export function PinsOn({
   done,
   target,
   look,
+  lookIn,
   openPin,
   opened,
   children,
@@ -428,6 +452,8 @@ export function PinsOn({
   done: () => void;
   target: { target: 'prototype' | 'figure' | 'plan'; figure?: string };
   look?: (x: number, y: number) => Promise<{ spot: Spot | null; view: string }>;
+  /** What lies in an area of it, the largest first (argofab-46); none where it cannot be asked. */
+  lookIn?: (area: Area) => Promise<Spot[]>;
   /** A pin to open, once it is drawn; `opened` is told it was. */
   openPin?: string | null;
   opened?: () => void;
@@ -456,6 +482,7 @@ export function PinsOn({
   const [resolves, setResolves] = useState(0);
   const files = usePinFiles(told.session?.id ?? '', pins, resolves);
   const kept = useKeptOpen();
+  const areas = useAreas(commenting);
   useEffect(() => {
     if (!openPin) return;
     kept.open(openPin);
@@ -478,9 +505,13 @@ export function PinsOn({
       active={commenting}
       names={{ person: 'You', agent: told.agent?.name ?? 'Your agent' }}
       label="Comments pinned here"
+      onPlace={areas.placed}
       onCreate={async ({ x, y }, sent) => {
         const seen = look ? await look(x, y) : { spot: null, view: '' };
-        const made = await post('/api/pin', { ...target, version: current, x, y, view: seen.view, spot: seen.spot, text: sent.text }, sent.files);
+        // Drawn as a box, the comment is on that area, with what lies in it (argofab-46).
+        const area = areas.take(x, y);
+        const inside = area && lookIn ? await lookIn(area) : [];
+        const made = await post('/api/pin', { ...target, version: current, x, y, ...(area ? { w: area.w, h: area.h, inside } : {}), view: seen.view, spot: seen.spot, text: sent.text }, sent.files);
         if (!made) return false;
         done();
         // Its thread opens where the box was, with the words just sent in it (argofab-47).
@@ -495,6 +526,8 @@ export function PinsOn({
     >
       {files}
       {kept.anchor}
+      {areas.drawn}
+      <AreaBoxes pins={pins} />
       {children}
     </Pins>
   );

@@ -124,7 +124,7 @@ export function fold(entries: readonly Entry[]): Folded {
         state.extensions = entry.extensions;
         break;
       case 'pin':
-        state.pins.push({ id: entry.id, number: state.pins.length + 1, target: entry.target, figure: entry.figure, version: entry.version, x: entry.x, y: entry.y, view: entry.view, spot: entry.spot, resolved: false, thread: [{ who: 'person', text: entry.text, at: entry.at, seq: entry.seq, ...(entry.files ? { files: entry.files } : {}) }] });
+        state.pins.push({ id: entry.id, number: state.pins.length + 1, target: entry.target, figure: entry.figure, version: entry.version, x: entry.x, y: entry.y, ...(entry.w && entry.h ? { w: entry.w, h: entry.h } : {}), view: entry.view, spot: entry.spot, ...(entry.inside?.length ? { inside: entry.inside } : {}), resolved: false, thread: [{ who: 'person', text: entry.text, at: entry.at, seq: entry.seq, ...(entry.files ? { files: entry.files } : {}) }] });
         break;
       case 'pin-reply': {
         const pin = state.pins.find((one) => one.id === entry.pin);
@@ -271,7 +271,7 @@ export type Asked =
   | { kind: 'say'; text: string }
   | { kind: 'unsay'; id: string }
   | { kind: 'extensions'; extensions: { name: string; does?: string; supply?: string }[] }
-  | { kind: 'pin'; target: string; figure?: string; version: number; x: number; y: number; view?: string; spot?: Partial<Spot> | null; text: string; files?: Attached[] }
+  | { kind: 'pin'; target: string; figure?: string; version: number; x: number; y: number; w?: number; h?: number; view?: string; spot?: Partial<Spot> | null; inside?: Partial<Spot>[]; text: string; files?: Attached[] }
   | { kind: 'pin-reply'; pin: string; text: string; by?: 'person' | 'agent'; files?: Attached[] }
   | { kind: 'pin-resolve'; pin: string; resolved?: boolean }
   | { kind: 'note'; text: string; step?: string; replaces?: string }
@@ -296,6 +296,9 @@ export type Asked =
   | { kind: 'set-up'; name: string }
   | { kind: 'approved'; version: number; prototype?: number | null }
   | { kind: 'changes'; version: number; text: string; about?: string };
+
+/** The most elements an area of the prototype names to the agent, the largest first (argofab-46). */
+export const MOST_INSIDE = 12;
 
 /** A refusal said as a sentence for whoever asked, with what to do next. */
 export class Refused extends Error {}
@@ -515,8 +518,15 @@ export function admit(state: Folded, asked: Asked): Said {
       if (target === 'plan' && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(figure)) throw new Refused('A comment on the plan is pinned to one of its cards, by its id.');
       const spotAt = (value: unknown) => Math.max(0, Math.min(1, Number(value) || 0));
       const clean = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
-      const spot = asked.spot ? { role: clean(asked.spot.role), label: clean(asked.spot.label), text: clean(asked.spot.text), path: clean(asked.spot.path) } : null;
-      return { kind: 'pin', from: 'person', id: `p${state.pins.length + 1}`, target, figure, version: current, x: spotAt(asked.x), y: spotAt(asked.y), view: clean(asked.view), spot, ...sent(asked.text, asked.files, 'The comment') };
+      const spotOf = (said: Partial<Spot>) => ({ role: clean(said.role), label: clean(said.label), text: clean(said.text), path: clean(said.path) });
+      const spot = asked.spot ? spotOf(asked.spot) : null;
+      // An area (argofab-46): its width and height held to what is left of the surface; one too small to see is a spot.
+      const x = spotAt(asked.x);
+      const y = spotAt(asked.y);
+      const w = Math.min(spotAt(asked.w), 1 - x);
+      const h = Math.min(spotAt(asked.h), 1 - y);
+      const area = target !== 'plan' && w >= 0.01 && h >= 0.01 ? { w, h, ...(Array.isArray(asked.inside) && asked.inside.length ? { inside: asked.inside.slice(0, MOST_INSIDE).map(spotOf) } : {}) } : {};
+      return { kind: 'pin', from: 'person', id: `p${state.pins.length + 1}`, target, figure, version: current, x, y, ...area, view: clean(asked.view), spot, ...sent(asked.text, asked.files, 'The comment') };
     }
     case 'pin-reply':
     case 'pin-resolve': {

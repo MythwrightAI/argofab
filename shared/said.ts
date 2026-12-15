@@ -50,8 +50,13 @@ export interface PinFolded {
   version: number;
   x: number;
   y: number;
+  /** An area's width and height, fractions of the surface as x and y are (argofab-46); none for a spot. */
+  w?: number;
+  h?: number;
   view: string;
   spot: Spot | null;
+  /** In an area of the prototype: the elements wholly or mostly inside it, the largest first. */
+  inside?: Spot[];
   resolved: boolean;
   /** What was said in it, each with the entry it was said in (`seq`: whether the agent has been handed it). */
   thread: { who: 'person' | 'agent'; text: string; at: string; seq?: number; files?: Attached[] }[];
@@ -96,7 +101,7 @@ export type Said =
   /** The person's words under the open question (`message`, the message's number), taken by the agent as its answer. */
   | { kind: 'taken'; from: 'agent'; question: string; message: number; text: string; chosen: string[] }
   /** A comment the person pinned to a spot: of the prototype (with the view it showed and what was there), or of a figure. */
-  | { kind: 'pin'; from: 'person'; id: string; target: PinTarget; figure: string; version: number; x: number; y: number; view: string; spot: Spot | null; text: string; files?: Attached[] }
+  | { kind: 'pin'; from: 'person'; id: string; target: PinTarget; figure: string; version: number; x: number; y: number; w?: number; h?: number; view: string; spot: Spot | null; inside?: Spot[]; text: string; files?: Attached[] }
   /** What was said in a pin's thread after it: the person, or the agent answering. */
   | { kind: 'pin-reply'; from: 'person' | 'agent'; pin: string; text: string; files?: Attached[] }
   | { kind: 'pin-resolve'; from: 'person'; pin: string; resolved: boolean }

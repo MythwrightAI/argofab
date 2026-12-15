@@ -30,13 +30,19 @@ function answerOf(question: Question | undefined, entry: Extract<Entry, { kind: 
   return lines.join('\n') + attachedOf(entry.files);
 }
 
-/** Where a pin is, in words: the prototype's version, its view and what is there, or a figure of the spec. */
-function where(pin: { target: string; figure: string; version: number; view: string; spot: Spot | null }, state: Folded): string {
+/** Where a pin is, in words: the prototype's version, its view and what is there, or a figure of the spec; an area its box and what is in it. */
+function where(pin: { target: string; figure: string; version: number; x: number; y: number; w?: number; h?: number; view: string; spot: Spot | null; inside?: Spot[] }, state: Folded): string {
   if (pin.target === 'plan') return `card ${pin.figure} of the plan${pin.view ? ` (seen in its ${pin.view})` : ''}${pin.spot?.text ? `, "${pin.spot.text}"` : ''}`;
-  if (pin.target === 'figure') return `the spec's figure ${pin.figure} (version ${pin.version}${state.spec && state.spec.version !== pin.version ? `; the spec is at version ${state.spec.version} now` : ''})`;
-  const spot = pin.spot ? `; at: ${pin.spot.role}${pin.spot.label || pin.spot.text ? ` "${pin.spot.label || pin.spot.text}"` : ''}${pin.spot.path ? `, path ${pin.spot.path}` : ''}` : '';
-  return `the prototype (version ${pin.version}${state.prototype && state.prototype.version !== pin.version ? `, not the latest (${state.prototype.version})` : ''}${pin.view ? `; ${pin.view} view` : ''}${spot})`;
+  const area = pin.w && pin.h ? `; an area ${percent(pin.w)} wide and ${percent(pin.h)} high, from ${percent(pin.x)} across and ${percent(pin.y)} down` : '';
+  if (pin.target === 'figure') return `the spec's figure ${pin.figure} (version ${pin.version}${state.spec && state.spec.version !== pin.version ? `; the spec is at version ${state.spec.version} now` : ''}${area})`;
+  const named = (one: Spot) => `${one.role}${one.label || one.text ? ` "${one.label || one.text}"` : ''}`;
+  const spot = pin.spot && !area ? `; at: ${named(pin.spot)}${pin.spot.path ? `, path ${pin.spot.path}` : ''}` : '';
+  const inside = area && pin.inside?.length ? `; in it: ${pin.inside.map(named).join(', ')}` : '';
+  return `the prototype (version ${pin.version}${state.prototype && state.prototype.version !== pin.version ? `, not the latest (${state.prototype.version})` : ''}${pin.view ? `; ${pin.view} view` : ''}${area}${spot}${inside})`;
 }
+
+/** A fraction of a surface, as a whole percent. */
+const percent = (fraction: number) => `${Math.round(fraction * 100)}%`;
 
 /** The open pins with their threads, as `pins` prints them. */
 export function pinsTable(state: Folded, name: string): string {

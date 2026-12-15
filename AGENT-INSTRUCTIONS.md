@@ -251,7 +251,9 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   there. `wait` prints "The person commented at pin p3 on the prototype (version 2; Develop view; at: button
   "Export", path …): …": the view the prototype showed (say which view your prototype shows in its head,
   `<meta name="view" content="Develop">`, its content set as the view changes, or in the address's hash, so pins can
-  name it; never as a mark on the body, which every click is inside) and what is at the spot. What I attach to a comment is
+  name it; never as a mark on the body, which every click is inside) and what is at the spot. I may drag a box
+  instead: then it says "an area 30% wide and 20% high, from 10% across and 40% down" and what lies in it (in it:
+  button "Export", panel "Layers"), so your answer can name them. What I attach to a comment is
   printed under it with its path, as an answer's is: look at it before you answer. Answer in its thread
   (`argofab reply p3 "…"`), say what you will change, revise the prototype or the spec, and say in the thread what
   changed. I may comment on an earlier version too: `wait` then says "version 1, not the latest (2)", so say whether

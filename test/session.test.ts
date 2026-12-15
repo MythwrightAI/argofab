@@ -404,3 +404,23 @@ test("a simulation is kept as the prototype version's, held to moon glass's tour
   const done = { ...admit(after, { kind: 'played', version: 2, how: 'done', step: 9 }), seq: 100, at: 't' } as Entry;
   assert.match(describe(done, fold([...left, done]), 'argofab'), /played the simulation of prototype version 2 to its end \(3 steps\); the spec is shown/);
 });
+
+test('a comment on an area keeps its box and what lies in it, a spot none, and the agent is told the area', () => {
+  const entries = play(
+    { kind: 'spec', text: '# One', figures: ['level.png'] },
+    { kind: 'prototype', html: '<p>one</p>' },
+    { kind: 'pin', target: 'prototype', version: 1, x: 0.1, y: 0.4, w: 0.3, h: 0.2, view: 'Level', spot: { role: 'aside', label: '', text: 'Tiles', path: 'aside' }, inside: [{ role: 'button', label: 'Export', text: '', path: 'main > button' }, { role: 'region', label: 'Layers', text: '', path: 'aside > section' }], text: 'All of this' },
+    { kind: 'pin', target: 'figure', figure: 'level.png', version: 1, x: 0.8, y: 0.9, w: 0.5, h: 0.5, text: 'This corner' },
+    { kind: 'pin', target: 'prototype', version: 1, x: 0.5, y: 0.5, w: 0.004, h: 0.3, text: 'Too thin' },
+  );
+  const state = fold(entries);
+  const [area, figure, thin] = state.pins;
+  assert.deepEqual([area!.w, area!.h, area!.inside!.map((one) => one.label)], [0.3, 0.2, ['Export', 'Layers']]);
+  assert.deepEqual([figure!.w, figure!.h], [1 - 0.8, 1 - 0.9], 'held to what is left of the surface');
+  assert.ok(!('w' in thin!) && !('inside' in thin!), 'too small to see: a spot');
+  const pinned = entries.filter((one) => one.kind === 'pin');
+  const told = describe(pinned[0]!, state, 'argofab');
+  assert.match(told, /pin p1 on the prototype \(version 1; Level view; an area 30% wide and 20% high, from 10% across and 40% down; in it: button "Export", region "Layers"\)/);
+  assert.ok(!told.includes('at: aside'), 'an area is said by its box and what is in it, not by the element at its corner');
+  assert.match(describe(pinned[1]!, state, 'argofab'), /figure level\.png \(version 1; an area 20% wide and 10% high, from 80% across and 90% down\)/);
+});

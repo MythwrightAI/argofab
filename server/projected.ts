@@ -259,9 +259,9 @@ export class ProjectParts {
   }
 
   /** A pin the person put, a record of the pins table, with its files; its id. One whose files did not go is not left. */
-  async pin(project: string, pin: { id: string; target: PinTarget; figure: string; version: number; x: number; y: number; view: string; spot: Spot | null; text: string; files?: Attached[] }): Promise<string> {
+  async pin(project: string, pin: { id: string; target: PinTarget; figure: string; version: number; x: number; y: number; w?: number; h?: number; view: string; spot: Spot | null; inside?: Spot[]; text: string; files?: Attached[] }): Promise<string> {
     const files = pin.files ?? [];
-    const record = await this.api.post(`/api/collections/${at(project)}/pins/records`, { fields: { title: naming(pin.text, files), pin: pin.id, target: pin.target, figure: pin.figure, version: pin.version, x: pin.x, y: pin.y, view: pin.view, spot: pin.spot ? JSON.stringify(pin.spot) : '', resolved: false } });
+    const record = await this.api.post(`/api/collections/${at(project)}/pins/records`, { fields: { title: naming(pin.text, files), pin: pin.id, target: pin.target, figure: pin.figure, version: pin.version, x: pin.x, y: pin.y, ...(pin.w && pin.h ? { w: pin.w, h: pin.h, inside: JSON.stringify(pin.inside ?? []) } : {}), view: pin.view, spot: pin.spot ? JSON.stringify(pin.spot) : '', resolved: false } });
     try {
       await this.attach(String(record.id), files);
     } catch (error) {
@@ -316,7 +316,15 @@ export function pinOf(record: any, history: readonly any[]): FromChannel[] {
     spot = null;
   }
   const target = (['prototype', 'figure', 'plan'].includes(String(data.target)) ? data.target : 'prototype') as PinTarget;
-  const said: FromChannel[] = [{ kind: 'pin', from: 'person', id, target, figure: String(data.figure ?? ''), version: Number(data.version ?? 1), x: Number(data.x ?? 0), y: Number(data.y ?? 0), view: String(data.view ?? ''), spot, text: unnamed(String(data.title ?? '')), at: iso(record.created), message: record.id } as FromChannel];
+  // An area (argofab-46): its width and height beside x and y, and what lies in it; a row with none is a spot.
+  let inside: Spot[] = [];
+  try {
+    inside = data.inside ? (JSON.parse(String(data.inside)) as Spot[]) : [];
+  } catch {
+    inside = [];
+  }
+  const area = Number(data.w) > 0 && Number(data.h) > 0 ? { w: Number(data.w), h: Number(data.h), ...(inside.length ? { inside } : {}) } : {};
+  const said: FromChannel[] = [{ kind: 'pin', from: 'person', id, target, figure: String(data.figure ?? ''), version: Number(data.version ?? 1), x: Number(data.x ?? 0), y: Number(data.y ?? 0), ...area, view: String(data.view ?? ''), spot, text: unnamed(String(data.title ?? '')), at: iso(record.created), message: record.id } as FromChannel];
   for (const line of history) {
     if (line.topic !== 'record.commented') continue;
     const by = String(line.data?.by ?? line.actor ?? '');

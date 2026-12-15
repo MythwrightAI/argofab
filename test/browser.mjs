@@ -35,6 +35,7 @@ import { signInByLink } from './browser-signin.mjs';
 import { goldenHeld } from './browser-golden.mjs';
 import { pillHeld } from './browser-pill.mjs';
 import { pinnedOnPrototype } from './browser-pins.mjs';
+import { areasCommented } from './browser-areas.mjs';
 import { dropdownStays } from './browser-dropdown.mjs';
 import { noFlash } from './browser-flash.mjs';
 import { markDrawn, specIndex } from './browser-index.mjs';
@@ -858,6 +859,7 @@ try {
   await noFlash({ browser, url, said });
 
   await pinnedOnPrototype({ page, said, shown, shots, url, fetch });
+  await areasCommented({ page, said, shown, url, fetch, agent });
 
   // Changes to both by keys, then approval of both together by keys.
   await page.locator(`${shown} .spec-title`).click();
