@@ -779,7 +779,7 @@ try {
   said(true, 'a figure opens full size, and Esc closes it');
   said(await page.evaluate(() => { const rail = document.querySelector('.pane:not([hidden]) .steprail'); const box = rail?.getBoundingClientRect(); return Boolean(box && box.left >= 0 && box.width > 150); }), 'the column beside the spec stands whole, not cut at the edge');
   said((await page.locator(`${shown} .spec-page h3`).count()) === 12 && /a dark and a light look, following the system/.test(await page.textContent(`${shown} .spec-page`)), 'with its twelve sections, Keys and gestures and Extensions among them, its look and feel dark and light, following the system (argofab-28)');
-  said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Design') && (await page.locator('#seg-spec').textContent()).includes('v1') && !(await page.locator('#seg-spec').getAttribute('class')).includes('is-dim'), 'the Design segment comes alive, chosen, and says v1');
+  said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Design') && (await page.locator('#seg-spec').textContent()).trim() === 'Design' && !(await page.locator('#seg-spec').getAttribute('class')).includes('is-dim'), 'the Design segment comes alive, chosen, and says Design alone, no version mark (argofab-57)');
   await specIndex({ page, said, shown });
   // With the spec out, the Interview reads the whole interview from the top: every objective with its questions and
   // answers; and an answer may be changed from there, reaching the agent as a changed answer.
@@ -870,7 +870,8 @@ try {
   await page.click(`${shown} .about-choice:has-text("Both")`);
   await page.fill(`${shown} .changes textarea`, 'Add a minimap');
   await page.keyboard.press('Control+Enter');
-  await page.waitForSelector('#seg-prototype:has-text("v2")');
+  await page.waitForSelector('iframe.prototype-frame[data-version="2"]');
+  said((await page.locator('#seg-prototype').textContent()).trim() === 'Prototype', 'its segment still says Prototype alone, the version said where it is chosen');
   said((await page.frameLocator('iframe.prototype-frame').locator('#changed').textContent()) === 'Changed as asked: Add a minimap', 'C asks for changes and Ctrl+Enter sends them: the prototype came back as version 2');
   await versionsAndAlone({ page, said, shown, data });
   await simulationPlayed({ page, said, shown, cli, data, agent, shots });

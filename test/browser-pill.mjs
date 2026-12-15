@@ -46,18 +46,21 @@ export async function pillHeld({ browser, url, said }) {
             await settled(page);
             boxes.push({ view: id.replace('seg-', ''), ...(await seen(page)) });
           }
+          // No segment carries a version (argofab-57); a mark made wider for the asking (the plan's count of cards
+          // grows) leaves the pill's middle where it was.
           const marked = await page.evaluate(() => {
-            const badge = document.querySelector('#seg-prototype .segment-badge');
-            const was = badge.textContent;
+            const versions = [...document.querySelectorAll('#seg-spec .segment-badge, #seg-prototype .segment-badge')].length;
+            const segment = document.querySelector('#seg-prototype');
             const before = document.querySelector('.session-head .segments').getBoundingClientRect().width;
-            badge.textContent = 'v128';
+            const badge = Object.assign(document.createElement('span'), { className: 'segment-badge', textContent: '128' });
+            segment.append(badge);
             const pill = document.querySelector('.session-head .segments').getBoundingClientRect();
-            badge.textContent = was;
-            return { wider: pill.width - before, off: pill.left + pill.width / 2 - innerWidth / 2 };
+            badge.remove();
+            return { versions, wider: pill.width - before, off: pill.left + pill.width / 2 - innerWidth / 2 };
           });
           const still = boxes.every((one) => Math.abs(one.left - boxes[0].left) < 0.5 && Math.abs(one.width - boxes[0].width) < 0.5);
           said(
-            views.length >= 5 && still && boxes.every((one) => Math.abs(one.off) <= 1 && !one.under.length) && marked.wider > 3 && Math.abs(marked.off) <= 1,
+            views.length >= 5 && still && boxes.every((one) => Math.abs(one.off) <= 1 && !one.under.length) && marked.versions === 0 && marked.wider > 3 && Math.abs(marked.off) <= 1,
             `${layout}${framed ? ', in the window' : ''}, ${width}×${height}: the pill at the window's middle in ${views.length} views, held still, clear of the column (${JSON.stringify(boxes.map((one) => [one.view, Math.round(one.off * 10) / 10, Math.round(one.left), ...one.under]))}, and ${JSON.stringify(marked)} with a longer mark)`,
           );
         }

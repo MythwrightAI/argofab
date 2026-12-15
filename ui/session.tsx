@@ -49,7 +49,9 @@ export function Segments({ told, views }: { told: Told; views: ViewId[] }) {
   const now = chosenView();
   const available = (view: ViewId) => (view === 'spec' ? Boolean(state?.spec) : view === 'prototype' ? Boolean(state?.prototype) : view === 'plan' ? Boolean(told.making) : view === 'team' ? Boolean(state?.plan || state?.team) : view === 'setup' ? Boolean(state?.phase === 'approved' || state?.setup) : true);
   const cards = told.making?.board?.cards.length ?? 0;
-  const badge = (view: ViewId) => (view === 'spec' && state?.spec ? `v${state.spec.version}` : view === 'prototype' && state?.prototype ? `v${state.prototype.version}` : view === 'plan' && cards ? String(cards) : '');
+  // No version marks (argofab-57): a version is said where it is chosen, beside the spec and the prototype; the plan's
+  // count of cards stays, which is no version.
+  const badge = (view: ViewId) => (view === 'plan' && cards ? String(cards) : '');
   const onKeyDown = (event: KeyboardEvent) => {
     const open = views.filter(available);
     const here = open.indexOf(now);
