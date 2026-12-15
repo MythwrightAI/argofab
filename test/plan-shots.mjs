@@ -76,6 +76,7 @@ try {
   await page.waitForSelector('.plan-details');
   await shot('2-a-card-open');
   await page.keyboard.press('Escape');
+  await page.waitForTimeout(600);
   if (await page.locator('.plan-details button[aria-label="Close the card\'s details"]').count()) await page.click('.plan-details button[aria-label="Close the card\'s details"]');
   await page.waitForSelector('.plan-details', { state: 'detached' });
   await page.click('.pane:not([hidden]) .plan-graph-corner button:last-child');
