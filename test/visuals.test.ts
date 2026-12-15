@@ -53,7 +53,8 @@ test('a question carries a visual and one for each choice, sent first and served
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-type') ?? '', /text\/html/);
     assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'none'.*sandbox allow-scripts/);
-    assert.equal(await page.text(), '<!doctype html><p>The layout</p>');
+    // As it was sent, with the one line that tells the panel it loaded (argofab-18), and nothing else.
+    assert.equal(await page.text(), `<!doctype html><p>The layout</p><script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown'},'*'))</script>`);
   } finally {
     await served.close();
     rmSync(scratch, { recursive: true, force: true });

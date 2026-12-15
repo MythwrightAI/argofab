@@ -394,6 +394,40 @@
   font-size: 13px;
 }
 
+/* A picture that could not be shown: the panel's own words and Try again in its place, never the browser's error
+   page (card argofab-18). */
+.q-visual-failed {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  background: var(--w-panel);
+  color: var(--w-dim);
+  font-size: 13px;
+}
+
+.q-visual-failed p {
+  margin: 0;
+}
+
+/* Which choice the picture is, under it at its left, over the picture on the panel's ground (card argofab-19). */
+.q-visual-said {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 1;
+  margin: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: var(--w-radius);
+  background: var(--w-panel);
+  color: var(--w-ink);
+  font-size: 12px;
+  pointer-events: none;
+}
+
 @container (min-width: 760px) {
   .q-shows {
     --shows-wide: 100cqw;

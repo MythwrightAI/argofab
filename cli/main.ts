@@ -3,6 +3,7 @@
 // by them alone and never printed.
 
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve as resolvePath } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -119,18 +120,37 @@ async function choicesOf(url: string, flags: Record<string, string | boolean | u
 }
 
 /**
- * What a question or a choice shows, as the server takes it: `prototype` (or `prototype#<anchor>`) as said, or a file
- * (an HTML page, an SVG or a picture) sent first, by its name.
+ * What a question or a choice shows, as the server takes it: `prototype` (or `prototype#<anchor>`) as said; a
+ * template as that choice would make it (`template:<id>{options}`, card argofab-19), written here and sent as a
+ * visual, so a look or a layout per choice takes no file of the agent's; or a file (an HTML page, an SVG or a picture)
+ * sent first, by its name.
  */
 async function visualOf(url: string, said: string): Promise<string> {
   if (/^prototype(#.*)?$/.test(said)) return said;
+  const template = said.match(/^template:([a-z0-9][a-z0-9-]*)(\{.*\})?$/s);
+  if (template) {
+    const options = template[2] ?? '{}';
+    // Named by the template and its options, so the same choice is sent once and two choices never share a name.
+    const name = `template-${template[1]}-${createHash('sha256').update(options).digest('hex').slice(0, 10)}.html`;
+    let html: string;
+    try {
+      ({ html } = writeTemplate(template[1]!, { options }));
+    } catch (error) {
+      throw new Said(`${said} could not be drawn: ${(error as Error).message}`);
+    }
+    return sendVisual(url, name, Buffer.from(html));
+  }
   const path = resolvePath(said);
-  if (!existsSync(path)) throw new Said(`There is no file ${said} to show; give an .html page, an .svg or a picture, or say prototype#<anchor>.`);
-  const name = basename(path);
+  if (!existsSync(path)) throw new Said(`There is no file ${said} to show; give an .html page, an .svg or a picture, say template:<id>{options} for a template as a choice would make it, or prototype#<anchor>.`);
+  return sendVisual(url, basename(path), readFileSync(path));
+}
+
+/** A visual sent to the panel before the question that names it; what the question says to show it. */
+async function sendVisual(url: string, name: string, bytes: Buffer): Promise<string> {
   const response = await fetch(`${url}/api/agent/visual?name=${encodeURIComponent(name)}`, {
     method: 'POST',
     headers: { authorization: authorization(url), 'content-type': 'application/octet-stream' },
-    body: readFileSync(path),
+    body: new Uint8Array(bytes),
   });
   if (!response.ok) throw new Said(((await response.json().catch(() => ({}))) as { error?: string }).error ?? `The panel refused ${name} (${response.status}).`);
   return `visual:${name}`;

@@ -98,6 +98,24 @@ test('prototype from writes a template as the prototype in under a second; the l
     assert.match(waited, /changed the prototype's layout \(video-editor\): moved Inspector to the left/);
     assert.ok(waited.includes('"template":"video-editor"') && waited.includes('"tabs":["inspector"]'), 'with the layout as JSON');
 
+    // Choices that look different each show their own: a template drawn as each would make it, with no file of the
+    // agent's (card argofab-19); a choice with none of its own shows the question's.
+    await post('/api/answer', { question: 'q1', chosen: ['Yes'] });
+    await cli(['wait', '--timeout', '1']);
+    const looks = await cli(['ask', 'Which look?', '--options', 'Dark::template:video-editor{"theme":"moon"}|Light::template:video-editor{"theme":"grid-iron"}|Follow the system', '--show', 'prototype#preview']);
+    assert.ok(looks.ok, looks.err);
+    assert.match(looks.out, /2 visuals beside them|3 visuals beside them/);
+    const asked = (await state()).open;
+    const [dark, light, none] = asked.shows as (string | null)[];
+    assert.match(String(dark), /^visual:template-video-editor-[0-9a-f]{10}\.html$/);
+    assert.match(String(light), /^visual:template-video-editor-[0-9a-f]{10}\.html$/);
+    assert.notEqual(dark, light, 'each choice its own picture');
+    assert.equal(none, null, 'and one with none of its own shows the question\'s');
+    const id = ((await (await fetch(`${url}/api/state`)).json()) as any).session.id;
+    const lightPage = await (await fetch(`${url}/visual/${id}/${encodeURIComponent(String(light).slice('visual:'.length))}`)).text();
+    assert.ok(lightPage.includes('"theme":"grid-iron"'), 'drawn with that choice\'s options');
+    assert.match((await cli(['ask', 'Again?', '--options', 'A::template:no-such|B'])).err, /template:no-such could not be drawn: .*there is no template "no-such"/);
+
     // A remark that names the tools behind the panel is said, with a warning.
     const said = await cli(['say', 'It is built from the video-editor template.']);
     assert.ok(said.ok && /Note: It names template/.test(said.out), said.out);

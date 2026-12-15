@@ -657,8 +657,9 @@ try {
       await page.setViewportSize({ width: 1920, height: 1080 });
       await page.focus('.card button.option >> nth=0');
       await page.keyboard.press('0');
-      said((await page.locator('.card button.option >> nth=9').getAttribute('aria-checked')) === 'true', '0 chooses the tenth');
+      said((await page.locator('.card button.option >> nth=9').getAttribute('aria-checked')) === 'true' && (await page.evaluate(() => document.activeElement === document.querySelectorAll('.pane:not([hidden]) .slide.stage .option')[9])), '0 chooses the tenth, and the keyboard goes to it (so what it shows is shown)');
       await page.keyboard.press('0');
+      await page.focus('.card button.option >> nth=0');
       await page.keyboard.press('ArrowDown');
       said(await page.evaluate(() => document.activeElement === document.querySelectorAll('.pane:not([hidden]) .slide.stage .option')[3]), '↓ moves a row down the grid of three');
       await page.keyboard.press('ArrowRight');
@@ -681,6 +682,20 @@ try {
       await page.hover('.card button.option >> nth=1');
       said((await visible()).endsWith('other.html'), `pointing at a choice shows its own (${await visible()})`);
       await page.mouse.move(5, 5);
+      // Moving through the choices by the keys shows each as it goes, and the picture says whose it is (argofab-19).
+      const caption = () => page.evaluate(() => document.querySelector('.pane:not([hidden]) .slide.stage .q-visual-said')?.textContent ?? '');
+      await page.focus('.card button.option >> nth=0');
+      const first = [await visible(), await caption()];
+      await page.keyboard.press('ArrowDown');
+      const down = [await visible(), await caption()];
+      await page.keyboard.press('1');
+      const one = [await visible(), await caption(), await page.evaluate(() => document.activeElement?.textContent ?? '')];
+      await page.keyboard.press('2');
+      const two = [await visible(), await caption()];
+      said(
+        first[0].endsWith('calm.html') && first[1] === 'Yes' && down[0].endsWith('other.html') && down[1] === 'Change it' && one[0].endsWith('calm.html') && one[1] === 'Yes' && one[2].includes('Yes') && two[0].endsWith('other.html') && two[1] === 'Change it',
+        `the arrows and the number keys show each choice's own at once, said under it (${JSON.stringify({ first, down, one, two })})`,
+      );
       for (const [width, height] of [[1000, 605], [1920, 1080]]) {
         await page.setViewportSize({ width, height });
         await settled(page);
@@ -699,10 +714,24 @@ try {
       await page.setViewportSize({ width: 1920, height: 1080 });
     }
     if (asked === 4) {
+      // The visual's connection is reset twice, as WSL's forwarding once did (argofab-18): never the browser's error
+      // page, but the panel's words and Try again, after one try of its own; pressed, the visual comes.
+      let reset = 0;
+      const dropping = (route) => (reset < 2 ? (reset++, route.abort('connectionreset')) : route.continue());
+      await page.route('**/visual/**/look.html*', dropping);
       // Asked to see it, the agent shows it: the open question reworded in place with a visual beside its choices.
       await fetch(`${url}/api/message`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: 'Can I see it? Show me.' }) });
       const shownNow = await page.waitForSelector(`${shown} .slide.stage .q-visual iframe[data-visual="visual:look.html"]`, { timeout: 15_000 }).then(() => true, () => false);
       said(shownNow && (await page.locator('.card[aria-labelledby="q-q4"]').count()) === 1, 'asked to see it, the agent rewords the open question with a visual beside its choices, the same question open');
+      const failed = await page.waitForSelector(`${shown} .slide.stage .q-visual-failed`, { timeout: 40_000 }).then(() => true, () => false);
+      const words = failed ? await page.textContent(`${shown} .slide.stage .q-visual-failed`) : '';
+      said(failed && reset === 2 && /could not be shown/.test(words) && /Try again/.test(words), `a visual whose connection is reset says so in the panel's words, after trying once by itself (${reset} reset; ${JSON.stringify(words)})`);
+      await page.unroute('**/visual/**/look.html*', dropping);
+      await page.click(`${shown} .slide.stage .q-visual-failed button`);
+      const back = await page
+        .waitForFunction((at) => !document.querySelector(`${at} .slide.stage .q-visual-failed`) && document.querySelector(`${at} .slide.stage .q-visual iframe[data-visual="visual:look.html"]:not([hidden])`), shown, { timeout: 15_000 })
+        .then(() => true, () => false);
+      said(back, 'Try again loads it');
     }
     await page.focus('.card button.option >> nth=0');
     await page.keyboard.press('1');

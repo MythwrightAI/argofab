@@ -340,7 +340,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         'x-content-type-options': 'nosniff',
         'referrer-policy': 'no-referrer',
       });
-      return void response.end(readFileSync(file));
+      return void response.end(withShown(name, readFileSync(file)));
     }
     const attached = method === 'GET' && path.match(/^\/api\/files\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/(f[0-9]+)$/);
     if (attached) {
@@ -866,7 +866,31 @@ const HELPER = `<script>(()=>{const roles={BUTTON:'button',A:'link',INPUT:'input
 /** A prototype with the helper added at its end. */
 export function withHelper(html: string): string {
   const at = html.toLowerCase().lastIndexOf('</body>');
-  return at < 0 ? html + HELPER : html.slice(0, at) + HELPER + html.slice(at);
+  return at < 0 ? html + HELPER + SHOWN : html.slice(0, at) + HELPER + SHOWN + html.slice(at);
+}
+
+/**
+ * The line a page drawn in the panel's frame says once it has loaded (card argofab-18): a frame of no origin cannot be
+ * read from the panel, so a frame that loads and never says it holds the browser's own error page (a connection reset
+ * between the window and the server, as through WSL's forwarding), and the panel says so and tries again. It carries
+ * nothing but its kind.
+ */
+const SHOWN = `<script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown'},'*'))</script>`;
+
+/** A visual as it is served: an HTML page or an SVG (both drawn in a frame) with the line that says it loaded. */
+export function withShown(name: string, bytes: Buffer): Buffer {
+  const kind = extname(name).toLowerCase();
+  if (kind === '.svg') {
+    const text = bytes.toString('utf8');
+    const at = text.toLowerCase().lastIndexOf('</svg>');
+    // In an SVG the script is its own element, its words those of the HTML line (nothing in them to escape).
+    const line = `<script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown'},'*'))</script>`;
+    return at < 0 ? bytes : Buffer.from(text.slice(0, at) + line + text.slice(at));
+  }
+  if (kind !== '.html' && kind !== '.htm') return bytes;
+  const text = bytes.toString('utf8');
+  const at = text.toLowerCase().lastIndexOf('</body>');
+  return Buffer.from(at < 0 ? text + SHOWN : text.slice(0, at) + SHOWN + text.slice(at));
 }
 
 function prototype(response: ServerResponse, html: string): void {

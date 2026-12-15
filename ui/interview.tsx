@@ -85,11 +85,14 @@ export function useAnswer(question: Question, revising?: Revising) {
       event.preventDefault();
       submit();
     } else if (!typing && /^[0-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      // 1 to 9, and 0 for the tenth.
-      const option = question.options[event.key === '0' ? 9 : Number(event.key) - 1];
+      // 1 to 9, and 0 for the tenth. The keyboard goes to the choice too, so what it shows is shown at once, as the
+      // arrows and the pointer show it (card argofab-19).
+      const at = event.key === '0' ? 9 : Number(event.key) - 1;
+      const option = question.options[at];
       if (option) {
         event.preventDefault();
         choose(option);
+        choices.current?.querySelectorAll<HTMLButtonElement>('.option')[at]?.focus({ preventScroll: true });
       }
     } else if (!typing && (event.target as Element).classList.contains('option') && /^Arrow(Up|Down|Left|Right)$/.test(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey) {
       // Within the choices: up and down a row; left and right too where they stand in columns (in one column, left and
@@ -118,11 +121,95 @@ const SHORT = '(max-height: 640px)';
 /** The size a prototype is drawn at beside a question, before it is made small to fit: a laptop's window. */
 const SCREEN = { w: 1440, h: 900 };
 
+/** How long a frame that has loaded has to say so (its page's own line, `argofab:shown`) before it is taken as the
+ *  browser's error page, and how long one may take to load at all. */
+const SAY_MS = 2_500;
+const LOAD_MS = 12_000;
+
+type Load = { again: number; tried: number; ok: boolean; failed: boolean; timer?: ReturnType<typeof setTimeout> };
+
+/**
+ * Whether each thing a question shows has loaded (card argofab-18). A frame of no origin cannot be read from here, so
+ * its page says when it has loaded (the server adds the line); one that loads and never says so holds the browser's
+ * error page (a connection reset, as through WSL's forwarding of the panel's port), as one that never loads does. It
+ * is tried again once by itself, a new request; then the panel says so in its own words, with Try again. A picture
+ * says it by its own load and error.
+ */
+function useLoads(all: readonly string[]) {
+  const [, setTick] = useState(0);
+  const redraw = () => setTick((n) => n + 1);
+  const loads = useRef(new Map<string, Load>());
+  const frames = useRef(new Map<string, HTMLIFrameElement>());
+  const of = (one: string): Load => {
+    let load = loads.current.get(one);
+    if (!load) loads.current.set(one, (load = { again: 0, tried: 0, ok: false, failed: false }));
+    return load;
+  };
+  const wait = (one: string, ms: number) => {
+    const load = of(one);
+    clearTimeout(load.timer);
+    load.timer = setTimeout(() => missed(one), ms);
+  };
+  const missed = (one: string) => {
+    const load = of(one);
+    if (load.ok) return;
+    clearTimeout(load.timer);
+    if (load.tried < 1) {
+      load.tried += 1;
+      load.again += 1;
+      wait(one, LOAD_MS);
+    } else load.failed = true;
+    redraw();
+  };
+  const shown = (one: string) => {
+    const load = of(one);
+    clearTimeout(load.timer);
+    load.ok = true;
+    if (load.failed) {
+      load.failed = false;
+      redraw();
+    }
+  };
+  // Each new thing shown is waited for from its first load.
+  useEffect(() => {
+    for (const one of all) if (!loads.current.has(one)) wait(one, LOAD_MS);
+  }, [all.join('\n')]);
+  useEffect(() => {
+    const heard = (event: MessageEvent) => {
+      if ((event.data as { type?: unknown } | null)?.type !== 'argofab:shown') return;
+      for (const [one, frame] of frames.current) if (frame.contentWindow === event.source) shown(one);
+    };
+    addEventListener('message', heard);
+    return () => {
+      removeEventListener('message', heard);
+      for (const load of loads.current.values()) clearTimeout(load.timer);
+    };
+  }, []);
+  return {
+    /** Which load of it this is, for its address. */
+    again: (one: string) => of(one).again,
+    failed: (one: string) => of(one).failed,
+    frame: (one: string) => (at: HTMLIFrameElement | null) => void (at ? frames.current.set(one, at) : frames.current.delete(one)),
+    /** A frame loaded: its page has a moment to say it is the one sent. */
+    loaded: (one: string) => void (of(one).ok ? undefined : wait(one, SAY_MS)),
+    shown,
+    missed,
+    /** Try again, pressed: a new request, and one more tried by itself after it. */
+    retry: (one: string) => {
+      const load = of(one);
+      Object.assign(load, { failed: false, ok: false, tried: 0, again: load.again + 1 });
+      wait(one, LOAD_MS);
+      redraw();
+    },
+  };
+}
+
 /**
  * What a question shows beside its choices (decision 0026): the visual the agent sent, or its prototype at an anchor,
- * each in its own sandboxed frame, loaded once and shown as it is pointed at. A picture is drawn as one.
+ * each in its own sandboxed frame, loaded once and shown as it is pointed at. A picture is drawn as one. `said` names
+ * the choice whose picture is shown, under it; none for the question's own.
  */
-export function Visuals({ showing, all }: { showing: string | null; all: string[] }) {
+export function Visuals({ showing, all, said = null }: { showing: string | null; all: string[]; said?: string | null }) {
   const told = useTold();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -133,25 +220,43 @@ export function Visuals({ showing, all }: { showing: string | null; all: string[
     seen.observe(at);
     return () => seen.disconnect();
   }, []);
+  const loads = useLoads(all);
   const session = told?.session;
   if (!session) return null;
-  const src = (one: string) => (one.startsWith('visual:') ? shown(`/visual/${session.id}/${encodeURIComponent(one.slice('visual:'.length))}`, 'frames') : `${shown(`/prototype/${session.id}/${session.state.prototype?.version ?? 1}`, 'frames')}${one.includes('#') ? one.slice(one.indexOf('#')) : ''}`);
+  // The address, with which load it is (a frame tried again is a new request, never the error page kept).
+  const src = (one: string) => {
+    const again = loads.again(one) ? `&again=${loads.again(one)}` : '';
+    return one.startsWith('visual:') ? `${shown(`/visual/${session.id}/${encodeURIComponent(one.slice('visual:'.length))}`, 'frames')}${again}` : `${shown(`/prototype/${session.id}/${session.state.prototype?.version ?? 1}`, 'frames')}${again}${one.includes('#') ? one.slice(one.indexOf('#')) : ''}`;
+  };
   // The prototype is a whole screen: drawn at a screen's size and made small to fit, so it is laid out as it would
   // be, never squeezed into the box; one not shown keeps its size, hidden, so it never runs at none.
   const scale = Math.min(size.w / SCREEN.w, size.h / SCREEN.h) || 0;
   const fitted = (one: string) => ({ width: `${SCREEN.w}px`, height: `${SCREEN.h}px`, transform: `scale(${scale})`, left: `${(size.w - SCREEN.w * scale) / 2}px`, top: `${(size.h - SCREEN.h * scale) / 2}px`, visibility: one === showing ? 'visible' : 'hidden' });
+  // A whole screen (the prototype, or a template drawn as a choice would make it) is fitted; a visual made for the
+  // question fills the box.
+  const screen = (one: string) => one.startsWith('prototype') || one.startsWith('visual:template-');
   return (
     <div class="q-visual" aria-live="polite" ref={box}>
       {all.map((one) =>
         /\.(png|jpe?g|webp|gif)$/i.test(one) ? (
-          <img key={one} src={src(one)} alt="" hidden={one !== showing} data-visual={one} />
-        ) : one.startsWith('prototype') ? (
-          <iframe key={one} class="q-visual-screen" src={src(one)} title="What this question shows" sandbox="allow-scripts" referrerpolicy="no-referrer" style={fitted(one)} aria-hidden={one !== showing} tabIndex={one === showing ? 0 : -1} data-visual={one} />
+          <img key={one} src={src(one)} alt="" hidden={one !== showing || loads.failed(one)} data-visual={one} onLoad={() => loads.shown(one)} onError={() => loads.missed(one)} />
+        ) : screen(one) ? (
+          <iframe key={one} ref={loads.frame(one)} onLoad={() => loads.loaded(one)} class="q-visual-screen" src={src(one)} title="What this question shows" sandbox="allow-scripts" referrerpolicy="no-referrer" style={{ ...fitted(one), ...(loads.failed(one) ? { visibility: 'hidden' } : {}) }} aria-hidden={one !== showing} tabIndex={one === showing ? 0 : -1} data-visual={one} />
         ) : (
-          <iframe key={one} src={src(one)} title="What this question shows" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden={one !== showing} data-visual={one} />
+          <iframe key={one} ref={loads.frame(one)} onLoad={() => loads.loaded(one)} src={src(one)} title="What this question shows" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden={one !== showing || loads.failed(one)} data-visual={one} />
         ),
       )}
       {!showing && <p class="q-visual-hint">Point at a choice to see it.</p>}
+      {showing && loads.failed(showing) && (
+        // Never the browser's error page: the panel's own words, and a way to try again (card argofab-18).
+        <div class="q-visual-failed" role="alert">
+          <p>This picture could not be shown.</p>
+          <button type="button" class="mg-button" onClick={() => loads.retry(showing)}>
+            Try again
+          </button>
+        </div>
+      )}
+      {showing && said && <p class="q-visual-said">{said}</p>}
     </div>
   );
 }
@@ -159,12 +264,16 @@ export function Visuals({ showing, all }: { showing: string | null; all: string[
 /** The question, why it matters and its choices; beside them, what it shows, where it shows something. */
 export function Choices({ a }: { a: Answering }) {
   const { question, chosen } = a;
-  // What is shown: the choice pointed at (hovered or focused), else the last chosen with a visual of its own, else
-  // the question's own.
+  // What is shown: the choice pointed at (hovered, or holding the keyboard: the arrows and the number keys move it),
+  // else the last chosen with a visual of its own, else the question's own; and which choice that is, said under it.
   const [pointed, setPointed] = useState<number | null>(null);
+  const focused = useRef<number | null>(null);
   const shows = question.shows ?? [];
-  const chosenShow = chosen.map((one) => shows[question.options.indexOf(one)]).filter(Boolean).at(-1) ?? null;
-  const showing = (pointed !== null ? shows[pointed] : null) || chosenShow || question.show || null;
+  const chosenAt = chosen.map((one) => question.options.indexOf(one)).filter((at) => shows[at]).at(-1) ?? null;
+  // A choice pointed at with no picture of its own shows the question's, where it has one.
+  const from = pointed === null ? chosenAt : shows[pointed] ? pointed : question.show ? null : chosenAt;
+  const showing = (from !== null ? shows[from] : null) || question.show || null;
+  const said = from !== null ? (question.options[from] ?? null) : null;
   const all = [...new Set([question.show, ...shows].filter((one): one is string => Boolean(one)))];
   const options = question.options.length > 0 && (
     // A long list is a grid of compact tiles, wider than the column: one column up to four, two up to eight, three
@@ -181,9 +290,15 @@ export function Choices({ a }: { a: Answering }) {
             disabled={a.sending}
             onClick={() => a.choose(option)}
             onMouseEnter={() => setPointed(at)}
-            onMouseLeave={() => setPointed(null)}
-            onFocus={() => setPointed(at)}
-            onBlur={() => setPointed(null)}
+            onMouseLeave={() => setPointed(focused.current)}
+            onFocus={() => {
+              focused.current = at;
+              setPointed(at);
+            }}
+            onBlur={() => {
+              focused.current = null;
+              setPointed(null);
+            }}
           >
             {key && (
               <span class="option-key" aria-hidden="true">
@@ -205,7 +320,7 @@ export function Choices({ a }: { a: Answering }) {
       {question.why && <p class="card-why">{question.why}</p>}
       {all.length > 0 ? (
         <div class="q-shows">
-          <Visuals showing={showing} all={all} />
+          <Visuals showing={showing} all={all} said={said} />
           {options}
         </div>
       ) : (
