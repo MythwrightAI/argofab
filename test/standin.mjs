@@ -254,10 +254,11 @@ run(['objectives', 'set'], [
 run(['step', 'purpose']);
 // The look is shown, not described: a small page of the layout beside the question, and each choice its own.
 const visuals = mkdtempSync(join(tmpdir(), 'standin-visuals-'));
-const page = (title, ground, ink = '#ddd') => `<!doctype html><html><body style="margin:0;background:${ground};color:${ink};font:14px system-ui"><main data-view="${title}" style="display:grid;grid-template:40px 1fr 70px/160px 1fr;height:100vh"><header style="grid-column:1/3;padding:10px">${title}</header><nav style="padding:10px">Tiles</nav><section style="padding:10px">The level</section><footer style="grid-column:1/3;padding:10px">Layers</footer></main></body></html>`;
+const page = (title, ground, ink = '#ddd', tall = '100vh') => `<!doctype html><html><body style="margin:0;background:${ground};color:${ink};font:14px system-ui"><main data-view="${title}" style="display:grid;grid-template:40px 1fr 70px/160px 1fr;height:${tall}"><header style="grid-column:1/3;padding:10px">${title}</header><nav style="padding:10px">Tiles</nav><section style="padding:10px">The level</section><footer style="grid-column:1/3;padding:10px">Layers</footer></main></body></html>`;
 writeFileSync(join(visuals, 'look.html'), page('The editor, dark and calm', '#16181c'));
 writeFileSync(join(visuals, 'calm.html'), page('The dark look, as it ships', '#101215'));
-writeFileSync(join(visuals, 'other.html'), page('The light look, as it ships', '#e8eaee', '#22252b'));
+// Taller than any box it is shown in: scaled whole into it, never scrolled (argofab-41).
+writeFileSync(join(visuals, 'other.html'), page('The light look, as it ships', '#e8eaee', '#22252b', '1600px'));
 for (const question of QUESTIONS.slice(1)) {
   run(['step', question.step]);
   const shown = question.step === 'look-and-feel' ? ['--show', join(visuals, 'look.html'), '--options', `Keep both as they are::${join(visuals, 'calm.html')}|Change the light look::${join(visuals, 'other.html')}|A theme of my own`] : [];

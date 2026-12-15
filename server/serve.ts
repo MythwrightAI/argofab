@@ -349,7 +349,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         'x-content-type-options': 'nosniff',
         'referrer-policy': 'no-referrer',
       });
-      return void response.end(withShown(name, readFileSync(file)));
+      // Opened alone (`whole`), it scrolls as a page does; in a question's box it is scaled whole (argofab-41).
+      return void response.end(withShown(name, readFileSync(file), url.searchParams.has('whole')));
     }
     const attached = method === 'GET' && path.match(/^\/api\/files\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/(f[0-9]+)$/);
     if (attached) {

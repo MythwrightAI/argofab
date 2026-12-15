@@ -52,21 +52,29 @@ export function withHelper(html: string): string {
  */
 const SHOWN = `<script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate},'*'))</script>`;
 
+/**
+ * The line a question's visual says it loaded with (argofab-41): with its natural size, so the panel scales it whole into
+ * its box, never scrolled and never cut, and its own scrolling turned off, so no scrollbar is drawn in it. Said again
+ * as its window changes size: a frame not shown yet loads with no room, and measures only once it is shown.
+ */
+const SHOWN_SIZED = `<script>(()=>{const say=()=>{const d=document.documentElement;d.style.overflow='hidden';if(document.body)document.body.style.overflow='hidden';parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate,width:d.scrollWidth,height:d.scrollHeight,room:[innerWidth,innerHeight]},'*')};addEventListener('load',say);addEventListener('resize',say)})()</script>`;
+
 /** A visual as it is served: an HTML page or an SVG (both drawn in a frame) with the line that says it loaded. */
-export function withShown(name: string, bytes: Buffer): Buffer {
+export function withShown(name: string, bytes: Buffer, whole = false): Buffer {
   const kind = extname(name).toLowerCase();
   if (kind === '.svg') {
     const text = bytes.toString('utf8');
     const at = text.toLowerCase().lastIndexOf('</svg>');
     // In an SVG the script is its own element, its words those of the HTML line (nothing in them to escape).
-    const line = `<script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown'},'*'))</script>`;
+    const line = `<script>(()=>{const say=()=>{const d=document.documentElement,b=d.getBoundingClientRect();parent.postMessage({type:'argofab:shown',width:Math.max(d.scrollWidth||0,b.width),height:Math.max(d.scrollHeight||0,b.height),room:[innerWidth,innerHeight]},'*')};addEventListener('load',say);addEventListener('resize',say)})()</script>`;
     return at < 0 ? bytes : Buffer.from(text.slice(0, at) + line + text.slice(at));
   }
   if (kind !== '.html' && kind !== '.htm') return bytes;
   // A page that says its palette is given moon glass's page's side of it, as a prototype is (decision 0040).
   const text = servedPalette(bytes.toString('utf8'), brand.id);
   const at = text.toLowerCase().lastIndexOf('</body>');
-  return Buffer.from(at < 0 ? text + SHOWN : text.slice(0, at) + SHOWN + text.slice(at));
+  const line = whole ? SHOWN : SHOWN_SIZED;
+  return Buffer.from(at < 0 ? text + line : text.slice(0, at) + line + text.slice(at));
 }
 
 /**

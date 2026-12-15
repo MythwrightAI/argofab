@@ -40,6 +40,7 @@ import { dropdownStays } from './browser-dropdown.mjs';
 import { noFlash } from './browser-flash.mjs';
 import { markDrawn, specIndex } from './browser-index.mjs';
 import { simulationPlayed } from './browser-simulation.mjs';
+import { scaledWhole } from './browser-scaled.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -708,6 +709,7 @@ try {
         first[0].endsWith('calm.html') && first[1] === 'Keep both as they are' && down[0].endsWith('other.html') && down[1] === 'Change the light look' && one[0].endsWith('calm.html') && one[1] === 'Keep both as they are' && one[2].includes('Keep both') && two[0].endsWith('other.html') && two[1] === 'Change the light look',
         `the arrows and the number keys show each choice's own at once, said under it (${JSON.stringify({ first, down, one, two })})`,
       );
+      await scaledWhole({ page, said, shown });
       for (const [width, height] of [[1000, 605], [1920, 1080]]) {
         await page.setViewportSize({ width, height });
         await settled(page);

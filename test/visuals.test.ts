@@ -53,8 +53,11 @@ test('a question carries a visual and one for each choice, sent first and served
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-type') ?? '', /text\/html/);
     assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'none'.*sandbox allow-scripts/);
-    // As it was sent, with the one line that tells the panel it loaded (argofab-18), and nothing else.
-    assert.equal(await page.text(), `<!doctype html><p>The layout</p><script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate},'*'))</script>`);
+    // As it was sent, with the one line that tells the panel it loaded (argofab-18) and its natural size, its own
+    // scrolling off (argofab-41), and nothing else; opened alone (`whole`), it scrolls as a page does.
+    assert.equal(await page.text(), `<!doctype html><p>The layout</p><script>(()=>{const say=()=>{const d=document.documentElement;d.style.overflow='hidden';if(document.body)document.body.style.overflow='hidden';parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate,width:d.scrollWidth,height:d.scrollHeight,room:[innerWidth,innerHeight]},'*')};addEventListener('load',say);addEventListener('resize',say)})()</script>`);
+    const whole = await fetch(`${url}/visual/${((await (await fetch(`${url}/api/state`)).json()) as any).session.id}/layout.html?whole=1`);
+    assert.equal(await whole.text(), `<!doctype html><p>The layout</p><script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate},'*'))</script>`);
   } finally {
     await served.close();
     rmSync(scratch, { recursive: true, force: true });

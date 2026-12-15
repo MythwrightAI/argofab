@@ -608,3 +608,20 @@
 .slides-foot .remark.person {
   padding: 0;
 }
+
+/* A question's picture shown at under half its size (argofab-41): said at its foot's right, with Open alone. */
+.q-visual-small {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--w-rule-strong);
+  background: var(--w-panel);
+  color: var(--w-dim);
+  font-size: 12px;
+}

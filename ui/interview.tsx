@@ -21,6 +21,8 @@ import { Carousel } from './carousel.tsx';
 import { Folded as FoldedColumn, useFolded } from './fold.tsx';
 import { PreviewBar } from './previewbar.tsx';
 import { ofShown } from './palette.tsx';
+import { isDesktop } from '../../moonglass/src/core/desktop.ts';
+import { OnBody } from '../../moonglass/src/preact/onbody.tsx';
 
 
 type Revising = { chosen: string[]; text: string; done: () => void };
@@ -140,7 +142,7 @@ const SCREEN = { w: 1440, h: 900 };
 const SAY_MS = 2_500;
 const LOAD_MS = 12_000;
 
-type Load = { again: number; tried: number; ok: boolean; failed: boolean; screen: boolean; timer?: ReturnType<typeof setTimeout> };
+type Load = { again: number; tried: number; ok: boolean; failed: boolean; screen: boolean; size?: { w: number; h: number }; timer?: ReturnType<typeof setTimeout> };
 
 /**
  * Whether each thing a question shows has loaded (card argofab-18). A frame of no origin cannot be read from here, so
@@ -175,10 +177,22 @@ function useLoads(all: readonly string[]) {
     } else load.failed = true;
     redraw();
   };
-  const shown = (one: string, screen = false) => {
+  const shown = (one: string, screen = false, size?: { w: number; h: number; room: [number, number] }) => {
     const load = of(one);
     clearTimeout(load.timer);
     load.ok = true;
+    // Its natural size, as its page measured it (argofab-41): where it is larger than the room it was laid out in, it
+    // is scaled whole into the box by it. One that fits its room fills the box, as the box changes; the room it was
+    // given at its natural size (scaled already) says nothing new.
+    if (size) {
+      const over = size.w > size.room[0] + 1 || size.h > size.room[1] + 1;
+      const atNatural = load.size && Math.abs(load.size.w - size.room[0]) <= 1 && Math.abs(load.size.h - size.room[1]) <= 1;
+      const next = over ? { w: size.w, h: size.h } : atNatural ? load.size : undefined;
+      if (next?.w !== load.size?.w || next?.h !== load.size?.h) {
+        load.size = next;
+        redraw();
+      }
+    }
     // A whole editor (a page from a moon glass template, as its line says) is drawn as a screen, scaled into the box.
     if (load.failed || (screen && !load.screen)) {
       load.failed = false;
@@ -192,9 +206,11 @@ function useLoads(all: readonly string[]) {
   }, [all.join('\n')]);
   useEffect(() => {
     const heard = (event: MessageEvent) => {
-      const said = event.data as { type?: unknown; screen?: unknown } | null;
+      const said = event.data as { type?: unknown; screen?: unknown; width?: unknown; height?: unknown; room?: unknown } | null;
       if (said?.type !== 'argofab:shown') return;
-      for (const [one, frame] of frames.current) if (frame.contentWindow === event.source) shown(one, said.screen === true);
+      const room = Array.isArray(said.room) && said.room.length === 2 && said.room.every((one) => typeof one === 'number' && one > 0) ? (said.room as [number, number]) : null;
+      const size = room && typeof said.width === 'number' && typeof said.height === 'number' && said.width > 0 && said.height > 0 && said.width < 20000 && said.height < 20000 ? { w: said.width, h: said.height, room } : undefined;
+      for (const [one, frame] of frames.current) if (frame.contentWindow === event.source) shown(one, said.screen === true, size);
     };
     addEventListener('message', heard);
     return () => {
@@ -208,6 +224,8 @@ function useLoads(all: readonly string[]) {
     failed: (one: string) => of(one).failed,
     /** Whether its page said it is a whole editor. */
     screen: (one: string) => of(one).screen,
+    /** Its natural size, as its page said it. */
+    size: (one: string) => of(one).size,
     frame: (one: string) => (at: HTMLIFrameElement | null) => void (at ? frames.current.set(one, at) : frames.current.delete(one)),
     /** A frame loaded: its page has a moment to say it is the one sent. */
     loaded: (one: string) => void (of(one).ok ? undefined : wait(one, SAY_MS)),
@@ -287,6 +305,16 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
   }, []);
   const loads = useLoads(all);
   useHeldStill(box);
+  // Open alone, for a picture shown at under half its size: a new tab in a browser; in the panel's own window, which
+  // opens no tab, the picture whole over the window, as the prototype's was (argofab-26).
+  const [whole, setWhole] = useState<string | null>(null);
+  const openWhole = (address: string) => (isDesktop() ? setWhole(address) : window.open(address, '_blank', 'noopener,noreferrer'));
+  useEffect(() => {
+    if (!whole) return;
+    const key = (event: KeyboardEvent) => event.key === 'Escape' && setWhole(null);
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [whole]);
   const session = told?.session;
   if (!session) return null;
   // The address, with which load it is (a frame tried again is a new request, never the error page kept).
@@ -302,6 +330,15 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
   // editor, whatever the agent named it) is laid out at a screen's size and scaled whole into the box, one at a time;
   // a visual made for the question fills the box (argofab-23).
   const screen = (one: string) => one.startsWith('prototype') || one.startsWith('visual:template-') || loads.screen(one);
+  // A visual made for the question is laid out at its natural size and, where that is larger than the box either way,
+  // scaled whole into it and centred, never scrolled and never cut (argofab-41); one that fits fills the box as before.
+  const scaled = (one: string) => {
+    const natural = loads.size(one);
+    if (!natural || !size.w || !size.h || (natural.w <= size.w + 1 && natural.h <= size.h + 1)) return null;
+    const by = Math.min(size.w / natural.w, size.h / natural.h);
+    return { by, style: { position: 'absolute', maxWidth: 'none', transformOrigin: '0 0', width: `${natural.w}px`, height: `${natural.h}px`, transform: `scale(${by})`, left: `${(size.w - natural.w * by) / 2}px`, top: `${(size.h - natural.h * by) / 2}px` } };
+  };
+  const small = showing && !screen(showing) ? scaled(showing) : null;
   // A frame not shown is hidden and inert: it takes no focus, so nothing in it can scroll the question away.
   const away = (one: string) => one !== showing || loads.failed(one);
   // Above it, the bar of tools for what is shown (decision 0040): its colours first.
@@ -322,7 +359,8 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
               title="What this question shows"
               sandbox="allow-scripts"
               referrerpolicy="no-referrer"
-              style={screen(one) ? { ...fitted(one), ...(away(one) ? { visibility: 'hidden' } : {}) } : undefined}
+              style={screen(one) ? { ...fitted(one), ...(away(one) ? { visibility: 'hidden' } : {}) } : scaled(one)?.style}
+              data-scaled={!screen(one) && scaled(one) ? String(Math.round(scaled(one)!.by * 100) / 100) : undefined}
               hidden={!screen(one) && away(one)}
               inert={away(one)}
               aria-hidden={away(one)}
@@ -334,6 +372,28 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
           ),
         )}
         {!showing && <p class="q-visual-hint">Point at a choice to see it.</p>}
+        {small && small.by < 0.5 && !loads.failed(showing!) && (
+          // Shown at under half its size: said, with a way to see it whole.
+          <p class="q-visual-small">
+            At {Math.round(small.by * 100)}% of its size.{' '}
+            <button type="button" class="mg-button quiet" onClick={() => openWhole(`${src(showing!)}&whole=1`)}>
+              Open alone ↗
+            </button>
+          </p>
+        )}
+        {whole && (
+          <OnBody>
+          <div class="prototype-alone" role="dialog" aria-label="The picture alone">
+            <div class="prototype-alone-bar">
+              <span>The picture, whole</span>
+              <button class="mg-button" onClick={() => setWhole(null)} autoFocus title="Back (Esc)">
+                Back
+              </button>
+            </div>
+            <iframe class="prototype-alone-frame" title="The picture, whole" src={whole} sandbox="allow-scripts" referrerpolicy="no-referrer" />
+          </div>
+          </OnBody>
+        )}
         {showing && loads.failed(showing) && (
           // Never the browser's error page: the panel's own words, and a way to try again (card argofab-18).
           <div class="q-visual-failed" role="alert">
