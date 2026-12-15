@@ -15,8 +15,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import { brand, CLI, dataDir, env, keepWaiting, PORT, ROOT } from '../shared/brand.ts';
 import { writePlan } from '../shared/plan.ts';
 import type { Asked, Entry } from '../shared/session.ts';
-import { fromTemplate } from '../shared/palette.ts';
-import { KIT_PALETTE, withPalette, withPaletteScript } from '../../moonglass/src/core/framepalette.ts';
+import { servedPalette } from '../shared/palette.ts';
 import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, VISUAL_NAME } from '../shared/session.ts';
 import { Doors } from './auth.ts';
 import type { BuildTold } from './building.ts';
@@ -899,7 +898,7 @@ const HELPER = `<script>(()=>{const roles={BUTTON:'button',A:'link',INPUT:'input
  * it says one (decision 0040; one made from a moon glass template before its line was written is given it here).
  */
 export function withHelper(html: string): string {
-  const said = withPaletteScript(fromTemplate(html) ? withPalette(html, KIT_PALETTE) : html, brand.id);
+  const said = servedPalette(html, brand.id);
   const at = said.toLowerCase().lastIndexOf('</body>');
   return at < 0 ? said + HELPER + SHOWN : said.slice(0, at) + HELPER + SHOWN + said.slice(at);
 }
@@ -925,7 +924,7 @@ export function withShown(name: string, bytes: Buffer): Buffer {
   }
   if (kind !== '.html' && kind !== '.htm') return bytes;
   // A page that says its palette is given moon glass's page's side of it, as a prototype is (decision 0040).
-  const text = withPaletteScript(bytes.toString('utf8'), brand.id);
+  const text = servedPalette(bytes.toString('utf8'), brand.id);
   const at = text.toLowerCase().lastIndexOf('</body>');
   return Buffer.from(at < 0 ? text + SHOWN : text.slice(0, at) + SHOWN + text.slice(at));
 }

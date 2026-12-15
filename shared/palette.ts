@@ -5,7 +5,7 @@
 // kept when the prototype is made again. Pure, and tested alone.
 
 import type { PaletteDeclared } from '../../moonglass/src/core/framepalette.ts';
-import { MOST_COLOURS, MOST_VARS } from '../../moonglass/src/core/framepalette.ts';
+import { KIT_PALETTE, MOST_COLOURS, MOST_VARS, withPalette, withPaletteScript } from '../../moonglass/src/core/framepalette.ts';
 const VAR = /^--[A-Za-z0-9_-]{1,60}$/;
 /** A colour the person sets: hex for now, six digits or eight where it says its own transparency (alpha, later). */
 const HEX = /^#[0-9a-f]{6}([0-9a-f]{2})?$/;
@@ -23,9 +23,19 @@ export interface PaletteSet {
   colours: ColourSet[];
 }
 
-/** Whether a page was written from a moon glass template (its generator line). */
+/** Whether a page was written from a moon glass template (its generator line, or the options it carries). */
 export function fromTemplate(html: string): boolean {
-  return /<meta\s+name="generator"\s+content="moon glass /.test(html);
+  return /<meta\s+name="generator"\s+content="moon glass /.test(html) || /\bid="moonglass-template"/.test(html);
+}
+
+/**
+ * A page as it is served in a frame, with moon glass's page's side of the palette in the panel's word, where it says
+ * one. A page made from a template says its whole look (background, panel, raised, line, text, dim text, accent),
+ * whoever wrote the file, and where its template is from before the line was written too (argofab-34); any other page
+ * that says none is served as it was sent.
+ */
+export function servedPalette(html: string, word: string): string {
+  return withPaletteScript(fromTemplate(html) ? withPalette(html, KIT_PALETTE) : html, word);
 }
 
 /**

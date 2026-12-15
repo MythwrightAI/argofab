@@ -1,15 +1,23 @@
 /* The bar above a question's preview (decision 0040): moon glass's PaletteBar (`.mg-colourbar`, its decision 0157), a
    row of tools for what is shown, its colours first, set on the preview's box. Not drawn, it takes no room; drawn, the
-   preview under it gives up the bar's height, so the field keeps its place. */
+   preview under it gives up the bar's height, so the field keeps its place. Every colour is in sight: where they do not
+   fit on one row the bar takes another, and none is left to be found by scrolling (argofab-34). */
 .q-preview {
   --bar-h: 34px;
   display: grid;
   min-width: 0;
 }
 
+.q-preview:has(> .mg-colourbar) {
+  grid-template-rows: auto minmax(0, 1fr);
+  height: var(--preview-h);
+}
+
 .q-preview > .mg-colourbar {
-  height: var(--bar-h);
-  min-height: 0;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  box-sizing: border-box;
+  min-height: var(--bar-h);
   border: 1px solid var(--w-rule-strong);
   border-bottom: 0;
   border-radius: var(--w-radius) var(--w-radius) 0 0;
@@ -17,8 +25,28 @@
 }
 
 .q-preview:has(> .mg-colourbar) > .q-visual {
-  height: calc(var(--preview-h) - var(--bar-h));
+  height: auto;
+  min-height: 0;
   border-radius: 0 0 var(--w-radius) var(--w-radius);
+}
+
+/* The colours, Reset and the panel's tools wrap as one line of words would, each row as tall as a swatch. */
+.q-preview :is(.mg-colourbar-colours, .mg-colourbar-swatches, .mg-colourbar-tools) {
+  display: contents;
+}
+
+.q-preview .mg-colourbar-said {
+  margin-right: 4px;
+  line-height: 30px;
+}
+
+.q-preview .mg-colourbar .mg-button {
+  height: 26px;
+}
+
+/* The picker's rows keep inside it: its one column grew to the hex box's own width (moon glass 0.162). */
+.mg-swatch-picked {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* A visual not shown is not drawn under the one that is (the prototype, drawn at a screen's size and made small, does

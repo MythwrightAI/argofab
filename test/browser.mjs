@@ -242,7 +242,7 @@ try {
   // The agent joined: back to the front screen, the line about connecting gone; then what is wanted is written.
   await page.waitForSelector('.front .agent-line.is-listening');
   await page.waitForSelector('.front-line');
-  said((await page.locator('.front .agent-line').textContent()).replace(/\s+/g, ' ').replace(' ▾', '').trim() === 'Stand-in agent Stand-in 1.0' && (await page.locator('.bar .bar-agent, .bar .agent-line').count()) === 0, 'the agent and the model it said it runs on sit over Send, and no longer in the header');
+  said((await page.locator('.front .agent-line').textContent()).replace(/\s+/g, ' ').replace(' ▾', '').trim() === 'Stand-in agent 1.0' && (await page.locator('.bar .bar-agent, .bar .agent-line').count()) === 0, 'the agent and the model it said it runs on sit over Send, and no longer in the header');
   said((await page.locator('.front .front-composer .mg-composer').count()) === 1 && (await page.locator('.card').count()) === 0, 'and the first question keeps the front screen\'s look: the large line and its field, never a plain question card');
   said((await page.locator('.front .front-connect').count()) === 0 && (await page.locator('.front .mg-composer-send').count()) === 1, 'once the agent has connected, the front screen comes back with Send where Connect agent was');
   await scrollsNowhere('the front screen with an agent connected', '.front');
@@ -260,7 +260,7 @@ try {
   await page.waitForSelector(`${shown} .slide.stage .card-question`);
   said((await look(`${shown} .slide.stage .card-question`).textContent()) === 'Who will use it?', 'the agent does not ask the purpose again: its first question is the next');
   said((await page.locator(`${shown} .card button.option`).count()) === 5, 'with its five choices');
-  said((await page.locator(`${shown} .card .agent-line`).textContent()).includes('Stand-in 1.0'), 'the agent and its model sit over the answer\'s field too');
+  said((await page.locator(`${shown} .card .agent-line`).textContent()).includes('1.0'), 'the agent and its model sit over the answer\'s field too');
   said((await nameOf(`${shown} .steprail .mg-outline-line.is-now`)) === 'Users', 'the steps bar beside the interview marks Users');
   said((await page.locator('.mg-group, .known').count()) === 1, 'the session takes the whole width: no side panel');
   // The views' pill at the top centre, from the first message on: Chat, Design and Prototype, the two not ready

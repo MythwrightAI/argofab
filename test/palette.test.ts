@@ -101,6 +101,12 @@ test("the person's colours reach the agent's wait in words and as JSON, are kept
     assert.ok((await cli(['ask', 'Dark or light?', '--options', `Dark::${join(scratch, 'plain.html')}|Light::${join(scratch, 'light.html')}`])).ok);
     assert.ok((await (await fetch(`${url}/visual/${id}/light.html`)).text()).includes('function bridgePalette(word'));
     assert.ok(!(await (await fetch(`${url}/visual/${id}/plain.html`)).text()).includes('bridgePalette'), 'and one that says none is given no palette');
+    // A template's file an agent sent with no palette line is given its look's whole palette (argofab-34).
+    writeFileSync(join(scratch, 'old.html'), '<!doctype html><head><meta name="generator" content="moon glass 0.157.0, template image-editor"></head><body></body>');
+    assert.ok((await cli(['reword', (await state()).state.open.id, 'Dark or light?', '--options', `Dark::${join(scratch, 'old.html')}|Light::${join(scratch, 'light.html')}`])).ok);
+    const old = await (await fetch(`${url}/visual/${id}/old.html`)).text();
+    assert.ok(old.includes(`<meta name="palette" content="${KIT_PALETTE}">`) && old.includes('function bridgePalette(word'), 'every colour the kit names');
+    assert.equal((await (await fetch(`${url}/visual/${id}/light.html`)).text()).match(/name="palette" content/g)?.length, 1, 'one that says its own keeps it alone');
     const paper = await post('/api/palette', { of: 'visual:light.html', colours: [{ name: 'paper', vars: ['--paper'], value: '#eeeeee', was: '#fafafa' }] });
     assert.equal(paper.status, 200, JSON.stringify(paper.body));
     assert.match((await cli(['wait', '--timeout', '1'])).out, /set the colours of the visual light\.html: paper to #eeeeee/);

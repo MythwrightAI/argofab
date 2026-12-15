@@ -76,6 +76,9 @@ if (answered()) {
   // Each in its look, handed to the page as the person's kept choice, as the panel draws template:<id>{"look":…}
   // (argofab-28: every look ships dark and light, and a template follows the system unless told).
   for (const name of ['dark', 'light']) writeFileSync(join(looks, `${name}.html`), withLook(readFileSync(join(looks, `${name}.html`), 'utf8'), name));
+  // The dark one as an agent wrote it from an older template, with no palette line of its own: it is given its look's
+  // whole palette as it is served (argofab-34).
+  writeFileSync(join(looks, 'dark.html'), readFileSync(join(looks, 'dark.html'), 'utf8').replace(/<meta name="palette"[^>]*>\n?/, ''));
   // Following the system shows a page of its own that says no palette, so no colours to set over it (decision 0040);
   // its words too long for the narrow column beside a preview (argofab-22).
   writeFileSync(join(looks, 'plain.html'), '<!doctype html><title>System</title><body style="background:#f4f4f4"><p>As the system is set</p></body>');
