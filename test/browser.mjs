@@ -36,6 +36,7 @@ import { goldenHeld } from './browser-golden.mjs';
 import { pillHeld } from './browser-pill.mjs';
 import { attachTo, pinFiles } from './browser-pinfiles.mjs';
 import { dropdownStays } from './browser-dropdown.mjs';
+import { noFlash } from './browser-flash.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -850,6 +851,7 @@ try {
   said(await inside.locator('#keys.on').count() === 1, 'and has its own ? sheet of keys');
   said(await page.evaluate(() => { try { return !document.querySelector('iframe.prototype-frame').contentDocument; } catch { return true; } }), 'the panel cannot reach into it, nor it into the panel');
   await page.screenshot({ path: join(shots, '3-prototype.png') });
+  await noFlash({ browser, url, said });
 
   // A comment pinned to a spot of the prototype: comment mode, a click on the frame, Post; the agent answers in the
   // thread; resolve folds it away.

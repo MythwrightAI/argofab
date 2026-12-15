@@ -692,7 +692,14 @@ code.code,
   width: 100%;
   min-height: 0;
   border: 0;
-  background: #fff;
+  /* The panel's ground, seen for a frame each time the view is shown again before the page in it is painted: it was
+     white, a flash at every switch (argofab-50). A page that gives itself no ground still gets the browser's white. */
+  background: var(--w-page);
+}
+
+/* A frame whose page has not loaded yet: the panel's ground until it has, then the page at once. */
+.prototype-frame.is-coming {
+  visibility: hidden;
 }
 
 .prototype .approved,

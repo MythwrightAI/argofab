@@ -271,6 +271,14 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
     else window.open(address, '_blank', 'noopener,noreferrer');
   };
   useAsked('alone', openAlone);
+  // The frame is shown once its page has loaded, so one still coming is never seen half drawn (argofab-50); one that
+  // never says so is shown all the same after a while.
+  const [loaded, setLoaded] = useState('');
+  useEffect(() => {
+    if (!address || loaded === address) return;
+    const late = setTimeout(() => setLoaded(address), 3000);
+    return () => clearTimeout(late);
+  }, [address, loaded]);
   useEffect(() => {
     if (!alone) return;
     const key = (event: KeyboardEvent) => event.key === 'Escape' && setAlone(false);
@@ -295,7 +303,8 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
         <iframe
           key={version}
           ref={frame}
-          class="prototype-frame"
+          class={`prototype-frame ${loaded === address ? '' : 'is-coming'}`}
+          onLoad={() => setLoaded(address)}
           title={`Prototype, version ${version}`}
           src={address}
           sandbox="allow-scripts"
