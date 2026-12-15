@@ -56,7 +56,9 @@ name: q1
 ````
 
 Mythwright answers no decide of more than sixteen choices: keep to that, and let me say the rest in my own words.
-`name:` is the question's id: q1, q2, … in order; `many: yes` when several may be chosen, which is wherever any two could both be wanted: look at each pair before you ask. Posting the
+`name:` is the question's id: q1, q2, … in order; `many: yes` when several may be chosen, which is wherever any two could both be wanted: look at each pair before you ask. The last
+thing you ask before the spec is open, with no service of your own offered: "What should it connect to?"; then for each
+service I name, what it could do here, several at once. Posting the
 same name again changes its words, or asks it once more where I answered it. One question at a time.
 
 Post with `mw --as <you> post {{channel}} "<words>" --url {{factory}}` (an agent the factory starts says it as

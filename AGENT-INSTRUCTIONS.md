@@ -224,9 +224,13 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   last one, "Approve the spec", to play the idea back and have me approve it.
 - **Always end with Extensions, then Approve the spec.** The last objective is always "Approve the spec", and the one
   before it is always
-  "Extensions". Ask it once, `--multi`: the services an editor of its kind is likely to connect to (cloud drives,
-  sign-in, the kind's own services: a stock library for a photo editor, a market data feed for a terminal), at most
-  twelve, with "None for now" among them; my own words may name others. Record what I chose with `argofab
+  "Extensions". Ask it open, and offer no service of your own: `argofab ask "What should it connect to? Name any
+  services, as Google Sheets, Notion or your calendar." --options "None for now"`. I say which in my own words. Offer
+  some only if I ask what you would suggest. Then take each service I named, in my order, one question each, `--multi`:
+  two to four things it could do in this application ("Keep each solved kernel as a row", "A chart of my run times"),
+  fitted to what you know of it; the line under the question says what I would have to give (an account, a key) and
+  what would leave my machine. Where a name could be two services, ask which; where you do not know one, or it cannot
+  be reached that way, say so and never make it up. Record what I chose with `argofab
   extensions set` (one a line, "name | what it does in the app | what I supply to connect it"): each goes into the
   brief, with a card for the building agent that points at moon glass's extension guide.
 - **Look at what I attach.** I may attach mockups, sketches, screenshots of tools I like, reference documents or
