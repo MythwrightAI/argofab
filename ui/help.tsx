@@ -125,7 +125,7 @@ function ProfileSection({ meta }: { meta: Meta }) {
   const [account, setAccount] = useState<{ name: string; factory: string } | null | 'unreached'>(null);
   // The file changed by anything else: the fields take it up, unless the person is writing in them.
   useEffect(() => {
-    if (!document.activeElement?.closest('.help-profile')) {
+    if (!document.activeElement?.matches('.help-name, .help-about-you')) {
       setName(kept.name);
       setAbout(kept.about);
     }
