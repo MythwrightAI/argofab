@@ -17,7 +17,27 @@ const TOUR = {
   ],
 };
 
-export async function simulationPlayed({ page, said, shown, cli, data, agent }) {
+/**
+ * Whether what the tour draws is on top where it is drawn (argofab-58): what the page finds at the card's middle is the
+ * card, and at the pointer's middle the pointer (made to take presses for the asking, as it never does), or the card
+ * where the card is placed over it, never the simulation's frame under them. None where no pointer is drawn.
+ */
+const onTop = (page) =>
+  page.evaluate(() => {
+    const at = (one) => {
+      const box = one.getBoundingClientRect();
+      return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    };
+    const card = document.querySelector('.mg-tour-card');
+    const pointer = document.querySelector('.mg-tour-pointer');
+    const was = pointer?.style.pointerEvents;
+    if (pointer) pointer.style.pointerEvents = 'auto';
+    const seen = { card: Boolean(card && at(card)?.closest('.mg-tour-card')), pointer: pointer ? Boolean(at(pointer)?.closest('.mg-tour-pointer, .mg-tour-card')) : null, under: card ? `${at(card)?.tagName}.${at(card)?.className}` : '' };
+    if (pointer) pointer.style.pointerEvents = was ?? '';
+    return seen;
+  });
+
+export async function simulationPlayed({ page, said, shown, cli, data, agent, shots }) {
   const button = '#pane-spec .spec-title .play-simulation';
   const card = '.mg-tour-card';
   const playedOf = () => page.evaluate(async () => (await window.panelState()).session.state.played);
@@ -36,6 +56,9 @@ export async function simulationPlayed({ page, said, shown, cli, data, agent }) 
 
   // Its first step presses a tile in the simulation's own copy; the Prototype view's frame is untouched.
   await page.waitForSelector('.mg-tour[data-tour-settled="0"]', { timeout: 15_000 });
+  const first = await onTop(page);
+  if (shots) await page.screenshot({ path: join(shots, 'simulation-step.png') });
+  said(first.card && first.pointer === true, `the tour's card and pointer are drawn over the simulation's frame, not under it (${JSON.stringify(first)})`);
   const pressed = await page.frameLocator('.simulation-frame').locator('#picked').textContent();
   await page.keyboard.press('ArrowRight');
   await page.waitForSelector(`${card} .mg-tour-title:has-text("What is picked")`);
@@ -51,14 +74,21 @@ export async function simulationPlayed({ page, said, shown, cli, data, agent }) 
   said(gone && spec && left.version === 2 && left.how === 'left' && left.step === 1, `left at its second step, the spec is shown and the step is kept (${JSON.stringify({ gone, spec, left })})`);
   said(await waitFor(() => agent?.printed.includes('left it at step 2 of 4 ("What is picked")')), "and the agent's wait says where it was left, by its step's title");
 
-  // ▶ Play simulation beside the spec plays it again, from its start; it does not play by itself a second time.
+  // ▶ Play simulation beside the spec plays it again, from its start; it does not play by itself a second time. Played
+  // through to its end this time, its card and pointer on top at every step.
   await page.click(button);
   const again = await page.waitForSelector(`${card} [data-tour-count]:has-text("1 of 4")`, { timeout: 15_000 }).then(() => true, () => false);
-  await page.waitForSelector('.mg-tour[data-tour-settled="0"]', { timeout: 15_000 });
-  await page.keyboard.press('Escape');
+  const steps = [];
+  for (let at = 0; at < TOUR.steps.length; at += 1) {
+    await page.waitForSelector(`.mg-tour[data-tour-settled="${at}"]`, { timeout: 15_000 });
+    steps.push(await onTop(page));
+    await page.keyboard.press('ArrowRight');
+  }
   await page.waitForSelector('.simulation', { state: 'detached', timeout: 5_000 });
+  said(steps.every((one, at) => one.card && one.pointer !== false && (!TOUR.steps[at].target || one.pointer === true)), `at every step the card is on top, and the pointer, where one is drawn, over the frame (${JSON.stringify(steps.map((one) => [one.card, one.pointer]))})`);
+  const done = await until(page, async () => (await window.panelState()).session.state.played[1], null, { timeout: 10_000 }).catch(() => null);
   const twice = (await playedOf()).length;
-  said(again && twice === 2, `▶ Play simulation plays it again from its start, and leaving it is told again (${JSON.stringify({ again, twice })})`);
+  said(again && twice === 2 && done?.how === 'done', `▶ Play simulation plays it again from its start, and its end is told as done (${JSON.stringify({ again, twice, done })})`);
 }
 
 /** Waits up to ten seconds for something of this process to hold. */

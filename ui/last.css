@@ -635,7 +635,13 @@
   cursor: default;
 }
 
-/* A simulation played (argofab-49): the version's page filling the panel, moon glass's tour over it. */
+/* A simulation played (argofab-49): the version's page filling the panel, moon glass's tour over it. The tour's layer
+   is on the body at moon glass's own height (--mg-tour-z, 90), under this one: while one plays, it is raised over it
+   (argofab-58), so its light, its pointer and its card are seen; the panel's chrome stays covered by both. */
+:root:has(.simulation) {
+  --mg-tour-z: 950;
+}
+
 .simulation {
   position: fixed;
   inset: 0;
