@@ -168,6 +168,8 @@ async function looksWhole({ page, said, shown, shots }) {
   said(resting.frames[0]?.startsWith('visual:dark.html') && resting.said === 'Dark' && marked === 0 && third.frames[0]?.startsWith('visual:plain.html') && back.frames[0]?.startsWith('visual:plain.html'), `with no choice pointed at or chosen, the first choice's picture is shown, captioned, none chosen; pointing shows another, which stays as the pointer leaves (${JSON.stringify({ resting: [resting.frames, resting.said], marked, third: third.frames, back: back.frames })})`);
   for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 800]]) {
     await page.setViewportSize({ width, height });
+    // From another choice: the keyboard may be on the first already, and is told of as it comes.
+    await page.locator(`${shown} .slide.stage button.option >> nth=1`).focus();
     await page.locator(`${shown} .slide.stage button.option >> nth=0`).focus();
     await settle();
     const dark = await look();
