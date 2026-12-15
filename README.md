@@ -84,7 +84,7 @@ small command line (decision 0013), the way an external agent joins Mythwright.
    something to your agent. After your first answer your agent proposes a few
    **objectives** fitted to it (decision 0018), shown in a bar down the left; **Edit objectives** (or `T`) opens them
    as a table to add, rename, reorder or remove.
-5. At the end it writes a spec, drawn as a document, and a clickable **prototype** of the main screen beside it, run
+5. At the end it writes a spec, drawn as a document, and a **prototype** you can use beside it, run
    in a sandbox that reaches nothing outside itself (decision 0015). **Approve** approves both together; **Ask for
    changes** may point at either, or **Comment** (`M`) pins a comment to a spot of the prototype or a figure, where
    your agent answers in the pin's thread (moon glass's Pins). Approving marks them approved and stops there: this version builds nothing, and

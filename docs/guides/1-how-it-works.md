@@ -6,8 +6,8 @@ ArgoFab turns what you want an editor for into a project to build, with your own
 1. **The interview.** You write what you need on the front screen. Your agent, connected to this panel, asks a short
    series of questions on **Chat**, one at a time, each on its own slide. The column on the left shows the objectives
    it proposed after your first answer; Edit objectives (T) changes them.
-2. **The spec and the prototype.** When the idea is sharp, the agent writes a spec, read on **Design**, and a clickable
-   prototype, tried on **Prototype**. When a short simulation of the prototype in use is ready, a small card asks
+2. **The spec and the prototype.** When the idea is sharp, the agent writes a spec, read on **Design**, and a
+   prototype you can use, tried on **Prototype**. When a short simulation of the prototype in use is ready, a small card asks
    whether you want to see it; ▶ Play simulation beside the spec plays it whenever. Comment (M) pins a comment to a spot or an area of either, and Ask for
    changes asks for a new version; ▶ Run (R) opens a version as an application of its own.
 3. **The plan, with Mythwright.** The agent drafts the build plan as cards on a Mythwright board and proposes the team

@@ -91,7 +91,9 @@ I see each in ArgoFab's panel the moment the factory says it changed.
   page's own picture: `mw record attach <page> map.png` says its id, and the body names it on a line of its own as
   `![What it shows](attachment:<id>)`.
 - **The prototype** is the project's file `prototype/index.html`, one HTML file with no network: `mw file write
-  {{project}} prototype/index.html --from prototype.html`. It is shown to me sandboxed. Write the first with the spec,
+  {{project}} prototype/index.html --from prototype.html`. It is shown to me sandboxed. It works:
+  each must-have can be done in it from start to finish on made-up data, what cannot be real is a stand-in that says so,
+  and nothing that looks like a control does nothing. Write the first with the spec,
   not before (choose its template early, and show a question's layout as a small simulation until then); write it
   again for each version. Keep its colours as CSS variables on `:root`, said in its head as
   `<meta name="palette" content="background: --bg; text: --text; accent: --accent">`, so I can change them over it;

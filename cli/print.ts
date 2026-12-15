@@ -207,7 +207,7 @@ function nextFor(state: Folded, unread: number, name: string): string {
   if (state.phase === 'approved') return `Next: ${name} wait for the person to change the plan or the team, comment on a card, or start the build.`;
   if (unread) return `Next: ${name} wait.`;
   if (state.open) return `Next: ${name} wait for the answer to ${state.open.id}.`;
-  if (state.phase === 'spec' && !state.prototype) return `Next: ${name} prototype write <file.html>, a clickable prototype of the main screen, then ${name} wait.`;
+  if (state.phase === 'spec' && !state.prototype) return `Next: ${name} prototype write <file.html>, a prototype in which each must-have works, then ${name} wait.`;
   if (state.phase === 'spec' && !state.plan) return `Next: draft the build plan on the Mythwright board (${name} plan write < plan.toml; ${name} help plan), for the person to review beside the spec, then ${name} wait.`;
   if (state.phase === 'spec') return `Next: ${name} wait for the person to approve the spec, the prototype and the plan, or ask for changes.`;
   if (state.phase === 'changes') return `Next: make the changes the person asked for, write again what they were about, and ${name} wait.`;

@@ -9,7 +9,7 @@ entry as its release is tagged.
   command line, asks short questions one at a time, with pictures beside the choices where they help. Every answer
   can be changed, and the objectives are yours to edit.
 - **The spec, the prototype and a simulation.** The agent writes a spec, read on Design with its index in the column,
-  and a clickable prototype, run in a sandbox, often from one of moon glass's editor templates. A short simulation
+  and a prototype you can use, run in a sandbox, often from one of moon glass's editor templates. A short simulation
   walks you through the prototype in use, if you say so. Comment on a spot or an area of either, or ask for a new version; earlier
   versions stay, and ▶ Run opens one as an application of its own.
 - **The plan and the team, with Mythwright inside.** Approved, the build plan is cards on a Mythwright board and the

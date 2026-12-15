@@ -13,7 +13,7 @@ end your turn without a wait open.
 
 I would like you to interview me about a desktop application I want made, through ArgoFab, and end with a spec of it.
 ArgoFab shows a panel in my browser; you work it from your terminal with a small command line. **Do not build the
-application, and do not write any of its code.** The interview ends with a spec, a clickable prototype and a build plan
+application, and do not write any of its code.** The interview ends with a spec, a prototype that works and a build plan
 on a Mythwright board, which I review together and approve; then you propose the team that builds it, and stop there.
 
 ArgoFab is the panel I use. Underneath it is Mythwright, the engine that runs agents and devops work: this
@@ -400,19 +400,31 @@ Start it with a `#` title naming the application. Write it for me to read, plain
 ## The prototype
 
 Then make the spec more than words: the prototype, from the template you chose early (*Show, don't describe*), first
-shown to me now, with the spec: its main screen as the spec says it, clickable, so I can touch it before I approve. **Fit the prototype, don't apologise for it**: it
+shown to me now, with the spec, so I can use it before I approve as I would the application itself.
+
+**It works.** Each must-have of the spec can really be done in it, from start to finish, on made-up data: things are
+made, changed, undone, run and looked at, and every view agrees with the others, so that what I change in one is so in
+the rest (change the code and the run changes). Keep one state in its script that every view draws from, never a
+picture of the result. **What cannot be real there** (a service, a sign-in, my own graphics card) is played by a
+stand-in that behaves as the real one would, its waits and its failures too, and says in a few words that it is one.
+**Nothing that looks like a control does nothing**: a button, a menu line, a tab or a field either does what it says
+or is not there; what is left for later is left out, or stands dim with its reason in its tip. The first version may
+come fast with my main journey working from end to end, and say in one line what does not work yet; the next
+version fills in the rest, without my asking. Go down the must-haves before you show it, do each one yourself
+as I would, and mend what does not hold.
+
+**Fit the prototype, don't apologise for it**: it
 shows the first version the spec describes, never a template's defaults. Fit a template's prototype first with
 `--options`: `argofab templates` prints each template's options with their defaults (every template's title, accent,
 panels shown and commands it lists as labels; an image editor's tools, each with its key, its adjustments and shapes;
 a video editor's effects and transitions; a spreadsheet's fills and charts; and its own content). Make it with
 `argofab prototype from` once the spec is written; again after a change, keeping my layout. Where options cannot say what the spec does,
-add `--out prototype.html` to keep the file, edit it (add the missing tools as working or at least clickable stand-ins,
+add `--out prototype.html` to keep the file, edit it (add the missing tools, working,
 in markup and script of your own beside the template's), and show it with `argofab prototype write prototype.html`.
 Only where no template covers the kind, write it yourself, one self-contained HTML file: its styles and scripts inside it, any picture drawn in CSS or inline SVG or
 put in as a `data:` address, **nothing fetched and no network at all** (no fonts, libraries or images from anywhere).
 The panel runs it in a sandbox that blocks all of that and everything outside the file, so anything fetched simply
-fails. Make the main screen's layout and its few most important interactions work with made-up data (clicking a tool,
-selecting a thing, opening a panel); everything else may be a labelled placeholder. **Its keys work**: the keys the
+fails. **Its keys work**: the keys the
 spec lists for what the prototype shows, the navigation set on any surface that zooms, and a `?` sheet that lists
 them. **Try it before I do**: press each control as I would, and open every dropdown by a click and release: it stays
 open until something is chosen. A handler on the whole page takes only what it means to (a tab, not anything inside an
@@ -423,8 +435,8 @@ does not say. Then `argofab prototype write prototype.html`, then the plan (belo
 
 I approve the spec, the prototype and the plan together. If I ask for changes, `wait` says whether they are to the
 spec, the prototype or both: make them and write again what they were about; a comment pinned on a card of the plan
-is a change to the plan. The prototype is a sketch for us to agree on, not
-the application's beginning.
+is a change to the plan. The prototype is for us to agree on by using it; it is not the application's beginning, and none
+of its code is kept.
 
 ## The plan
 
