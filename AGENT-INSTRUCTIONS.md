@@ -40,6 +40,10 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
 
 - `argofab session`: where the interview stands, the open question, what is noted, and what to do next. Run it first,
   and whenever you lose your place.
+- `argofab model "<the model you run on>" --offers "<a model>|<another>"`: once connected, the model you run on and
+  the models your program offers, as it lists them (never guessed). I may choose another on your line; `wait` then
+  prints "The person asks you to run on …": switch to it if your program lets you, then say it with `model`; if it
+  does not, say so in a line (`say`) with how I switch it in your program myself.
 - `argofab ask "<question>" --options "a|b|c" --why "<why it matters>"`: a question shown to me as a card with
   choices, and room for my own words always. `--multi` when several may be chosen; leave out `--options` for an open
   question. One question at a time: ask the next only once I have answered. `--wait` waits for my answer at once.

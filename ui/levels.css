@@ -388,8 +388,37 @@
 }
 
 .agent-line-model,
-.agent-line-state {
+.agent-line-state,
+.agent-line-asked {
   color: var(--w-faint);
+}
+
+/* The models the agent offers (argofab-27): its model a quiet word button, as the prototype's version is, no box and
+   no ring; pointed at or reached by the keys, only its words lighten. */
+.agent-line .agent-line-models {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.agent-line .agent-line-models:is(:hover, :focus-visible) {
+  color: var(--w-ink);
+  outline: none;
+}
+
+.agent-line-twist {
+  font-size: 0.8em;
+}
+
+/* Its menu solid and dark, as the versions' is: over the glass composer and a preview, glass would read poorly. */
+:root[data-tier] .mg-menu[aria-label='Models your agent offers'] {
+  background: var(--w-panel);
+  backdrop-filter: none;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
 }
 
 /* On the front screen it floats over the field, so nothing there moves as an agent connects. */

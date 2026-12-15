@@ -3,7 +3,7 @@
 // build started; then what the agent was told of it all.
 
 import { join } from 'node:path';
-import { settled } from './rig.mjs';
+import { settled, until } from './rig.mjs';
 import { pillGlides } from './browser-glide.mjs';
 
 /**
@@ -38,7 +38,7 @@ async function fleetAsked({ page, said, shown, url, agent, fetch }) {
 
 export async function planAndTeam({ page, said, shown, url, shots, agent, agentEnded, fetch }) {
   // The agent writes the plan twice (all of it, then one card changed): its second write done, the board is whole.
-  await page.waitForFunction(async () => ((await window.panelState()).session.state.plan?.version ?? 0) >= 2, null, { timeout: 60_000 });
+  await until(page, async () => ((await window.panelState()).session.state.plan?.version ?? 0) >= 2, null, { timeout: 60_000 });
   await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .plan-card').length >= 9);
   await pillGlides({ page, said });
   await fleetAsked({ page, said, shown, url, agent, fetch });
@@ -145,7 +145,7 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   await page.waitForSelector(`${shown} .plan-error:has-text("cannot wait on")`);
   said(true, 'a card dragged onto one it waits on is refused with a sentence: they would wait on each other in a circle');
   await drag('Keys for every', 'Minimap');
-  await page.waitForFunction(async () => {
+  await until(page, async () => {
     const board = (await window.panelState()).making.board;
     const card = (title) => board.cards.find((one) => one.title.startsWith(title));
     return card('Minimap').after.includes(card('Keys for every').id);
@@ -153,7 +153,7 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   said(true, 'a card dragged onto another makes that one wait on it, written to Mythwright');
   // Shift and a drag: the card becomes a part of the other, and moves into it (the plan recomposed, not redrawn).
   await drag('Zoom jumps', 'Editing levels', true);
-  await page.waitForFunction(async () => {
+  await until(page, async () => {
     const board = (await window.panelState()).making.board;
     const card = (title) => board.cards.find((one) => one.title.startsWith(title));
     return card('Zoom jumps').partOf === card('Editing levels').id;
@@ -203,7 +203,7 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   await page.fill(`${shown} .mg-pin-dialog .mg-composer-field`, 'Split undo from redo');
   await page.keyboard.press('Enter');
   // The pin's own marker, by its id once the server has it (not the draft drawn while it is being posted).
-  const planPin = await page.waitForFunction(async () => (await window.panelState()).session.state.pins.find((one) => one.target === 'plan')?.id, null, { timeout: 15_000 }).then((found) => found.jsonValue());
+  const planPin = await until(page, async () => (await window.panelState()).session.state.pins.find((one) => one.target === 'plan')?.id, null, { timeout: 15_000 });
   await page.click(`${level} .plan-node .mg-pin[data-pin="${planPin}"]`);
   await page.waitForSelector(`${shown} .mg-pin-thread li.is-other:has-text("split it into two cards")`);
   said(true, 'a comment pinned on a card of the plan is answered by the agent in its thread');
@@ -212,7 +212,7 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
 
   // What Mythwright sets up for the application, as the agent proposed it: one left out, saved.
   await page.locator(`${shown} .spec-title`).click();
-  await page.waitForFunction(async () => Boolean((await window.panelState()).session.state.setup), null, { timeout: 30_000 });
+  await until(page, async () => Boolean((await window.panelState()).session.state.setup), null, { timeout: 30_000 });
   await page.keyboard.press('Control+5');
   await page.waitForSelector('#seg-setup[aria-selected="true"]');
   await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .setup-item').length === 4);
@@ -220,7 +220,7 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   const design = await page.evaluate(() => [...document.querySelectorAll('.pane:not([hidden]) .setup-item .setup-name')].findIndex((one) => one.value === 'Design library'));
   await page.locator(`${shown} .setup-item`).nth(design).locator('input[type="checkbox"]').uncheck();
   await page.keyboard.press('Control+s');
-  await page.waitForFunction(async () => (await window.panelState()).session.state.setup.find((one) => one.name === 'Design library')?.keep === false);
+  await until(page, async () => (await window.panelState()).session.state.setup.find((one) => one.name === 'Design library')?.keep === false);
   said(true, 'one is left out, and Ctrl+S saves the setup');
   await page.screenshot({ path: join(shots, '8-setup.png') });
 
@@ -238,7 +238,7 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   });
   await page.keyboard.type('gemini');
   await page.keyboard.press('Control+s');
-  await page.waitForFunction(async () => (await window.panelState()).session.state.team.members.length === 6);
+  await until(page, async () => (await window.panelState()).session.state.team.members.length === 6);
   said(true, 'Bring one adds an agent of the person\'s own, and Ctrl+S saves the team');
   await page.screenshot({ path: join(shots, '9-team.png') });
   await page.locator(`${shown} .spec-title`).click();

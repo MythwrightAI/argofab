@@ -133,6 +133,8 @@ export type Said =
   | { kind: 'naming'; from: 'agent'; name: string; title: string }
   /** The project's name: the agent's short title, or the person's (its heading, F2), which the agent never overwrites. */
   | { kind: 'title'; from: 'person' | 'agent'; text: string }
+  /** The person asks the agent to run on another of the models it offers (argofab-27); `was` the one it ran on. */
+  | { kind: 'model'; from: 'person'; model: string; was: string }
   /** The project given its new id in Mythwright (the old answering as an alias): the session follows it. */
   | { kind: 'renamed'; from: 'system'; was: string; project: string }
   /** The draft project taken out of the factory by the person (into its Trash): its plan with it. */
@@ -519,6 +521,7 @@ export type Asked =
   | { kind: 'project'; project: string; name: string }
   | { kind: 'naming'; name: string; title?: string }
   | { kind: 'title'; text: string; by?: 'person' | 'agent' }
+  | { kind: 'model'; model: string; was?: string }
   | { kind: 'renamed'; was: string; project: string }
   | { kind: 'forgotten' }
   | { kind: 'plan'; change: string; cards: string[]; by?: 'person' | 'agent' }
@@ -840,6 +843,8 @@ export function admit(state: Folded, asked: Asked): Said {
       drafting(state);
       if (state.project) throw new Refused(`The spec is built in Mythwright project ${state.project} already.`);
       return { kind: 'project', from: 'system', project: words(asked.project, 'The project', 80), name: words(asked.name, "The project's name", 120) };
+    case 'model':
+      return { kind: 'model', from: 'person', model: words(asked.model, 'The model', 80), was: String(asked.was ?? '').slice(0, 80) };
     case 'title': {
       const text = words(asked.text, "The project's name", 80);
       if (asked.by === 'agent') {

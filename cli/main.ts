@@ -229,7 +229,7 @@ async function run(argv: string[]): Promise<void> {
     case 'connect': {
       const invitation = await invitationIn();
       if (!invitation) throw new Said(`Hand the invitation on standard input: printf '%s' '<invitation>' | ${NAME} connect`);
-      const answer = await call(url, 'POST', '/api/agent/join', { invitation, name: typeof flags.name === 'string' ? flags.name : '', model: typeof flags.model === 'string' ? flags.model : '' }, false);
+      const answer = await call(url, 'POST', '/api/agent/join', { invitation, name: typeof flags.name === 'string' ? flags.name : '', model: typeof flags.model === 'string' ? flags.model : '', models: typeof flags.models === 'string' ? flags.models.split('|') : [] }, false);
       mkdirSync(configDir(), { recursive: true, mode: 0o700 });
       const file = credentialFile(url);
       writeFileSync(file, `${answer.credential}\n`, { mode: 0o600 });
@@ -244,8 +244,9 @@ async function run(argv: string[]): Promise<void> {
       return;
     }
     case 'model': {
-      const answer = await call(url, 'POST', '/api/agent/model', { model: words });
-      console.log(`The panel shows you as ${answer.agent?.name}${answer.agent?.model ? ` ${answer.agent.model}` : ''}.`);
+      const answer = await call(url, 'POST', '/api/agent/model', { model: words, ...(typeof flags.offers === 'string' ? { models: flags.offers.split('|') } : {}) });
+      const offered: string[] = answer.agent?.models ?? [];
+      console.log(`The panel shows you as ${answer.agent?.name}${answer.agent?.model ? ` ${answer.agent.model}` : ''}${offered.length ? `, offering ${offered.join(', ')} for the person to choose from` : ''}.`);
       return;
     }
     case 'instructions': {

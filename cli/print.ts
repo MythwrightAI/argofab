@@ -102,6 +102,8 @@ export function describe(entry: Entry, state: Folded, name: string): string {
         `Judge it before ${under.id} moves on. An answer to it: take it (${name} take ${under.id}${under.options.length ? `, --chose "..." where it names a choice` : ''}). A request to change something: do it, show it, then ask ${under.id} again (${name} reword ${under.id} "...", --show what changed) or go on if it answered too. A question: answer it (${name} say "..."); ${under.id} stays open. A change of direction: take it as one (note it, the objectives), then reword or drop ${under.id}.`,
       ].join('\n');
     }
+    case 'model':
+      return `The person asks you to run on ${entry.model}${entry.was ? ` (you said you run on ${entry.was})` : ''}, one of the models you said you offer. If you can switch your own model, switch, then say it: ${name} model "${entry.model}". If you cannot, say so (${name} say "..."), with how they switch it in your program themselves, and ${name} model "<the one you run on>" to answer the ask.`;
     case 'approved':
       return `The person approved version ${entry.version} of the spec${entry.prototype ? ` and version ${entry.prototype} of the prototype` : ''}. The build is made with Mythwright, and the interview goes on at the agent fleet.${state.plan ? '' : ` First write the plan to the project's board (${name} plan write < plan.toml; ${name} help plan).`} Next: propose the team that builds it (${name} programs, then ${name} team propose < team.toml), draw it (${name} team diagram --out team.svg), and ask about it one question at a time with --show team.svg; then the plan, the workspace's setup and the start, each its objective.`;
     case 'plan':

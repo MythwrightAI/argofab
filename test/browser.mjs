@@ -12,11 +12,12 @@
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { rig, root, settled } from './rig.mjs';
+import { rig, root, settled, until } from './rig.mjs';
 import { planAndTeam } from './browser-plan.mjs';
 import { fromTemplate } from './browser-template.mjs';
 import { versionsAndAlone } from './browser-versions.mjs';
 import { wordsJudged } from './browser-words.mjs';
+import { modelChosen } from './browser-model.mjs';
 import { clearOfTop, oneEdge } from './browser-column.mjs';
 import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
@@ -241,7 +242,7 @@ try {
   // The agent joined: back to the front screen, the line about connecting gone; then what is wanted is written.
   await page.waitForSelector('.front .agent-line.is-listening');
   await page.waitForSelector('.front-line');
-  said((await page.locator('.front .agent-line').textContent()).replace(/\s+/g, ' ').trim() === 'Stand-in agent Stand-in 1.0' && (await page.locator('.bar .bar-agent, .bar .agent-line').count()) === 0, 'the agent and the model it said it runs on sit over Send, and no longer in the header');
+  said((await page.locator('.front .agent-line').textContent()).replace(/\s+/g, ' ').replace(' ▾', '').trim() === 'Stand-in agent Stand-in 1.0' && (await page.locator('.bar .bar-agent, .bar .agent-line').count()) === 0, 'the agent and the model it said it runs on sit over Send, and no longer in the header');
   said((await page.locator('.front .front-composer .mg-composer').count()) === 1 && (await page.locator('.card').count()) === 0, 'and the first question keeps the front screen\'s look: the large line and its field, never a plain question card');
   said((await page.locator('.front .front-connect').count()) === 0 && (await page.locator('.front .mg-composer-send').count()) === 1, 'once the agent has connected, the front screen comes back with Send where Connect agent was');
   await scrollsNowhere('the front screen with an agent connected', '.front');
@@ -742,7 +743,7 @@ try {
         .then(() => true, () => false);
       said(back, 'Try again loads it');
     }
-    if (asked === 3) await wordsJudged({ page, said, shown });
+    if (asked === 3) await wordsJudged({ page, said, shown }).then(() => modelChosen({ page, said, shown }));
     else {
       await page.focus('.card button.option >> nth=0');
       await page.keyboard.press('1');
@@ -783,7 +784,7 @@ try {
   await page.waitForSelector(`${shown} .slide .card button.option`);
   await page.click(`${shown} .slide .card button.option >> nth=1`);
   await page.click(`${shown} .slide .card .mg-composer-send`);
-  await page.waitForFunction(async () => (await window.panelState()).session.state.questions[0].answer.chosen[0] === 'My team');
+  await until(page, async () => (await window.panelState()).session.state.questions[0].answer.chosen[0] === 'My team');
   await page.waitForSelector(`${shown} [data-slide="q-q1"] .past-card .option[aria-checked="true"]:has-text("My team")`);
   said(true, 'Change this answer sends a changed answer, and the section shows it');
   await page.keyboard.press('Control+2');
@@ -810,7 +811,7 @@ try {
 
   // The agent's turn ends with no wait open: once the grace is over the line says so, and what the person sends then
   // is marked unheard, with a nudge to copy, until the agent runs wait again and picks it up.
-  await page.waitForFunction(async () => (await window.panelState()).waiting);
+  await until(page, async () => (await window.panelState()).waiting);
   writeFileSync(hold, '');
   await page.locator(`${shown} .talk .mg-composer-field`).fill('One more thing');
   await page.keyboard.press('Enter');
@@ -822,7 +823,7 @@ try {
   writeFileSync(join(data, 'settings.toml'), 'nudge_after = "3s"\n');
   await page.locator(`${shown} .talk .mg-composer-field`).fill('Are you there?');
   await page.keyboard.press('Enter');
-  await page.waitForFunction(async () => (await window.panelState()).session.entries.at(-1)?.text === 'Are you there?');
+  await until(page, async () => (await window.panelState()).session.entries.at(-1)?.text === 'Are you there?');
   said((await page.locator(`${shown} .unheard`).count()) === 0 && (await page.locator(`${shown} .stage-title:has-text("Sent to Stand-in agent")`).count()) === 1, 'sent, the status says so, and the nudge waits a while first');
   await page.waitForSelector(`${shown} .stage-title.unheard:has-text("Stand-in agent isn't listening.")`, { timeout: 8_000 });
   said((await page.locator(`${shown} .stage-sub`).count()) === 0 && (await page.locator(`${shown} .slides-foot .unheard`).count()) === 0, 'one voice: the status says it isn\'t listening, nothing says it may still be working, and nothing under the field');

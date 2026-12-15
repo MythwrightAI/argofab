@@ -1,0 +1,27 @@
+// The model selector on the agent's line (argofab-27), called by browser.mjs after the look question: the stand-in
+// offers two models; the line's model opens moon glass's menu of both, the one in use checked; choosing the other
+// reaches the agent at wait, and the line shows it once the agent says it runs on it.
+
+export async function modelChosen({ page, said, shown }) {
+  const button = `${shown} .agent-line .agent-line-models >> visible=true`;
+  await page.locator(button).first().click();
+  const menu = await page.waitForSelector('.mg-menu[aria-label="Models your agent offers"]', { timeout: 5_000 }).then(() => true, () => false);
+  const lines = await page.evaluate(() => [...document.querySelectorAll('.mg-menu[aria-label="Models your agent offers"] .mg-menu-item')].map((one) => ({ label: one.querySelector('.mg-menu-label')?.textContent, checked: one.getAttribute('aria-checked') })));
+  said(
+    menu && lines.length === 2 && lines[0].label === 'Stand-in 1.0' && lines[0].checked === 'true' && lines[1].label === 'Stand-in 2.0' && lines[1].checked === 'false',
+    `the agent's model opens moon glass's menu of the models it offers, the one in use checked (${JSON.stringify(lines)})`,
+  );
+  await page.click('.mg-menu[aria-label="Models your agent offers"] .mg-menu-item:has-text("Stand-in 2.0")');
+  // The ask reaches the agent at wait; once it says the model it runs on, the line shows it, the ask answered.
+  const state = async () => (await page.evaluate(() => window.panelState()));
+  let told = await state();
+  for (const until = Date.now() + 15_000; Date.now() < until && told.agent?.model !== 'Stand-in 2.0'; told = await state()) await page.waitForTimeout(200);
+  const asked = told.session.entries.find((one) => one.kind === 'model');
+  const shownNow = await page
+    .waitForFunction((at) => [...document.querySelectorAll(at)].some((one) => one.offsetParent && one.textContent.startsWith('Stand-in 2.0')), `${shown} .agent-line .agent-line-models`, { timeout: 5_000 })
+    .then(() => true, () => false);
+  said(
+    asked?.model === 'Stand-in 2.0' && asked.was === 'Stand-in 1.0' && told.agent?.model === 'Stand-in 2.0' && told.agent.asked === null && shownNow && (await page.locator(`${shown} .agent-line-asked`).count()) === 0,
+    `choosing the other reaches the agent at wait, and the line shows it once the agent says it runs on it (${JSON.stringify({ asked, agent: told.agent && { model: told.agent.model, asked: told.agent.asked } })})`,
+  );
+}

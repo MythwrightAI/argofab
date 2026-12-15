@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { mac, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import { send, useTold } from './live.ts';
 import { useAsked } from './keys.tsx';
+import { ModelButton } from './models.tsx';
 
 /** How long ago, as a person says it: "just now", "12 min ago", "3 h ago", "2 days ago". */
 export function ago(at: string, now: number): string {
@@ -112,10 +113,10 @@ export function AgentLine() {
       <button type="button" class="agent-line-name" aria-expanded={open} aria-haspopup="menu" data-tip={`${agent.name}: switch or disconnect`} onClick={() => setOpen(!open)}>
         {agent.name}
       </button>
-      {agent.model && (
+      {(agent.model || agent.models.length > 0) && (
         <>
           {' '}
-          <span class="agent-line-model">{agent.model}</span>
+          <ModelButton agent={agent} />
         </>
       )}
       {!listening && (

@@ -51,7 +51,7 @@ export interface Options {
 
 /** What the page is told, whole, each time anything changes. */
 export interface Told {
-  agent: { name: string; joined: string; model: string; lastListening: string | null; tookOver: string | null } | null;
+  agent: { name: string; joined: string; model: string; models: string[]; asked: string | null; lastListening: string | null; tookOver: string | null } | null;
   /** Which build of the page the server serves: a page built before reloads itself when it sees another. */
   build: string;
   /** The agent is waiting on the person (a `wait` is held open). */
@@ -219,7 +219,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.adapter ?? '', lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt: null, session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.adapter ?? '', models: [], asked: null, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt: null, session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
     return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt: session ? store.cursorAt(session) : null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
   };
 
@@ -429,7 +429,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (path === '/api/agent/join') {
       const body = await json(request);
       const was = doors.agent();
-      const credential = doors.join(String(body.invitation ?? ''), String(body.name ?? ''), String(body.model ?? ''));
+      const credential = doors.join(String(body.invitation ?? ''), String(body.name ?? ''), String(body.model ?? ''), Array.isArray(body.models) ? body.models : []);
       if (!credential) throw new Answer(401, 'That invitation lets nobody in: it is mistyped, used already or more than an hour old. Ask the person for a new one from the panel.');
       lastWaited = -Infinity;
       // Another agent taking over (Switch agent): the one before stays until now, its credential withdrawn by the
@@ -516,9 +516,10 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         return send(response, 200, { help: said });
       }
       if (what === 'model') {
-        // The model it runs on, as the agent says it: the panel shows it beside its name.
+        // The model it runs on, as the agent says it: the panel shows it beside its name; and the models it offers,
+        // where it says them, the person's to choose from. Saying it answers what the person asked (argofab-27).
         const body = await json(request);
-        const agent = doors.setModel(String(body.model ?? ''));
+        const agent = doors.setModel(String(body.model ?? ''), Array.isArray(body.models) ? body.models : undefined);
         changed();
         return send(response, 200, { agent });
       }
@@ -555,6 +556,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
           throw new Answer(409, `There is no prototype to show yet; write one first (${CLI} prototype write <file.html>).`);
         }
       }
+      // Anything the agent says answers a model the person asked for: it switched, or said why it could not.
+      if (kind === 'say' && doors.agent()?.asked) doors.setAsked(null);
       const entry = add({ ...body, kind, ...(kind === 'steps' || kind === 'pin-reply' || kind === 'plan' || kind === 'team' || kind === 'setup' || kind === 'title' ? { by: 'agent' } : {}) } as Asked);
       changed();
       return send(response, 200, { entry, state: openSession().state });
@@ -573,6 +576,19 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // The person's door: JSON alone.
     if (!(request.headers['content-type'] ?? '').startsWith('application/json')) throw new Answer(415, 'Send JSON.');
     const body = await json(request);
+    if (path === '/api/model') {
+      // Another of the models the agent offers, chosen on its line: asked of it at wait, said on the line until it
+      // answers. The panel cannot change a running program's model (argofab-27).
+      const agent = doors.agent();
+      const model = String(body.model ?? '').trim();
+      if (!agent) throw new Answer(409, 'No agent is connected to ask.');
+      if (!agent.models.includes(model)) throw new Answer(409, agent.models.length ? `${agent.name} offers ${agent.models.join(', ')}; choose one of them.` : `${agent.name} has not said which models it offers.`);
+      if (model === agent.model) return send(response, 200, { agent: doors.setAsked(null) });
+      const entry = add({ kind: 'model', model, was: agent.model });
+      const now = doors.setAsked(model);
+      changed();
+      return send(response, 200, { entry, agent: now });
+    }
     if (path === '/api/profile') {
       // Help and settings' Profile: <data>/profile.toml written whole, and in use at once.
       try {

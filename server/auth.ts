@@ -16,6 +16,10 @@ export interface Agent {
   joined: string;
   /** The model it runs on, as the agent said it (never guessed); empty where it said none. */
   model: string;
+  /** The models it says its program offers, the person's to choose from (argofab-27); none where it said none. */
+  models: string[];
+  /** The model the person asked it to run on, until it answers (says its model, or says something); none otherwise. */
+  asked: string | null;
   /** When it last listened: the moment its last `wait` ended, kept once it stopped listening; null before then. */
   lastListening: string | null;
   /** The agent it took over from (Switch agent), or none. */
@@ -23,6 +27,8 @@ export interface Agent {
 }
 
 const modelOf = (said: string) => said.replace(/\s+/g, ' ').trim().slice(0, 80);
+/** The models offered, as said: each once, at most twelve. */
+const modelsOf = (said: readonly unknown[]) => [...new Set(said.map((one) => modelOf(String(one))).filter(Boolean))].slice(0, 12);
 
 const hash = (secret: string) => createHash('sha256').update(secret).digest();
 
@@ -64,14 +70,14 @@ export class Doors {
    * Trades an invitation for a credential, once; any agent joined before is let go. The credential, or null for every
    * kind of wrong invitation alike (unknown, used, expired).
    */
-  join(invitation: string, name: string, model = ''): string | null {
+  join(invitation: string, name: string, model = '', models: readonly unknown[] = []): string | null {
     const kept = this.read<{ hash: string; expires: string }>('invitation.json');
     if (!kept || !same(invitation.trim(), kept.hash) || new Date(kept.expires) <= this.now()) return null;
     const credential = randomBytes(32).toString('base64url');
     // One agent at a time: a join takes over from the one before, whose credential then lets nobody in.
     const before = this.agent();
     const called = name.trim().slice(0, 60) || 'Your agent';
-    const agent = { name: called, model: modelOf(model), joined: this.now().toISOString(), credential: hash(credential).toString('hex'), ...(before && before.name !== called ? { tookOver: before.name } : {}) };
+    const agent = { name: called, model: modelOf(model), models: modelsOf(models), joined: this.now().toISOString(), credential: hash(credential).toString('hex'), ...(before && before.name !== called ? { tookOver: before.name } : {}) };
     writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify(agent)}\n`);
     rmSync(join(this.dir, 'invitation.json'), { force: true });
     return credential;
@@ -80,7 +86,7 @@ export class Doors {
   /** The agent joined, or none. */
   agent(): Agent | null {
     const kept = this.read<Agent & { credential: string }>('agent.json');
-    return kept ? { name: kept.name, joined: kept.joined, model: kept.model ?? '', lastListening: kept.lastListening ?? null, tookOver: kept.tookOver ?? null } : null;
+    return kept ? { name: kept.name, joined: kept.joined, model: kept.model ?? '', models: kept.models ?? [], asked: kept.asked ?? null, lastListening: kept.lastListening ?? null, tookOver: kept.tookOver ?? null } : null;
   }
 
   /** When the agent last listened (its last `wait` ended), kept as it stops listening, as Mythwright keeps
@@ -96,11 +102,20 @@ export class Doors {
     }
   }
 
-  /** The model the joined agent runs on, as it says it now (empty: none said). */
-  setModel(model: string): Agent | null {
+  /** The model the joined agent runs on, as it says it now (empty: none said), and the models it offers where it says
+   *  them; saying it answers what the person asked. */
+  setModel(model: string, models?: readonly unknown[]): Agent | null {
     const kept = this.read<Agent & { credential: string }>('agent.json');
     if (!kept) return null;
-    writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify({ ...kept, model: modelOf(model) })}\n`);
+    writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify({ ...kept, model: modelOf(model), ...(models ? { models: modelsOf(models) } : {}), asked: null })}\n`);
+    return this.agent();
+  }
+
+  /** The model the person asked the agent to run on (one it offers), or null once the agent has answered. */
+  setAsked(model: string | null): Agent | null {
+    const kept = this.read<Agent & { credential: string }>('agent.json');
+    if (!kept) return null;
+    writeWhole(join(this.dir, 'agent.json'), `${JSON.stringify({ ...kept, asked: model })}\n`);
     return this.agent();
   }
 

@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { slidesHold } from './browser-slides.mjs';
 import { paletteLive } from './browser-palette.mjs';
+import { until } from './rig.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -44,7 +45,7 @@ export async function fromTemplate({ page, said, shown, url, shots, standin, fet
   await page.keyboard.type('A video editor for cutting trailers');
   await page.keyboard.press('Enter');
 
-  const named = await page.waitForFunction(async () => (await window.panelState()).session?.state.brief !== null, null, { timeout: 10_000 }).then(() => true, () => false);
+  const named = await until(page, async () => (await window.panelState()).session?.state.brief !== null, null, { timeout: 10_000 }).then(() => true, () => false);
   const title = (await (await fetch(`${url}/api/state`)).json()).session.state.title;
   said(named && title?.text === 'Promo Cutter' && title.by === 'person', `the project begins with the name given before the first message, as the person's (${JSON.stringify(title)})`);
 

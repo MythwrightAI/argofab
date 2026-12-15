@@ -130,6 +130,25 @@ export async function rig({ interview = 'files' } = {}) {
 }
 
 /**
+ * Waits for what `read` reads in the page to be truthy, its promise awaited, and gives it back: waitForFunction takes
+ * a promise itself as truthy and returns at once, so an async function handed to it waits for nothing (argofab-32,
+ * held by test/waits.test.ts). Called as waitForFunction is; the page navigating meanwhile is asked again.
+ */
+export async function until(page, read, arg = null, { timeout = 30_000 } = {}) {
+  let failed = null;
+  for (const end = Date.now() + timeout; ; await page.waitForTimeout(100)) {
+    try {
+      const value = await page.evaluate(read, arg);
+      if (value) return value;
+      failed = null;
+    } catch (error) {
+      failed = error;
+    }
+    if (Date.now() >= end) throw failed ?? new Error(`waited ${timeout / 1000} s in the page for ${String(read).replace(/\s+/g, ' ').slice(0, 200)}`);
+  }
+}
+
+/**
  * Waits until every animation that ends has ended (a pulse that repeats forever is left to run), after two frames: a
  * change just made (a new size of the window) is drawn and has started what it starts before this looks.
  */

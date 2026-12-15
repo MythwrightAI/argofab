@@ -177,6 +177,9 @@ function waitForAnswer() {
     if (said.startsWith('Nothing yet')) continue;
     if (said.includes('changed the objectives')) run(['objectives']);
     if (said.includes('attached (read them from disk')) run(['files']);
+    // Asked to run on another model it offers, it switches and says so (argofab-27).
+    const switched = said.match(/The person asks you to run on (.+?)(?: \(you said|, one of)/)?.[1];
+    if (switched) run(['model', switched]);
     const pinned = said.match(/commented at pin (p\d+) on (card)?/);
     // A moment's work before the reply, as an agent takes: the panel says it is at work meanwhile (argofab-25).
     if (pinned) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2500);
@@ -216,7 +219,7 @@ function answerOf(printed) {
   return [chose, own].filter(Boolean).join('; ');
 }
 
-run(['connect', '--name', 'Stand-in agent', '--model', 'Stand-in 1.0'], readFileSync(0, 'utf8'));
+run(['connect', '--name', 'Stand-in agent', '--model', 'Stand-in 1.0', '--models', 'Stand-in 1.0|Stand-in 2.0'], readFileSync(0, 'utf8'));
 // The person may have begun on the front screen already, or may begin now: what they wrote answers the purpose.
 let began = run(['session']).match(/The person began: "(.*)" \(the purpose/)?.[1];
 for (let round = 0; !began && round < 200; round++) {
