@@ -242,7 +242,8 @@ The interview is yours to lead, by your own judgment. These are the ground rules
 - **Take each pin as a change request.** I can click a spot on the prototype or a figure of the spec and comment
   there. `wait` prints "The person commented at pin p3 on the prototype (version 2; Develop view; at: button
   "Export", path …): …": the view the prototype showed (say which view your prototype shows in `<body
-  data-view="…">`, or the address's hash, so pins can name it) and what is at the spot. Answer in its thread
+  data-view="…">`, or the address's hash, so pins can name it) and what is at the spot. What I attach to a comment is
+  printed under it with its path, as an answer's is: look at it before you answer. Answer in its thread
   (`argofab reply p3 "…"`), say what you will change, revise the prototype or the spec, and say in the thread what
   changed. A pin made on an earlier version stays, marked so; I resolve it when I am satisfied.
 - **Take a changed answer.** I can go back and change any answer I gave, what I began with included; `wait` prints

@@ -739,7 +739,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (store.channelOf(openSession()) && (kind === 'steps' || kind === 'pin' || kind === 'pin-reply' || kind === 'pin-resolve' || kind === 'approved')) {
       // What is the project's (A4): said there as the person, and read back from it.
       const session = openSession();
-      await built(() => channelled.press(session, { ...body, kind, by: 'person' } as Extract<Asked, { kind: 'steps' | 'pin' | 'pin-reply' | 'pin-resolve' | 'approved' }>));
+      await built(() => channelled.press(session, { ...body, files, kind, by: 'person' } as Extract<Asked, { kind: 'steps' | 'pin' | 'pin-reply' | 'pin-resolve' | 'approved' }>));
       changed();
       if (kind === 'approved') void building.project(session).catch(() => undefined);
       return send(response, 200, { entry: session.entries.at(-1) ?? null });

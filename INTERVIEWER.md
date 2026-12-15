@@ -86,7 +86,9 @@ I see each in ArgoFab's panel the moment the factory says it changed.
   `<meta name="palette" content="background: --bg; text: --text; accent: --accent">`, so I can change them over it;
   take those I set into the spec.
 - **Pins** are my comments on a spot of the prototype or of the plan: the rows of the table `pins` (`mw record list
-  {{project}} pins`), the comment its `title`. Answer on the row: `mw record comment <row> "<words>"`.
+  {{project}} pins`), the comment its `title`. What I attach to one is attached to its row, and the comment
+  ends by naming it (`[attached to this row: …]`): `mw record attachments <row>` lists it, and `mw attachment <id> --out
+  <file>` writes it out; look at it before you answer. Answer on the row: `mw record comment <row> "<words>"`.
 
 ## The plan and the team, through ArgoFab
 

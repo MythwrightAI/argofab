@@ -190,6 +190,14 @@ export async function channelled(factory: string, scratch: string, program: stri
     await mwAs(['unreact', pin.id, String(line.seq), '⏳']);
     await until('the agent done with it', (one) => one.atWork === null);
     said('the agent’s ⏳ on a pin’s comment, put with mw react, is told to the panel as it comes and as it goes');
+    // A file sent with a reply is attached to the pin's row, where the agent reads it (argofab-51).
+    const sentFile = ((await (await fetch(`${url}/api/files?name=palette.png&type=image/png`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: new Uint8Array([137, 80, 78, 71]) })).json()) as any).file.id;
+    const withFile = await post('/api/pin-reply', { pin: 'p1', text: 'These colours', files: [sentFile] });
+    assert.equal(withFile.status, 200, JSON.stringify(withFile.body));
+    const onRow = await as(agent, 'GET', `/api/records/${pin.id}/attachments`);
+    assert.equal(onRow.body.attachments?.[0]?.name, 'palette.png', JSON.stringify(onRow.body));
+    await until('the file with the reply', (one) => one.session.state.pins[0]?.thread.at(-1)?.files?.[0]?.name === 'palette.png');
+    said('a file sent with a comment is attached to the pin’s row, read there by the agent and shown in the thread');
     const refusedApprove = await as(agent, 'POST', `/api/pages/${specPage}/decide`, { block: 'approve', choice: 'Approve' });
     assert.equal(refusedApprove.status, 403, 'an agent never approves for the person');
     const approved = await post('/api/approve', { version: 3, prototype: 1 });

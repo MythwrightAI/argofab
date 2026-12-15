@@ -51,7 +51,8 @@ in `profile.toml` (`-profile`), look.toml taken up by an open page with no reloa
 The first half, the interview, is README.md's *The wizard*. Where things are:
 
 - `shared/`: plain values and pure functions every part uses: the name (`brand.ts`), the steps and the spec's
-  sections (`steps.ts`), a session's entries, their fold and the checks each new one passes (`session.ts`).
+  sections (`steps.ts`), a session's entries and what they come to, as types (`said.ts`), their fold and the checks each new one passes
+  (`session.ts`).
 - `server/`: the local server (`serve.ts`: the page, the JSON API, server-sent events), the session files
   (`store.ts`, decision 0014), the pages it shows in a frame and the policy that holds them (`framed.ts`), the agent's door (`auth.ts`, decision 0013), whether the agent listens, works or has gone
   quiet (`listening.ts`, the one place that says so: `working_for` in `<data>/settings.toml`) and what the person attaches

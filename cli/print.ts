@@ -43,7 +43,7 @@ export function pinsTable(state: Folded, name: string): string {
   const open = state.pins.filter((one) => !one.resolved);
   if (!open.length) return state.pins.length ? `Every pin is resolved (${state.pins.length}).` : 'The person has pinned no comments yet.';
   return open
-    .map((pin) => [`${pin.id} on ${where(pin, state)}:`, ...pin.thread.map((said) => `  ${said.who === 'person' ? 'person' : 'you'}: ${said.text}`), `  (${name} reply ${pin.id} "...")`].join('\n'))
+    .map((pin) => [`${pin.id} on ${where(pin, state)}:`, ...pin.thread.map((said) => `  ${said.who === 'person' ? 'person' : 'you'}: ${said.text}${attachedOf(said.files).replaceAll('\n', '\n  ')}`), `  (${name} reply ${pin.id} "...")`].join('\n'))
     .join('\n');
 }
 
@@ -69,7 +69,7 @@ export function describe(entry: Entry, state: Folded, name: string): string {
         entry,
       );
     case 'pin':
-      return `The person commented at pin ${entry.id} on ${where(entry, state)}:\n${quoted(entry.text)}\nTake it as a change request: answer in its thread (${name} reply ${entry.id} "..."), ${entry.target === 'plan' ? `change the plan (${name} plan toml, then ${name} plan write)` : `revise the ${entry.target === 'figure' ? 'spec' : 'prototype'}`}, and say in the thread what changed.`;
+      return `The person commented at pin ${entry.id} on ${where(entry, state)}:\n${quoted(entry.text)}${attachedOf(entry.files)}\nTake it as a change request: answer in its thread (${name} reply ${entry.id} "..."), ${entry.target === 'plan' ? `change the plan (${name} plan toml, then ${name} plan write)` : `revise the ${entry.target === 'figure' ? 'spec' : 'prototype'}`}, and say in the thread what changed.`;
     case 'layout':
       return `The person changed the prototype's layout (${entry.template}): ${entry.change}.\nThe layout, as JSON: ${JSON.stringify(entry.layout)}\nTake it into the spec where it says how the screen is laid out; ${name} prototype from ${entry.template} keeps it when you make the prototype again. Ask only if a change leaves you unsure what they want.`;
     case 'theme':
@@ -77,7 +77,7 @@ export function describe(entry: Entry, state: Folded, name: string): string {
     case 'palette':
       return paletteSaid(entry, entry.change, name, entry.of === 'prototype' ? state.prototype?.template : undefined);
     case 'pin-reply':
-      return `The person wrote in the thread of pin ${entry.pin}:\n${quoted(entry.text)}\nAnswer there: ${name} reply ${entry.pin} "...".`;
+      return `The person wrote in the thread of pin ${entry.pin}:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer there: ${name} reply ${entry.pin} "...".`;
     case 'pin-resolve':
       return `The person ${entry.resolved ? 'resolved' : 'reopened'} pin ${entry.pin}.`;
     case 'revise': {

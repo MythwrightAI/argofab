@@ -11,7 +11,7 @@ import type { Pin } from '../../moonglass/src/core/pins.ts';
 import { Pins } from '../../moonglass/src/preact/index.ts';
 import { sectionOfStep, sectionSlug, stepOfSection } from '../shared/steps.ts';
 import type { Meta, Told } from './live.ts';
-import { send, shown as addressed } from './live.ts';
+import { send, shown as addressed, upload } from './live.ts';
 import { Markdown } from './markdown.tsx';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { useAsked } from './keys.tsx';
@@ -21,6 +21,7 @@ import { useLayoutHeard } from './layout.tsx';
 import { animationsOff } from './motion.ts';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 import { useAtWork } from './atwork.ts';
+import { usePinFiles } from './pinfiles.tsx';
 import { usePalettes } from './palette.tsx';
 import { VersionButton } from './versions.tsx';
 import type { Versions } from './versions.tsx';
@@ -388,9 +389,12 @@ export function PinsOn({
   // moon glass's Pins keeps a resolved pin's thread open, hidden, with its Esc listener still taking every first Esc
   // (a menu's, the slides'): drawn again on a resolve, nothing is left open (argofab-30).
   const [resolves, setResolves] = useState(0);
-  const post = async (path: string, body: unknown) => {
+  const files = usePinFiles(told.session?.id ?? '', pins, resolves);
+  const post = async (path: string, body: Record<string, unknown>, attached: File[] = []) => {
     try {
-      await send(path, body);
+      // Its files first: where one cannot be sent nothing is, and the words and files stay in the box.
+      const ids = await Promise.all(attached.map(upload));
+      await send(path, ids.length ? { ...body, files: ids } : body);
       return true;
     } catch (failed) {
       alert((failed as Error).message);
@@ -406,16 +410,17 @@ export function PinsOn({
       label="Comments pinned here"
       onCreate={async ({ x, y }, sent) => {
         const seen = look ? await look(x, y) : { spot: null, view: '' };
-        const kept = await post('/api/pin', { ...target, version: current, x, y, view: seen.view, spot: seen.spot, text: sent.text });
+        const kept = await post('/api/pin', { ...target, version: current, x, y, view: seen.view, spot: seen.spot, text: sent.text }, sent.files);
         if (kept) done();
         return kept;
       }}
-      onReply={(id, sent) => post('/api/pin-reply', { pin: id, text: sent.text })}
+      onReply={(id, sent) => post('/api/pin-reply', { pin: id, text: sent.text }, sent.files)}
       onResolve={(id, resolved) => {
         if (resolved) setResolves((was) => was + 1);
         void post('/api/pin-resolve', { pin: id, resolved });
       }}
     >
+      {files}
       {children}
     </Pins>
   );

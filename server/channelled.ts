@@ -245,11 +245,17 @@ export class ChannelInterview {
       const where = this.store.channelOf(session);
       if (!where) throw new Refused('This interview is not held in a channel.');
       const entry = admit(session.state, asked);
+      // Where what was said with files is, so the panel shows them with it.
+      let said: string | null = null;
       if (entry.kind === 'steps') await this.parts.objectives(where.project, entry.steps);
-      else if (entry.kind === 'pin') await this.parts.pin(where.project, entry);
-      else if (entry.kind === 'pin-reply') await this.parts.pinSaid(where.project, entry.pin, { text: entry.text });
+      else if (entry.kind === 'pin') said = await this.parts.pin(where.project, entry);
+      else if (entry.kind === 'pin-reply') said = await this.parts.pinSaid(where.project, entry.pin, { text: entry.text, files: entry.files });
       else if (entry.kind === 'pin-resolve') await this.parts.pinSaid(where.project, entry.pin, { resolved: entry.resolved });
       else if (entry.kind === 'approved') await this.parts.approve(this.partsOf(session));
+      if (said && 'files' in entry && entry.files) {
+        const held = this.store.channelOf(session)!;
+        this.store.setChannel(session, { ...held, files: { ...held.files, [said]: entry.files } });
+      }
       await this.refresh(session, entry.kind === 'steps' ? 'objectives' : entry.kind === 'approved' ? 'spec' : 'pins');
     } catch (error) {
       refused(error);

@@ -5,8 +5,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { ROOT } from '../shared/brand.ts';
+import { describe, pinsTable } from '../cli/print.ts';
 import type { Asked, Entry } from '../shared/session.ts';
-import { admit, briefOf, fold, Refused, titleOf } from '../shared/session.ts';
+import { admit, briefOf, filesOf, fold, Refused, titleOf } from '../shared/session.ts';
 import { missingSections, SPEC_SECTIONS, stepOf } from '../shared/steps.ts';
 import type { Step } from '../shared/steps.ts';
 
@@ -285,6 +286,22 @@ test('a comment pinned to the prototype keeps its spot, view and what is there, 
   refused(entries, { kind: 'pin', target: 'figure', figure: 'nope.png', version: 1, x: 0, y: 0, text: 'x' }, /no figure "nope.png"/);
   refused(play(), { kind: 'pin', target: 'prototype', version: 1, x: 0, y: 0, text: 'x' }, /no prototype yet/);
   refused(entries, { kind: 'pin-reply', pin: 'p9', text: 'x' }, /no pin p9/);
+});
+
+test('a comment on a pin and a reply carry the files sent with them, which the agent is told of with their paths', () => {
+  const palette = { id: 'f1', name: 'palette.png', size: 2048, type: 'image/png', path: '/data/files/f1-palette.png' };
+  const notes = { id: 'f2', name: 'notes.txt', size: 10, type: 'text/plain', path: '/data/files/f2-notes.txt' };
+  const entries = play({ kind: 'spec', text: '# One' }, { kind: 'prototype', html: '<p>one</p>' }, { kind: 'pin', target: 'prototype', version: 1, x: 0.4, y: 0.7, text: 'Use these colours', files: [palette] }, { kind: 'pin-reply', pin: 'p1', text: '', files: [notes] });
+  const state = fold(entries);
+  assert.deepEqual(state.pins[0]!.thread.map((one) => [one.text, one.files?.map((file) => file.name)]), [['Use these colours', ['palette.png']], ['(see what is attached)', ['notes.txt']]], 'a file alone is enough said');
+  const [pin, reply] = entries.slice(-2) as [Entry, Entry];
+  assert.match(describe(pin, state, 'argofab'), /> Use these colours\n {2}attached \(read them from disk: look at pictures, read documents\):\n {4}f1 palette\.png \(.*image\/png\): \/data\/files\/f1-palette\.png\nTake it as a change request/);
+  assert.match(describe(reply, state, 'argofab'), /f2 notes\.txt .*: \/data\/files\/f2-notes\.txt\nAnswer there/);
+  assert.match(pinsTable(state, 'argofab'), /person: Use these colours\n.*\n.*\/data\/files\/f1-palette\.png/);
+  assert.deepEqual(filesOf(entries).map((one) => [one.id, one.with]), [['f1', 'pin p1'], ['f2', 'pin p1']]);
+  // Only the person attaches: files an agent names are not taken.
+  assert.ok(!('files' in admit(state, { kind: 'pin-reply', pin: 'p1', text: 'Done', by: 'agent', files: [palette] })));
+  refused(entries, { kind: 'pin-reply', pin: 'p1', text: ' ' }, /empty/);
 });
 
 test('the plan is drafted with the spec, in the project made for it, and comments are pinned on its cards; the team waits for approval', () => {

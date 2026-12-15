@@ -33,6 +33,7 @@ import { connectLines } from './browser-lines.mjs';
 import { runOneForMe } from './browser-run.mjs';
 import { signInByLink } from './browser-signin.mjs';
 import { goldenHeld } from './browser-golden.mjs';
+import { attachTo, pinFiles } from './browser-pinfiles.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -856,6 +857,8 @@ try {
   await page.mouse.click(box.x + 60, box.y + 60);
   await page.waitForSelector(`${shown} .mg-pin-dialog .mg-composer-field`);
   await page.fill(`${shown} .mg-pin-dialog .mg-composer-field`, 'Make the tiles bigger');
+  const bytes = await attachTo(page, `${shown} .mg-pin-dialog`, 'palette.png');
+  await page.locator(`${shown} .mg-pin-dialog .mg-composer-field`).focus();
   await page.keyboard.press('Enter');
   await page.waitForSelector(`${shown} .mg-pin[data-pin="p1"]`);
   said((await page.locator(`${shown} .mg-pins.is-active`).count()) === 0, 'comment mode, a click on the prototype, and Post pin a numbered marker there');
@@ -866,7 +869,7 @@ try {
   const atWork = await page.waitForSelector(`${shown} .mg-pin-note:has-text("is at work on it")`, { timeout: 8_000 }).then(() => true, () => false);
   await page.waitForSelector(`${shown} .mg-pin-thread li.is-other:has-text("I will make that larger")`);
   said(atWork && (await page.locator(`${shown} .mg-pin-note:has-text("at work")`).count()) === 0, 'the agent is seen at work under the pin\'s thread, and answers there, the line gone');
-  await page.screenshot({ path: join(shots, '3-pin.png') });
+  await pinFiles({ page, said, shown, shots, bytes });
   await page.click(`${shown} .mg-pin-resolve`);
   await page.waitForSelector(`${shown} .mg-pin[data-pin="p1"]`, { state: 'detached' });
   said((await page.locator(`${shown} .mg-pins-resolved`).textContent()).includes('Show resolved (1)'), 'resolve folds it away, kept');

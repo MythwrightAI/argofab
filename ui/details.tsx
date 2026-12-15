@@ -8,7 +8,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Board } from '../shared/plan.ts';
 import { CHECKPOINT, isCheckpoint } from '../shared/plan.ts';
-import { get, send } from './live.ts';
+import { get, send, upload } from './live.ts';
 import type { Marks } from './plan.tsx';
 import { Chips, columnName } from './plan.tsx';
 
@@ -135,7 +135,8 @@ export function Details({ board, id, marks, close, edit, act, version }: { board
           rows={2}
           onSend={async (sent) => {
             try {
-              await send('/api/message', { text: `About the card "${card.title}" (${card.id}): ${sent.text}` });
+              const files = await Promise.all(sent.files.map(upload));
+              await send('/api/message', { text: `About the card "${card.title}" (${card.id}): ${sent.text.trim() || '(see what is attached)'}`, files });
               setNote('Sent to your agent, naming the card.');
             } catch (failed) {
               setNote((failed as Error).message);

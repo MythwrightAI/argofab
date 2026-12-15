@@ -6,11 +6,11 @@
 // as the session's entries, whenever the factory says it changed (it never polls), as it reads the channel.
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FIGURE_NAME } from '../shared/session.ts';
 import type { FromChannel } from '../shared/fromchannel.ts';
-import type { PinTarget, Spot } from '../shared/session.ts';
+import type { Attached, PinTarget, Spot } from '../shared/session.ts';
 import type { Step } from '../shared/steps.ts';
 import { commentKey, Marks } from './marks.ts';
 import type { Api, Heard } from './mythwright.ts';
@@ -71,6 +71,14 @@ function figureName(id: string, name: string, media: string, taken: ReadonlyMap<
   if (taken.has(chosen) && taken.get(chosen) !== id) chosen = `${id}-${chosen}`;
   return chosen;
 }
+
+/**
+ * What a person said on a pin, naming the files they attached: a comment there holds none, so they are attached to the
+ * pin's row, and the words say so for the agent (argofab-51). The panel shows the files themselves, and the words without.
+ */
+const ATTACHED = / \[attached to this row: [^\]]*\]$/;
+const naming = (text: string, files: readonly Attached[]) => (files.length ? `${text} [attached to this row: ${files.map((one) => one.name.replace(/[[\]]/g, '')).join(', ')}]` : text);
+const unnamed = (text: string) => text.replace(ATTACHED, '');
 
 const iso = (ms: unknown) => new Date(Number(ms) || Date.now()).toISOString();
 const notFound = (error: unknown) => error instanceof MythwrightRefused && error.status === 404;
@@ -224,17 +232,40 @@ export class ProjectParts {
     for (const gone of byStep.values()) await this.api.delete(`/api/records/${at(gone.id)}`);
   }
 
-  /** A pin the person put, a record of the pins table. */
-  async pin(project: string, pin: { id: string; target: PinTarget; figure: string; version: number; x: number; y: number; view: string; spot: Spot | null; text: string }): Promise<void> {
-    await this.api.post(`/api/collections/${at(project)}/pins/records`, { fields: { title: pin.text, pin: pin.id, target: pin.target, figure: pin.figure, version: pin.version, x: pin.x, y: pin.y, view: pin.view, spot: pin.spot ? JSON.stringify(pin.spot) : '', resolved: false } });
+  /** The files the person sent with a comment, attached to the pin's row. */
+  private async attach(record: string, files: readonly Attached[]): Promise<void> {
+    for (const file of files) await this.api.send(`/api/records/${at(record)}/attachments?name=${at(file.name)}`, readFileSync(file.path), file.type);
   }
 
-  /** The person's reply on a pin, or it resolved (or opened again). */
-  async pinSaid(project: string, pin: string, said: { text: string } | { resolved: boolean }): Promise<void> {
+  /** A pin the person put, a record of the pins table, with its files; its id. One whose files did not go is not left. */
+  async pin(project: string, pin: { id: string; target: PinTarget; figure: string; version: number; x: number; y: number; view: string; spot: Spot | null; text: string; files?: Attached[] }): Promise<string> {
+    const files = pin.files ?? [];
+    const record = await this.api.post(`/api/collections/${at(project)}/pins/records`, { fields: { title: naming(pin.text, files), pin: pin.id, target: pin.target, figure: pin.figure, version: pin.version, x: pin.x, y: pin.y, view: pin.view, spot: pin.spot ? JSON.stringify(pin.spot) : '', resolved: false } });
+    try {
+      await this.attach(String(record.id), files);
+    } catch (error) {
+      await this.api.delete(`/api/records/${at(String(record.id))}`).catch(() => undefined);
+      throw error;
+    }
+    return String(record.id);
+  }
+
+  /** The person's reply on a pin, with its files, or it resolved (or opened again); the reply's own message. */
+  async pinSaid(project: string, pin: string, said: { text: string; files?: Attached[] } | { resolved: boolean }): Promise<string | null> {
     const record = (await this.records(project, 'pins')).find((one) => String(one.data?.pin ?? one.id) === pin);
     if (!record) throw new MythwrightRefused(`The project's pins have no ${pin}.`, 404);
-    if ('text' in said) await this.api.post(`/api/records/${at(record.id)}/comments`, { body: said.text });
-    else await this.api.patch(`/api/records/${at(record.id)}`, { fields: { resolved: said.resolved } });
+    if (!('text' in said)) {
+      await this.api.patch(`/api/records/${at(record.id)}`, { fields: { resolved: said.resolved } });
+      return null;
+    }
+    const files = said.files ?? [];
+    const body = naming(said.text, files);
+    await this.attach(record.id, files);
+    await this.api.post(`/api/records/${at(record.id)}/comments`, { body });
+    if (!files.length) return null;
+    const history = ((await this.api.get(`/api/records/${at(record.id)}/history`)).history ?? []) as any[];
+    const line = history.findLast((one) => one.topic === 'record.commented' && one.data?.body === body);
+    return line ? `${record.id}#${line.seq}` : null;
   }
 }
 
@@ -264,11 +295,11 @@ export function pinOf(record: any, history: readonly any[]): FromChannel[] {
     spot = null;
   }
   const target = (['prototype', 'figure', 'plan'].includes(String(data.target)) ? data.target : 'prototype') as PinTarget;
-  const said: FromChannel[] = [{ kind: 'pin', from: 'person', id, target, figure: String(data.figure ?? ''), version: Number(data.version ?? 1), x: Number(data.x ?? 0), y: Number(data.y ?? 0), view: String(data.view ?? ''), spot, text: String(data.title ?? ''), at: iso(record.created), message: record.id } as FromChannel];
+  const said: FromChannel[] = [{ kind: 'pin', from: 'person', id, target, figure: String(data.figure ?? ''), version: Number(data.version ?? 1), x: Number(data.x ?? 0), y: Number(data.y ?? 0), view: String(data.view ?? ''), spot, text: unnamed(String(data.title ?? '')), at: iso(record.created), message: record.id } as FromChannel];
   for (const line of history) {
     if (line.topic !== 'record.commented') continue;
     const by = String(line.data?.by ?? line.actor ?? '');
-    said.push({ kind: 'pin-reply', from: by.startsWith('agent:') ? 'agent' : 'person', pin: id, text: String(line.data?.body ?? ''), at: iso(line.ts), message: `${record.id}#${line.seq}` } as FromChannel);
+    said.push({ kind: 'pin-reply', from: by.startsWith('agent:') ? 'agent' : 'person', pin: id, text: unnamed(String(line.data?.body ?? '')), at: iso(line.ts), message: `${record.id}#${line.seq}` } as FromChannel);
   }
   if (data.resolved) said.push({ kind: 'pin-resolve', from: 'person', pin: id, resolved: true, at: iso(record.updated), message: `${record.id}#resolved` } as FromChannel);
   return said;

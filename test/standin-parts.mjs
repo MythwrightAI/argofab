@@ -111,9 +111,9 @@ export function partRoutes({ state, emit, Refused, projectOf, idOf }) {
       emit('record.created', { id: record.id, project, collection: table.name });
       return record;
     }
-    if ((found = path.match(/^\/api\/records\/(page_[0-9]+)\/attachments$/))) {
-      // A page's own pictures: bytes sent as they are, named by the query, kept beside it.
-      const page = pageOf(found[1]);
+    if ((found = path.match(/^\/api\/records\/([^/]+)\/attachments$/))) {
+      // A page's own pictures, or a row's files: bytes sent as they are, named by the query, kept beside it.
+      const page = recordOf(decodeURIComponent(found[1])) ?? pageOf(found[1]);
       page.attached ??= [];
       if (method === 'GET') return { attachments: page.attached.map(({ bytes: _, ...one }) => one) };
       if (!Buffer.isBuffer(body) || !body.length) throw new Refused(400, 'send the file as it is, not empty');
@@ -124,8 +124,8 @@ export function partRoutes({ state, emit, Refused, projectOf, idOf }) {
       const { bytes: _, ...shownOne } = attached;
       return shownOne;
     }
-    if ((found = path.match(/^\/api\/attachments\/(ratt_[A-Za-z0-9_]+)$/)) && method === 'GET') {
-      const attached = state.pages.flatMap((one) => one.attached ?? []).find((one) => one.id === found[1]);
+    if ((found = path.match(/^\/api\/attachments\/(ratt_[A-Za-z0-9_-]+)$/)) && method === 'GET') {
+      const attached = [...state.pages, ...Object.values(state.tables).flatMap((table) => table.records)].flatMap((one) => one.attached ?? []).find((one) => one.id === found[1]);
       if (!attached) throw new Refused(404, `there is no attachment \`${found[1]}\``, 'not_found');
       return { raw: Buffer.from(attached.bytes), type: attached.media };
     }

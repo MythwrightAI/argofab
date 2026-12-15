@@ -140,6 +140,17 @@ test('the spec, the prototype, the objectives and the pins are the project’s',
     now = await until('the pin resolved', (one) => one.session.state.pins[0]?.resolved === true);
     assert.equal(now.session.state.pins[0].thread.length, 3);
 
+    // Files sent with a comment and a reply are attached to the pin's row, its words naming them for the agent; the panel
+    // shows the words as written and the files with them (argofab-51).
+    const attach = async (name: string) => ((await (await fetch(`${url}/api/files?name=${name}&type=image/png`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: new Uint8Array([137, 80, 78, 71]) })).json()) as any).file.id;
+    assert.equal((await post('/api/pin', { target: 'prototype', x: 0.1, y: 0.1, view: 'main', text: 'These colours', files: [await attach('palette.png')] })).status, 200);
+    assert.equal((await post('/api/pin-reply', { pin: 'p2', text: 'And this', files: [await attach('logo.png')] })).status, 200);
+    const coloured = mw().tables[`${project}/pins`].records[1];
+    assert.deepEqual([coloured.data.title, coloured.history.at(-1).data.body], ['These colours [attached to this row: palette.png]', 'And this [attached to this row: logo.png]']);
+    assert.deepEqual(coloured.attached.map((one: any) => [one.name, one.by]), [['palette.png', 'user:standin'], ['logo.png', 'user:standin']]);
+    now = await until('the files with the comments', (one) => one.session.state.pins[1]?.thread.length === 2 && one.session.state.pins[1].thread.every((each: any) => each.files?.length));
+    assert.deepEqual(now.session.state.pins[1].thread.map((one: any) => [one.text, one.files.map((each: any) => each.name)]), [['These colours', ['palette.png']], ['And this', ['logo.png']]]);
+
     // The panel's old verbs are the project's here: refused to the agent, with what to do.
     for (const [verb, says] of [['spec', /mw page make Spec/], ['prototype', /mw file write/], ['objectives', /objectives/], ['note', /notes=/], ['reply', /mw record comment/]] as const) {
       const refused = await post(`/api/agent/${verb}`, { text: 'x', html: '<p/>', steps: [] }, `Mythwright ${agent}`);
