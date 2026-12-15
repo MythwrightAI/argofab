@@ -5,7 +5,7 @@
 
 import { settled, until } from './rig.mjs';
 
-export async function changesAsked({ page, said, shown }) {
+export async function changesAsked({ page, said, shown, url, fetch }) {
   const drawer = '.changes-drawer';
   await page.waitForSelector(`${drawer}[data-presence="shown"]`);
   await page.waitForFunction(() => document.activeElement?.matches('.changes-drawer .mg-composer-field'), null, { timeout: 5_000 }).catch(() => undefined);
@@ -53,10 +53,6 @@ export async function changesAsked({ page, said, shown }) {
   await page.fill(`${shown} .mg-pin-dialog .mg-composer-field`, 'This one greener');
   await page.keyboard.press('Enter');
   const back = await page.waitForSelector(`${drawer} .changes-comments li:has-text("This one greener") .changes-place`, { timeout: 10_000 }).then(() => true, () => false);
-  await page.evaluate(async () => {
-    const pin = (await window.panelState()).session.state.pins.find((one) => one.thread[0].text === 'This one greener');
-    return pin?.id;
-  });
   said(aside && back, 'Point at it puts the drawer aside, and the comment placed is listed in it, with where it is');
 
   // Both ticked, and all of it sent with Ctrl+Enter, the half written line with the rest.
@@ -72,6 +68,9 @@ export async function changesAsked({ page, said, shown }) {
   said(asked.text === 'Add a minimap' && asked.parts.join() === 'spec,prototype' && became && (await page.locator(`${drawer} .changes-list`).count()) === 0, `Ctrl+Enter sends what is listed, about what is ticked, and the drawer says what becomes of it (${JSON.stringify({ text: asked.text, parts: asked.parts, became })})`);
   const done = await page.waitForSelector(`${drawer} .changes-done:has-text("Done in the prototype, version 2")`, { timeout: 30_000 }).then(() => true, () => false);
   said(done, 'and once the agent has answered, the version it is done in, to go to');
+  // Its comment resolved, for the checks of comments after this one.
+  const pin = await page.evaluate(async () => (await window.panelState()).session.state.pins.find((one) => one.thread[0].text === 'This one greener')?.id);
+  await fetch(`${url}/api/pin-resolve`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin, resolved: true }) });
   await page.locator(drawer).press('Escape');
   await page.waitForSelector(drawer, { state: 'detached', timeout: 5_000 });
   await settled(page);

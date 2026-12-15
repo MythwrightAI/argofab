@@ -889,7 +889,7 @@ try {
   // Changes to both by keys, then approval of both together by keys.
   await page.locator(`${shown} .spec-title`).click();
   await page.keyboard.press('c');
-  await changesAsked({ page, said, shown });
+  await changesAsked({ page, said, shown, url, fetch });
   await page.waitForSelector('iframe.prototype-frame[data-version="2"]');
   said((await page.locator('#seg-prototype').textContent()).trim() === 'Prototype', 'its segment still says Prototype alone, the version said where it is chosen');
   said((await page.frameLocator('iframe.prototype-frame').locator('#changed').textContent()) === 'Changed as asked: Add a minimap', 'C asks for changes and Ctrl+Enter sends them: the prototype came back as version 2');
