@@ -1,4 +1,5 @@
-// `grant` (the person's): the panel's own key for a Mythwright factory, asked of Mythwright once. Mythwright is the only
+// `grant` (the person's): a key for a Mythwright they run and connect in place of the panel's own (decision 0044; its own
+// needs none), asked of it once. Mythwright is the only
 // authority (its decision 0043): the person's `mw`, signed in as them, makes a key named after this program with only
 // the scopes the panel needs (`KEY_SCOPES`), and it is kept where the panel reads it, a file only the person may read.
 // The panel never reads the person's own sign-in; `mw keys` lists the key and `mw key revoke` takes it away, which
@@ -8,18 +9,22 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { brand, dataDir, env } from '../shared/brand.ts';
-import { DEFAULT_URL, KEY_SCOPES, keyFile, trim } from '../server/mythwright.ts';
+import { KEY_SCOPES, keyFile, trim } from '../server/mythwright.ts';
 import { TEMPLATE, templateText, templateWanted } from '../server/channelled.ts';
 import { settings } from '../server/uploads.ts';
 
-/** The factory the panel is pointed at, as the server finds it: `--factory`, the environment, the settings, else 7700. */
+/** The Mythwright of their own the person connects: `--factory`, else the one the settings name; empty where neither. */
 export function factoryAsked(said: string | undefined, data: string): string {
-  return trim(said || env('MW_URL') || settings(data).factoryUrl || process.env.MW_URL || DEFAULT_URL);
+  return trim(said || settings(data).factoryUrl);
 }
 
 export async function grantCommand(flags: Record<string, string | boolean | undefined>): Promise<number> {
   const data = typeof flags.data === 'string' ? flags.data : dataDir();
   const url = factoryAsked(typeof flags.factory === 'string' ? flags.factory : undefined, data);
+  if (!url) {
+    console.error(`grant: ${brand.name} builds with a Mythwright of its own inside it, which needs no key. To build in one you run instead, say its address: grant --factory http://127.0.0.1:<its port>, and the same as factory_url in the data folder's settings.toml.`);
+    return 1;
+  }
   const program = env('MW') ?? 'mw';
   const file = keyFile(url);
   // A key granted before that the factory still takes is kept (a second would be one more to revoke); only the
@@ -45,7 +50,7 @@ function make(program: string, url: string): string {
   // made no key, since then it says why (argofab-45).
   const made = spawnSync(program, args, { encoding: 'utf8', stdio: ['inherit', 'pipe', 'pipe'] });
   if ((made.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') {
-    console.error(`grant: there is no \`${program}\` here: install Mythwright, or say where its mw is with ${brand.id.toUpperCase()}_MW.`);
+    console.error(`grant: there is no \`${program}\` here: run this where the mw of that Mythwright is.`);
     return '';
   }
   const key = made.stdout.trim();

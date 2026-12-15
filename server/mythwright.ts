@@ -1,11 +1,9 @@
-// A small client for Mythwright's HTTP API and its event stream, with the panel's own key (Mythwright is the only
-// authority, its decision 0043; the owner, 2026-12-13). The factory is the address said for the wizard
-// (`ARGOFAB_MW_URL`, or `factory_url` in the data folder's settings), else `MW_URL`, else 127.0.0.1:7700. The
-// credential is `MW_TOKEN_FILE`'s file, else `MW_TOKEN`, else the key granted once for that address
-// (`<its own settings>/mythwright/<address>.key`, which `grant` asks Mythwright for, with only the scopes in
-// `KEY_SCOPES`). The person's own Mythwright session is never read: what the panel does in the factory is done with its
-// key, named in Mythwright's record as the key, and revoked there. A credential is read when a request is sent, never
-// printed or copied.
+// A small client for a Mythwright's HTTP API and its event stream, given the way to it (`Way`): the panel's own engine
+// (engine.ts, decision 0044), which needs nothing of the person, or a Mythwright they run and chose to connect
+// (`factory_url` in the data folder's settings), reached with the key granted once for that address
+// (`<its own settings>/mythwright/<address>.key`, decision 0035). No other address is ever tried, and nothing in the
+// environment points here or signs in: what the panel does in a Mythwright is done with its key, named in Mythwright's
+// record as the key. A credential is read when a request is sent, never printed or copied.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -30,7 +28,6 @@ export function mythwrightConfig(): string {
   return join(base, 'mythwright');
 }
 
-export const DEFAULT_URL = 'http://127.0.0.1:7700';
 export const trim = (url: string) => url.replace(/\/+$/, '');
 
 /**
@@ -63,7 +60,7 @@ export function keyFile(url: string): string {
 
 /** How the person grants the key, as a command to paste. */
 export function grantSaid(url: string): string {
-  return `${CLI} grant${trim(url) === DEFAULT_URL ? '' : ` --url ${trim(url)}`}`;
+  return `${CLI} grant --factory ${trim(url)}`;
 }
 
 /** Said where no key is held for the factory: how to grant one. */
@@ -71,38 +68,68 @@ export function noKey(url: string): MythwrightRefused {
   return new MythwrightRefused(`${brand.name} holds no key for Mythwright at ${url}: grant it one, once, in a terminal (${grantSaid(url)}). Mythwright keeps it as the key ${brand.id}, holding only what ${brand.name} needs; mw keys lists it, and mw key revoke takes it away.`, 401, 'unauthenticated');
 }
 
-/** Where Mythwright is, and with what; the credential is read each time, so a key granted again holds at once. */
+/** Where a Mythwright is, and with what it is asked. */
 export interface Reached {
   url: string;
-  token: string | null;
-  /** Where the credential came from, for a sentence (never the credential). */
-  from: string;
+  token: string;
 }
 
-export function reach(said: string): Reached {
-  const url = trim(said || process.env.MW_URL || DEFAULT_URL);
-  const named = process.env.MW_TOKEN_FILE;
-  if (named) {
-    try {
-      return { url, token: readFileSync(named, 'utf8').trim(), from: 'the file MW_TOKEN_FILE names' };
-    } catch {
-      throw new MythwrightRefused(`The credential MW_TOKEN_FILE names cannot be read; nothing else is used in its place.`);
-    }
-  }
-  if (process.env.MW_TOKEN) return { url, token: process.env.MW_TOKEN, from: 'MW_TOKEN' };
-  const file = keyFile(url);
-  if (!existsSync(file)) return { url, token: null, from: '' };
-  // A key others on this machine may read is anybody's: refused until it is the person's alone (not held on Windows,
-  // where a file's mode says nothing of who reads it).
-  if (process.platform !== 'win32' && (statSync(file).mode & 0o077) !== 0) throw new MythwrightRefused(`${brand.name}'s key for ${url}, ${file}, may be read by others on this machine: make it yours alone (chmod 600 ${file}), or grant a new one (${grantSaid(url)}).`, 401, 'unauthenticated');
-  return { url, token: readFileSync(file, 'utf8').trim(), from: `${brand.name}'s key` };
+/** The way to a Mythwright. */
+export interface Way {
+  /** The panel's own engine, or one the person connected. */
+  readonly own: boolean;
+  /** Its address. */
+  where(): string;
+  /** Its address and the key for it, waited for where it is starting; a sentence where there is no way in. */
+  reach(): Promise<Reached>;
+  /** Its command line, for what the HTTP API has no door for: the program, and the environment it is started with. */
+  command(): { program: string; env: NodeJS.ProcessEnv };
+  /** The `mw` an agent of the person's own runs to reach it, as a program's path (or `mw`, the person's). */
+  mw(): string;
+  /** An act of the person's with a key of just those scopes, made for it and revoked after (the engine's alone). */
+  raised?<T>(scopes: readonly string[], work: (way: Way) => Promise<T>): Promise<T>;
 }
 
-export interface ApiOptions {
-  /** The address said for the wizard, or empty. */
-  url: () => string;
-  /** Where that is set, for the sentence that says how to point at another factory. */
-  settingsFile: string;
+/** A Mythwright the person runs and connected: its address, read each time, and the key they granted for it. `token` is
+ *  a check's, in place of the file. */
+export function connected(url: () => string, token?: string, program = 'mw'): Way {
+  const where = () => trim(url());
+  return {
+    own: false,
+    where,
+    reach: async () => {
+      const at = where();
+      if (!at) throw new MythwrightRefused(`${brand.name} has no Mythwright to build with here.`, 503, 'unavailable');
+      if (token) return { url: at, token };
+      const file = keyFile(at);
+      if (!existsSync(file)) throw noKey(at);
+      // A key others on this machine may read is anybody's: refused until it is the person's alone (not held on Windows,
+      // where a file's mode says nothing of who reads it).
+      if (process.platform !== 'win32' && (statSync(file).mode & 0o077) !== 0) throw new MythwrightRefused(`${brand.name}'s key for ${at}, ${file}, may be read by others on this machine: make it yours alone (chmod 600 ${file}), or grant a new one (${grantSaid(at)}).`, 401, 'unauthenticated');
+      return { url: at, token: readFileSync(file, 'utf8').trim() };
+    },
+    mw: () => 'mw',
+    command: () => ({ program, env: Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^MW_/.test(name))) }),
+  };
+}
+
+/** The panel's own engine, or the Mythwright the person connected while the settings name one: read each time it is
+ *  asked, so a change of the settings holds at once. */
+export function either(theirs: Way, own: Way): Way {
+  const now = () => (theirs.where() ? theirs : own);
+  return {
+    get own() {
+      return now().own;
+    },
+    where: () => now().where(),
+    reach: () => now().reach(),
+    command: () => now().command(),
+    mw: () => now().mw(),
+    get raised() {
+      const one = now();
+      return one.raised?.bind(one);
+    },
+  };
 }
 
 /** A frame of the event stream: an event, or that events were missed (`behind`). */
@@ -112,25 +139,24 @@ export interface Heard {
 }
 
 export class Api {
-  private options: ApiOptions;
+  readonly way: Way;
 
-  constructor(options: ApiOptions) {
-    this.options = options;
+  constructor(way: Way) {
+    this.way = way;
   }
 
   /** The factory's address as it is asked. */
   where(): string {
-    return reach(this.options.url()).url;
+    return this.way.where();
   }
 
   private unreachable(url: string, why: string): MythwrightRefused {
-    return new MythwrightRefused(`Mythwright does not answer at ${url} (${why}). From the plan on, the build is made with Mythwright: start it (mw up), or point at the one to use with factory_url in ${this.options.settingsFile}.`);
+    return new MythwrightRefused(`Mythwright does not answer at ${url} (${why}). ${this.way.own ? 'It is started again by itself: try again in a moment.' : `Start it (mw up), or take factory_url out of settings.toml in the data folder to build with ${brand.name}'s own.`}`);
   }
 
   /** One request of the API; what it answered, or a sentence saying why not. */
   async call(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown, bytes?: { data: Buffer; type: string }): Promise<any> {
-    const { url, token } = reach(this.options.url());
-    if (!token) throw noKey(url);
+    const { url, token } = await this.way.reach();
     let response: Response;
     try {
       response = await fetch(url + path, {
@@ -164,7 +190,7 @@ export class Api {
   delete = (path: string) => this.call('DELETE', path);
   /** A file read back as it is (an attachment's bytes). */
   async bytes(path: string): Promise<Buffer> {
-    const { url, token } = reach(this.options.url());
+    const { url, token } = await this.way.reach();
     const response = await fetch(url + path, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(60_000) }).catch((error: Error) => {
       throw this.unreachable(url, error.message);
     });
@@ -189,8 +215,7 @@ export class Api {
       while (!stopped) {
         controller = new AbortController();
         try {
-          const { url, token } = reach(this.options.url());
-          if (!token) throw new Error('no sign-in');
+          const { url, token } = await this.way.reach();
           const query = `topics=${encodeURIComponent(topics)}${since ? `&since=${encodeURIComponent(since)}` : ''}`;
           const response = await fetch(`${url}/api/events?${query}`, { headers: { authorization: `Bearer ${token}`, accept: 'text/event-stream' }, signal: controller.signal });
           if (!response.ok || !response.body) throw new Error(`${response.status}`);

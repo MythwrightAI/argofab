@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mythwrightConfig } from '../server/mythwright.ts';
+import { dataDir } from '../shared/brand.ts';
 
 /** A factory's address as `mw` names the file of a credential for it. */
 export function slugOfUrl(url: string): string {
@@ -20,8 +21,9 @@ export function mythwrightAgent(as: string | undefined): string | null {
   if (file && !as) return existsSync(file) ? readFileSync(file, 'utf8').trim() || null : null;
   const name = as ?? process.env.MW_AGENT;
   if (!name || !/^[a-z0-9][a-z0-9-]*$/.test(name)) return null;
-  const folder = join(mythwrightConfig(), 'agents', name);
-  if (!existsSync(folder)) return null;
+  // Joined to the Mythwright inside the panel, by the launcher it keeps for that, else to one the person runs.
+  const folder = [join(dataDir(), 'engine', 'settings', 'mythwright'), mythwrightConfig()].map((one) => join(one, 'agents', name)).find(existsSync);
+  if (!folder) return null;
   const url = process.env.MW_URL;
   const files = url ? [`${slugOfUrl(url)}.json`].filter((one) => existsSync(join(folder, one))) : readdirSync(folder).filter((one) => one.endsWith('.json'));
   if (files.length !== 1) return null;

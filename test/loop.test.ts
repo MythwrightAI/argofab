@@ -24,9 +24,8 @@ test('a stand-in agent connects, interviews the person, answers their question a
   // A stand-in factory over HTTP (its state in mw.json), signed in to as the person would be (MW_TOKEN), and a
   // stand-in mw for what the API has no door for (what it ran in mw-ran.json).
   process.env.STANDIN_MW_STATE = join(scratch, 'mw-ran.json');
-  process.env.MW_TOKEN = 'standin-token';
   const factory = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
-  const served = await serve({ port: 0, data: join(scratch, 'data'), mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
+  const served = await serve({ port: 0, data: join(scratch, 'data'), mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url, mwToken: 'standin-token' });
   const url = `http://127.0.0.1:${served.port}`;
   const fetch = await signIn(url, join(scratch, 'data'));
   const post = async (path: string, body: unknown = {}) => {
@@ -315,7 +314,6 @@ test('a stand-in agent connects, interviews the person, answers their question a
     if (agent && agent.exitCode === null) agent.kill();
     await served.close();
     await factory.close();
-    delete process.env.MW_TOKEN;
     rmSync(scratch, { recursive: true, force: true });
   }
 });

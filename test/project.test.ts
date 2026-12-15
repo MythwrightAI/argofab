@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { Factory, ProjectTaken } from '../server/factory.ts';
+import { connected } from '../server/mythwright.ts';
 import { serve } from '../server/serve.ts';
 import { signIn } from './signed.ts';
 import { Store } from '../server/store.ts';
@@ -19,14 +20,13 @@ test('the project is named after the application, renamed to the name the plan g
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'project-'));
   process.env.STANDIN_MW_STATE = join(scratch, 'mw-ran.json');
-  process.env.MW_TOKEN = 'standin-token';
   const factory = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
   const data = join(scratch, 'data');
   const store = new Store(data);
   const session = store.create('person');
   store.write(session, { kind: 'brief', from: 'person', text: 'i need a photo editor' });
   store.write(session, { kind: 'spec', from: 'agent', version: 1, text: '# Lumen: a photo editor\n\nIt edits photos.' });
-  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
+  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url, mwToken: 'standin-token' });
   const url = `http://127.0.0.1:${served.port}`;
   const fetch = await signIn(url, data);
   const post = async (path: string, body: unknown = {}, credential?: string) => {
@@ -81,7 +81,6 @@ test('the project is named after the application, renamed to the name the plan g
   } finally {
     await served.close();
     await factory.close();
-    delete process.env.MW_TOKEN;
     rmSync(scratch, { recursive: true, force: true });
   }
 });
@@ -89,9 +88,8 @@ test('the project is named after the application, renamed to the name the plan g
 test('a create that fails once the project is there is repaired in place, never made again as id-2; a name taken is refused, never numbered', { timeout: 30_000 }, async () => {
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'project-'));
-  process.env.MW_TOKEN = 'standin-token';
   const standin = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
-  const factory = new Factory({ program: join(ROOT, 'test', 'standin-mw.mjs'), url: () => standin.url, settingsFile: join(scratch, 'settings.toml') });
+  const factory = new Factory(connected(() => standin.url, 'standin-token'));
   try {
     // Its setting up stops after the project is made: the same project is set up again, with what it was asked for
     // (an interview's project without its fleet, decision 0030), and titled.
@@ -105,7 +103,6 @@ test('a create that fails once the project is there is repaired in place, never 
     assert.deepEqual(standin.state.made, ['lumen'], 'nothing else made');
   } finally {
     await standin.close();
-    delete process.env.MW_TOKEN;
     rmSync(scratch, { recursive: true, force: true });
   }
 });
@@ -114,14 +111,13 @@ test("a name taken in Mythwright is said as Mythwright says it, and the person o
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'project-'));
   process.env.STANDIN_MW_STATE = join(scratch, 'mw-ran.json');
-  process.env.MW_TOKEN = 'standin-token';
   const factory = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
   const data = join(scratch, 'data');
   const store = new Store(data);
   const session = store.create('person');
   store.write(session, { kind: 'brief', from: 'person', text: 'i need a photo editor' });
   store.write(session, { kind: 'spec', from: 'agent', version: 1, text: '# Lumen\n\nIt edits photos.' });
-  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
+  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url, mwToken: 'standin-token' });
   const url = `http://127.0.0.1:${served.port}`;
   const fetch = await signIn(url, data);
   const post = async (path: string, body: unknown = {}, credential?: string) => {
@@ -131,7 +127,7 @@ test("a name taken in Mythwright is said as Mythwright says it, and the person o
   const told = async () => (await (await fetch(`${url}/api/state`)).json()) as any;
   try {
     // Somebody's project has the name already.
-    const other = new Factory({ program: join(ROOT, 'test', 'standin-mw.mjs'), url: () => factory.url, settingsFile: join(scratch, 'settings.toml') });
+    const other = new Factory(connected(() => factory.url, 'standin-token'));
     assert.equal(await other.project('lumen', 'Lumen'), 'lumen');
     const { code } = (await post('/api/invitation')).body;
     const { credential } = (await post('/api/agent/join', { invitation: code, name: 'Check' })).body;
@@ -160,7 +156,6 @@ test("a name taken in Mythwright is said as Mythwright says it, and the person o
   } finally {
     await served.close();
     await factory.close();
-    delete process.env.MW_TOKEN;
     delete process.env.STANDIN_MW_STATE;
     rmSync(scratch, { recursive: true, force: true });
   }

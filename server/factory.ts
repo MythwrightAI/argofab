@@ -3,7 +3,7 @@
 // board read back as Mythwright says it is, the team and its routing, and its event stream followed so the panel is
 // told when the board changes, whoever changed it. Nothing of the board is kept here: Mythwright holds the cards.
 //
-// Two things still go through Mythwright's command line, `mw` (ARGOFAB_MW, else `mw` on the path), since its HTTP API
+// Two things still go through Mythwright's command line, the engine's own program (or `mw` for one connected), since its HTTP API
 // has no door for them: `mw help`, what Mythwright offers, which the command line keeps itself; and those of the
 // commands a setup item says (`mw` lines the person reads and keeps) whose request is not known here exactly
 // (`request` in shared/setup.ts), as a blueprint applied and waited for. A check gives a stand-in factory (and a stand-in
@@ -14,8 +14,8 @@ import type { Board, CardKind, PlanCard, Written } from '../shared/plan.ts';
 import { differs } from '../shared/plan.ts';
 import { request } from '../shared/setup.ts';
 import type { Program } from '../shared/team.ts';
-import type { Heard } from './mythwright.ts';
-import { Api, MythwrightRefused, noKey, reach } from './mythwright.ts';
+import type { Heard, Way } from './mythwright.ts';
+import { Api, KEY_SCOPES, MythwrightRefused } from './mythwright.ts';
 
 /** A sentence saying what went wrong in the factory, and what to do. */
 export class FactoryRefused extends Error {
@@ -27,6 +27,20 @@ export class FactoryRefused extends Error {
   }
 }
 
+/** How Mythwright says that who asked holds too little for it. */
+export const NEEDS_MORE = /is not allowed to do this|needs \x60|may not save an agent template|whoever manages it makes the first/;
+
+/** What each act that takes more than the panel's key takes, found by asking a real one (argofab-64). */
+export const TAKES = {
+  environment: ['projects', 'shell', 'secrets:use'],
+  rename: ['projects', 'admin'],
+  forget: ['projects', 'admin', 'blueprints:read', 'blueprints:run'],
+  package: ['admin'],
+  workspace: ['projects', 'admin'],
+  page: ['projects', 'records', 'blueprints:run', 'admin'],
+  template: [...KEY_SCOPES, 'admin'],
+} as const;
+
 /** A project's name or id taken already (argofab-55): Mythwright's sentence, whose it is, and the id asked. */
 export class ProjectTaken extends FactoryRefused {
   readonly taken: string;
@@ -36,26 +50,42 @@ export class ProjectTaken extends FactoryRefused {
   }
 }
 
-export interface FactoryOptions {
-  /** The `mw` program, for what the API has no door for. */
-  program: string;
-  /** The factory's address as said for the wizard, or empty for the one Mythwright's sign-in is with. */
-  url: () => string;
-  /** Where the address is set, for the sentence that says how to point at another. */
-  settingsFile: string;
-}
-
 /** A kind as the board titles it: Feature, Epic. */
 const kindName = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1);
 const at = (part: string) => encodeURIComponent(part);
 
 export class Factory {
-  private options: FactoryOptions;
+  private way: Way;
   readonly api: Api;
 
-  constructor(options: FactoryOptions) {
-    this.options = options;
-    this.api = new Api({ url: options.url, settingsFile: options.settingsFile });
+  constructor(way: Way) {
+    this.way = way;
+    this.api = new Api(way);
+  }
+
+  /** Whether it is the engine the panel runs itself (decision 0044), and not a Mythwright the person connected. */
+  get own(): boolean {
+    return this.way.own;
+  }
+
+  /** The `mw` an agent of the person's own runs to reach it. */
+  agentsMw(): string {
+    return this.way.mw();
+  }
+
+  /**
+   * Something the panel's key is refused, done all the same at the person's press where the engine is the panel's own:
+   * first with the key as it is; refused, with a key of just `scopes`, made for this and revoked after it. Called only
+   * for what answers a press in the panel, never for a route of the agent's. In a Mythwright the person connected the
+   * refusal stands.
+   */
+  async allowed<T>(scopes: readonly string[], work: (factory: Factory) => Promise<T>): Promise<T> {
+    try {
+      return await work(this);
+    } catch (error) {
+      if (!this.way.raised || !(error instanceof FactoryRefused) || !NEEDS_MORE.test(error.message)) throw error;
+      return this.ask(() => this.way.raised!(scopes, (way) => work(new Factory(way))));
+    }
   }
 
   /** The factory's address as it is asked. */
@@ -75,20 +105,13 @@ export class Factory {
 
   /** One `mw` command (what the API has no door for), with the panel's key, at the factory asked; its JSON answer. The
    *  key goes to it in its environment (`MW_TOKEN`), never on its command line, and it reads no sign-in of its own. */
-  private mw(args: string[], json = true): Promise<any> {
-    let reached: ReturnType<typeof reach>;
-    try {
-      reached = reach(this.options.url());
-      if (!reached.token) throw noKey(reached.url);
-    } catch (error) {
-      return Promise.reject(error instanceof MythwrightRefused ? new FactoryRefused(error.message, error.status) : error);
-    }
-    const { url, token } = reached;
-    const env: NodeJS.ProcessEnv = { ...process.env, MW_TOKEN: token };
-    delete env.MW_TOKEN_FILE;
+  private async mw(args: string[], json = true): Promise<any> {
+    const { url, token } = await this.ask(() => this.way.reach());
+    const { program, env: own } = this.way.command();
+    const env: NodeJS.ProcessEnv = { ...own, MW_TOKEN: token };
     return new Promise((done, failed) => {
-      execFile(this.options.program, [...args, ...(json ? ['--json'] : []), '--url', url], { timeout: 60_000, maxBuffer: 64 << 20, env }, (error, stdout, stderr) => {
-        if (error && (error as NodeJS.ErrnoException).code === 'ENOENT') return failed(new FactoryRefused(`There is no \`${this.options.program}\` here to run that with: install Mythwright, or say where its mw is with ARGOFAB_MW.`));
+      execFile(program, [...args, ...(json ? ['--json'] : []), '--url', url], { timeout: 60_000, maxBuffer: 64 << 20, env }, (error, stdout, stderr) => {
+        if (error && (error as NodeJS.ErrnoException).code === 'ENOENT') return failed(new FactoryRefused(`There is no \`${program}\` here to run that with: install Mythwright.`));
         if (error) return failed(new FactoryRefused(`Mythwright said: ${String(stderr || error.message).trim().replace(/^error:\s*/i, '').split('\n')[0]}`));
         if (!json) return done(stdout);
         try {
@@ -101,10 +124,11 @@ export class Factory {
   }
 
   /** `mw help` as it prints it: every command and topic of the Mythwright here, read when asked (no HTTP door). */
-  help(): Promise<string> {
+  async help(): Promise<string> {
+    const { program, env } = await this.ask(async () => this.way.command());
     return new Promise((done, failed) => {
-      execFile(this.options.program, ['help'], { timeout: 30_000, maxBuffer: 8 << 20 }, (error, stdout, stderr) => {
-        if (error && (error as NodeJS.ErrnoException).code === 'ENOENT') return failed(new FactoryRefused(`There is no \`${this.options.program}\` here: install Mythwright, or say where its mw is with ARGOFAB_MW.`));
+      execFile(program, ['help'], { timeout: 30_000, maxBuffer: 8 << 20, env }, (error, stdout, stderr) => {
+        if (error && (error as NodeJS.ErrnoException).code === 'ENOENT') return failed(new FactoryRefused(`There is no \`${program}\` here: install Mythwright.`));
         if (error) return failed(new FactoryRefused(`mw help said: ${String(stderr || error.message).trim()}`));
         done(stdout);
       });
@@ -118,6 +142,11 @@ export class Factory {
     const asked = request(args);
     if (!asked) return this.mw(args);
     return this.ask(() => this.api.call(asked.method, asked.path, asked.body));
+  }
+
+  /** One request of the API, refused in Mythwright's words. */
+  send(method: 'POST' | 'PUT', path: string, body: unknown): Promise<unknown> {
+    return this.ask(() => this.api.call(method, path, body));
   }
 
   /** Whether a factory answers, as whom; a sentence saying how to reach one where none does. */
@@ -347,7 +376,19 @@ export class Factory {
     });
   }
 
-  /** The programs agents may run on: the factory's adapters, and its packages with whether each program is here. */
+  /**
+   * The package of an agent's program, added to the panel's own engine as the person picks it ("Run one for me", a member
+   * of the team they start), never before: adding one starts nothing. In a connected Mythwright it is theirs to add.
+   */
+  async package(name: string): Promise<void> {
+    if (!this.own || name === 'builtin') return;
+    const { packages, offered } = await this.ask(() => this.api.get('/api/packages'));
+    if ((packages ?? []).some((one: any) => one.name === name) || !(offered ?? []).some((one: any) => one.name === name && one.agent)) return;
+    await this.allowed(TAKES.package, (factory) => factory.ask(() => factory.api.post('/api/packages', { name })));
+  }
+
+  /** The programs agents may run on: the factory's adapters, and its packages with whether each program is here (in
+   *  the panel's own engine, one it ships is as good as added: picking it adds it). */
   async programs(): Promise<Program[]> {
     return this.ask(async () => {
       const [packages, agents] = await Promise.all([this.api.get('/api/packages'), this.api.get('/api/agents')]);
@@ -356,7 +397,7 @@ export class Factory {
       for (const [one, installed] of [...(packages.packages ?? []).map((one: any) => [one, true]), ...(packages.offered ?? []).map((one: any) => [one, false])] as [any, boolean][]) {
         if (one.agent === false) continue;
         const known = found.find((other) => other.name === one.name);
-        const program = { name: String(one.name), title: String(one.title ?? one.name), available: installed && Boolean(one.available) };
+        const program = { name: String(one.name), title: String(one.title ?? one.name), available: (installed || this.own) && Boolean(one.available) };
         if (known) Object.assign(known, program);
         else found.push(program);
       }

@@ -35,6 +35,11 @@ export async function profileKept({ browser, url, data, said, shots }) {
     const problem = await page.waitForSelector('.help-problem', { timeout: 5_000 }).then((one) => one.textContent(), () => '');
     said(/name is a "string"\. The last good profile\.toml is kept/.test(problem) && (await page.inputValue('.help-name')) === 'Ada Lovelace', `a file that cannot be read keeps the last good profile and says why (${problem})`);
     writeFileSync(file, written);
+    // The Mythwright inside is said in About alone (argofab-64), by its version, with nothing asked of the person.
+    await page.click('.mg-dialog-section:has-text("About")');
+    const about = await page.waitForSelector('.help-engine:has-text("Version")', { timeout: 15_000 }).then((one) => one.textContent(), () => '');
+    const asks = await page.evaluate(() => /grant|terminal/i.test(document.body.innerText));
+    said(about === 'Version 0.0.0-standin, inside this app.' && !asks, `About says it is powered by Mythwright, with its version, and nothing asks for a key (${about})`);
     await page.keyboard.press('Escape');
   } finally {
     await page.close();

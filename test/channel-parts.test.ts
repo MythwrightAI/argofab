@@ -25,14 +25,13 @@ test('the spec’s text is the page’s body without its Approve block', () => {
 test('the spec, the prototype, the objectives and the pins are the project’s', { timeout: 60_000 }, async () => {
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'parts-'));
-  process.env.MW_TOKEN = 'standin-token';
   const factory = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
   const data = join(scratch, 'data');
   mkdirSync(data, { recursive: true });
   settings(data);
   const file = join(data, 'settings.toml');
   writeFileSync(file, readFileSync(file, 'utf8').replace('interview = "files"', 'interview = "channel"'));
-  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
+  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url, mwToken: 'standin-token' });
   const url = `http://127.0.0.1:${served.port}`;
   const fetch = await signIn(url, data);
   const post = async (path: string, body: unknown = {}, authorization?: string) => {
@@ -186,7 +185,6 @@ test('the spec, the prototype, the objectives and the pins are the project’s',
     stream?.abort();
     await served.close().catch(() => undefined);
     await factory.close().catch(() => undefined);
-    delete process.env.MW_TOKEN;
     rmSync(scratch, { recursive: true, force: true });
   }
 });

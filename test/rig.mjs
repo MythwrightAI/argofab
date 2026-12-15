@@ -45,17 +45,11 @@ export async function rig({ interview = 'files' } = {}) {
     writeFileSync(join(scratch, 'data', 'settings.toml'), `interview = "${interview}"\n`);
   }
   // The panel is built into the check's own folder and served from there: dist/ is the page a running server shows.
-  // From approval on the build is made with Mythwright: here the stand-in mw, its board a file of the scratch folder.
-  // A stand-in factory of its own over HTTP, signed in to as the person would be (MW_TOKEN); a stand-in mw for what
-  // its API has no door for.
-  const factory = spawn(process.execPath, [join(root, 'test', 'standin-factory.mjs'), join(scratch, 'mw.json'), 'standin-token'], { stdio: ['ignore', 'pipe', 'inherit'] });
-  const factoryUrl = await new Promise((done, fail) => {
-    factory.stdout.once('data', (part) => done(String(part).trim()));
-    factory.once('exit', (code) => fail(new Error(`the stand-in factory stopped as it started (${code})`)));
-  });
+  // From approval on the build is made in the panel's own Mythwright (argofab-64): here the stand-in for its program
+  // (test/standin-engine.mjs), which the server starts and stops; its board is a file of the scratch folder.
   // Never as whoever runs the check: their own Mythwright credential and address (an agent's slot sets them) left out.
-  const own = new Set(['MW_TOKEN_FILE', 'MW_URL', 'MW_PROJECT', 'MW_SLOT']);
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !own.has(name))), [`${ENV}_CONFIG_DIR`]: join(scratch, 'config'), [`${ENV}_DIST`]: join(scratch, 'dist'), [`${ENV}_MW`]: join(root, 'test', 'standin-mw.mjs'), [`${ENV}_MW_URL`]: factoryUrl, MW_TOKEN: 'standin-token', STANDIN_MW_STATE: join(scratch, 'mw-ran.json'), [`${ENV}_WINDOW`]: windowAt(scratch), STANDIN_WINDOW_LOG: join(scratch, 'window.jsonl') };
+  const own = new Set(['MW_TOKEN', 'MW_TOKEN_FILE', 'MW_URL', 'MW_PROJECT', 'MW_SLOT']);
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !own.has(name))), [`${ENV}_CONFIG_DIR`]: join(scratch, 'config'), [`${ENV}_DIST`]: join(scratch, 'dist'), [`${ENV}_ENGINE`]: join(root, 'test', 'standin-engine.mjs'), STANDIN_FACTORY: join(scratch, 'mw.json'), STANDIN_MW_STATE: join(scratch, 'mw-ran.json'), [`${ENV}_WINDOW`]: windowAt(scratch), STANDIN_WINDOW_LOG: join(scratch, 'window.jsonl') };
   mkdirSync(join(scratch, 'window'), { recursive: true });
   copyFileSync(join(root, 'test', 'standin-window.mjs'), windowAt(scratch));
   chmodSync(windowAt(scratch), 0o755);
@@ -130,11 +124,10 @@ export async function rig({ interview = 'files' } = {}) {
   const end = async () => {
     await browser.close();
     for (const agent of agents) if (agent.exitCode === null) agent.kill();
-    // The server and the factory gone before their folder is: one still writing as it stops would leave it not empty.
+    // The server, and the engine it ends, gone before their folder is: one still writing as it stops would leave it not empty.
     const gone = (child) => (child.exitCode !== null || child.signalCode !== null ? Promise.resolve() : new Promise((done) => child.once('exit', done)));
     server.kill();
-    factory.kill();
-    await Promise.all([gone(server), gone(factory)]);
+    await gone(server);
     rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   };
   return { url, browser, standin, post, cli, end, data: join(scratch, 'data'), fetch: asPerson, link, unsigned };

@@ -335,13 +335,14 @@ Treat the link as a password until it is used. --window opens it in the panel's 
   grant: {
     flags: { factory: 'string', data: 'string' },
     words: 'none',
-    line: "(the person's) give the panel a key of its own for Mythwright, once",
+    line: "(the person's) connect a Mythwright you run already: a key to it for the panel, once",
     usage: `grant [--factory <address>] [--data <folder>]
 
-Asks Mythwright, as you (your own mw, signed in), for a key for the panel with only what it needs, and keeps it in
-your settings for you alone. The panel never reads your own sign-in. Mythwright is --factory, else the one the panel
-is pointed at (factory_url in the data folder's settings.toml), else 127.0.0.1:7700. mw keys lists the key, and mw key
-revoke takes it away: the panel stops at once, and saying grant again gives it a new one.`,
+Not needed as it comes: builds run in the Mythwright inside this app. To build in one you run already, write its
+address as factory_url in the data folder's settings.toml and run this once: it asks that Mythwright (--factory, else
+factory_url), as you (your own mw, signed in), for a key with only what the panel needs, and keeps it in your settings
+for you alone. The panel never reads your own sign-in. mw keys lists the key, and mw key revoke takes it away: the
+panel stops at once, and saying grant again gives it a new one.`,
   },
   help: { flags: {}, words: 'optional', line: 'every command, or one in full', usage: 'help [<command>]' },
 };

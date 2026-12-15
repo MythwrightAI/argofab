@@ -12,7 +12,7 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { extname, join, resolve, sep } from 'node:path';
-import { brand, CLI, dataDir, env, keepWaiting, PORT, ROOT } from '../shared/brand.ts';
+import { brand, CLI, dataDir, keepWaiting, PORT, ROOT } from '../shared/brand.ts';
 import { writePlan } from '../shared/plan.ts';
 import type { Asked, Entry } from '../shared/session.ts';
 import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, titleOf, VISUAL_NAME } from '../shared/session.ts';
@@ -22,7 +22,10 @@ import { Listening } from './listening.ts';
 import type { BuildTold } from './building.ts';
 import { BuildRefused, Building } from './building.ts';
 import { ChannelInterview, interviewerPage, LOOK_FILE } from './channelled.ts';
+import type { EngineTold } from './engine.ts';
+import { Engine } from './engine.ts';
 import { Factory } from './factory.ts';
+import { connected, either } from './mythwright.ts';
 import { isPicture, keep, kept, PICTURES, setDuration, settings } from './uploads.ts';
 import { spawnSync } from 'node:child_process';
 import type { Session } from './store.ts';
@@ -44,10 +47,13 @@ export interface Options {
   data: string;
   dist?: string;
   now?: () => Date;
-  /** The `mw` program the build is made with (decision 0019): `ARGOFAB_MW`, else `mw`. */
-  mw?: string;
-  /** The factory it asks: `ARGOFAB_MW_URL`, else `factory_url` in the settings, else the one mw finds. */
+  /** Whether it runs a Mythwright of its own (decision 0044), as the command `serve` does: none is started otherwise,
+   *  and one the person connected (`factory_url` in the settings) is used in its place. */
+  engine?: boolean;
+  /** A check's: the Mythwright to build in, as if connected, its key, and its `mw` program. */
   mwUrl?: string;
+  mwToken?: string;
+  mw?: string;
   /** The grace between one `wait` and the next: how long after a `wait` ends the agent still counts as listening. */
   listenMs?: number;
 }
@@ -79,6 +85,9 @@ export interface Told {
    *  address changes with its own arrivals alone, so one asked for before it arrived (and missed) is asked again, and
    *  none is fetched again as anything else happens (argofab-56). */
   figured: Record<string, number>;
+  /** The Mythwright inside this app (decision 0044): its version, and why it cannot run where it cannot; none where the
+   *  person connected one of theirs. */
+  engine: EngineTold | null;
   /** From the approved spec on: the Mythwright project and its board as Mythwright says it is. */
   making: BuildTold | null;
   /** Where a new interview is held (`interview` in the settings, decision 0030), and where the open one is: the
@@ -137,7 +146,7 @@ export function message(url: string, code: string, version: string): string {
   ].join('\n');
 }
 
-export async function serve(options: Options): Promise<{ port: number; server: Server; close: () => Promise<void> }> {
+export async function serve(options: Options): Promise<{ port: number; server: Server; engine: Engine | null; close: () => Promise<void> }> {
   const store = new Store(options.data, options.now);
   // A session from before objectives began with the seven steps; where they were never touched and no question has
   // been answered yet, they are dropped, so objectives come after the first answer there too.
@@ -159,11 +168,9 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   // Whether the agent listens, works or has gone quiet: server/listening.ts (argofab-39).
   const agentState = new Listening({ graceMs: options.listenMs ?? 10_000, workingFor: () => settings(store.dir).workingForMs, stopped: (at) => void doors.setLastListening(at.toISOString()), changed: () => changed() });
   if (store.open()) agentState.resumed(store.cursorAt(store.open()!), doors.agent()?.lastListening ?? null);
-  const factory = new Factory({
-    program: options.mw ?? env('MW') ?? 'mw',
-    url: () => options.mwUrl ?? env('MW_URL') ?? settings(store.dir).factoryUrl,
-    settingsFile: join(store.dir, 'settings.toml'),
-  });
+  const connection = connected(() => options.mwUrl ?? settings(store.dir).factoryUrl, options.mwToken, options.mw);
+  const engine = options.engine ? new Engine(store.dir, () => changed()) : null;
+  const factory = new Factory(engine ? either(connection, engine) : connection);
   // The person's profile, followed as its file changes: Help and settings writes it, and so may anything else.
   const profile = new Watched(join(store.dir, 'profile.toml'), readProfile, NO_PROFILE, () => changed());
   const profileTold = () => ({ ...profile.value, problem: profile.problem });
@@ -215,9 +222,9 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
     const own = doors.agent();
-    return { agent: own && { ...own, lists: 'agent' }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
+    return { agent: own && { ...own, lists: 'agent' }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
   };
 
   const changed = () => {
@@ -710,6 +717,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       }
     }
     if (path === '/api/factory') {
+      await engine?.retry();
       // Try the factory again: the project made where it was not, the board read.
       const session = openSession();
       await built(async () => (session.state.project ? building.read(session.state.project) : building.project(session)));
@@ -843,13 +851,17 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   const address = server.address();
   port = typeof address === 'object' && address ? address.port : options.port;
   building.watch(store.open());
+  // With the panel, never holding its first page up.
+  if (engine && !connection.where()) void engine.start();
   return {
     port,
     server,
+    /** The panel's own Mythwright, for a check. */
+    engine,
     close: () =>
       new Promise((done) => {
         // What the factory's events began is let finish first: nothing writes in the data folder after this settles.
-        const settled = Promise.all([building.stop(), channelled.stop()]);
+        const settled = Promise.all([building.stop(), channelled.stop()]).then(() => engine?.stop());
         rebuilt?.close();
         profile.stop();
         look.stop();

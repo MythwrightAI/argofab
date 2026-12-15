@@ -22,7 +22,7 @@ import type { Asked, Attached } from '../shared/session.ts';
 import { admit, Refused } from '../shared/session.ts';
 import { BuildRefused } from './building.ts';
 import type { Factory } from './factory.ts';
-import { FactoryRefused } from './factory.ts';
+import { FactoryRefused, TAKES } from './factory.ts';
 import { MARK_TOPICS, Marks } from './marks.ts';
 import type { Heard } from './mythwright.ts';
 import { grantSaid, MythwrightRefused } from './mythwright.ts';
@@ -78,11 +78,14 @@ export function templateText(holds: readonly string[] = HOLDS): string {
  */
 export type AppWay = { join: string; config: string; say: string };
 
-export function appWay(name: string, invitation: string, factory: string, page: string): AppWay {
+/** A program's path as a word of a shell's line. */
+const word = (path: string) => (/^[\w./:\\-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`);
+
+export function appWay(name: string, invitation: string, factory: string, page: string, mw = 'mw'): AppWay {
   return {
-    join: `printf '%s' '${invitation}' | mw agent join --url ${factory} --program "<the app's name>"`,
+    join: `printf '%s' '${invitation}' | ${word(mw)} agent join --url ${factory} --program "<the app's name>"`,
     // Written short, one server a line, as apps' settings show it; JSON all the same.
-    config: `{\n  "mcpServers": {\n    "mythwright": { "command": "mw", "args": ${JSON.stringify(['mcp', '--as', name, '--url', factory]).replace(/","/g, '", "')} }\n  }\n}`,
+    config: `{\n  "mcpServers": {\n    "mythwright": { "command": ${JSON.stringify(mw)}, "args": ${JSON.stringify(['mcp', '--as', name, '--url', factory]).replace(/","/g, '", "')} }\n  }\n}`,
     say: [
       `Interview me about an application I want made, in a Mythwright channel, through your mw tool, and do not build any of it.`,
       `First read everything you are told: the mw tool with ["page", "show", "${page}"].`,
@@ -453,7 +456,7 @@ export class ChannelInterview {
   async programs(): Promise<{ name: string; title: string }[]> {
     try {
       const said = await this.factory.api.get('/api/packages');
-      return ((said.packages ?? []) as any[]).filter((one) => one.agent && one.available).map((one) => ({ name: String(one.name), title: String(one.title ?? one.name) }));
+      return ([...(said.packages ?? []), ...(this.factory.own ? (said.offered ?? []) : [])] as any[]).filter((one) => one.agent && one.available).map((one) => ({ name: String(one.name), title: String(one.title ?? one.name) }));
     } catch (error) {
       return refused(error);
     }
@@ -463,6 +466,8 @@ export class ChannelInterview {
    *  (adding a package is the person's to do, `mw package add`), only named, so the person knows what one command
    *  would let it run. */
   async addable(): Promise<{ name: string; title: string }[]> {
+    // Its own engine's are added as they are picked: none is left to add.
+    if (this.factory.own) return [];
     try {
       const said = await this.factory.api.get('/api/packages');
       return ((said.offered ?? []) as any[]).filter((one) => one.agent && one.available).map((one) => ({ name: String(one.name), title: String(one.title ?? one.name) }));
@@ -490,12 +495,15 @@ export class ChannelInterview {
       if (!(error instanceof MythwrightRefused) || error.status !== 404) throw error;
     }
     if (!templateWanted(kept)) return;
+    const save = (one: Factory) => one.send('PUT', `/api/agent/templates/${at(TEMPLATE)}`, { text: templateText() });
     try {
-      await api.put(`/api/agent/templates/${at(TEMPLATE)}`, { text: templateText() });
+      // In the panel's own engine it is saved at the person's press, and the project such files are kept in made first.
+      if (this.factory.own) await this.factory.allowed(TAKES.workspace, (one) => one.send('POST', '/api/parts/workspace', { set_up: true })).catch((error) => (error instanceof FactoryRefused && error.status === 409 ? undefined : Promise.reject(error)));
+      await this.factory.allowed(TAKES.template, save);
     } catch (error) {
       // Saving a template is the factory's owner's (`admin`), which the panel's key never holds: `grant`, run as the
       // person, saves it with the key.
-      if (error instanceof MythwrightRefused && error.status === 403) throw new BuildRefused(409, `The interviewer's template (${TEMPLATE}) is not in Mythwright as this panel needs it, and saving one is its owner's: grant again, as you (${grantSaid(this.factory.where())}), which saves it.`);
+      if (!this.factory.own && error instanceof FactoryRefused && error.status === 403) throw new BuildRefused(409, `The interviewer's template (${TEMPLATE}) is not in Mythwright as this panel needs it, and saving one is its owner's: grant again, as you (${grantSaid(this.factory.where())}), which saves it.`);
       throw error;
     }
   }
@@ -512,7 +520,8 @@ export class ChannelInterview {
       return where.page;
     }
     const body = interviewerPage({ url: panel, factory: this.factory.where(), project: where.project, channel: where.channel, agents, profile: this.profile() });
-    const made = await this.factory.api.post('/api/pages', { title: PAGE_TITLE, body, project: where.project });
+    // The first page a Mythwright has is its owner's to make, which sets its pages up.
+    const made = (await this.factory.allowed(TAKES.page, (one) => one.send('POST', '/api/pages', { title: PAGE_TITLE, body, project: where.project }))) as { id?: string; page?: { id?: string } };
     const page = String(made.page?.id ?? made.id);
     this.store.setChannel(session, { ...this.store.channelOf(session)!, page });
     return page;
@@ -531,14 +540,15 @@ export class ChannelInterview {
       const made = await this.factory.api.post('/api/agent/invite', { name, project: where.project, template: TEMPLATE });
       await this.bringIn(session, name, 'invited');
       const factory = this.factory.where();
+      const mw = word(this.factory.agentsMw());
       const lines = [
         `Interview me about an application I want made, in a Mythwright channel, and do not build any of it.`,
-        `If you have Mythwright's mw tool over MCP for this project, use it, giving it each command's words after mw; otherwise go on with the commands below.`,
-        `Join the project as the agent ${name} (the invitation works once): printf '%s' '${made.invitation}' | mw agent join --url ${factory} --program "<the program you are>"`,
-        `Then read everything you are told: mw --as ${name} page show ${page} --url ${factory}`,
-        `Between messages keep mw --as ${name} agent connect --wait 110 --url ${factory} running in the background, so my messages wake you; never end your turn without it.`,
+        `If you have Mythwright's mw tool over MCP for this project, use it, giving it each command's words after mw; otherwise go on with the commands below.${mw === 'mw' ? '' : ` Wherever what you read says mw, run ${mw}: no other mw reaches this project.`}`,
+        `Join the project as the agent ${name} (the invitation works once): printf '%s' '${made.invitation}' | ${mw} agent join --url ${factory} --program "<the program you are>"`,
+        `Then read everything you are told: ${mw} --as ${name} page show ${page} --url ${factory}`,
+        `Between messages keep ${mw} --as ${name} agent connect --wait 110 --url ${factory} running in the background, so my messages wake you; never end your turn without it.`,
       ].join('\n');
-      return { name, invitation: String(made.invitation), lines, page, app: appWay(name, String(made.invitation), factory, page) };
+      return { name, invitation: String(made.invitation), lines, page, app: appWay(name, String(made.invitation), factory, page, this.factory.agentsMw()) };
     } catch (error) {
       return refused(error);
     }
@@ -551,6 +561,7 @@ export class ChannelInterview {
       const offered = await this.programs();
       if (adapter !== 'builtin' && !offered.some((one) => one.name === adapter)) throw new Refused(`Mythwright has no agent program "${adapter}" it could start here: ${offered.length ? `it could start ${offered.map((one) => one.name).join(', ')}` : 'add a package for one (mw package add), or bring your own agent'}.`);
       const name = this.nameIn(where, adapter);
+      await this.factory.package(adapter);
       await this.template();
       const page = await this.page(session, panel, name);
       await this.factory.api.post('/api/agents', { name, project: where.project, adapter, channel: where.channel, template: TEMPLATE, instructions: `${TOLD} Its id: ${page}.` });

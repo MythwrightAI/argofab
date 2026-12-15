@@ -701,7 +701,7 @@ async function serveCommand(flags: Asked['flags']): Promise<void> {
     if (built.status !== 0) throw new Said('The panel did not build; what ./build said is above.');
   }
   const { serve } = await import('../server/serve.ts');
-  const served = await serve({ port, data, dist: env('DIST') }).catch((error: NodeJS.ErrnoException) => {
+  const served = await serve({ port, data, dist: env('DIST'), engine: true }).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'EADDRINUSE') throw new Said(`Port ${port} is taken: a server is running there already, or something else is. --port names another.`);
     throw error;
   });

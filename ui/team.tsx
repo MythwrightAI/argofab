@@ -137,7 +137,7 @@ export function TeamView({ told }: { told: Told }) {
             <strong>Invitations for the agents you bring, shown this once.</strong>
             <p>Each is a password, good for a day. Paste it to that agent's program, which joins with it (Mythwright's guide, An agent we do not ship):</p>
             {invitations.map((one) => (
-              <pre key={one.name} class="code">{`mw agent join --url ${told.making?.factory ?? '<Mythwright\'s address>'}  # as ${one.name}; the invitation on standard input:\n${one.invitation}`}</pre>
+              <pre key={one.name} class="code">{`${told.making?.mw ?? 'mw'} agent join --url ${told.making?.factory ?? '<Mythwright\'s address>'}  # as ${one.name}; the invitation on standard input:\n${one.invitation}`}</pre>
             ))}
           </div>
         )}

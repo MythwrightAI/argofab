@@ -239,12 +239,19 @@ function Guides() {
 }
 
 function About({ meta }: { meta: Meta }) {
+  const engine = useTold()?.engine;
   return (
     <dl class="help-about">
       <dt>{meta.name}</dt>
       <dd>No version number yet: commit {meta.commit || 'unknown (not a git checkout)'}.</dd>
       <dt>moon glass</dt>
       <dd>Checked with version {meta.moonglass || 'unknown'}.</dd>
+      {engine && (
+        <>
+          <dt>Powered by Mythwright</dt>
+          <dd class="help-engine">{engine.trouble ?? (engine.version ? `Version ${engine.version}, inside this app.` : 'Starting.')}</dd>
+        </>
+      )}
       <dt>Repository</dt>
       <dd>github.com/MythwrightAI/{meta.id}</dd>
       <dt>Licences</dt>

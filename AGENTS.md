@@ -111,9 +111,10 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   version at the top (the person pastes only five lines, decisions 0023 and 0034: the second to use an MCP connection where there is one, the last to keep a wait running). It is the heart of the interview: change how
   the agent is asked to behave there, not in code.
 - From the plan on, the build is made with Mythwright (decisions 0020, 0021): `server/mythwright.ts` is a small client
-  of its HTTP API and event stream, with its own key (`ARGOFAB_MW_URL` or `factory_url` in `<data>/settings.toml`, else
-  as `mw` finds the factory, with the panel's own key: Security, below); `server/factory.ts` is what the wizard asks of it (`mw`, or
-  `ARGOFAB_MW`, only for `mw help` and the setup's lines whose one request `request` in `shared/setup.ts` does not
+  of its HTTP API and event stream, given the way to it: ArgoFab's own engine (`server/engine.ts`, decision 0044:
+  started with the panel and ended with it, everything of it in `<data>/engine/`, no other Mythwright ever looked for), or
+  one the person connected (`factory_url` in `<data>/settings.toml`, with the key they granted: Security, below);
+  `server/factory.ts` is what the wizard asks of it (its command line only for `mw help` and the setup's lines whose one request `request` in `shared/setup.ts` does not
   know: an environment, a channel and a page go through the client, card argofab-4; a create that fails once the
   project is there is set up again in place, never made again as id-2; a name taken is refused in Mythwright's
   own sentence, and the person opens that project or names this one, Plan's notice, argofab-55); `server/building.ts` makes the session's project, writes the
@@ -142,7 +143,7 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   factory's channels and parts, driven by `test/channel.test.ts` and `test/channel-parts.test.ts`;
   `test/factory-channel.ts` plays the same against a real factory of its own.
 - `test/standin.mjs`: a stand-in agent. Never start a real agent's program in a check. `test/standin-factory.mjs`: a
-  stand-in factory over HTTP, and `test/standin-mw.mjs` a stand-in `mw` for what is left; `node test/factory.ts` runs the same door against a real factory of its own on a free port, never
+  stand-in factory over HTTP, `test/standin-mw.mjs` a stand-in `mw` for what is left, and `test/standin-engine.mjs` the two as the program of the panel's own engine; `node test/engine.ts` plays that engine with the real program, on data of its own under `target/`: run it after changing `server/engine.ts` or what is asked with `allowed`; `node test/factory.ts` runs the same door against a real factory of its own on a free port, never
   the person's: run it after changing how the wizard talks to Mythwright.
 
 The page never polls: it reads the server's events. Errors are sentences that say what to do next, for the person
@@ -204,8 +205,8 @@ says its own topic and fields, not the build-times contract's, and keeps no hist
 ## Security
 
 Mythwright is the only authority (its decision 0043): it alone decides who may do what. ArgoFab is an app on the
-runtime, and may hold one Mythwright key with only the scopes it needs, granted once, revocable, and named in
-Mythwright's record as ArgoFab. It keeps no rule of its own about who may do what in a factory.
+runtime, and holds one Mythwright key with only the scopes it needs, revocable, and named in Mythwright's record as
+ArgoFab. It keeps no rule of its own about who may do what in a factory.
 
 - **The panel server** (`server/serve.ts`) listens on 127.0.0.1 alone. It answers only a `Host` of
   `127.0.0.1:<port>` or `localhost:<port>` (421 otherwise), so a name made to resolve here reaches nothing. It refuses
@@ -230,12 +231,17 @@ Mythwright's record as ArgoFab. It keeps no rule of its own about who may do wha
   time, and leaving ends its credential. The command line keeps it in the person's settings, one file per address.
 - **In a channel's interview** the agent's credential is its own Mythwright one (`cli/asagent.ts`), which the server
   asks the factory about. ArgoFab never makes or keeps it.
-- **Its own key** (decision 0035). `server/mythwright.ts` acts in the factory with `MW_TOKEN_FILE` or `MW_TOKEN` where
-  set, else the key granted once for that address, `<config>/mythwright/<address>.key`, refused where others may read
-  it. The person grants it in a terminal, `./argofab grant`: their own `mw`, signed in as them, makes the key
+- **Its own engine** (decision 0044, `server/engine.ts`). `<data>/engine/` is open to the person alone. One key is kept
+  there, of `KEY_SCOPES` only, and goes only to a port the engine this process started has said it listens on. The
+  engine's owner is signed in (`mw login --here`) only to make and revoke keys. What takes more (`TAKES` in
+  `server/factory.ts`) is done through `Factory.allowed` with a key of just those scopes, in memory, revoked as the act
+  ends; call it only for what answers a press of the person's, never from a route under `/api/agent/`. Nothing of the
+  environment's `MW_*` is read or handed on. `<data>/engine/mw` is the `mw` an agent of the person's own runs to reach it.
+- **The key of a Mythwright the person connected** (decision 0035), `<config>/mythwright/<address>.key`, refused where
+  others may read it. The person grants it in a terminal, `./argofab grant --factory <address>`: their own `mw`, signed in as them, makes the key
   `argofab` with only `KEY_SCOPES` (no `admin`, `shell`, secrets or every blueprint), and Mythwright names what the
   panel does as that key. `mw key revoke` stops it at once, and the panel says how to grant it again. The person's
-  own session is never read. What takes more than the key holds (an environment takes `shell`; another id for a
+  own session is never read. There, what takes more than the key holds (an environment takes `shell`; another id for a
   project, or forgetting one that runs things, takes `admin` or `blueprints:run`) is handed to the person as the
   command to run as themselves.
 - **What guards it.** `./check`'s tests: the sign-in (`test/signin.test.ts`: the right host with no cookie or page key

@@ -77,7 +77,7 @@ try {
   served = await serve({ port: 0, data, mw: program, mwUrl: factory });
   const panel = await signIn(`http://127.0.0.1:${served.port}`, data);
   const ungranted = await panel(`http://127.0.0.1:${served.port}/api/factory`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-  assert.match(JSON.stringify(await ungranted.json()), /holds no key for Mythwright at .*grant --url http/);
+  assert.match(JSON.stringify(await ungranted.json()), /holds no key for Mythwright at .*grant --factory http/);
   const grant = () => {
     const granted = spawnSync(process.execPath, [join(ROOT, 'cli', 'main.ts'), 'grant', '--factory', factory], { env: { ...env, ARGOFAB_CONFIG_DIR: config, ARGOFAB_MW: program }, encoding: 'utf8' });
     assert.equal(granted.status, 0, granted.stderr);
@@ -281,7 +281,7 @@ try {
   assert.equal(spawnSync(program, ['key', 'revoke', String(ours.id), '--url', factory], { env }).status, 0);
   assert.equal((await call('/api/sessions/open', { id: session.id })).status, 200);
   const stopped = await call('/api/comment', { id: ids.canvas, body: 'Said after the key was revoked' });
-  assert.match(JSON.stringify(stopped.body), new RegExp(`no longer takes ${brand.name}'s key \\(.*\\): it was revoked, or this is another installation of it\\. Grant it a new one \\(.* grant --url http`));
+  assert.match(JSON.stringify(stopped.body), new RegExp(`no longer takes ${brand.name}'s key \\(.*\\): it was revoked, or this is another installation of it\\. Grant it a new one \\(.* grant --factory http`));
   said('revoked in Mythwright, the key stops at once, and the panel says how to grant another');
   console.log('factory check passed');
 } catch (error) {

@@ -5,9 +5,11 @@
 // check to read. Never the person's factory: it answers on a free port of its own.
 //
 //   import { standinFactory } from './standin-factory.mjs';   const factory = await standinFactory({ file, token });
-//   node test/standin-factory.mjs <state.json> <token>        (prints its address)
+//
+// As the panel's own engine (test/standin-engine.mjs, `engine`) it has an owner, signed in as by reading its data folder,
+// who makes keys of named scopes and revokes them; what takes more than a key holds is refused as Mythwright refuses it.
 
-import { renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { readToml } from '../shared/toml.ts';
 import { channelRoutes } from './standin-channels.mjs';
@@ -30,7 +32,7 @@ class Refused extends Error {
   }
 }
 
-export async function standinFactory({ file, token }) {
+export async function standinFactory({ file, token, port = 0, engine = null }) {
   const state = { projects: {}, agents: [], aliases: {}, forgotten: [], seq: 0 };
   const streams = new Set();
   /** The agents it does not start with a stream of their own open (since when, how many), and when each last left. */
@@ -97,7 +99,43 @@ export async function standinFactory({ file, token }) {
     card.more[key] = value;
   };
 
-  const tokens = new Map([[token, 'user:standin']]);
+  const tokens = new Map(token ? [[token, 'user:standin']] : []);
+  // An engine's keys, each held to its scopes: `keys` in the state says each made, without its secret, and its end.
+  const scoped = new Map();
+  if (engine && existsSync(file)) {
+    Object.assign(state, JSON.parse(readFileSync(file, 'utf8')));
+    for (const one of state.keys ?? []) if (!one.revoked) tokens.set(one.secret, 'user:standin'), scoped.set(one.secret, one);
+  }
+  /** What a request takes beyond the panel's everyday key, as Mythwright 0.5 asks it. */
+  const takes = (method, path, body) => {
+    if (method === 'POST' && (path === '/api/packages' || path === '/api/parts/workspace')) return ['admin'];
+    if (method === 'PUT' && path.startsWith('/api/agent/templates/')) return ['admin'];
+    if (method === 'POST' && path.endsWith('/environments')) return ['shell', 'secrets:use'];
+    if (method === 'PATCH' && /^\/api\/projects\/[^/]+$/.test(path) && body.id !== undefined) return ['admin'];
+    if (method === 'DELETE' && /^\/api\/projects\/[^/]+$/.test(path)) return ['admin'];
+    if (method === 'POST' && /^\/api\/processes\/[^/]+\/stop$/.test(path)) return ['blueprints:run'];
+    return [];
+  };
+  const keyed = (method, path, body, secret) => {
+    if (method === 'POST' && path === '/api/credentials') {
+      const made = { id: `key_${(state.keys ?? []).length + 1}`, name: body.name, scopes: body.scopes, secret: `standin_key_${Math.random().toString(36).slice(2)}`, revoked: false };
+      state.keys = [...(state.keys ?? []), made];
+      tokens.set(made.secret, 'user:standin');
+      scoped.set(made.secret, made);
+      return { id: made.id, name: made.name, scopes: made.scopes, token: made.secret };
+    }
+    const id = method === 'DELETE' && path.match(/^\/api\/credentials\/([^/]+)$/)?.[1];
+    if (id) {
+      const one = (state.keys ?? []).find((each) => each.id === id);
+      if (!one) throw new Refused(404, 'there is no such key', 'not_found');
+      one.revoked = true;
+      tokens.delete(one.secret);
+      return { revoked: id };
+    }
+    if (method === 'POST' && path === '/api/auth/logout') return tokens.delete(secret), {};
+    if (method === 'POST' && path === '/api/system/stop') return setTimeout(engine.end, 20), {};
+    return undefined;
+  };
   state.templates = {};
   state.pages = [];
   const channels = channelRoutes({ state, emit: (topic, data) => emit(topic, data), Refused, projectOf, idOf });
@@ -107,7 +145,7 @@ export async function standinFactory({ file, token }) {
     const said = channels(method, path, query, body, who) ?? parts(method, path, query, body, who);
     if (said !== undefined) return said;
     if (method === 'GET' && path === '/api/me') return { actor: who, account: { id: who.split(':')[1], name: 'Stand-in', role: 'owner' } };
-    if (method === 'GET' && path === '/api/meta') return { project_starts: [{ name: 'board', on: true }, { name: 'fleet', on: true }, { name: 'docs', on: true }, { name: 'ab', on: false }] };
+    if (method === 'GET' && path === '/api/meta') return { version: '0.0.0-standin', project_starts: [{ name: 'board', on: true }, { name: 'fleet', on: true }, { name: 'docs', on: true }, { name: 'ab', on: false }] };
     if (method === 'GET' && path === '/api/projects') return { projects: Object.entries(state.projects).map(([id, one]) => ({ id, name: one.name })) };
     if (method === 'POST' && path === '/api/projects') {
       const id = slug(String(body.name ?? ''));
@@ -264,7 +302,10 @@ export async function standinFactory({ file, token }) {
       return record;
     }
     if (method === 'GET' && path === '/api/packages')
-      return { packages: [{ name: 'claude', title: 'Claude Code', agent: true, available: true }], offered: [{ name: 'kimi', title: 'Kimi', agent: true, available: false }] };
+      // An engine starts with none added, as Mythwright does: each is offered until it is picked.
+      return ((all) => ({ packages: all.filter((one) => !engine || (state.added ?? []).includes(one.name)), offered: [...all.filter((one) => engine && !(state.added ?? []).includes(one.name)), { name: 'kimi', title: 'Kimi', agent: true, available: false }] }))([{ name: 'claude', title: 'Claude Code', program: 'claude', agent: true, available: true }]);
+    if (method === 'POST' && path === '/api/packages') return (state.added = [...(state.added ?? []), body.name]), { name: body.name };
+    if (method === 'POST' && path === '/api/parts/workspace') return (state.workspace = true), { application: 'mythwright-application', internal: 'mythwright-internal' };
     if (method === 'GET' && path === '/api/agents')
       // Of one it does not start, whether it stands connected (a stream of its own open) as Mythwright says it.
       return { agents: state.agents.map((one) => (one.adapter === 'external' ? { ...one, external: { joined: true, connected: open.get(one.name)?.since ?? null, last_connected: open.has(one.name) ? null : (left.get(one.name) ?? null) } } : one)), adapters: ['builtin', 'claude'] };
@@ -330,7 +371,16 @@ export async function standinFactory({ file, token }) {
       tokens.set(made, `agent:${name}`);
       return response.end(JSON.stringify({ agent: name, token: made, project: slot.project, scopes: [] }));
     }
-    const who = tokens.get(String(request.headers.authorization ?? '').replace(/^Bearer /, ''));
+    if (engine && url.pathname === '/standin/owner') {
+      const owner = `standin_owner_${Math.random().toString(36).slice(2)}`;
+      tokens.set(owner, 'user:standin');
+      return response.end(JSON.stringify({ token: owner }));
+    }
+    // What a program on this machine is told of its folder, to prove it can read it.
+    if (engine && url.pathname === '/api/auth/once/asked') return response.end(JSON.stringify({ nonce: 'n', data: engine.data }));
+    const secret = String(request.headers.authorization ?? '').replace(/^Bearer /, '');
+    // Whether it answers, and as which version, is said to anybody.
+    const who = tokens.get(secret) ?? (url.pathname === '/api/meta' ? 'user:nobody' : undefined);
     if (!who) {
       response.writeHead(401, { 'content-type': 'application/json' });
       return response.end(JSON.stringify({ error: { kind: 'unauthenticated', message: 'sign in first' } }));
@@ -364,7 +414,10 @@ export async function standinFactory({ file, token }) {
       // What is attached is sent as it is; everything else is JSON.
       if (parts.length) body = (request.headers['content-type'] ?? '').startsWith('application/json') ? JSON.parse(Buffer.concat(parts).toString('utf8')) : Buffer.concat(parts);
       if (!(request.headers['content-type'] ?? 'application/json').startsWith('application/json') && !url.pathname.endsWith('/attachments')) throw new Refused(415, 'send JSON');
-      const answer = await route(request.method ?? 'GET', url.pathname, url.searchParams, body, who);
+      const key = scoped.get(secret);
+      const beyond = key && takes(request.method, url.pathname, body).find((one) => !key.scopes.includes(one));
+      if (beyond) throw new Refused(403, `${key.name} is not allowed to do this (needs \`${beyond}\`)`, 'denied');
+      const answer = (engine && keyed(request.method, url.pathname, body, secret)) ?? (await route(request.method ?? 'GET', url.pathname, url.searchParams, body, who));
       save();
       // A file's bytes, as they are.
       if (answer && Buffer.isBuffer(answer.raw)) {
@@ -379,7 +432,7 @@ export async function standinFactory({ file, token }) {
       response.end(JSON.stringify({ error: { kind: error.kind ?? 'internal', message: error.message } }));
     }
   });
-  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  await new Promise((done, failed) => server.once('error', failed).listen(port, '127.0.0.1', done));
   save();
   return {
     url: `http://127.0.0.1:${server.address().port}`,
@@ -397,9 +450,4 @@ export async function standinFactory({ file, token }) {
         server.close(() => done());
       }),
   };
-}
-
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const factory = await standinFactory({ file: process.argv[2], token: process.argv[3] });
-  console.log(factory.url);
 }

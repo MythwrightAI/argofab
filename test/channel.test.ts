@@ -22,14 +22,13 @@ import { standinFactory } from './standin-factory.mjs';
 test('an interview held in a channel: the brief, the questions and the answers are the channel’s', { timeout: 60_000 }, async () => {
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'channel-'));
-  process.env.MW_TOKEN = 'standin-token';
   const factory = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
   const data = join(scratch, 'data');
   mkdirSync(data, { recursive: true });
   settings(data);
   const file = join(data, 'settings.toml');
   writeFileSync(file, readFileSync(file, 'utf8').replace('interview = "files"', 'interview = "channel"'));
-  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
+  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url, mwToken: 'standin-token' });
   const url = `http://127.0.0.1:${served.port}`;
   const fetch = await signIn(url, data);
   const post = async (path: string, body: unknown = {}, credential?: string) => {
@@ -179,7 +178,6 @@ test('an interview held in a channel: the brief, the questions and the answers a
     await reader.cancel().catch(() => undefined);
     await served.close().catch(() => undefined);
     await factory.close().catch(() => undefined);
-    delete process.env.MW_TOKEN;
     rmSync(scratch, { recursive: true, force: true });
   }
 });
@@ -202,14 +200,13 @@ test('an interview of files needs no factory, as before, and is the default', ()
 test('the agent’s door is the factory’s: invited as an agent of its own, or started by it on a program found here', { timeout: 60_000 }, async () => {
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'channel-'));
-  process.env.MW_TOKEN = 'standin-token';
   const factory = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
   const data = join(scratch, 'data');
   mkdirSync(data, { recursive: true });
   settings(data);
   const file = join(data, 'settings.toml');
   writeFileSync(file, readFileSync(file, 'utf8').replace('interview = "files"', 'interview = "channel"'));
-  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url });
+  const served = await serve({ port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url, mwToken: 'standin-token' });
   const url = `http://127.0.0.1:${served.port}`;
   const fetch = await signIn(url, data);
   const post = async (path: string, body: unknown = {}, authorization?: string) => {
@@ -358,7 +355,6 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     stream?.abort();
     await served.close().catch(() => undefined);
     await factory.close().catch(() => undefined);
-    delete process.env.MW_TOKEN;
     rmSync(scratch, { recursive: true, force: true });
   }
 });
@@ -366,14 +362,13 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
 test('a brief held when the panel’s server starts is said if the agent is in the channel already', { timeout: 60_000 }, async () => {
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'channel-'));
-  process.env.MW_TOKEN = 'standin-token';
   const factory = await standinFactory({ file: join(scratch, 'mw.json'), token: 'standin-token' });
   const data = join(scratch, 'data');
   mkdirSync(data, { recursive: true });
   settings(data);
   const file = join(data, 'settings.toml');
   writeFileSync(file, readFileSync(file, 'utf8').replace('interview = "files"', 'interview = "channel"'));
-  const opts = { port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url };
+  const opts = { port: 0, data, mw: join(ROOT, 'test', 'standin-mw.mjs'), mwUrl: factory.url, mwToken: 'standin-token' };
   let served = await serve(opts);
   let person = await signIn(`http://127.0.0.1:${served.port}`, data);
   let stream: AbortController | null = null;
@@ -400,7 +395,6 @@ test('a brief held when the panel’s server starts is said if the agent is in t
     stream?.abort();
     await served.close().catch(() => undefined);
     await factory.close().catch(() => undefined);
-    delete process.env.MW_TOKEN;
     rmSync(scratch, { recursive: true, force: true });
   }
 });

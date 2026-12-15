@@ -28,14 +28,14 @@ The end goal is that something as large as a software factory with a web
 client, a daemon and a canvas could be started this way, from a few
 mockups.
 
-Its interview is becoming the project's own Mythwright channel, made at the first message (decision 0030): a panel
-whose `interview` setting is `channel` needs a factory from then on; with `files`, the default until you switch, it
-runs on its own as before. Mythwright is also a door to it, through the package in `mythwright/`.
+Its interview is becoming the project's own Mythwright channel, made at the first message (decision 0030), where
+the panel's `interview` setting is `channel`; with `files`, the default until you switch, it is held in the panel's own
+files as before. Mythwright is also a door to it, through the package in `mythwright/`.
 
-In a factory it acts with a key of its own, never your sign-in (decision 0035). Grant it once, in a terminal:
-`./argofab grant` has your own `mw` make the key `argofab` with only what the panel needs, and keeps it for you alone.
-`mw keys` lists it and `mw key revoke` takes it away. What takes more than the key holds, such as an environment, the
-panel hands you as the command to run yourself.
+It is powered by Mythwright, which is inside it (decision 0044): started and stopped with the panel, its data in
+ArgoFab's own data folder, with nothing for you to run, sign in to or grant. It never looks for another Mythwright on
+your machine. To build in one you run already, write its address as `factory_url` in the data folder's `settings.toml`
+and run `./argofab grant` once: your own `mw` makes the panel a key there with only what it needs (decision 0035).
 
 ## How far it has come
 

@@ -114,7 +114,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
       <div class="plan" ref={holder}>
         <div class="plan-empty">
           <div class="plan-notice" role="alert">
-            <strong>This interview's Mythwright project is gone.</strong>
+            <strong>{told.engine ? 'This interview was building somewhere else.' : "This interview's Mythwright project is gone."}</strong>
             <p>{making.error}</p>
             <div class="card-actions">
               <button class="mg-button" onClick={() => app.run('session.new')}>
@@ -155,7 +155,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
             <div class="plan-notice">
               <strong>The build is made with Mythwright.</strong>
               <p>
-                Its project is made in Mythwright at {making.factory} with the plan, or as the spec is approved. This one has none yet: make it now.
+                {told.engine ? 'Its project is made with the plan, or as the spec is approved.' : `Its project is made in Mythwright at ${making.factory} with the plan, or as the spec is approved.`} This one has none yet: make it now.
               </p>
               <button class="mg-button primary" onClick={retry} disabled={trying}>
                 {trying ? 'Making it…' : 'Make the Mythwright project'}

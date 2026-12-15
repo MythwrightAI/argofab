@@ -91,3 +91,4 @@ that exists, and this index to every entry with its status and date.
 | [0041](0041-a-process-is-a-blueprint-small-ones-composed.md) | A process is a Mythwright blueprint, small ones composed | accepted | 2026-12-13 |
 | [0042](0042-the-views-pill-is-the-windows.md) | The views' pill is the window's, at its middle in every view | accepted | 2026-12-14 |
 | [0043](0043-run-a-prototype-as-an-application-of-its-own.md) | Run a prototype as an application of its own, shown from the panel at an address of its own | accepted | 2026-12-15 |
+| [0044](0044-a-mythwright-of-its-own-inside-it.md) | A Mythwright of its own inside it, which needs no key of the person's | accepted | 2026-12-15 |
