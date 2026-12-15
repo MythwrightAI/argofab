@@ -125,6 +125,13 @@ const LONG_REMARK = 200;
 /** A window short enough that what was said stands as one line that opens (slides.css holds the same). */
 const SHORT = '(max-height: 640px)';
 
+/** The tallest a preview beside its choices grows, in the room the stage leaves it (card argofab-22: it was 360). */
+const MOST_PREVIEW = 600;
+/** What a preview beside its choices leaves free under it in the stage: it was 12 px while it was at most 360 px tall,
+ *  never so tall that the stage's foot came near; grown into the room, it keeps more (the slide overflowed by a few px
+ *  at 1920×1080 with 12). */
+const ROOM_SPARE = 40;
+
 /** The size a prototype is drawn at beside a question, before it is made small to fit: a laptop's window. */
 const SCREEN = { w: 1440, h: 900 };
 
@@ -271,7 +278,7 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
       const here = at.getBoundingClientRect();
       if (!upper || !shows || !options || options.left < here.right - 1) return setRoom(null);
       const after = (at.closest<HTMLElement>('.card-choices')?.getBoundingClientRect().bottom ?? 0) - shows.getBoundingClientRect().bottom;
-      setRoom(Math.floor(upper.getBoundingClientRect().bottom - here.top - Math.max(0, after) - 12));
+      setRoom(Math.floor(upper.getBoundingClientRect().bottom - here.top - Math.max(0, after) - ROOM_SPARE));
     };
     const seen = new ResizeObserver(measure);
     seen.observe(at);
@@ -301,7 +308,7 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
   return (
     <div class="q-preview">
       <PreviewBar box={box} showing={showing} />
-      <div class="q-visual" aria-live="polite" ref={box} style={room !== null ? { height: `${Math.max(120, Math.min(360, room))}px` } : undefined}>
+      <div class="q-visual" aria-live="polite" ref={box} style={room !== null ? { height: `${Math.max(120, Math.min(MOST_PREVIEW, room))}px` } : undefined}>
         {all.map((one) =>
           /\.(png|jpe?g|webp|gif)$/i.test(one) ? (
             <img key={one} src={src(one)} alt="" hidden={one !== showing || loads.failed(one)} data-visual={one} onLoad={() => loads.shown(one)} onError={() => loads.missed(one)} />
@@ -342,6 +349,30 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
   );
 }
 
+/**
+ * Beside a preview the choices are one narrow column, each on one line (slides.css): one too long for it ends in an
+ * ellipsis, and is given its whole words as a tip (a screen reader hears them whole, being its text).
+ */
+export function useCutTips(on: boolean, options: readonly string[]) {
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const at = list.current;
+    if (!at || !on) return;
+    const tip = () => {
+      for (const one of at.querySelectorAll<HTMLElement>('.option')) {
+        const text = one.querySelector<HTMLElement>('.option-text');
+        if (text && text.scrollWidth > text.clientWidth + 1) one.dataset.tip = text.textContent ?? '';
+        else delete one.dataset.tip;
+      }
+    };
+    tip();
+    const seen = new ResizeObserver(tip);
+    seen.observe(at);
+    return () => seen.disconnect();
+  }, [on, options.join('|')]);
+  return list;
+}
+
 /** The question, why it matters and its choices; beside them, what it shows, where it shows something. */
 export function Choices({ a }: { a: Answering }) {
   const { question, chosen } = a;
@@ -356,10 +387,13 @@ export function Choices({ a }: { a: Answering }) {
   const showing = (from !== null ? shows[from] : null) || question.show || null;
   const said = from !== null ? (question.options[from] ?? null) : null;
   const all = [...new Set([question.show, ...shows].filter((one): one is string => Boolean(one)))];
+  // Beside a preview the choices are one narrow column, each on one line: one too long for it ends in an ellipsis,
+  // its whole words in a tip (and, being its text, to a screen reader).
+  const list = useCutTips(all.length > 0, question.options);
   const options = question.options.length > 0 && (
     // A long list is a grid of compact tiles, wider than the column: one column up to four, two up to eight, three
-    // past that, as the room allows (slides.css).
-    <div class={`options cols-${question.options.length <= 4 ? 1 : question.options.length <= 8 ? 2 : 3}`} role={question.multi ? 'group' : 'radiogroup'} aria-labelledby={`q-${question.id}`}>
+    // past that, as the room allows (slides.css); beside a preview, always one.
+    <div ref={list} class={`options cols-${all.length || question.options.length <= 4 ? 1 : question.options.length <= 8 ? 2 : 3}`} role={question.multi ? 'group' : 'radiogroup'} aria-labelledby={`q-${question.id}`}>
       {question.options.map((option, at) => {
         const key = chosen.includes(option) ? '✓' : at < 9 ? String(at + 1) : at === 9 ? '0' : '';
         return (

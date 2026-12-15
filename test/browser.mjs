@@ -708,8 +708,11 @@ try {
           const tall = (selector) => Math.round(at(selector)?.getBoundingClientRect().height ?? -1);
           return { top: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().top), scrolls: body.scrollHeight > body.clientHeight, beside: at('.q-visual').getBoundingClientRect().right <= at('.slide.stage .options').getBoundingClientRect().left + 1, view: tall('.slides-track'), here: tall('.slide.is-here'), q: tall('.slide.stage .card-question'), shows: tall('.slide.stage .q-shows'), said: tall('.slide.stage .remark') };
         });
-        const moved = Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`]));
-        said(moved <= 40 && !placed.scrolls && placed.beside, `at ${width}x${height}, the visual beside the choices, nothing scrolling, the field ${moved} px from the front screen's (${JSON.stringify(placed)})`);
+        // A question showing something has a taller stage (card argofab-22): the field moves down a tenth of the
+        // window, 40 to 120 px, and never up.
+        const moved = Math.round(placed.top - frontTop[`${width}x${height}`]);
+        const room = Math.min(120, Math.max(40, height / 10));
+        said(moved >= -2 && moved <= room + 40 && !placed.scrolls && placed.beside, `at ${width}x${height}, the visual beside the choices, nothing scrolling, the field ${moved} px under the front screen's, a modest move (${JSON.stringify(placed)})`);
       }
       await page.setViewportSize({ width: 1144, height: 739 });
       await settled(page);

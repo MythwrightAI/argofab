@@ -39,7 +39,7 @@ server of its own on a free port with data under `target/`, runs the stand-in ag
 as the person (screenshots in `target/shots/`). Run it after changing the panel or the command line. `node
 test/shots.mjs` shoots the front screen and an interview at 1920×1080, 1275×800 and a phone's width into `docs/shots/`: run it after
 changing how the panel looks, look at the shots, and commit them. Both share `test/rig.mjs`. `test/browser.mjs` calls its parts in
-`test/browser-*.mjs`: the plan and the team (`-plan`), a prototype from a template, its colours set over a question's preview (`-palette`), and the slides held in place through
+`test/browser-*.mjs`: the plan and the team (`-plan`), a prototype from a template, its colours set over a question's preview (`-palette`), that preview larger beside one narrow column of choices at three widths (`-preview`), and the slides held in place through
 many round trips under the views' pill, the stage holding still (`-template`, `-slides`), the column's one left edge
 and its first item clear of the page's top and of the window's strip (`-column`), bubbles that go round new content without jitter (`-jitter`), the glass field's letters on its
 middle (`-field`), the pill's gliding pane (`-glide`) and animations and the background kept as the person chose them

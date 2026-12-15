@@ -360,15 +360,18 @@
 }
 
 /* What a question shows: beside its choices where the slide is wide enough (the visual left, the choices right),
-   above them where it is not; sized so the field keeps its place. */
+   above them where it is not. Its height: above the choices, as it was; beside them, the room the stage leaves under
+   it, up to 600 px (the stage is taller while a question shows one: carousel.tsx's UPPER_SHOWN), so it is larger and
+   the field moves down only a little (the owner, 2026-12-14, card argofab-22). */
 .q-shows {
+  --preview-h: max(120px, min(360px, 50vh - 140px));
   display: grid;
   gap: 12px;
 }
 
 .q-visual {
   position: relative;
-  height: max(120px, min(360px, 50vh - 140px));
+  height: var(--preview-h);
   border: 1px solid var(--w-rule-strong);
   border-radius: var(--w-radius);
   background: var(--w-panel);
@@ -440,7 +443,9 @@
     --shows-wide: 100cqw;
     width: var(--shows-wide);
     margin-left: calc((100% - var(--shows-wide)) / 2);
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    /* The preview takes most of the width (it took 1.25 parts of 2.25), the choices a narrow column; its height the
+       room the stage leaves under it, as the panel measures it (interview.tsx's Visuals). */
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 26%);
     align-items: start;
   }
 }
@@ -448,10 +453,17 @@
 .q-shows .options {
   width: auto;
   margin-left: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.q-shows .options.cols-3 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Beside a preview, each choice on one line, ending in an ellipsis where it is too long (its tip says it whole). */
+.q-shows .option-text {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* A short window (a laptop's browser with its bars, a small one): what was said stands as one line until opened, and

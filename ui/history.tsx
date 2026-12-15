@@ -12,7 +12,7 @@ import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Told } from './live.ts';
 import { send, upload } from './live.ts';
 import { frontLine } from './look.ts';
-import { Card, Visuals } from './interview.tsx';
+import { Card, useCutTips, Visuals } from './interview.tsx';
 import { FitText } from '../../moonglass/src/preact/index.ts';
 
 /** Whether something asked under `id` (an id its objective may have had before) belongs to `objective`. */
@@ -69,6 +69,9 @@ function Field({ text, empty }: { text: string; empty: string }) {
 function PastQuestion({ question }: { question: Question }) {
   const [changing, setChanging] = useState(false);
   const answer = question.answer;
+  const shows = question.shows ?? [];
+  const all = [...new Set([question.show, ...shows].filter((one): one is string => Boolean(one)))];
+  const list = useCutTips(all.length > 0 && !changing, question.options);
   if (changing && answer) {
     return (
       <div class="past-editing" onKeyDown={cancelling(() => setChanging(false))}>
@@ -80,12 +83,11 @@ function PastQuestion({ question }: { question: Question }) {
     );
   }
   const chosen = answer?.chosen ?? [];
-  const shows = question.shows ?? [];
-  const all = [...new Set([question.show, ...shows].filter((one): one is string => Boolean(one)))];
   const showing = chosen.map((one) => shows[question.options.indexOf(one)]).filter(Boolean).at(-1) ?? question.show ?? null;
-  const columns = question.options.length <= 4 ? 1 : question.options.length <= 8 ? 2 : 3;
+  // Beside a preview, one column, each choice on a line (interview.tsx's useCutTips).
+  const columns = all.length || question.options.length <= 4 ? 1 : question.options.length <= 8 ? 2 : 3;
   const options = question.options.length > 0 && (
-    <div class={`options cols-${columns} is-past`} role="list" aria-label="Its choices">
+    <div ref={list} class={`options cols-${columns} is-past`} role="list" aria-label="Its choices">
       {question.options.map((option, at) => (
         <div key={option} class="option" role="listitem" aria-checked={chosen.includes(option)} data-chosen={chosen.includes(option) ? 'true' : undefined}>
           <span class="option-key" aria-hidden="true">

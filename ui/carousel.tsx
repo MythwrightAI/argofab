@@ -25,7 +25,16 @@ import { SlideStage } from '../../moonglass/src/preact/index.ts';
 /** The upper part's height: from the slides' first line to a notch over the field, at the front screen's height, and
  *  never so short that a question has no room. Its size is the window's alone. Golden ratio (golden.css) sets its own,
  *  `--golden-upper`, on an element round the stage. */
-const UPPER = 'var(--golden-upper, calc(max(50% - 12px + 1vh, var(--mg-stage-first-line) + var(--mg-stage-field-gap, 8px) + 196px) - var(--mg-stage-field-gap, 8px)))';
+const USUAL = 'calc(max(50% - 12px + 1vh, var(--mg-stage-first-line) + var(--mg-stage-field-gap, 8px) + 196px) - var(--mg-stage-field-gap, 8px))';
+const UPPER = `var(--golden-upper, ${USUAL})`;
+
+/**
+ * The upper part while the open question shows a preview: taller by a tenth of the window (40 to 120 px), so the
+ * preview is larger and the field moves down a little with it (the owner, 2026-12-14, card argofab-22: "moving the
+ * composer down but not too aggressively"). Every slide shares it while that question is open, so none jumps. The
+ * usual layout's alone: Golden ratio keeps its own proportions.
+ */
+const UPPER_SHOWN = `var(--golden-upper, calc(${USUAL} + clamp(40px, 10vh, 120px)))`;
 
 /** How long the bubbles hold their places after an answer is sent, for the agent's next question to come in. */
 const ANSWERED_HOLD_MS = 1500;
@@ -71,7 +80,7 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
           names={ids.map((id) => names[id] ?? id)}
           fit
           firstLine={{ from: '.session-head .segments' }}
-          upper={UPPER}
+          upper={question && (question.show || question.shows?.some(Boolean)) ? UPPER_SHOWN : UPPER}
           navAt="between"
           footWidth="page"
           foot={

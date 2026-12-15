@@ -5,6 +5,7 @@
 // visual that says no palette shows no bar. The question is left open, Dark unchosen, for the checks after.
 
 import { join } from 'node:path';
+import { previewLarger } from './browser-preview.mjs';
 
 export async function paletteLive({ page, said, shown, shots, agent }) {
   const slide = `${shown} .slide.stage`;
@@ -76,6 +77,9 @@ export async function paletteLive({ page, said, shown, shots, agent }) {
   const empty = (await page.locator(bar).count()) === 0;
   said(empty, 'a visual that says no palette shows no bar');
   await page.mouse.move(0, 0);
+
+  // The preview larger and the choices one narrow column beside it, at three widths (card argofab-22).
+  await previewLarger({ page, said, shown, shots });
 
   // Dark unchosen again: the checks after choose as they will.
   await page.click(dark);

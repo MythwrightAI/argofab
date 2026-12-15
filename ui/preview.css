@@ -17,7 +17,7 @@
 }
 
 .q-preview:has(> .mg-colourbar) > .q-visual {
-  height: calc(max(120px, min(360px, 50vh - 140px)) - var(--bar-h));
+  height: calc(var(--preview-h) - var(--bar-h));
   border-radius: 0 0 var(--w-radius) var(--w-radius);
 }
 
