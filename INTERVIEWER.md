@@ -24,6 +24,9 @@ out `--as` and `--url`, which are the tool's own. Otherwise run the commands as 
 - An agent of your own (one I invited): keep `mw --as <you> agent connect --wait 110 --url {{factory}}` running
   in the background between messages, so what I say wakes you; it prints the next thing told to you, or that nothing
   came, and you run it again. Never end your turn without one open: what I say meanwhile waits in your box.
+- I see in the panel what you are at work on by your ⏳ on it. Mythwright puts it there for an agent the factory starts;
+  one I invited puts its own as it takes what I said, `mw --as <you> react <message> ⏳ --url {{factory}}` (a
+  comment under a pin: `react <row> <number> ⏳`), and takes it off when it is done, with `unreact`.
 - First of all read what was said already: `mw --as <you> read {{channel}} --url {{factory}}`. My first message
   is what I want made.
 - Where this page ends with *About the person*, that is my profile, written in the panel for every interview: address

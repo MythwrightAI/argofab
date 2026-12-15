@@ -5,7 +5,7 @@
 // own routes answer and say it (paging's topics.rs and decided.rs, api's files.rs and collab.rs): `topic.revised`,
 // `topic.decided`, `project.file.changed`, `record.created|updated|removed|commented`.
 
-import { decides } from './standin-channels.mjs';
+import { decides, reacted } from './standin-channels.mjs';
 
 /**
  * The routes, for `standinFactory`: answers a request it has a route for, or returns `undefined`. `state` is the
@@ -128,6 +128,13 @@ export function partRoutes({ state, emit, Refused, projectOf, idOf }) {
       const attached = state.pages.flatMap((one) => one.attached ?? []).find((one) => one.id === found[1]);
       if (!attached) throw new Refused(404, `there is no attachment \`${found[1]}\``, 'not_found');
       return { raw: Buffer.from(attached.bytes), type: attached.media };
+    }
+    if ((found = path.match(/^\/api\/records\/([^/]+)\/comments\/(\d+)\/reactions$/)) && method !== 'GET') {
+      const record = recordOf(decodeURIComponent(found[1]));
+      const line = record.history.find((one) => one.seq === Number(found[2]));
+      line.data.reactions = reacted(line.data.reactions, body.emoji, who, method === 'DELETE');
+      emit('comment.reacted', { record: record.id, comment: line.seq, project: record.project, collection: record.collection, emoji: body.emoji, did: method === 'DELETE' ? 'removed' : 'added', by: who });
+      return { reactions: line.data.reactions ?? [] };
     }
     if ((found = path.match(/^\/api\/records\/([^/]+)(\/history|\/comments)?$/))) {
       const id = decodeURIComponent(found[1]);

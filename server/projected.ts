@@ -12,6 +12,7 @@ import { FIGURE_NAME } from '../shared/session.ts';
 import type { FromChannel } from '../shared/fromchannel.ts';
 import type { PinTarget, Spot } from '../shared/session.ts';
 import type { Step } from '../shared/steps.ts';
+import { commentKey, Marks } from './marks.ts';
 import type { Api, Heard } from './mythwright.ts';
 import { MythwrightRefused } from './mythwright.ts';
 
@@ -76,8 +77,10 @@ const notFound = (error: unknown) => error instanceof MythwrightRefused && error
 
 export class ProjectParts {
   private api: Api;
-  constructor(api: Api) {
+  private marks: Marks;
+  constructor(api: Api, marks = new Marks()) {
     this.api = api;
+    this.marks = marks;
   }
 
   /** The project's tables, made where it has none: the shipped blueprint `std/table` applied as the person, then a
@@ -101,7 +104,9 @@ export class ProjectParts {
     const said: FromChannel[] = [];
     for (const record of records) {
       if (!String(record.created_by ?? '').startsWith('user:')) continue;
+      const asked = Date.now();
       const history = ((await this.api.get(`/api/records/${at(record.id)}/history`)).history ?? []) as any[];
+      for (const line of history) if (line.topic === 'record.commented') this.marks.read(commentKey(record.id, line.seq), line.data?.reactions, asked);
       said.push(...pinOf(record, history));
     }
     return { ...parts, said: { ...parts.said, pins: said } };

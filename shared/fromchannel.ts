@@ -32,6 +32,8 @@ export interface ChannelMessage {
   reply_to?: string | null;
   created: number | string;
   decided?: Decided[];
+  /** Each emoji put on it, with who put it there; left out where there is none. */
+  reactions?: { emoji: string; by: { actor: string; name?: string }[] }[];
 }
 
 /** An entry read from the channel, with when it was said and the message it was said in: a question also says the

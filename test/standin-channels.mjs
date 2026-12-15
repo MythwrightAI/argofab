@@ -58,6 +58,14 @@ export function decides(markdown) {
  * The routes of channels, for `standinFactory`: answers a request it has a route for, or returns `undefined`.
  * `state` is the factory's, `emit` says an event, `Refused` is its refusal, `who` the actor asking.
  */
+/** The reactions of a message or a comment with one of `who`'s put on it or taken back, as Mythwright says them: each
+ *  emoji with who put it there, and nothing at all where there is none. */
+export function reacted(reactions = [], emoji, who, removed) {
+  const by = [...(reactions.find((one) => one.emoji === emoji)?.by ?? []).filter((one) => one.actor !== who), ...(removed ? [] : [{ actor: who, name: who.split(':')[1] }])];
+  const now = [...reactions.filter((one) => one.emoji !== emoji), ...(by.length ? [{ emoji, by }] : [])];
+  return now.length ? now : undefined;
+}
+
 export function channelRoutes({ state, emit, Refused, projectOf, idOf }) {
   state.channels ??= [];
   state.messages ??= [];
@@ -129,6 +137,12 @@ export function channelRoutes({ state, emit, Refused, projectOf, idOf }) {
         emit('channel.message', { id: message.id, channel: channel.id, channel_name: channel.name, project: channel.project, author: who, author_kind: who.split(':')[0], body: message.body, thread: message.thread, reply_to: message.reply_to });
         return shown(message);
       }
+    }
+    if ((found = path.match(/^\/api\/messages\/([^/]+)\/reactions$/)) && method !== 'GET') {
+      const message = messageOf(decodeURIComponent(found[1]));
+      message.reactions = reacted(message.reactions, body.emoji, who, method === 'DELETE');
+      emit('channel.reaction', { id: message.id, channel: message.channel, emoji: body.emoji, did: method === 'DELETE' ? 'removed' : 'added', by: who });
+      return { reactions: message.reactions ?? [] };
     }
     if ((found = path.match(/^\/api\/messages\/([^/]+)\/decided$/)) && method === 'GET') {
       const message = messageOf(decodeURIComponent(found[1]));

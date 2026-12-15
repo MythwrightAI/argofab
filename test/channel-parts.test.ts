@@ -125,6 +125,17 @@ test('the spec, the prototype, the objectives and the pins are the project’s',
     now = await until('the agent’s reply on the pin', (one) => one.session.state.pins[0]?.thread.length === 2);
     assert.deepEqual(now.session.state.pins[0].thread.map((one: any) => one.who), ['person', 'agent']);
     assert.equal((await post('/api/pin-reply', { pin: 'p1', text: 'Thanks' })).status, 200);
+    // While the agent's turn on that comment runs its ⏳ is on it, and the panel says so; taken off, it stops
+    // (argofab-31). Somebody else's, or another emoji, says nothing of the agent.
+    const comment = `/api/records/${pin.id}/comments/${pin.history.at(-1).seq}/reactions`;
+    const thanks = (await until("the person's comment", (one) => one.session.state.pins[0]?.thread.length === 3)).session.state.pins[0].thread[2].seq;
+    await as('POST', comment, { emoji: '👍' });
+    await as('POST', comment, { emoji: '⏳' }, 'standin-token');
+    assert.deepEqual((await told()).atWork, null, "the person's own agent, with no ⏳ of its own: nothing is claimed");
+    await as('POST', comment, { emoji: '⏳' });
+    await until('the agent at work on the comment', (one) => one.atWork?.length === 1 && one.atWork[0] === thanks);
+    await as('DELETE', comment, { emoji: '⏳' });
+    await until("the agent's turn over", (one) => one.atWork === null);
     assert.equal((await post('/api/pin-resolve', { pin: 'p1', resolved: true })).status, 200);
     now = await until('the pin resolved', (one) => one.session.state.pins[0]?.resolved === true);
     assert.equal(now.session.state.pins[0].thread.length, 3);

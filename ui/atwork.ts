@@ -9,7 +9,7 @@ import type { Told } from './live.ts';
 import { animationsOff } from './motion.ts';
 
 /** What the server tells of the agent's reading. */
-export const readingOf = (told: Told): Reading => ({ read: told.read ?? 0, readAt: told.readAt ?? null, waiting: Boolean(told.waiting) });
+export const readingOf = (told: Told): Reading => ({ read: told.read ?? 0, readAt: told.readAt ?? null, waiting: Boolean(told.waiting), atWork: told.atWork });
 
 /**
  * Where the agent is with each thing the person said (each its last word's `seq`, and whether the agent answered

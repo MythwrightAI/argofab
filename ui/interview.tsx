@@ -512,7 +512,9 @@ function headline(told: Told, state: Folded, name: string, entries: readonly Ent
   const pending = owed(told, entries);
   if (pending) {
     if (!pending.read && !told.listening && now >= pending.late) return { title: `${agent} isn't listening.`, sub: '', busy: false, thinking: false, nudge: true };
-    const sub = pending.read || told.listening ? `${agent} is working on it.` : 'It reads it the moment it next listens.';
+    // In a channel the agent's own ⏳ says whether it is at work (argofab-31); else it read it, or it listens.
+    const working = told.atWork ? told.atWork.length > 0 : pending.read || told.listening;
+    const sub = working ? `${agent} is working on it.` : told.atWork ? `It waits for ${agent}'s next turn.` : 'It reads it the moment it next listens.';
     if (state.phase === 'changes') return { title: `${agent} is making your changes`, sub, busy: true, thinking: true };
     return { title: `Sent to ${agent}`, sub, busy: true, thinking: true };
   }
