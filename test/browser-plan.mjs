@@ -139,36 +139,72 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   await page.screenshot({ path: join(shots, '7-plan-graph.png') });
   await mapRead({ page, said, shown });
 
-  // The plan in levels: L shows the top level (the epic and what stands alone).
+  // The plan in levels (argofab-89): L shows the big items whole, joined by what waits between them, and what stands alone.
   await page.locator(`${shown} .spec-title`).click();
   await page.keyboard.press('l');
-  const level = `${shown} .plan-level.is-current`;
-  await page.waitForSelector(`${level} .plan-node`);
-  await page.waitForTimeout(100);
-  said((await page.locator(`${level} .plan-node`).count()) === 7 && (await page.locator(`${level} .plan-node-face.is-epic:has-text("Editing levels")`).textContent()).includes('0 of 3 parts'), 'L shows the plan in levels, the top first: the epic, with how many of its parts are done, and the cards of no epic');
-  said((await page.locator(`${level} .plan-edge`).count()) >= 2, 'drawn by what waits on what');
+  const level = `${shown} .mg-framemap`;
+  const boxes = '.mg-framemap-box:not(.is-going)';
+  const stands = async () => {
+    await page.waitForSelector(`${level} .is-going`, { state: 'detached', timeout: 5_000 });
+    await settled(page);
+  };
+  await page.waitForSelector(`${level} ${boxes}`);
+  await stands();
+  const top = await page.evaluate((level) => {
+    const map = document.querySelector(level).getBoundingClientRect();
+    const all = [...document.querySelectorAll(`${level} .mg-framemap-box`)].map((one) => ({ as: one.className, text: one.textContent, box: one.getBoundingClientRect() }));
+    return { count: all.length, big: all.filter((one) => /is-big/.test(one.as)).map((one) => one.text), whole: all.every((one) => one.box.left >= map.left - 1 && one.box.right <= map.right + 1 && one.box.top >= map.top - 1 && one.box.bottom <= map.bottom + 1), cut: [...document.querySelectorAll(`${level} :is(.level-big > strong, .level-card > span)`)].filter((one) => one.scrollHeight > one.clientHeight + 1 || one.getBoundingClientRect().bottom > one.closest('.mg-framemap-box').getBoundingClientRect().bottom + 1).map((one) => one.textContent), names: [...document.querySelectorAll('.levels-bar [role="radio"], .levels-bar [role="tab"]')].map((one) => one.textContent) };
+  }, level);
+  said(top.count === 7 && top.big.length === 1 && /Editing levels.*0 of 3 parts done/.test(top.big[0]) && top.whole && !top.cut.length && (await page.locator(`${level} .mg-framemap-link`).count()) >= 2, `L shows the big items first, whole in one view, no title cut, with the cards of none and the arrows between them (${JSON.stringify(top)})`);
   await page.screenshot({ path: join(shots, '7-plan-levels.png') });
 
-  // Into the epic: Enter on it; the level passes by as its parts come in; Backspace comes back up.
-  await page.locator(`${level} .plan-node-face.is-epic`).focus();
-  await page.keyboard.press('Enter');
-  const passed = await page.waitForSelector(`${shown} .plan-level.is-passing`, { timeout: 2_000 }).then(() => true, () => false);
-  await page.waitForSelector(`${shown} .plan-crumb.is-here:has-text("Editing levels")`);
-  await page.waitForSelector(`${shown} .plan-level.is-passing`, { state: 'detached' });
-  said(passed && (await page.locator(`${level} .plan-node`).count()) === 3, 'Enter goes into the epic: the level passes by, and its three parts come in, with a crumb for each level');
+  // Down a level: each big item opened where it stood, its parts inside it.
+  await page.click('.levels-bar >> text=/^Level 2/');
+  const grew = await page.evaluate((level) => document.querySelector(`${level} .mg-framemap-box.is-frame`)?.getAnimations().length ?? 0, level);
+  await stands();
+  const opened = await page.evaluate((level) => {
+    const frame = document.querySelector(`${level} .mg-framemap-box.is-frame`).getBoundingClientRect();
+    const inside = [...document.querySelectorAll(`${level} .mg-framemap-box.is-card`)].filter((one) => { const box = one.getBoundingClientRect(); return box.left >= frame.left && box.right <= frame.right && box.top >= frame.top && box.bottom <= frame.bottom; }).map((one) => one.textContent);
+    return { inside, all: document.querySelectorAll(`${level} .mg-framemap-box`).length };
+  }, level);
+  said(grew > 0 && opened.inside.length === 3 && opened.all === 10, `Level 2 opens it into a frame that grows out of it, its three parts inside (${JSON.stringify({ grew, ...opened })})`);
   await page.screenshot({ path: join(shots, '7-plan-level.png') });
+  // At rest one line from frame to frame; a part pointed at lights its own to the other frames, and no longer once left.
+  const across = () => page.locator(`${level} .mg-framemap-link.is-across`).count();
+  const lit = { rest: await across(), pointed: 0, left: 0 };
+  const inside = page.locator(`${level} .mg-framemap-box.is-card`);
+  for (let at = 0; at < (await inside.count()) && !lit.pointed; at += 1) {
+    await inside.nth(at).hover();
+    lit.pointed = await page.locator(`${level} .mg-framemap-link.is-across.is-lit`).count();
+  }
+  await page.mouse.move(4, 4);
+  await settled(page);
+  lit.left = await across();
+  said(lit.rest === 0 && lit.pointed > 0 && lit.left === 0, `at rest Level 2 draws one line from frame to frame, and a part pointed at lights its own to the others (${JSON.stringify(lit)})`);
+  await page.click('.levels-bar >> text=/^Level 1/');
+  await stands();
+
+  // One opened alone by Enter, the others small beside it, with a path back; the arrows; Backspace.
+  await page.locator(`${level} .mg-framemap-box.is-big`).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(`${shown} .plan-crumb.is-here:has-text("Editing levels")`);
+  await stands();
+  const alone = await page.evaluate((level) => ({ parts: document.querySelectorAll(`${level} .mg-framemap-box.is-card`).length, small: document.querySelectorAll(`${level} .mg-framemap-box.is-small`).length }), level);
+  said(alone.parts === 3 && alone.small === 6, `Enter opens a big item alone, its parts in it and the others small beside it, with a path back (${JSON.stringify(alone)})`);
+  await page.screenshot({ path: join(shots, '7-plan-alone.png') });
+  await page.locator(`${level} .mg-framemap-box.is-card`).first().focus();
+  const was = await page.evaluate(() => document.activeElement.dataset.thing);
   await page.keyboard.press('ArrowRight');
-  said(await page.evaluate(() => Boolean(document.activeElement?.closest('.plan-level.is-current [data-card]'))), 'the arrows go from card to card of the level');
+  said(await page.evaluate((was) => document.activeElement?.matches('.mg-framemap-box') && document.activeElement.dataset.thing !== was, was), 'the arrows go from box to box');
   await page.keyboard.press('Backspace');
   await page.waitForSelector(`${shown} .plan-crumb.is-here:has-text("Plan")`);
-  await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .plan-level.is-current .plan-node').length === 7);
-  await page.waitForSelector(`${shown} .plan-level.is-passing`, { state: 'detached' });
-  said(true, 'Backspace goes back up to the top level');
+  await stands();
+  said((await page.locator(`${level} ${boxes}`).count()) === 7, 'Backspace goes back out');
 
   // Seen whole to be aimed at: the map opens at a size to read.
   await page.click(`${shown} .plan-graph-corner button:has-text("Whole plan")`);
   const centre = async (title) => {
-    const at = await page.locator(`${level} .plan-node:has-text("${title}")`).boundingBox();
+    const at = await page.locator(`${level} ${boxes}:has-text("${title}")`).boundingBox();
     return { x: at.x + at.width / 2, y: at.y + at.height / 2 };
   };
   // The cards glide to where the last change put them (which may come a moment after the server has it): aimed at
@@ -177,7 +213,7 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
     let was = '';
     for (let tries = 0; tries < 50; tries++) {
       await settled(page);
-      const now = await page.evaluate(() => JSON.stringify([...document.querySelectorAll('.pane:not([hidden]) .plan-level.is-current .plan-node')].map((one) => [one.textContent, Math.round(one.getBoundingClientRect().x), Math.round(one.getBoundingClientRect().y)])));
+      const now = await page.evaluate(() => JSON.stringify([...document.querySelectorAll('.pane:not([hidden]) .mg-framemap-box')].map((one) => [one.textContent, Math.round(one.getBoundingClientRect().x), Math.round(one.getBoundingClientRect().y)])));
       if (now === was) return;
       was = now;
       await page.waitForTimeout(100);
@@ -216,7 +252,7 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
     const card = (title) => board.cards.find((one) => one.title.startsWith(title));
     throw new Error(`${error.message}; Zoom jumps is part of "${card('Zoom jumps').partOf}", and Editing levels waits on ${JSON.stringify(card('Editing levels').after)}; the plan said ${await page.locator(`${shown} .plan-error`).textContent().catch(() => 'nothing')}`);
   });
-  await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .plan-level.is-current .plan-node').length === 6);
+  await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .mg-framemap-box').length === 6);
   said(true, 'Shift and a drag onto a card makes it one of that card\'s parts, written to Mythwright, and it leaves the level');
 
   // A card added by N, with what it waits on chosen in the editor.
@@ -225,7 +261,7 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   await page.keyboard.type('Tile palette');
   await page.locator('.plan-after-one:has-text("Tile canvas") input').check();
   await page.keyboard.press('Control+Enter');
-  await page.waitForSelector(`${level} .plan-node:has-text("Tile palette")`, { timeout: 10_000 }).catch(async (error) => {
+  await page.waitForSelector(`${level} ${boxes}:has-text("Tile palette")`, { timeout: 10_000 }).catch(async (error) => {
     throw new Error(`${error.message}; the plan said: ${await page.locator(`${shown} .plan-error`).textContent().catch(() => 'nothing')}`);
   });
   said(true, 'N adds a card, with what it waits on, and it is drawn where it belongs');
@@ -244,10 +280,10 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   const atOnce = await page.waitForSelector('.plan-details-comments li:has-text("Make it a corner overlay")', { timeout: 3_000 }).then(() => true, () => false);
   await page.waitForSelector('.plan-details-comments li:has-text("split it into two cards")', { timeout: 30_000 });
   const lines = await page.locator('.plan-details-comments li').evaluateAll((all) => all.map((one) => `${one.querySelector('.plan-details-who').textContent.trim().split(' ')[0]}: ${one.querySelector('.plan-details-text').textContent}`));
-  const onCard = await (await fetch(`${url}/api/comments/${await page.locator(`${level} .plan-node:has-text("Minimap") [data-card]`).getAttribute('data-card')}`)).json();
+  const onCard = await (await fetch(`${url}/api/comments/${await page.locator(`${level} ${boxes}:has-text("Minimap") [data-card]`).getAttribute('data-card')}`)).json();
   said(atOnce && lines.filter((one) => /corner overlay/.test(one)).length === 1 && /split it/.test(lines.at(-1)) && onCard.comments.some((one) => one.body === 'Make it a corner overlay') && !onCard.comments.some((one) => /split it/.test(one.body)), `said there it shows at once, once, and the agent answers under it; it is on the card in Mythwright, the agent's answer not, where it would be in the person's name (${JSON.stringify(lines)})`);
   await page.click('.plan-details button:has-text("Mark as a checkpoint")');
-  await page.waitForSelector(`${level} .plan-node:has-text("Minimap") .plan-checkpoint`);
+  await page.waitForSelector(`${level} ${boxes}:has-text("Minimap") .plan-checkpoint`);
   said(true, 'the card is marked a checkpoint, and the graph shows it');
   await page.screenshot({ path: join(shots, '7-plan-details.png') });
   await page.click('.plan-details .mg-drawer-close');

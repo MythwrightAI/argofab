@@ -1,63 +1,159 @@
-/* The plan's graph in levels, and a card's details. The depth is CSS's own: a perspective on the surface, each level
-   a layer moved along it while the person goes into a card or up; moved cards glide to their new places. No lines,
-   as everywhere (last.css). Reduced motion and the plainer tiers move nothing: ui/graph.tsx cross-fades there. */
-
-.plan-depth {
-  perspective: 1400px;
+/* The plan in levels (levels.tsx, argofab-89): the path and the levels' control over the map, what its cards and frames
+   say, and a card's details. The map's own boxes and links are framemap.css's. */
+.levels {
+  display: flex;
+  flex-direction: column;
 }
 
-/* A surface moved by its view, never scrolled: clipped, so focusing a card cannot scroll it out of where the view says. */
-.plan-graph,
-.plan-depth {
-  overflow: clip;
+.levels-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 6px clamp(14px, 2vw, 24px);
 }
 
-.plan-level {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  will-change: transform, opacity;
+.levels-map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
 }
 
-.plan-level.is-passing {
-  pointer-events: none;
+.level-big,
+.level-small {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 14px 16px;
 }
 
-.plan-level .plan-node {
-  transition: left 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), top 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
-  animation: plan-arrive 0.35s ease-out both;
+.level-big > strong {
+  margin: 4px 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
 }
 
-@keyframes plan-arrive {
-  from {
-    opacity: 0;
-    transform: scale(0.94);
-  }
+.level-big > p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  margin: 0 0 12px;
+  overflow: hidden;
+  color: var(--w-dim);
+  font-size: 13px;
+  line-height: 19px;
 }
 
-:root[data-motion='calm'] .plan-level .plan-node {
-  transition: none;
-  animation: none;
+.level-big > .dim {
+  font-size: 12px;
 }
 
-:root[data-tier='flat'] .plan-level .plan-node,
-:root[data-tier='reduced'] .plan-level .plan-node {
-  transition: none;
-  animation: none;
+.level-bar {
+  flex: none;
+  display: block;
+  height: 5px;
+  margin: auto 0 8px;
+  background: var(--w-rule-strong);
+}
+
+.level-bar > i {
+  display: block;
+  height: 100%;
+  background: #7fd6a0;
+}
+
+.level-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--w-dim);
+  font-size: 12px;
+}
+
+.level-go {
+  color: #7fd6a0;
+}
+
+.level-small {
+  padding: 9px 11px;
+  font-size: 12px;
+}
+
+.level-small > strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+}
+
+.level-small > .level-bar {
+  margin-bottom: 0;
+}
+
+.level-head {
+  display: grid;
+  padding: 7px 12px 4px;
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.level-head > strong {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A part: its title whole, and by its edge whether it can start, or is being done; done, a mark and fainter words. */
+.level-card {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 9px;
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.level-card:has(.plan-chips) {
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 2px 6px;
+}
+
+.level-card.is-ready {
+  box-shadow: inset 3px 0 0 #7fd6a0;
+}
+
+.level-card.is-doing {
+  box-shadow: inset 3px 0 0 var(--w-accent);
+}
+
+.level-card.is-done {
+  color: var(--w-dim);
+}
+
+.level-card.is-done::after {
+  content: '✓';
+  margin-left: auto;
+  color: #7fd6a0;
 }
 
 .plan-crumbs {
-  position: absolute;
-  top: 10px;
-  left: 12px;
-  z-index: 2;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--w-radius);
-  background: var(--w-panel);
 }
 
 .plan-crumb-holder {
@@ -80,11 +176,6 @@
   color: var(--w-ink);
   font-weight: 600;
   cursor: default;
-}
-
-.plan-crumbs-say {
-  margin-left: 8px;
-  font-size: 12px;
 }
 
 .plan-node-face.is-epic {

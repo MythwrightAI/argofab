@@ -83,7 +83,7 @@ try {
   await shot('3-whole');
   await page.locator('.pane:not([hidden]) .spec-title').click();
   await page.keyboard.press('l');
-  await page.waitForSelector('.pane:not([hidden]) .plan-level .plan-node');
+  await page.waitForSelector('.pane:not([hidden]) .mg-framemap-box');
   await shot('4-levels');
 } finally {
   await end();
