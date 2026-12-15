@@ -1,0 +1,174 @@
+/* Ask for changes (changes.tsx, argofab-85): moon glass's drawer over the right of the view in front, under its bar
+   (`top` is set from the bar's box), as a card's details is over the plan's (levels.css). It takes no press but its own. */
+.session-body {
+  position: relative;
+}
+
+.changes-over {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  width: min(392px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.changes-over > .mg-drawer {
+  pointer-events: auto;
+}
+
+.changes {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.changes-list,
+.changes-comments,
+.changes-asked ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.changes-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 4px 7px 10px;
+  border-radius: var(--w-radius);
+  background: var(--w-raised);
+}
+
+.changes-words {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.changes-hint {
+  margin: -4px 0 0;
+  color: var(--w-dim);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.changes-point,
+.changes-done {
+  padding: 0;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: none;
+  color: var(--w-accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.changes-point[aria-disabled='true'] {
+  color: var(--w-faint);
+  cursor: default;
+}
+
+.changes-part h3 {
+  margin: 6px 0 8px;
+  color: var(--w-dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.changes-comments button {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: none;
+  color: var(--w-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.changes-comments button:hover {
+  background: var(--w-raised);
+}
+
+.changes-became {
+  display: block;
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+
+/* Where a comment is, small: the figure, or the page's outline, with the spot or the area marked. */
+.changes-place {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  width: 64px;
+  height: 42px;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: var(--w-radius);
+  background: var(--w-page);
+}
+
+.changes-place img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.changes-spot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--w-accent);
+}
+
+.changes-spot.is-area {
+  box-sizing: border-box;
+  min-width: 6px;
+  min-height: 6px;
+  margin: 0;
+  border: 1px solid var(--w-accent);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--w-accent) 30%, transparent);
+}
+
+.changes-asked {
+  padding: 8px 0;
+}
+
+.changes-asked + .changes-asked {
+  border-top: 1px solid var(--w-rule);
+}
+
+.changes-asked li {
+  line-height: 1.45;
+}
+
+.changes-said {
+  margin: 4px 0 0;
+  color: var(--w-dim);
+  font-size: 13px;
+}
+
+.changes-foot {
+  display: grid;
+  gap: 10px;
+}
+
+.changes-foot p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.changes-send {
+  width: 100%;
+}

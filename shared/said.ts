@@ -157,8 +157,9 @@ export type Said =
   | { kind: 'building'; from: 'person'; agents: string[]; cards: string[] }
   /** The spec approved, and the prototype shown beside it with it (none in a session from before prototypes). */
   | { kind: 'approved'; from: 'person'; version: number; prototype?: number | null }
-  /** Changes asked for; `about` says to which (the spec where a session from before prototypes says nothing). */
-  | { kind: 'changes'; from: 'person'; version: number; text: string; about?: About };
+  /** Changes asked for, a list of one or more (`items`; `text` says them whole); `parts` says what they are about, or
+   *  `about` in a session from before the drawer (the spec, where it says nothing). */
+  | { kind: 'changes'; from: 'person'; version: number; text: string; about?: About; parts?: ('spec' | 'prototype' | 'plan')[]; items?: string[]; files?: Attached[] };
 
 /** What a person's changes are about. */
 export type About = 'spec' | 'prototype' | 'both';

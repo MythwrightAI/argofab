@@ -2,8 +2,7 @@
 // Ask for changes. Approving hands the build to Mythwright, where the plan is made (decision 0019).
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { About } from '../shared/session.ts';
-import { ABOUTS } from '../shared/session.ts';
+import { askFirst, ChangesButton, pointing, setPlacing, usePinAsked } from './changes.tsx';
 import type { PinFolded, Spot } from '../shared/session.ts';
 import type { ComponentChildren } from 'preact';
 import type { Pin } from '../../moonglass/src/core/pins.ts';
@@ -96,11 +95,9 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   );
 }
 
-const ABOUT_NAMES: Record<About, string> = { spec: 'The spec', prototype: 'The prototype', both: 'Both' };
-
 /**
  * The bar over the spec and over the prototype: which version is shown, and the person's answer to both together:
- * Approve (the spec and the prototype beside it), or Ask for changes, to either or both.
+ * Approve (the spec and the prototype beside it), or Ask for changes, which opens its drawer over the view (changes.tsx).
  */
 export function Verdict({
   told,
@@ -128,17 +125,10 @@ export function Verdict({
   const state = session.state;
   const spec = state.spec;
   const prototype = state.prototype;
-  const [asking, setAsking] = useState(false);
-  const [about, setAbout] = useState<About>(what);
-  const [text, setText] = useState('');
   const [error, setError] = useState('');
   const act = (path: string, body: unknown) =>
     send(path, body).then(
-      () => {
-        setAsking(false);
-        setText('');
-        setError('');
-      },
+      () => setError(''),
       (failed: Error) => setError(failed.message),
     );
   const shown = what === 'spec' ? spec : prototype;
@@ -150,9 +140,13 @@ export function Verdict({
   const bar = useRef<HTMLDivElement>(null);
   // A key asks the Verdict of the view in front: the one whose bar can be seen.
   const inFront = () => Boolean(bar.current && bar.current.offsetParent !== null);
+  useEffect(() => {
+    if (commenting !== undefined && inFront()) setPlacing(commenting);
+  }, [commenting]);
+  // Approve with changes written and not sent asks first whether to send them (changes.tsx).
+  const press = () => spec && !askFirst(session.id) && approve();
   const approve = () => spec && act('/api/approve', { version: spec.version, prototype: prototype?.version ?? null });
-  useAsked('approve', () => inFront() && state.phase === 'spec' && approve());
-  useAsked('changes', () => inFront() && state.phase === 'spec' && setAsking(true));
+  useAsked('approve', () => inFront() && state.phase === 'spec' && press());
   useAsked('comment', () => inFront() && setCommenting?.(!commenting));
   const folder = `${meta.data}/sessions/${session.id}`;
   return (
@@ -206,12 +200,10 @@ export function Verdict({
               Run
             </button>
           )}
-          {state.phase === 'spec' && spec && !asking && (
+          {spec && state.phase !== 'approved' && <ChangesButton session={session.id} />}
+          {state.phase === 'spec' && spec && (
             <>
-              <button class="mg-button" onClick={() => setAsking(true)} title="Ask for changes (C)">
-                Ask for changes
-              </button>
-              <button class="mg-button primary" onClick={approve} title={`Approve (${mac ? '⌘' : 'Ctrl'}+Enter)`}>
+              <button class="mg-button primary" onClick={press} title={`Approve (${mac ? '⌘' : 'Ctrl'}+Enter)`}>
                 {state.plan ? (prototype ? 'Approve spec, prototype and plan' : 'Approve spec and plan') : prototype ? 'Approve spec and prototype' : 'Approve'}
               </button>
             </>
@@ -229,43 +221,6 @@ export function Verdict({
           )}
         </div>
       )}
-      {asking && spec && (
-        <form
-          class="changes"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (text.trim()) act('/api/changes', { version: spec.version, text, about });
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              setAsking(false);
-            } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-              event.preventDefault();
-              (event.currentTarget as HTMLFormElement).requestSubmit();
-            }
-          }}
-        >
-          {prototype && (
-            <div class="about" role="radiogroup" aria-label="The changes are about">
-              {ABOUTS.map((one) => (
-                <button type="button" key={one} role="radio" aria-checked={about === one} class="about-choice" onClick={() => setAbout(one)}>
-                  {ABOUT_NAMES[one]}
-                </button>
-              ))}
-            </div>
-          )}
-          <textarea class="field" rows={3} placeholder="What should change?" value={text} onInput={(event) => setText((event.target as HTMLTextAreaElement).value)} autoFocus />
-          <div class="card-actions">
-            <button type="button" class="mg-button quiet" onClick={() => setAsking(false)}>
-              Cancel
-            </button>
-            <button type="submit" class="mg-button primary" disabled={!text.trim()}>
-              Send to your agent
-            </button>
-          </div>
-        </form>
-      )}
       {error && <p class="error">{error}</p>}
     </>
   );
@@ -281,6 +236,8 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   const [alone, setAlone] = useState(false);
   // A comment of an earlier version, chosen from the list on the latest: opened once its version is shown.
   const [openPin, setOpenPin] = useState<string | null>(null);
+  const asked = useRef<(pin: PinFolded) => unknown>(() => undefined);
+  usePinAsked((pin) => void asked.current(pin));
   const frame = useRef<HTMLIFrameElement>(null);
   const held = useRef<HTMLDivElement>(null);
   // The colours the person set beside a question, worn here too (decision 0040).
@@ -335,6 +292,8 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
     setViewing(pin.version);
     setOpenPin(pin.id);
   };
+  // A comment on another version, pressed in the list of changes: that version, with its thread open.
+  asked.current = (pin) => pin.target === 'prototype' && pin.version !== version && goTo(pin);
   const versions = session.entries.filter((one) => one.kind === 'prototype').map((one) => ({ version: (one as { version: number }).version, at: String((one as { at?: string }).at ?? '') }));
   return (
     <div class="prototype" ref={held}>
@@ -491,6 +450,10 @@ export function PinsOn({
     kept.open(openPin);
     opened?.();
   }, [openPin]);
+  usePinAsked((pin) => {
+    if (!pins.some((one) => one.id === pin.id)) return;
+    kept.open(pin.id);
+  });
   const post = async (path: string, body: Record<string, unknown>, attached: File[] = []) => {
     try {
       // Its files first: where one cannot be sent nothing is, and the words and files stay in the box.
@@ -516,9 +479,11 @@ export function PinsOn({
         const inside = area && lookIn ? await lookIn(area) : [];
         const made = await post('/api/pin', { ...target, version: current, x, y, ...(area ? { w: area.w, h: area.h, inside } : {}), view: seen.view, spot: seen.spot, text: sent.text }, sent.files);
         if (!made) return false;
+        // Its thread opens where the box was, with the words just sent in it (argofab-47); pointed at from the drawer of
+        // changes, it is listed there, where the keyboard goes back.
+        const listed = pointing();
         done();
-        // Its thread opens where the box was, with the words just sent in it (argofab-47).
-        if (made.entry?.id) kept.open(made.entry.id);
+        if (made.entry?.id && !listed) kept.open(made.entry.id);
         return true;
       }}
       onReply={async (id, sent) => Boolean(await post('/api/pin-reply', { pin: id, text: sent.text }, sent.files))}
@@ -550,6 +515,7 @@ function useKeptOpen(): { open: (id: string) => void; anchor: ComponentChildren 
     const one = opening && marker(opening);
     if (!one) return;
     setOpening(null);
+    one.scrollIntoView({ block: 'nearest' });
     if (!one.classList.contains('is-open')) one.click();
     requestAnimationFrame(() => layer()?.querySelector<HTMLTextAreaElement>('.mg-pin-dialog textarea')?.focus());
   });

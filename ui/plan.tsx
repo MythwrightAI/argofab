@@ -7,13 +7,14 @@
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { Segmented } from '../../moonglass/src/preact/index.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Board, PlanCard } from '../shared/plan.ts';
 import { CHECKPOINT, criticalPath, doneColumn, isCheckpoint, partsOf, PRIORITIES, readyNow } from '../shared/plan.ts';
 import { BoardView } from './board.tsx';
 import { Details } from './details.tsx';
 import { GraphView } from './graph.tsx';
 import { LevelsView } from './levels.tsx';
+import { ChangesButton, setPlacing } from './changes.tsx';
 import { useAsked } from './keys.tsx';
 import type { Told } from './live.ts';
 import { send } from './live.ts';
@@ -82,6 +83,9 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
   useAsked('plan-add', () => inFront() && making?.board && setEditing('new'));
   useAsked('plan-filter', () => inFront() && holder.current?.querySelector<HTMLInputElement>('.plan-filter')?.focus());
   useAsked('comment', () => inFront() && making?.board?.cards.length && setCommenting(!commenting));
+  useEffect(() => {
+    if (inFront()) setPlacing(commenting);
+  }, [commenting]);
   const naming = session?.state.naming ?? null;
   const renamable = Boolean(making?.project && naming && naming.name !== making.project);
   const forgettable = Boolean(making?.project && !session?.state.building);
@@ -226,6 +230,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
           <button class={`mg-button ${commenting ? 'primary' : 'quiet'}`} aria-pressed={commenting} onClick={() => setCommenting(!commenting)} title="Comment on a card (M)">
             {commenting ? 'Commenting: click a card' : 'Comment'}
           </button>
+          {session.state.spec && session.state.phase !== 'approved' && <ChangesButton session={session.id} />}
           <button class="mg-button" onClick={() => setEditing('new')} title="Add a card (N)">
             Add card
           </button>

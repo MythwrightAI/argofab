@@ -717,8 +717,7 @@ code.code,
   visibility: hidden;
 }
 
-.prototype .approved,
-.prototype .changes {
+.prototype .approved {
   margin: 12px auto;
   width: calc(100% - 32px);
 }

@@ -2,6 +2,7 @@
 // comes to (`fold`), with the checks each new entry is held to. Pure, so the store, the server, the command line and
 // the panel share it, and its cases are tested with no files and no server.
 
+import { changesText, MOST_CHANGES, PARTS } from './changes.ts';
 import { apart } from './several.ts';
 import type { Step } from './steps.ts';
 import { DEFAULT_STEPS, FIXED_STEPS, isFixed, newStepId, stepName, stepOf, stepsChange, withFixed } from './steps.ts';
@@ -298,7 +299,7 @@ export type Asked =
   | { kind: 'setup'; items: unknown[]; by?: 'person' | 'agent' }
   | { kind: 'set-up'; name: string }
   | { kind: 'approved'; version: number; prototype?: number | null }
-  | { kind: 'changes'; version: number; text: string; about?: string };
+  | { kind: 'changes'; version: number; text?: string; about?: string; parts?: string[]; items?: string[]; files?: Attached[] };
 
 /** The most elements an area of the prototype names to the agent, the largest first (argofab-46). */
 export const MOST_INSIDE = 12;
@@ -723,7 +724,14 @@ export function admit(state: Folded, asked: Asked): Said {
       const about = (asked.about ?? 'spec') as About;
       if (!ABOUTS.includes(about)) throw new Refused(`Changes are about the spec, the prototype or both, not "${asked.about}".`);
       if (about !== 'spec' && !state.prototype) throw new Refused('There is no prototype yet to change.');
-      return { kind: 'changes', from: 'person', version: asked.version, text: words(asked.text, 'What to change'), about };
+      const items = (asked.items ?? []).map((one) => String(one).trim()).filter(Boolean);
+      if (items.length > MOST_CHANGES) throw new Refused(`That is ${items.length} changes; send ${MOST_CHANGES} at most at once.`);
+      if (!asked.parts) return { kind: 'changes', from: 'person', version: asked.version, ...sent(items.length ? changesText(items) : asked.text, asked.files, 'What to change'), about, ...(items.length ? { items } : {}) };
+      const parts = PARTS.filter((one) => asked.parts!.includes(one));
+      if (!parts.length || parts.length !== new Set(asked.parts).size) throw new Refused('Changes are about the spec, the prototype or the plan: one of them, or more.');
+      if (parts.includes('prototype') && !state.prototype) throw new Refused('There is no prototype yet to change.');
+      if (parts.includes('plan') && !state.plan) throw new Refused('There is no plan yet to change.');
+      return { kind: 'changes', from: 'person', version: asked.version, ...sent(items.length ? changesText(items) : asked.text, asked.files, 'What to change'), parts, ...(items.length ? { items } : {}) };
     }
   }
 }

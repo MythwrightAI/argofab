@@ -23,6 +23,7 @@ import { clearOfTop, oneEdge } from './browser-column.mjs';
 import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
 import { motionKept } from './browser-motion.mjs';
+import { changesAsked } from './browser-changes.mjs';
 import { composerHeld, statusCentred } from './browser-slides.mjs';
 import { lookLive } from './browser-look.mjs';
 import { groupsAtApproval, groupsFold } from './browser-groups.mjs';
@@ -887,10 +888,7 @@ try {
   // Changes to both by keys, then approval of both together by keys.
   await page.locator(`${shown} .spec-title`).click();
   await page.keyboard.press('c');
-  await page.waitForSelector(`${shown} .changes`);
-  await page.click(`${shown} .about-choice:has-text("Both")`);
-  await page.fill(`${shown} .changes textarea`, 'Add a minimap');
-  await page.keyboard.press('Control+Enter');
+  await changesAsked({ page, said, shown });
   await page.waitForSelector('iframe.prototype-frame[data-version="2"]');
   said((await page.locator('#seg-prototype').textContent()).trim() === 'Prototype', 'its segment still says Prototype alone, the version said where it is chosen');
   said((await page.frameLocator('iframe.prototype-frame').locator('#changed').textContent()) === 'Changed as asked: Add a minimap', 'C asks for changes and Ctrl+Enter sends them: the prototype came back as version 2');

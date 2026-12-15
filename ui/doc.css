@@ -107,8 +107,7 @@
   border: 0;
 }
 
-.approved,
-.changes {
+.approved {
   max-width: 820px;
   margin: 20px auto 0;
   padding: 16px 20px;
@@ -120,11 +119,6 @@
   border: 1px solid var(--w-rule-strong);
   border-left: 3px solid var(--w-accent);
   background: var(--w-raised);
-}
-
-.changes {
-  display: grid;
-  gap: 10px;
 }
 
 .spec-page {

@@ -20,6 +20,7 @@ import { SignIn } from './signin.tsx';
 import { ask, Sheet, wireKeys } from './keys.tsx';
 import { wireVersions } from './versions.tsx';
 import { wireEarlierPins } from './earlier.tsx';
+import { ChangesDrawer } from './changes.tsx';
 import { SimulationPlayer } from './simulation.tsx';
 import { DevTools } from './devtools.tsx';
 import { wireModels } from './models.tsx';
@@ -168,6 +169,7 @@ function SessionViews({ told }: { told: Told }) {
         <Pane view="team">
           <TeamView told={told} />
         </Pane>
+        {told.session && <ChangesDrawer told={told} approve={() => void send('/api/approve', { version: told.session!.state.spec?.version, prototype: told.session!.state.prototype?.version ?? null }).catch((failed: Error) => alert(failed.message))} />}
       </div>
     </div>
   );

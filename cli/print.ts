@@ -1,5 +1,6 @@
 // What the command line prints: plain sentences an agent reads easily, each ending with what it may do next. Pure.
 
+import { aboutParts, partsSaid } from '../shared/changes.ts';
 import type { Attached, Entry, Folded, Question, Spot } from '../shared/session.ts';
 import { filesOf } from '../shared/session.ts';
 import { stepIndex, stepName } from '../shared/steps.ts';
@@ -135,10 +136,11 @@ export function describe(entry: Entry, state: Folded, name: string): string {
     case 'building':
       return `The person started the build: the team is in Mythwright, and ${entry.cards.length === 1 ? '1 card that waits' : `${entry.cards.length} cards that wait`} on nothing went to Ready, where the team takes them. Your part is done: thank them in one line (${name} say "..."), answer what they ask, and end when they are done with you.`;
     case 'changes': {
-      const about = entry.about ?? 'spec';
-      const what = { spec: `version ${entry.version} of the spec`, prototype: `the prototype (version ${state.prototype?.version ?? '?'})`, both: `the spec (version ${entry.version}) and the prototype` }[about];
-      const again = { spec: `${name} spec write < spec.md`, prototype: `${name} prototype write <file.html>`, both: `${name} spec write < spec.md and ${name} prototype write <file.html>` }[about];
-      return `The person asks for changes to ${what}:\n${quoted(entry.text)}\nAsk if anything is unclear, then write it again with ${again}.`;
+      const parts = aboutParts(entry);
+      const what = partsSaid(parts, { spec: entry.version, prototype: state.prototype?.version ?? null });
+      const again = parts.map((one) => ({ spec: `${name} spec write < spec.md`, prototype: `${name} prototype write <file.html>`, plan: `${name} plan write < plan.toml` })[one]).join(' and ');
+      const several = (entry.items?.length ?? 0) > 1;
+      return `The person asks for changes to ${what}:\n${quoted(entry.text)}${attachedOf(entry.files)}\n${several ? `Do all ${entry.items!.length} of them. ` : ''}Ask if anything is unclear, then write it again with ${again}.`;
     }
     case 'started':
       return `The person started a new interview (the earlier one is kept). Begin again from its purpose.`;
