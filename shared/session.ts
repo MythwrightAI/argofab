@@ -57,7 +57,8 @@ export interface PinFolded {
   view: string;
   spot: Spot | null;
   resolved: boolean;
-  thread: { who: 'person' | 'agent'; text: string; at: string }[];
+  /** What was said in it, each with the entry it was said in (`seq`: whether the agent has been handed it). */
+  thread: { who: 'person' | 'agent'; text: string; at: string; seq?: number }[];
 }
 
 export type Said =
@@ -332,12 +333,12 @@ export function fold(entries: readonly Entry[]): Folded {
         state.extensions = entry.extensions;
         break;
       case 'pin':
-        state.pins.push({ id: entry.id, number: state.pins.length + 1, target: entry.target, figure: entry.figure, version: entry.version, x: entry.x, y: entry.y, view: entry.view, spot: entry.spot, resolved: false, thread: [{ who: 'person', text: entry.text, at: entry.at }] });
+        state.pins.push({ id: entry.id, number: state.pins.length + 1, target: entry.target, figure: entry.figure, version: entry.version, x: entry.x, y: entry.y, view: entry.view, spot: entry.spot, resolved: false, thread: [{ who: 'person', text: entry.text, at: entry.at, seq: entry.seq }] });
         break;
       case 'pin-reply': {
         const pin = state.pins.find((one) => one.id === entry.pin);
         if (pin) {
-          pin.thread.push({ who: entry.from, text: entry.text, at: entry.at });
+          pin.thread.push({ who: entry.from, text: entry.text, at: entry.at, seq: entry.seq });
           pin.resolved = false;
         }
         break;

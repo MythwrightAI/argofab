@@ -63,6 +63,8 @@ export interface Told {
   front: { line: string; examples: string[] };
   /** How far the agent has read what the person said: the number of the last entry `wait` handed it. */
   read: number;
+  /** When `wait` last handed it what the person said (argofab-25: the panel says it is at work from then), or none. */
+  readAt: string | null;
   session: (Session & { brief: string }) | null;
   /** How many figures have arrived since the server started: a figure's address changes with it, so one asked for
    *  before it arrived (and missed) is asked again. */
@@ -215,8 +217,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.adapter ?? '', lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.adapter ?? '', lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt: null, session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt: session ? store.cursorAt(session) : null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
   };
 
   const changed = () => {

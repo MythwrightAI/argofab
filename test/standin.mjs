@@ -176,6 +176,8 @@ function waitForAnswer() {
     if (said.includes('changed the objectives')) run(['objectives']);
     if (said.includes('attached (read them from disk')) run(['files']);
     const pinned = said.match(/commented at pin (p\d+) on (card)?/);
+    // A moment's work before the reply, as an agent takes: the panel says it is at work meanwhile (argofab-25).
+    if (pinned) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2500);
     if (pinned) run(['reply', pinned[1], pinned[2] ? 'I will split it into two cards: undo first, then redo.' : 'I will make that larger in the next version.']);
     // Asked to see something, it shows it: the open question reworded in place with a visual beside its choices.
     const open = /show me|can i see/i.test(said) ? run(['session']).match(/Open question (q\d+): (.*?)(?: \(|$)/m) : null;

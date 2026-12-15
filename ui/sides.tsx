@@ -20,6 +20,7 @@ import { choose } from './views.ts';
 import { useLayoutHeard } from './layout.tsx';
 import { animationsOff } from './motion.ts';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
+import { useAtWork } from './atwork.ts';
 
 export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   const session = told.session;
@@ -125,6 +126,9 @@ export function Verdict({
       (failed: Error) => setError(failed.message),
     );
   const shown = what === 'spec' ? spec : prototype;
+  // Changes asked: sent, seen by the agent, or the agent at work on them, until a new version answers (argofab-25).
+  const asked = state.phase === 'changes' ? session.entries.findLast((one) => one.kind === 'changes' && one.from === 'person') : undefined;
+  const [onChanges] = useAtWork(told, asked ? [{ seq: asked.seq, answered: false }] : []);
   const latest = prototype?.version ?? 0;
   const older = what === 'prototype' && versions !== undefined && versions.shown < latest;
   const when = (at: string) => (at ? new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
@@ -168,7 +172,11 @@ export function Verdict({
           ) : (
             what === 'prototype' && <span class="tag">A prototype: not the application</span>
           )}
-          {state.phase === 'changes' && <span class="tag">changes asked; your agent is on them</span>}
+          {state.phase === 'changes' && (
+            <span class="tag" data-agent-with={onChanges?.state ?? undefined}>
+              changes asked{onChanges?.words ? ` · ${onChanges.words}` : ''}
+            </span>
+          )}
         </div>
         <div class="spec-actions">
           {setCommenting && state.phase !== 'approved' && !older && (
@@ -362,15 +370,24 @@ export function PinsOn({
   look?: (x: number, y: number) => Promise<{ spot: Spot | null; view: string }>;
   children: ComponentChildren;
 }) {
-  const shown: Pin[] = pins.map((one) => ({
-    id: one.id,
-    number: one.number,
-    x: one.x,
-    y: one.y,
-    resolved: one.resolved,
-    thread: one.thread.map((said) => ({ who: said.who, text: said.text, at: said.at })),
-    ...(one.version < current ? { note: `Made on version ${one.version}.` } : {}),
-  }));
+  // Under each thread whose last word is the person's: sent, seen by the agent, or the agent at work on it (argofab-25).
+  const last = pins.map((one) => one.thread.at(-1));
+  const status = useAtWork(
+    told,
+    last.map((said) => ({ seq: said?.seq ?? 0, answered: !said || said.who !== 'person' || said.seq === undefined })),
+  );
+  const shown: Pin[] = pins.map((one, at) => {
+    const note = [one.version < current ? `Made on version ${one.version}.` : '', status[at]?.words ?? ''].filter(Boolean).join(' ');
+    return {
+      id: one.id,
+      number: one.number,
+      x: one.x,
+      y: one.y,
+      resolved: one.resolved,
+      thread: one.thread.map((said) => ({ who: said.who, text: said.text, at: said.at })),
+      ...(note ? { note } : {}),
+    };
+  });
   const post = async (path: string, body: unknown) => {
     try {
       await send(path, body);

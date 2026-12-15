@@ -260,7 +260,16 @@ export class Store {
   }
 
   setCursor(session: Session, seen: number): void {
-    writeWhole(join(this.folder(session.id), 'cursor.json'), `${JSON.stringify({ seen })}\n`);
+    // When it was handed what it read (argofab-25): the panel says the agent is at work on it from then.
+    writeWhole(join(this.folder(session.id), 'cursor.json'), `${JSON.stringify({ seen, at: new Date().toISOString() })}\n`);
+  }
+
+  /** When the agent was last handed what the person said, or none. */
+  cursorAt(session: Session): string | null {
+    const path = join(this.folder(session.id), 'cursor.json');
+    if (!existsSync(path)) return null;
+    const at = (JSON.parse(readFileSync(path, 'utf8')) as { at?: unknown }).at;
+    return typeof at === 'string' ? at : null;
   }
 
   /** A version of a session's prototype, or none. */

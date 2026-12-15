@@ -871,8 +871,10 @@ try {
   const pinned = (await (await fetch(`${url}/api/state`)).json()).session.state.pins[0];
   said(pinned.spot?.path.includes('aside') && pinned.view !== undefined, `the pin keeps what was at the spot (${pinned.spot?.role} ${pinned.spot?.path})`);
   await page.click(`${shown} .mg-pin[data-pin="p1"]`);
+  // Taken by the agent's wait, it is at work on it under the thread, until it answers there (argofab-25).
+  const atWork = await page.waitForSelector(`${shown} .mg-pin-note:has-text("is at work on it")`, { timeout: 8_000 }).then(() => true, () => false);
   await page.waitForSelector(`${shown} .mg-pin-thread li.is-other:has-text("I will make that larger")`);
-  said(true, 'the agent answers in the pin\'s thread');
+  said(atWork && (await page.locator(`${shown} .mg-pin-note:has-text("at work")`).count()) === 0, 'the agent is seen at work under the pin\'s thread, and answers there, the line gone');
   await page.screenshot({ path: join(shots, '3-pin.png') });
   await page.click(`${shown} .mg-pin-resolve`);
   await page.waitForSelector(`${shown} .mg-pin[data-pin="p1"]`, { state: 'detached' });
