@@ -4,6 +4,7 @@
 // half its size it says so, with Open alone, which opens it whole in a tab, scrolling as a page does. One that fits
 // (calm.html) fills the box as before.
 
+import { join } from 'node:path';
 import { settled } from './rig.mjs';
 
 export async function scaledWhole({ page, said, shown }) {
@@ -86,6 +87,64 @@ export async function previewStays({ page, said, shown, visible }) {
   await page.evaluate((stage) => document.querySelector(`${stage} button.option`).click(), stage);
   said(kept.endsWith('other.html'), `a choice chosen does not pull the picture back while another is looked at (${kept})`);
   await page.mouse.move(5, 5);
+  await page.setViewportSize(was);
+  await settled(page);
+}
+
+/** The picture uses the room there is (argofab-74): at the owner's window a fifth taller at least than the 296 px it was,
+ *  whole over the chevrons, with the question's first line not faded; and large, over the page with its choices at hand,
+ *  by V and by the button on it, the page in it going on as it was, and Esc back. */
+export async function previewLarge({ page, said, shown, shots }) {
+  const stage = `${shown} .slide.stage`;
+  const was = page.viewportSize();
+  const read = () =>
+    page.evaluate((stage) => {
+      const at = (selector) => document.querySelector(`${stage} ${selector}`).getBoundingClientRect();
+      const pane = document.querySelector('.pane:not([hidden])');
+      const slide = pane.querySelector('.slides-track > [data-place="here"]');
+      const mask = getComputedStyle(slide).maskImage;
+      const solid = mask === 'none' ? 0 : parseFloat(mask.match(/rgb\(0, 0, 0\) (?:calc\()?([\d.]+)px/)?.[1] ?? 'NaN');
+      const choices = [...document.querySelectorAll(`${stage} .options .option`)].map((one) => one.getBoundingClientRect());
+      return { box: [Math.round(at('.q-visual').width), Math.round(at('.q-visual').height)], foot: Math.round(slide.getBoundingClientRect().bottom - at('.q-visual').bottom), overflows: slide.scrollHeight > slide.clientHeight + 1, whole: !(solid > parseFloat(getComputedStyle(slide).paddingTop)), choices: Math.round(Math.max(...choices.map((one) => one.right)) - Math.min(...choices.map((one) => one.left))), large: Boolean(document.querySelector('.q-shows.is-large')) };
+    }, stage);
+  const sizes = {};
+  for (const [width, height] of [[1255, 870], [1920, 1080], [1135, 656]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(400);
+    await settled(page);
+    sizes[`${width}x${height}`] = await read();
+    await page.screenshot({ path: join(shots, `19-preview-${width}.png`) });
+  }
+  said(sizes['1255x870'].box[1] >= 355 && Object.values(sizes).every((one) => one.foot >= 0 && one.foot <= 16 && !one.overflows && one.whole), `the picture takes the room there is, whole over the chevrons, the question's first line not faded (${JSON.stringify(sizes)})`);
+  await page.setViewportSize({ width: 1255, height: 870 });
+  await settled(page);
+  await page.focus(`${stage} button.option >> nth=1`);
+  const press = page.frameLocator(`${stage} .q-visual iframe[data-visual$="other.html"]`).locator('button#press');
+  await press.waitFor({ timeout: 10_000 }).catch(() => undefined);
+  await press.evaluate((one) => (one.textContent = 'Kept'));
+  const small = await read();
+  await page.keyboard.press('v');
+  await page.waitForSelector('.q-shows.is-large', { timeout: 5_000 }).catch(() => undefined);
+  await page.waitForTimeout(600);
+  const large = await read();
+  await page.screenshot({ path: join(shots, '19-preview-large.png') });
+  // Its choices at hand: one is pressed there, and let go again.
+  await page.click('.q-shows.is-large button.option >> nth=1');
+  const chosen = await page.locator('.q-shows.is-large button.option[aria-checked="true"]').count();
+  await page.click('.q-shows.is-large button.option >> nth=1');
+  const words = await press.textContent({ timeout: 5_000 }).catch(() => '');
+  await page.keyboard.press('Escape');
+  const back = await page.waitForSelector('.q-shows.is-large', { state: 'detached', timeout: 5_000 }).then(() => true, () => false);
+  await page.click(`${stage} .q-visual-large`);
+  const byButton = await page.waitForSelector('.q-shows.is-large', { timeout: 5_000 }).then(() => true, () => false);
+  await page.click('.q-shows.is-large .q-visual-large');
+  await page.waitForSelector('.q-shows.is-large', { state: 'detached', timeout: 5_000 }).catch(() => undefined);
+  await page.waitForTimeout(400);
+  const after = await read();
+  said(
+    large.large && large.box[1] > small.box[1] * 1.8 && large.box[0] > small.box[0] && chosen === 1 && words === 'Kept' && back && byButton && JSON.stringify(after.box) === JSON.stringify(small.box),
+    `V and the button on it show the picture large with its choices at hand, the page in it as it was, and Esc or the button comes back (${JSON.stringify({ small: small.box, large: large.box, chosen, words, back, byButton, after: after.box })})`,
+  );
   await page.setViewportSize(was);
   await settled(page);
 }

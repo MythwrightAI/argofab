@@ -48,6 +48,9 @@ export const LOOK_KEYS: readonly Key[] = [
   { key: 'clamp_lines', kind: 'number', says: "Past that, it is cut to this many lines, with \"more\" (the second fit level)", fallback: 3, least: 1, most: 12, token: 'fit-lines' },
   { key: 'remark_lines', kind: 'number', says: 'A long remark of the agent stands as this many lines, with "more"', fallback: 2, least: 1, most: 12, token: 'clamp-lines' },
   { key: 'slide_ms', kind: 'ms', says: "How long going from one slide to another takes (the crossfade and its drift)", fallback: 560, least: 0, most: 3000, token: 'slide-ms' },
+  { key: 'preview_tallest', kind: 'px', says: 'The tallest the picture beside a question is drawn, where the window has the room', fallback: 520, least: 120, most: 1600, token: 'preview-tallest' },
+  { key: 'preview_room', kind: 'number', says: 'How much further down the field stands while a question shows a picture, to give the picture that room, in hundredths of the window\'s height', fallback: 16, least: 0, most: 40, token: 'preview-room' },
+  { key: 'preview_choices', kind: 'number', says: 'The widest the choices beside a picture are, in hundredths of the row; they are as narrow as their words allow, and the picture takes the rest', fallback: 26, least: 10, most: 60, token: 'preview-choices' },
   { key: 'preview_after', kind: 'ms', says: 'How long the pointer rests on a choice before its picture is shown beside the choices; crossing one on the way to the picture shows nothing new', fallback: 120, least: 0, most: 1000, token: 'preview-after' },
   { key: 'backdrop', kind: 'choice', says: 'What is drawn behind the front screen and the interview, until a browser chooses in Help and settings', fallback: 'bubbles', choices: ['bubbles', 'flowers', 'none'], token: 'backdrop' },
   { key: 'bubbles_density', kind: 'number', scene: 'bubbles', token: 'backdrop-density', says: "How many bubbles, as a share of the number the window's size is given", fallback: 1, least: 0, most: 4 },
@@ -133,6 +136,9 @@ export function lookToml(): string {
  * chosen.
  */
 export const OWN_TOKENS = [
+  { id: 'preview-tallest', kind: 'px', says: 'The tallest the picture beside a question is drawn', init: 520, least: 120, most: 1600, css: '--look-preview-tallest' },
+  { id: 'preview-room', kind: 'number', says: 'How much further down the field stands while a question shows a picture, in hundredths of the window', init: 16, least: 0, most: 40, css: '--look-preview-room' },
+  { id: 'preview-choices', kind: 'number', says: 'The widest the choices beside a picture are, in hundredths of the row', init: 26, least: 10, most: 60, css: '--look-preview-choices' },
   { id: 'slow-after', kind: 'ms', says: 'How long the agent may be at what was written with no word before that is said', init: 60_000, least: 1000, most: 3_600_000 },
   { id: 'preview-after', kind: 'ms', says: 'How long the pointer rests on a choice before its picture is shown', init: 120, least: 0, most: 1000 },
   { id: 'nudge-after', kind: 'ms', says: 'How long what the person sent may sit unread before the nudge', init: 45_000, least: 1000, most: 3_600_000 },

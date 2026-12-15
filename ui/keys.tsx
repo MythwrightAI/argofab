@@ -15,7 +15,7 @@ import { choose, chosenView } from './views.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation';
+export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'preview';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -203,6 +203,12 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     if (typing() || !now()?.session?.state.prototype) return false;
     ask('simulation');
   });
+  // A question's picture large, with its choices beside it (argofab-74), and back.
+  add('preview.large', "See the question's picture large", () => {
+    const open = now()?.session?.state.open;
+    if (typing() || !(open?.show || open?.shows?.some(Boolean))) return false;
+    ask('preview');
+  });
   add('session.new', 'New project', () => actions.fresh());
   add('interviews.show', 'Load project', () => ask('interviews'));
   add('agent.reconnect', 'Connect your agent', () => (now()?.agent ? false : actions.reconnect()), () => !now()?.agent);
@@ -259,6 +265,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         c: 'spec.changes',
         r: 'prototype.run',
         p: 'simulation.play',
+        v: 'preview.large',
         m: 'comment.toggle',
         'alt+n': 'session.new',
         'alt+i': 'interviews.show',

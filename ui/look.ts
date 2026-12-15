@@ -25,6 +25,11 @@ export function slowAfterMs(): number {
   return tokens?.number('slow-after') ?? 60_000;
 }
 
+/** The tallest the picture beside a question is drawn (`preview_tallest`), in pixels. */
+export function previewTallest(): number {
+  return tokens?.number('preview-tallest') ?? 520;
+}
+
 /** How long the pointer rests on a choice before its picture is shown (`preview_after`). */
 export function previewAfterMs(): number {
   return tokens?.number('preview-after') ?? 120;

@@ -41,7 +41,7 @@ import { noFlash } from './browser-flash.mjs';
 import { markDrawn, specIndex } from './browser-index.mjs';
 import { simulationPlayed } from './browser-simulation.mjs';
 import { devTools } from './browser-devtools.mjs';
-import { previewStays, scaledWhole } from './browser-scaled.mjs';
+import { previewLarge, previewStays, scaledWhole } from './browser-scaled.mjs';
 import { focusGlows } from './browser-focus.mjs';
 import { connectorsThere } from './browser-connectors.mjs';
 
@@ -723,6 +723,7 @@ try {
         `the arrows and the number keys show each choice's own at once, said under it (${JSON.stringify({ first, down, one, two })})`,
       );
       await scaledWhole({ page, said, shown });
+      await previewLarge({ page, said, shown, shots });
       for (const [width, height] of [[1000, 605], [1920, 1080]]) {
         await page.setViewportSize({ width, height });
         await settled(page);

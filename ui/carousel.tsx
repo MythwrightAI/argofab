@@ -34,12 +34,12 @@ const USUAL = 'calc(max(50% - 12px + 1vh, var(--mg-stage-first-line) + var(--mg-
 const UPPER = `var(--golden-upper, ${USUAL})`;
 
 /**
- * The upper part while the open question shows a preview: taller by a tenth of the window (40 to 120 px), so the
- * preview is larger and the field moves down a little with it (the owner, 2026-12-14, card argofab-22: "moving the
+ * The upper part while the open question shows a preview: taller by look.toml's `preview_room`, 16 hundredths of the
+ * window (40 to 180 px; argofab-74), so the preview is larger and the field moves down a little with it (the owner, 2026-12-14, card argofab-22: "moving the
  * composer down but not too aggressively"). Every slide shares it while that question is open, so none jumps. The
  * usual layout's alone: Golden ratio keeps its own proportions.
  */
-const UPPER_SHOWN = `var(--golden-upper, calc(${USUAL} + clamp(40px, 10vh, 120px)))`;
+const UPPER_SHOWN = `var(--golden-upper, calc(${USUAL} + clamp(0px, min(var(--look-preview-room, 16) * 1vh, 180px), 180px)))`;
 
 /** The answer being changed, for the slides: which, how one begins and is left, and where its field is drawn. */
 export const Editing = createContext<{ editing: string | null; edit: (slide: string) => void; leave: () => void; slot: { current: HTMLElement | null } }>({ editing: null, edit: () => undefined, leave: () => undefined, slot: { current: null } });

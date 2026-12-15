@@ -8,10 +8,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Entry, Folded, Question } from '../shared/session.ts';
 import type { Told } from './live.ts';
 import { send, shown, upload, useTold } from './live.ts';
-import { nudgeAfterMs, previewAfterMs } from './look.ts';
+import { nudgeAfterMs, previewAfterMs, previewTallest } from './look.ts';
 import { Composer, FitText, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
 import { unanswered } from '../shared/taken.ts';
+import type { Fitting } from '../shared/fitted.ts';
+import { refitted, UNFITTED } from '../shared/fitted.ts';
 import { Taken } from './taken.tsx';
 import { NudgeCopy, Unheard } from './unheard.tsx';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
@@ -129,12 +131,8 @@ const LONG_REMARK = 200;
 /** A window short enough that what was said stands as one line that opens (slides.css holds the same). */
 const SHORT = '(max-height: 640px)';
 
-/** The tallest a preview beside its choices grows, in the room the stage leaves it (card argofab-22: it was 360). */
-const MOST_PREVIEW = 600;
-/** What a preview beside its choices leaves free under it in the stage: it was 12 px while it was at most 360 px tall,
- *  never so tall that the stage's foot came near; grown into the room, it keeps more (the slide overflowed by a few px
- *  at 1920×1080 with 12). */
-const ROOM_SPARE = 40;
+/** What a preview beside its choices leaves free under it on its slide, which ends over the chevrons (slides.css). */
+const PREVIEW_SPARE = 12;
 
 /** The size a prototype is drawn at beside a question, before it is made small to fit: a laptop's window. */
 const SCREEN = { w: 1440, h: 900 };
@@ -144,7 +142,7 @@ const SCREEN = { w: 1440, h: 900 };
 const SAY_MS = 2_500;
 const LOAD_MS = 12_000;
 
-type Load = { again: number; tried: number; ok: boolean; failed: boolean; screen: boolean; size?: { w: number; h: number }; timer?: ReturnType<typeof setTimeout> };
+type Load = { again: number; tried: number; ok: boolean; failed: boolean; screen: boolean; fit: Fitting; timer?: ReturnType<typeof setTimeout> };
 
 /**
  * Whether each thing a question shows has loaded (card argofab-18). A frame of no origin cannot be read from here, so
@@ -160,7 +158,7 @@ function useLoads(all: readonly string[]) {
   const frames = useRef(new Map<string, HTMLIFrameElement>());
   const of = (one: string): Load => {
     let load = loads.current.get(one);
-    if (!load) loads.current.set(one, (load = { again: 0, tried: 0, ok: false, failed: false, screen: false }));
+    if (!load) loads.current.set(one, (load = { again: 0, tried: 0, ok: false, failed: false, screen: false, fit: UNFITTED }));
     return load;
   };
   const wait = (one: string, ms: number) => {
@@ -179,19 +177,16 @@ function useLoads(all: readonly string[]) {
     } else load.failed = true;
     redraw();
   };
-  const shown = (one: string, screen = false, size?: { w: number; h: number; room: [number, number] }) => {
+  const shown = (one: string, screen = false, size?: { w: number; h: number; room: [number, number]; flows: boolean }) => {
     const load = of(one);
     clearTimeout(load.timer);
     load.ok = true;
-    // Its natural size, as its page measured it (argofab-41): where it is larger than the room it was laid out in, it
-    // is scaled whole into the box by it. One that fits its room fills the box, as the box changes; the room it was
-    // given at its natural size (scaled already) says nothing new.
+    // How much it takes in the room it has, as its page measured it: the size it is laid out at, then scaled whole into
+    // the box by (shared/fitted.ts).
     if (size) {
-      const over = size.w > size.room[0] + 1 || size.h > size.room[1] + 1;
-      const atNatural = load.size && Math.abs(load.size.w - size.room[0]) <= 1 && Math.abs(load.size.h - size.room[1]) <= 1;
-      const next = over ? { w: size.w, h: size.h } : atNatural ? load.size : undefined;
-      if (next?.w !== load.size?.w || next?.h !== load.size?.h) {
-        load.size = next;
+      const next = refitted(load.fit, size, { w: size.room[0], h: size.room[1] }, size.flows);
+      if (next !== load.fit) {
+        load.fit = next;
         redraw();
       }
     }
@@ -211,7 +206,7 @@ function useLoads(all: readonly string[]) {
       const said = event.data as { type?: unknown; screen?: unknown; width?: unknown; height?: unknown; room?: unknown } | null;
       if (said?.type !== 'argofab:shown') return;
       const room = Array.isArray(said.room) && said.room.length === 2 && said.room.every((one) => typeof one === 'number' && one > 0) ? (said.room as [number, number]) : null;
-      const size = room && typeof said.width === 'number' && typeof said.height === 'number' && said.width > 0 && said.height > 0 && said.width < 20000 && said.height < 20000 ? { w: said.width, h: said.height, room } : undefined;
+      const size = room && typeof said.width === 'number' && typeof said.height === 'number' && said.width > 0 && said.height > 0 && said.width < 20000 && said.height < 20000 ? { w: said.width, h: said.height, room, flows: typeof said.screen === 'boolean' } : undefined;
       for (const [one, frame] of frames.current) if (frame.contentWindow === event.source) shown(one, said.screen === true, size);
     };
     addEventListener('message', heard);
@@ -227,7 +222,12 @@ function useLoads(all: readonly string[]) {
     /** Whether its page said it is a whole editor. */
     screen: (one: string) => of(one).screen,
     /** Its natural size, as its page said it. */
-    size: (one: string) => of(one).size,
+    size: (one: string) => of(one).fit.size,
+    /** The box is another size: each page is measured in it afresh. */
+    refit: () => {
+      for (const load of loads.current.values()) load.fit = UNFITTED;
+      redraw();
+    },
     frame: (one: string) => (at: HTMLIFrameElement | null) => void (at ? frames.current.set(one, at) : frames.current.delete(one)),
     /** A frame loaded: its page has a moment to say it is the one sent. */
     loaded: (one: string) => void (of(one).ok ? undefined : wait(one, SAY_MS)),
@@ -280,7 +280,7 @@ function useHeldStill(box: { current: HTMLElement | null }) {
  * each in its own sandboxed frame, loaded once and shown as it is pointed at. A picture is drawn as one. `said` names
  * the choice whose picture is shown, under it; none for the question's own.
  */
-export function Visuals({ showing, all, said = null }: { showing: string | null; all: string[]; said?: string | null }) {
+export function Visuals({ showing, all, said = null, large = false, onLarge }: { showing: string | null; all: string[]; said?: string | null; large?: boolean; onLarge?: () => void }) {
   const told = useTold();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -293,14 +293,16 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
     const upper = at.closest<HTMLElement>('.mg-stage-upper');
     const measure = () => {
       setSize({ w: at.clientWidth, h: at.clientHeight });
+      // Seen large, it is as tall as that view is.
+      if (at.closest('.is-large')) return setRoom(null);
       const shows = at.closest<HTMLElement>('.q-shows');
       const options = shows?.querySelector<HTMLElement>('.options')?.getBoundingClientRect();
       const here = at.getBoundingClientRect();
       if (!upper || !shows || !options || options.left < here.right - 1) return setRoom(null);
       const after = (at.closest<HTMLElement>('.card-choices')?.getBoundingClientRect().bottom ?? 0) - shows.getBoundingClientRect().bottom;
-      // Its slide may end sooner than the stage, over the chevrons beside it (slides.css).
-      const floor = at.closest('.mg-stage-slide')?.getBoundingClientRect().bottom ?? Infinity;
-      setRoom(Math.floor(Math.min(upper.getBoundingClientRect().bottom - ROOM_SPARE, floor - 8) - here.top - Math.max(0, after)));
+      // Its slide ends sooner than the stage, over the chevrons beside it (slides.css).
+      const floor = Math.min(upper.getBoundingClientRect().bottom, at.closest('.mg-stage-slide')?.getBoundingClientRect().bottom ?? Infinity);
+      setRoom(Math.floor(floor - PREVIEW_SPARE - here.top - Math.max(0, after)));
     };
     const seen = new ResizeObserver(measure);
     seen.observe(at);
@@ -308,6 +310,7 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
     return () => seen.disconnect();
   }, []);
   const loads = useLoads(all);
+  useLayoutEffect(() => loads.refit(), [size.w, size.h]);
   useHeldStill(box);
   // Open alone, for a picture shown at under half its size: a new tab in a browser; in the panel's own window, which
   // opens no tab, the picture whole over the window, as the prototype's was (argofab-26).
@@ -349,7 +352,14 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
   return (
     <div class="q-preview">
       <PreviewBar box={box} showing={showing} />
-      <div class="q-visual" aria-live="polite" ref={box} style={room !== null ? { height: `${Math.max(120, Math.min(MOST_PREVIEW, room))}px` } : undefined}>
+      <div class="q-visual" aria-live="polite" ref={box} style={room !== null && !large ? { height: `${Math.max(120, Math.min(previewTallest(), room))}px` } : undefined}>
+        {onLarge && (
+          <button type="button" class="q-visual-large" aria-pressed={large} onClick={onLarge} aria-label={large ? 'Back to the question' : 'See it large'} data-tip={large ? 'Back to the question' : 'See it large'} data-tip-key={large ? 'Esc' : 'V'}>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d={large ? 'M6.5 2.5v4h-4M9.5 13.5v-4h4' : 'M9.5 2.5h4v4M6.5 13.5h-4v-4'} />
+            </svg>
+          </button>
+        )}
         {all.map((one) =>
           /\.(png|jpe?g|webp|gif)$/i.test(one) ? (
             <img key={one} src={src(one)} alt="" hidden={one !== showing || loads.failed(one)} data-visual={one} onLoad={() => loads.shown(one)} onError={() => loads.missed(one)} />
@@ -438,6 +448,36 @@ export function useCutTips(on: boolean, options: readonly string[]) {
 }
 
 /**
+ * The picture seen large with its choices at hand (argofab-74): over the whole page while it is, the same element in
+ * the browser's top layer, never drawn again elsewhere, so a page in it goes on from where it was. V and the button on
+ * it turn it; Esc, or the question answered, comes back.
+ */
+function useLarge() {
+  const [large, setLarge] = useState(false);
+  const shown = useRef<HTMLDivElement>(null);
+  const toggle = () => setLarge((was) => !was);
+  useAsked('preview', () => shown.current?.getClientRects().length && !shown.current.closest('[inert]') && toggle());
+  useLayoutEffect(() => {
+    const at = shown.current;
+    if (!large || !at) return;
+    at.popover = 'manual';
+    at.showPopover();
+    const back = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLarge(false);
+    };
+    window.addEventListener('keydown', back, true);
+    return () => {
+      window.removeEventListener('keydown', back, true);
+      at.popover = null;
+    };
+  }, [large]);
+  return { large, toggle, shown };
+}
+
+/**
  * The choice last looked at, by its place; none before any is, and none again for another question. The keys look at
  * once. The pointer looks once it has rested on a choice for look.toml's `preview_after`: crossing one on the way to
  * the preview is no rest, however slow, while the pointer heads for the preview rather than along the list.
@@ -482,6 +522,7 @@ export function Choices({ a }: { a: Answering }) {
   // another is, so the pointer can go into the preview (argofab-72); before any is, the last chosen with a visual of
   // its own, else the question's own, else the first choice's. Which choice that is is said under it, and marked on it.
   const { looked, look, over, off } = useLooked(question.id);
+  const { large, toggle, shown } = useLarge();
   const shows = question.shows ?? [];
   const chosenAt = chosen.map((one) => question.options.indexOf(one)).filter((at) => shows[at]).at(-1) ?? null;
   // With none pointed at or chosen, the first choice with a picture is previewed, never marked chosen (argofab-38):
@@ -535,8 +576,8 @@ export function Choices({ a }: { a: Answering }) {
       {question.reasked && <p class="card-reasked">Asked again: {question.reasked}</p>}
       {question.why && <p class="card-why">{question.why}</p>}
       {all.length > 0 ? (
-        <div class="q-shows">
-          <Visuals showing={showing} all={all} said={said} />
+        <div class={`q-shows ${large ? 'is-large' : ''}`} ref={shown}>
+          <Visuals showing={showing} all={all} said={said} large={large} onLarge={toggle} />
           {options}
         </div>
       ) : (

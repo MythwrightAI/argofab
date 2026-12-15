@@ -72,9 +72,12 @@
   padding-bottom: 0;
 }
 
+/* A slide that scrolls fades at its foot, and over its first line rather than on it: the question is whole where it
+   stands at rest, and what is scrolled up goes out above it (argofab-74). */
 .slides-track[data-overflowing] > .mg-stage-slide[data-place='here'] {
-  -webkit-mask-image: linear-gradient(to bottom, transparent var(--mg-stage-first-line), #000 calc(var(--mg-stage-first-line) + 14px), #000 calc(100% - 18px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent var(--mg-stage-first-line), #000 calc(var(--mg-stage-first-line) + 14px), #000 calc(100% - 18px), transparent 100%);
+  --fades: linear-gradient(to bottom, transparent calc(var(--mg-stage-first-line) - 18px), #000 calc(var(--mg-stage-first-line) - 4px), #000 calc(100% - 18px), transparent 100%);
+  -webkit-mask-image: var(--fades);
+  mask-image: var(--fades);
 }
 
 /* One alignment: everything in the column centred, as the question and the front screen are. */
@@ -415,8 +418,8 @@
 
 /* What a question shows: beside its choices where the slide is wide enough (the visual left, the choices right),
    above them where it is not. Its height: above the choices, as it was; beside them, the room the stage leaves under
-   it, up to 600 px (the stage is taller while a question shows one: carousel.tsx's UPPER_SHOWN), so it is larger and
-   the field moves down only a little (the owner, 2026-12-14, card argofab-22). */
+   it, up to look.toml's preview_tallest (the stage is taller while a question shows one: carousel.tsx's UPPER_SHOWN), so
+   it is larger and the field moves down only a little (the owner, 2026-12-14, cards argofab-22 and -74). */
 .q-shows {
   --preview-h: max(120px, min(360px, 50vh - 140px));
   display: grid;
@@ -508,9 +511,9 @@
     --shows-wide: 100cqw;
     width: var(--shows-wide);
     margin-left: calc((100% - var(--shows-wide)) / 2);
-    /* The preview takes most of the width (it took 1.25 parts of 2.25), the choices a narrow column; its height the
+    /* The preview takes most of the width (it took 1.25 parts of 2.25), the choices a column as narrow as their words, to look.toml's preview_choices; its height the
        room the stage leaves under it, as the panel measures it (interview.tsx's Visuals). */
-    grid-template-columns: minmax(0, 1fr) minmax(180px, 26%);
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
   }
 }
@@ -519,6 +522,81 @@
   width: auto;
   margin-left: 0;
   grid-template-columns: minmax(0, 1fr);
+}
+
+@container (min-width: 760px) {
+  .q-shows .options {
+    width: max-content;
+    min-width: 180px;
+    max-width: calc(var(--look-preview-choices, 26) * 1cqw);
+  }
+}
+
+/* See it large (argofab-74): a small button at the picture's corner, and the picture with its choices over the page. */
+.q-visual-large {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: var(--w-radius);
+  background: var(--w-panel);
+  color: var(--w-dim);
+  cursor: pointer;
+}
+
+.q-visual-large:hover {
+  color: var(--w-ink);
+}
+
+.q-visual-large svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.q-shows.is-large {
+  --preview-h: 100%;
+  position: fixed;
+  inset: 4vh 3vw;
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: var(--w-radius);
+  background: var(--w-page);
+  color: var(--w-ink);
+  overflow: hidden;
+}
+
+.q-shows.is-large .q-preview {
+  height: 100%;
+  min-height: 0;
+}
+
+.q-shows.is-large::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.q-shows.is-large .options {
+  align-self: start;
+  width: max-content;
+  min-width: 180px;
+  max-width: 26vw;
+  max-height: 100%;
+  overflow-y: auto;
 }
 
 /* Beside a preview, each choice on one line, ending in an ellipsis where it is too long (its tip says it whole). */
