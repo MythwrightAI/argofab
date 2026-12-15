@@ -41,6 +41,7 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   // until the person scrolls the page themselves.
   const held = useRef<string | null>(null);
   // The heading in view: the last at or above the top of the page, under the sticky bar.
+  const looking = useRef(() => {});
   const spy = () => {
     const at = scroller.current;
     if (!at || !at.clientHeight) return;
@@ -48,7 +49,10 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
     const drawn = [...at.querySelectorAll<HTMLElement>('.doc [data-section]')];
     setViewing(inView(index, drawn.map((one) => one.getBoundingClientRect().top), at.getBoundingClientRect().top + 80));
   };
+  looking.current = spy;
   useEffect(spy, [index]);
+  // It may have come while another view was in front (argofab-79): looked at again as this one is shown.
+  useEffect(() => listenViews(() => requestAnimationFrame(() => looking.current())), []);
   const letGo = () => {
     held.current = null;
   };

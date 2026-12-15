@@ -679,6 +679,8 @@ function owed(told: Told, entries: readonly Entry[]) {
   // at that it owes one still (argofab-76).
   const onlySaid = answered?.kind === 'say' && told.working && (sent.kind === 'answer' || sent.kind === 'brief' || sent.kind === 'rebrief' || sent.kind === 'changes');
   if (read && answered && answered.seq > sent.seq && !onlySaid) return null;
+  // With the spec out, an agent that read it and waits again has nothing to add: the spec is the person's to answer.
+  if (read && told.waiting && told.session?.state.phase === 'spec') return null;
   return { read, late: Date.parse(sent.at) + nudgeAfterMs() };
 }
 
