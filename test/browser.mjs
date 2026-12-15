@@ -168,11 +168,12 @@ try {
   await page.click('.front-column .column-help');
   await page.waitForSelector('.mg-dialog .mg-dialog-section[aria-selected="true"]');
   const tabs = [];
-  for (let at = 0; at < 5; at++) {
+  for (let at = 0; at < 6; at++) {
     tabs.push(`${await page.locator('.mg-dialog-section[aria-selected="true"]').textContent()}: ${(await page.locator('.mg-dialog-body').textContent()).slice(0, 40)}`);
     await page.keyboard.press('ArrowDown');
   }
-  said(['Profile', 'Appearance', 'Keyboard shortcuts', 'Guides', 'About'].every((one, at) => tabs[at]?.startsWith(`${one}: ${one}`)) && tabs[2].includes('Anywhere'), `every section is reached by the keyboard, the shortcuts inline (${tabs.map((one) => one.split(':')[0]).join(', ')})`);
+  said(['Profile', 'Appearance', 'Keyboard shortcuts', 'Guides', 'About', 'Connectors and extensions'].every((one, at) => tabs[at]?.startsWith(`${one}: ${one}`)) && tabs[2].includes('Anywhere'), `every section is reached by the keyboard, the shortcuts inline (${tabs.map((one) => one.split(':')[0]).join(', ')})`);
+  await page.keyboard.press('ArrowUp');
   said((await page.locator('.help-about').textContent()).includes('commit'), 'About says the commit');
   await page.keyboard.press('ArrowUp');
   await page.waitForSelector('.help-guide:has-text("works")');
