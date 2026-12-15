@@ -377,13 +377,18 @@ export function useCutTips(on: boolean, options: readonly string[]) {
 export function Choices({ a }: { a: Answering }) {
   const { question, chosen } = a;
   // What is shown: the choice pointed at (hovered, or holding the keyboard: the arrows and the number keys move it),
-  // else the last chosen with a visual of its own, else the question's own; and which choice that is, said under it.
+  // else the last chosen with a visual of its own, else the question's own, else the first choice's; and which choice
+  // that is, said under it.
   const [pointed, setPointed] = useState<number | null>(null);
   const focused = useRef<number | null>(null);
   const shows = question.shows ?? [];
   const chosenAt = chosen.map((one) => question.options.indexOf(one)).filter((at) => shows[at]).at(-1) ?? null;
+  // With none pointed at or chosen, the first choice with a picture is previewed, never marked chosen (argofab-38):
+  // the box is never blank where the choices carry pictures and the question has none of its own.
+  const first = shows.findIndex(Boolean);
+  const resting = chosenAt ?? (question.show || first < 0 ? null : first);
   // A choice pointed at with no picture of its own shows the question's, where it has one.
-  const from = pointed === null ? chosenAt : shows[pointed] ? pointed : question.show ? null : chosenAt;
+  const from = pointed === null ? resting : shows[pointed] ? pointed : question.show ? null : resting;
   const showing = (from !== null ? shows[from] : null) || question.show || null;
   const said = from !== null ? (question.options[from] ?? null) : null;
   const all = [...new Set([question.show, ...shows].filter((one): one is string => Boolean(one)))];
