@@ -11,7 +11,7 @@ import { checkSetup, setupChange, SetupRefused } from './setup.ts';
 import type { Layout } from './layout.ts';
 import { layoutChange, readLayout } from './layout.ts';
 import type { ColourSet, ThemeColour } from './palette.ts';
-import { paletteChange, readColours, readTheme } from './palette.ts';
+import { paletteAsked, themeAsked } from './palette.ts';
 import type { Profile } from './profile.ts';
 import { checkedProfile, saysAnything } from './profile.ts';
 
@@ -532,6 +532,15 @@ export type Asked =
 /** A refusal said as a sentence for whoever asked, with what to do next. */
 export class Refused extends Error {}
 
+/** What a check outside this file throws, said as a refusal. */
+function refusing<T>(work: () => T): T {
+  try {
+    return work();
+  } catch (error) {
+    throw new Refused((error as Error).message);
+  }
+}
+
 const MAX_OPTIONS = 12;
 const MAX_TEXT = 4_000;
 const MAX_SPEC = 200_000;
@@ -819,40 +828,13 @@ export function admit(state: Folded, asked: Asked): Said {
       if (!change) throw new Refused('The layout is as it was.');
       return { kind: 'layout', from: 'person', version: state.prototype.version, template: layout.template, layout, change };
     }
-    case 'palette': {
+    case 'palette':
       stopped();
-      const of = String(asked.of ?? '');
-      const visual = of.match(/^visual:(.+\.html?)$/i)?.[1];
-      if (of !== 'prototype' && !(visual && VISUAL_NAME.test(visual))) throw new Refused('Colours are set on the prototype or on a visual page, as visual:layout.html.');
-      if (of === 'prototype' && (!state.prototype || asked.version !== state.prototype.version)) throw new Refused('Those colours are of a prototype that is not the one shown now.');
-      const version = of === 'prototype' ? state.prototype!.version : 0;
-      let colours: ColourSet[];
-      try {
-        colours = readColours(asked.colours);
-      } catch (error) {
-        throw new Refused((error as Error).message);
-      }
-      // A colour put back to the page's own is not set.
-      colours = colours.filter((one) => one.value !== one.was);
-      const kept = state.palettes[of];
-      const change = paletteChange(kept && kept.version === version ? kept.colours : [], colours);
-      if (!change) throw new Refused('The colours are as they were.');
-      return { kind: 'palette', from: 'person', of, version, colours, change };
-    }
+      return { kind: 'palette', from: 'person', ...refusing(() => paletteAsked(asked, state.prototype?.version ?? null, state.palettes)) };
     case 'theme': {
       stopped();
-      const of = String(asked.of ?? '');
-      if (of !== 'prototype' && !/^visual:.+\.html?$/i.test(of)) throw new Refused('A theme is made from the prototype or a visual page, as visual:layout.html.');
-      if (of === 'prototype' && (!state.prototype || asked.version !== state.prototype.version)) throw new Refused('That theme is of a prototype that is not the one shown now.');
-      let theme: ReturnType<typeof readTheme>;
-      try {
-        theme = readTheme(asked.name, asked.colours);
-      } catch (error) {
-        throw new Refused((error as Error).message);
-      }
       const open = state.open && !state.open.answer ? state.open : null;
-      if (open?.options.includes(theme.name)) throw new Refused(`"${theme.name}" is a choice already; name the theme otherwise.`);
-      return { kind: 'theme', from: 'person', ...theme, of, version: of === 'prototype' ? state.prototype!.version : 0, question: open?.id ?? null };
+      return { kind: 'theme', from: 'person', ...refusing(() => themeAsked(asked, state.prototype?.version ?? null, open?.options ?? [])), question: open?.id ?? null };
     }
     case 'project':
       drafting(state);

@@ -117,3 +117,35 @@ export function themeSaid(theme: { name: string; of: string; version: number; co
   const choice = theme.question ? ` It is now a choice of ${theme.question}${question ? ` (${question})` : ''}, beside yours.` : '';
   return `The person made a theme of their own from the colours of ${ofWords(theme)}, "${theme.name}": ${theme.colours.map((one) => `${one.name} ${one.value}`).join(', ')}.${choice}\nThe theme, as JSON: ${json}\nTake it into the spec's look and feel as the editor's own theme, beside dark and light, named as they named it.`;
 }
+
+/** A visual page colours may be set on, by its file's name (as a question's visual is named). */
+const VISUAL_PAGE = /^visual:[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.html?$/i;
+
+/** The preview colours are set on, or a theme made from: the prototype shown now (its version), or a visual page. */
+function previewOf(given: { of?: unknown; version?: unknown }, prototype: number | null, what: string): { of: string; version: number } {
+  const of = String(given.of ?? '');
+  if (of !== 'prototype' && !VISUAL_PAGE.test(of)) throw new Error(`${what} on the prototype or on a visual page, as visual:layout.html.`);
+  if (of === 'prototype' && (prototype === null || given.version !== prototype)) throw new Error('That is of a prototype that is not the one shown now.');
+  return { of, version: of === 'prototype' ? prototype! : 0 };
+}
+
+/**
+ * The colours the panel sent, as an entry's: the preview, the colours set (one put back to the page's own is not set)
+ * and what changed from those kept for it; a mistake, or nothing changed, thrown as a sentence.
+ */
+export function paletteAsked(given: { of?: unknown; version?: unknown; colours?: unknown }, prototype: number | null, kept: Readonly<Record<string, { version: number; colours: ColourSet[] }>>): PaletteSet & { change: string } {
+  const { of, version } = previewOf(given, prototype, 'Colours are set');
+  const colours = readColours(given.colours).filter((one) => one.value !== one.was);
+  const was = kept[of];
+  const change = paletteChange(was && was.version === version ? was.colours : [], colours);
+  if (!change) throw new Error('The colours are as they were.');
+  return { of, version, colours, change };
+}
+
+/** A theme the panel sent, as an entry's: the preview it was made from, its name and colours; refused as a sentence. */
+export function themeAsked(given: { of?: unknown; version?: unknown; name?: unknown; colours?: unknown }, prototype: number | null, choices: readonly string[]): { of: string; version: number; name: string; colours: ThemeColour[] } {
+  const { of, version } = previewOf(given, prototype, 'A theme is made');
+  const theme = readTheme(given.name, given.colours);
+  if (choices.includes(theme.name)) throw new Error(`"${theme.name}" is a choice already; name the theme otherwise.`);
+  return { of, version, ...theme };
+}
