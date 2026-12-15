@@ -71,6 +71,29 @@ export function lookOf(options: string | undefined): { options: string | undefin
   return { options: JSON.stringify(given), look };
 }
 
+/**
+ * What a question's picture of a template is drawn with (argofab-35): its own options over those the prototype was
+ * written with where it is the same template, and the project's title where neither says one, so every picture of the
+ * interview reads as the person's own editor. Options not written as JSON are left as they are.
+ */
+export function pictureOf(id: string, own: string | undefined, prototype: { template?: string; options?: string } | null, title: string): { options: string | undefined; title: string | undefined } {
+  const read = (text: string | undefined): Record<string, unknown> | null => {
+    if (!text?.trim().startsWith('{')) return text?.trim() ? null : {};
+    try {
+      const said = JSON.parse(text) as unknown;
+      return said && typeof said === 'object' && !Array.isArray(said) ? (said as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  };
+  const mine = read(own);
+  if (mine === null) return { options: own, title: undefined };
+  const base = prototype?.template === id ? (read(prototype.options) ?? {}) : {};
+  const merged = { ...base, ...mine };
+  const named = typeof merged.title === 'string' && merged.title.trim() !== '';
+  return { options: Object.keys(merged).length ? JSON.stringify(merged) : undefined, title: named || !title ? undefined : title };
+}
+
 /** One template written as HTML, with its options and a layout to start from; what it left out, said. */
 export function writeTemplate(id: string, given: { options?: string; title?: string; accent?: string; layout?: unknown }): { html: string; warned: string } {
   const scratch = mkdtempSync(join(tmpdir(), 'template-'));

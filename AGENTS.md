@@ -104,7 +104,8 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   processes and each agent's turns as Mythwright lists them, each with its address there.
 - The prototype may start from one of moon glass's editor templates (decisions 0027, 0028; the agent chooses it early and
   shows the prototype first with the spec, 0038): `cli/templates.ts` runs moon
-  glass's own `scripts/template.mjs` for `templates` and `prototype from`; the panel hears the template's layout from
+  glass's own `scripts/template.mjs` for `templates` and `prototype from` (a question's `template:<id>` picture drawn with
+  the project's title and the prototype's own options unless its options say otherwise, `pictureOf`, argofab-35); the panel hears the template's layout from
   its frame (`ui/layout.tsx`) and the person's changes go to the agent as the entry `layout`, said in words by
   `shared/layout.ts`. `test/standin-template.mjs` is the stand-in that does so, driven by `test/browser-template.mjs`.
 - The models a person's own agent may run on are its own to name; where it named none, Mythwright lists them for its

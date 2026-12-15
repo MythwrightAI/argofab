@@ -62,7 +62,8 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   `--show prototype#timeline` the prototype at that anchor; a choice shows its own while I point at it or choose it,
   `--options "Ripple::ripple.html|Free tracks::free.html"`. `template:<id>{options}` in place of a file draws an
   editor template as that choice would make it, `--options 'Dark::template:video-editor{"look":"dark"}|Light::…'`,
-  with no file of yours. Every theme ships dark and light (`system`, `moon`, `neutral`, `calm`, `grid-iron`,
+  with no file of yours, carrying the project's title and the options your prototype of that template was written
+  with unless its own options say otherwise. Every theme ships dark and light (`system`, `moon`, `neutral`, `calm`, `grid-iron`,
   `rose-pine`, `tokyo-midnight`), and a template follows my system between them unless `"look"` says `"dark"` or
   `"light"` (`Light::template:video-editor{"theme":"grid-iron","look":"light"}`). `prototype from --options`
   takes `look` too. Each file is self-contained and fetches nothing, as the prototype (below). Keep a

@@ -10,7 +10,7 @@ import { createInterface } from 'node:readline';
 import { openWindow } from './window.ts';
 import { brand, CLI, configDir, dataDir, env, keepWaiting, PORT, ROOT } from '../shared/brand.ts';
 import type { Entry, Folded } from '../shared/session.ts';
-import { FIGURE_NAME } from '../shared/session.ts';
+import { FIGURE_NAME, titleOf, UNTITLED } from '../shared/session.ts';
 import { missingSections, stepIndex, stepName } from '../shared/steps.ts';
 import type { Asked } from './parse.ts';
 import { help, Misread, optionsOf, parse, secondsOf } from './parse.ts';
@@ -21,7 +21,7 @@ import { readTeam } from '../shared/team.ts';
 import { readSetup } from '../shared/setup.ts';
 import type { Board } from '../shared/plan.ts';
 import { readPlan } from '../shared/plan.ts';
-import { listTemplates, writeTemplate } from './templates.ts';
+import { listTemplates, pictureOf, writeTemplate } from './templates.ts';
 import { withColours } from '../shared/palette.ts';
 import { teamSvg } from '../shared/teamsvg.ts';
 import { mythwrightAgent } from './asagent.ts';
@@ -133,12 +133,17 @@ async function visualOf(url: string, said: string): Promise<string> {
   const template = said.match(/^template:([a-z0-9][a-z0-9-]*)(\{.*\})?$/s);
   if (template) {
     const options = template[2] ?? '{}';
-    // Named by the template and its options, so the same choice is sent once and two choices never share a name.
-    const name = `template-${template[1]}-${createHash('sha256').update(options).digest('hex').slice(0, 10)}.html`;
     let html: string;
+    let name: string;
     try {
-      // Its look among its options: `"look":"light"`, `"dark"` or `"system"` (writeTemplate, argofab-24).
-      ({ html } = writeTemplate(template[1]!, { options }));
+      // Its look among its options: `"look":"light"`, `"dark"` or `"system"` (writeTemplate, argofab-24); the project's
+      // title and the prototype's own options where it does not say them (argofab-35).
+      const state = (await call(url, 'GET', '/api/agent/session').catch(() => null))?.session?.state as Folded | undefined;
+      const title = state ? titleOf(state) : '';
+      const drawn = pictureOf(template[1]!, options, state?.prototype ?? null, title === UNTITLED ? '' : title);
+      ({ html } = writeTemplate(template[1]!, drawn));
+      // Named by the template and what it is drawn with, so the same choice is sent once and two never share a name.
+      name = `template-${template[1]}-${createHash('sha256').update(JSON.stringify(drawn)).digest('hex').slice(0, 10)}.html`;
     } catch (error) {
       throw new Said(`${said} could not be drawn: ${(error as Error).message}`);
     }
@@ -211,7 +216,7 @@ async function prototypeFrom(url: string, id: string, flags: Asked['flags']): Pr
   const colours = (seen.session?.state as Folded | undefined)?.palettes?.prototype?.colours ?? [];
   written.html = withColours(written.html, colours);
   if (typeof flags.out === 'string') writeFileSync(flags.out, written.html);
-  const answer = await call(url, 'POST', '/api/agent/prototype', { html: written.html, template: id });
+  const answer = await call(url, 'POST', '/api/agent/prototype', { html: written.html, template: id, ...(typeof flags.options === 'string' && flags.options.trim().startsWith('{') ? { options: flags.options } : {}) });
   const keptToo = [layout !== undefined && typeof flags.layout !== 'string' ? 'in the layout they left it in' : '', colours.length ? 'with the colours they set' : ''].filter(Boolean).join(' and ');
   console.log(`Prototype version ${answer.entry.version} is the ${id} template, shown to the person in the Prototype view${keptToo ? `, ${keptToo}` : ''}.`);
   if (written.warned) console.log(`Left out: ${written.warned.split('\n').map((one) => one.replace(/^template: /, '')).join('; ')}.`);

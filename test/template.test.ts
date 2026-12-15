@@ -131,6 +131,16 @@ test('prototype from writes a template as the prototype in under a second; the l
     assert.doesNotMatch((await served(bright!)).match(/id="moonglass-template">([^<]*)</)?.[1] ?? '', /"look"/, "and look is the panel's own, never passed to the template");
     assert.match((await cli(['reword', 'q3', 'Light or dark?', '--options', 'Light::template:video-editor{"theme":"no-such","look":"light"}|Dark'])).err, /the theme "no-such" has no light variant/);
     assert.match((await cli(['reword', 'q3', 'Light or dark?', '--options', 'Light::template:video-editor{"look":"bright"}|Dark'])).err, /"look" is one of dark, light, system, not "bright"/);
+    // A template's picture carries the project's title and the prototype's own options, unless its options say
+    // otherwise (argofab-35): every picture of the interview reads as the person's editor.
+    assert.equal((await post('/api/title', { text: 'Shop Photo Editor' })).status, 200);
+    const titled = await cli(['reword', 'q3', 'Light or dark?', '--options', 'Light::template:video-editor{"look":"light"}|Mine::template:video-editor{"title":"Mine"}']);
+    assert.ok(titled.ok, titled.err);
+    const [ours, theirs] = ((await state()).open.shows as string[]).map((one) => one.slice('visual:'.length));
+    const ourPage = await served(ours!);
+    assert.match(ourPage, /<title>Shop Photo Editor · /, 'the project\'s title');
+    assert.ok(ourPage.includes('"tracks":{"video":3}'), "and the options the prototype was written with");
+    assert.match(await served(theirs!), /<title>Mine · /, 'a title its options say still wins');
 
     // A remark that names the tools behind the panel is said, with a warning.
     const said = await cli(['say', 'It is built from the video-editor template.']);

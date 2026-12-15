@@ -116,7 +116,7 @@ export type Said =
   /** The spec: its text, and the names of the figures it carries (pictures handed after it, kept with this version). */
   | { kind: 'spec'; from: 'agent'; version: number; text: string; figures?: string[] }
   /** A clickable prototype of the main screen: one self-contained HTML file, versioned as the spec is. */
-  | { kind: 'prototype'; from: 'agent'; version: number; html: string; template?: string }
+  | { kind: 'prototype'; from: 'agent'; version: number; html: string; template?: string; options?: string }
   /** A played simulation of a version of the prototype (argofab-49): moon glass's tour, steps through it as the person would use it. */
   | { kind: 'simulation'; from: 'agent'; version: number; tour: Tour }
   /** The person played a version's simulation: to its end, or left at a step (from 0) of how many. */
@@ -226,7 +226,8 @@ export interface Folded {
   queue: string[];
   /** The objectives with a question asked again and not yet answered: reopened, not done. */
   reopened: string[];
-  prototype: { version: number; html: string; seq: number; template?: string } | null;
+  /** The prototype shown; from a template, its id and the options it was written with (argofab-35). */
+  prototype: { version: number; html: string; seq: number; template?: string; options?: string } | null;
   /** Each version's simulation, the last the agent wrote for it, by the prototype's version (argofab-49). */
   simulations: Record<string, Tour>;
   /** Each time the person played one: its version, how it ended and where. */

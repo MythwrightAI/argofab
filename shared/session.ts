@@ -169,7 +169,7 @@ export function fold(entries: readonly Entry[]): Folded {
         state.phase = 'spec';
         break;
       case 'prototype':
-        state.prototype = { version: entry.version, html: entry.html, seq: entry.seq, ...(entry.template ? { template: entry.template } : {}) };
+        state.prototype = { version: entry.version, html: entry.html, seq: entry.seq, ...(entry.template ? { template: entry.template } : {}), ...(entry.options ? { options: entry.options } : {}) };
         // A new prototype answers changes asked of it: the spec and it wait on the person again.
         if (state.spec) state.phase = 'spec';
         break;
@@ -277,7 +277,7 @@ export type Asked =
   | { kind: 'note'; text: string; step?: string; replaces?: string }
   | { kind: 'step'; step: string }
   | { kind: 'spec'; text: string; figures?: string[] }
-  | { kind: 'prototype'; html: string; template?: string }
+  | { kind: 'prototype'; html: string; template?: string; options?: string }
   | { kind: 'simulation'; tour: unknown }
   | { kind: 'played'; version: number; how: string; step: number }
   | { kind: 'layout'; version: number; layout: unknown; before?: unknown }
@@ -589,7 +589,9 @@ export function admit(state: Folded, asked: Asked): Said {
       if (!html.includes('<')) throw new Refused('The prototype is not HTML; write one self-contained HTML file.');
       const template = asked.template === undefined ? undefined : String(asked.template);
       if (template !== undefined && !/^[a-z0-9][a-z0-9-]{0,59}$/.test(template)) throw new Refused('A template is named by its id, as video-editor.');
-      return { kind: 'prototype', from: 'agent', version: (state.prototype?.version ?? 0) + 1, html, ...(template ? { template } : {}) };
+      // The options it was written with, kept so a question's picture of the same template reads as this editor too.
+      const options = template && typeof asked.options === 'string' && asked.options.trim().startsWith('{') ? asked.options.trim().slice(0, 4000) : undefined;
+      return { kind: 'prototype', from: 'agent', version: (state.prototype?.version ?? 0) + 1, html, ...(template ? { template } : {}), ...(options ? { options } : {}) };
     }
     case 'simulation': {
       stopped();
