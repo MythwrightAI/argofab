@@ -10,12 +10,16 @@ accepted
 
 ## Context
 
-Mythwright's decision 0044 (its card mythwright-1418): a blueprint wherever there is a process, small ones composed,
-the generic pieces in Mythwright and the opinionated ones in a package. ArgoFab has two processes of its own: the
+The owner, 2026-12-13: "we need to lean on mythwright as much as possible for these sorts of agentic workflows", and
+"really anything that involves an agent interaction in argofab should use a blueprint. not all blueprints need to be
+agent initiated, some are just automations, but under the hood they're like the base primitives for orchestrating
+argofab". Mythwright's decision 0044, accepted the same day (its card mythwright-1418), says it for every process: "A
+process is a blueprint, and small blueprints are composed", the generic pieces in Mythwright and the opinionated ones
+in a package. ArgoFab has two processes of its own: the
 interview, from the first message to Start building, and the build that follows, with its team. Today the panel's
 server drives both (`server/building.ts`, `server/channelled.ts`), and the package in `mythwright/` is a skeleton
 that brings nothing (0002). This entry is ArgoFab's side of 0044, before the first of them is written (card
-argofab-5, whose spec the owner decided on 2026-12-13).
+argofab-5; the spec is the factory page *Guided processes as blueprints*, @-topics-1377).
 
 ## Decision
 
@@ -32,7 +36,7 @@ argofab-5, whose spec the owner decided on 2026-12-13).
 
 ## Reasons
 
-- Mythwright's 0044, for every process: small blueprints are read, tested and changed one at a time, and each is
+- The owner's word, above, and Mythwright's 0044, for every process: small blueprints are read, tested and changed one at a time, and each is
   reused where another process has the same part.
 - The gates are the only part of the interview that is a process: each has an order, checks and someone who decides.
   The conversation between them is the agent's judgment (0003, 0023), which a step would only make stiff.
