@@ -361,6 +361,12 @@
   font-size: 13px;
 }
 
+/* Every field of Help and settings on one ground, the name as the about (the owner, 2026-12-14). */
+.help-settings :is(input.field, textarea.field),
+.help-settings :is(input.field, textarea.field):focus {
+  background: var(--w-panel);
+}
+
 .help-about-you {
   resize: vertical;
   min-height: 64px;
