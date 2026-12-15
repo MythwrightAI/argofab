@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { rig, root, settled } from './rig.mjs';
 import { planAndTeam } from './browser-plan.mjs';
 import { fromTemplate } from './browser-template.mjs';
+import { versionsAndAlone } from './browser-versions.mjs';
 import { clearOfTop, oneEdge } from './browser-column.mjs';
 import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
@@ -845,7 +846,7 @@ try {
   said(true, 'the arrow keys move along the views');
   const frame = page.locator('iframe.prototype-frame');
   said((await frame.getAttribute('sandbox')) === 'allow-scripts', 'the prototype runs in a frame that may run scripts and nothing more');
-  said(/^\/prototype\/[0-9-a-f]+\/1\?by=[A-Za-z0-9_-]+$/.test(await page.locator('a:has-text("Open alone")').getAttribute('href')), 'with a link to open it alone');
+  said((await page.locator(`${shown} button:has-text("Open alone")`).count()) === 1, 'with a way to open it alone');
   const inside = page.frameLocator('iframe.prototype-frame');
   await inside.locator('#tile-stone').click();
   said((await inside.locator('#picked').textContent()) === 'Picked: stone', 'the prototype is clickable');
@@ -886,7 +887,9 @@ try {
   await page.keyboard.press('Control+Enter');
   await page.waitForSelector('#seg-prototype:has-text("v2")');
   said((await page.frameLocator('iframe.prototype-frame').locator('#changed').textContent()) === 'Changed as asked: Add a minimap', 'C asks for changes and Ctrl+Enter sends them: the prototype came back as version 2');
-  await page.locator(`${shown} .spec-title`).click();
+  await versionsAndAlone({ page, said, shown });
+  // On the head's word, not its middle, where the versions' menu stands and would take the keys.
+  await page.locator(`${shown} .spec-title`).click({ position: { x: 4, y: 6 } });
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
   await page.waitForSelector(`${shown} .spec-title:has-text("version 2")`);

@@ -9,13 +9,13 @@ import type { Binding } from '../../moonglass/src/core/commands.ts';
 import { keysOf } from '../../moonglass/src/core/commands.ts';
 import { TABLE_BINDINGS, tableKeysSaid } from '../../moonglass/src/core/cells.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
-import { now, shown } from './live.ts';
+import { now } from './live.ts';
 import type { ViewId } from './views.ts';
 import { choose, chosenView } from './views.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch';
+export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'alone';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -191,10 +191,11 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     },
     () => Boolean(state()?.prototype || state()?.spec),
   );
-  add('prototype.alone', 'Open the prototype alone, in a new tab', () => {
-    const session = now()?.session;
-    if (!session?.state.prototype) return false;
-    window.open(shown(`/prototype/${session.id}/${session.state.prototype.version}`, 'frames'), '_blank', 'noopener,noreferrer');
+  // The Prototype view opens it, the version it shows: in a new tab in a browser, filling the window in the panel's own
+  // window, which opens no tab (argofab-26).
+  add('prototype.alone', 'Open the prototype alone', () => {
+    if (!now()?.session?.state.prototype) return false;
+    ask('alone');
   });
   add('session.new', 'New project', () => actions.fresh());
   add('interviews.show', 'Load project', () => ask('interviews'));

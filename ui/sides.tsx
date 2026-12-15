@@ -19,6 +19,7 @@ import { StepRail } from './steprail.tsx';
 import { choose } from './views.ts';
 import { useLayoutHeard } from './layout.tsx';
 import { animationsOff } from './motion.ts';
+import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 
 export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   const session = told.session;
@@ -88,7 +89,24 @@ const ABOUT_NAMES: Record<About, string> = { spec: 'The spec', prototype: 'The p
  * The bar over the spec and over the prototype: which version is shown, and the person's answer to both together:
  * Approve (the spec and the prototype beside it), or Ask for changes, to either or both.
  */
-export function Verdict({ told, meta, what, commenting, setCommenting }: { told: Told; meta: Meta; what: 'spec' | 'prototype'; commenting?: boolean; setCommenting?: (on: boolean) => void }) {
+export function Verdict({
+  told,
+  meta,
+  what,
+  commenting,
+  setCommenting,
+  versions,
+  onAlone,
+}: {
+  told: Told;
+  meta: Meta;
+  what: 'spec' | 'prototype';
+  commenting?: boolean;
+  setCommenting?: (on: boolean) => void;
+  /** The prototype's versions, the one shown and how another is chosen (argofab-26). */
+  versions?: { all: { version: number; at: string }[]; shown: number; choose: (version: number | null) => void };
+  onAlone?: () => void;
+}) {
   const session = told.session!;
   const state = session.state;
   const spec = state.spec;
@@ -107,6 +125,9 @@ export function Verdict({ told, meta, what, commenting, setCommenting }: { told:
       (failed: Error) => setError(failed.message),
     );
   const shown = what === 'spec' ? spec : prototype;
+  const latest = prototype?.version ?? 0;
+  const older = what === 'prototype' && versions !== undefined && versions.shown < latest;
+  const when = (at: string) => (at ? new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
   const bar = useRef<HTMLDivElement>(null);
   // A key asks the Verdict of the view in front: the one whose bar can be seen.
   const inFront = () => Boolean(bar.current && bar.current.offsetParent !== null);
@@ -119,20 +140,46 @@ export function Verdict({ told, meta, what, commenting, setCommenting }: { told:
     <>
       <div class="spec-bar" ref={bar}>
         <div class="spec-title">
-          {what === 'spec' ? 'Spec' : 'Prototype'} <span class="dim">· version {shown?.version}</span>
-          {what === 'prototype' && <span class="tag">A prototype: not the application</span>}
+          {what === 'spec' ? 'Spec' : 'Prototype'}{' '}
+          {what === 'prototype' && versions && versions.all.length > 1 ? (
+            // Every version the agent wrote, each with when; an earlier one is shown as it was, read only.
+            <span class="dim">
+              ·{' '}
+              <select class="version-pick" aria-label="Which version of the prototype is shown" value={versions.shown} onChange={(event) => versions.choose(Number((event.target as HTMLSelectElement).value))}>
+                {[...versions.all].reverse().map((one) => (
+                  <option key={one.version} value={one.version}>
+                    version {one.version}
+                    {one.version === latest ? ', the latest' : ''}
+                    {one.at ? ` · ${when(one.at)}` : ''}
+                  </option>
+                ))}
+              </select>
+            </span>
+          ) : (
+            <span class="dim">· version {shown?.version}</span>
+          )}
+          {older ? (
+            <span class="tag older">
+              an earlier version, not the latest{' '}
+              <button class="mg-button quiet" onClick={() => versions!.choose(null)} title="Back to the latest version">
+                Latest
+              </button>
+            </span>
+          ) : (
+            what === 'prototype' && <span class="tag">A prototype: not the application</span>
+          )}
           {state.phase === 'changes' && <span class="tag">changes asked; your agent is on them</span>}
         </div>
         <div class="spec-actions">
-          {setCommenting && state.phase !== 'approved' && (
+          {setCommenting && state.phase !== 'approved' && !older && (
             <button class={`mg-button ${commenting ? 'primary' : 'quiet'}`} aria-pressed={commenting} onClick={() => setCommenting(!commenting)} title="Comment on a spot (M)">
               {commenting ? 'Commenting: click a spot' : 'Comment'}
             </button>
           )}
-          {what === 'prototype' && prototype && (
-            <a class="mg-button quiet" href={addressed(`/prototype/${session.id}/${prototype.version}`, 'frames')} target="_blank" rel="noopener noreferrer" title="Open alone (O)">
+          {what === 'prototype' && prototype && onAlone && (
+            <button class="mg-button quiet" onClick={onAlone} title="Open alone (O)">
               Open alone ↗
-            </a>
+            </button>
           )}
           {state.phase === 'spec' && spec && !asking && (
             <>
@@ -204,32 +251,67 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   const session = told.session;
   const prototype = session?.state.prototype;
   const [commenting, setCommenting] = useState(false);
+  // The version shown: the latest unless an earlier one is chosen (argofab-26); one chosen stays as later ones come.
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [alone, setAlone] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
-  const layoutTold = useLayoutHeard(frame, prototype?.version ?? 0, Boolean(prototype?.template) && session?.state.phase !== 'approved');
+  const latest = prototype?.version ?? 0;
+  const version = viewing !== null && viewing < latest ? viewing : latest;
+  const layoutTold = useLayoutHeard(frame, version, Boolean(prototype?.template) && session?.state.phase !== 'approved' && version === latest);
+  const address = session && prototype ? addressed(`/prototype/${session.id}/${version}`, 'frames') : '';
+  // Open alone: a new tab in a browser; in the panel's own window, which opens no tab, the prototype alone filling it.
+  const openAlone = () => {
+    if (!address) return;
+    if (isDesktop()) setAlone(true);
+    else window.open(address, '_blank', 'noopener,noreferrer');
+  };
+  useAsked('alone', openAlone);
+  useEffect(() => {
+    if (!alone) return;
+    const key = (event: KeyboardEvent) => event.key === 'Escape' && setAlone(false);
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [alone]);
   if (!session || !prototype) return <div class="spec empty">No prototype yet. Your agent makes one beside the spec, for you to try before approving.</div>;
   const pins = session.state.pins.filter((one) => one.target === 'prototype');
+  const versions = session.entries.filter((one) => one.kind === 'prototype').map((one) => ({ version: (one as { version: number }).version, at: String((one as { at?: string }).at ?? '') }));
   return (
     <div class="prototype">
-      <Verdict told={told} meta={meta} what="prototype" commenting={commenting} setCommenting={setCommenting} />
+      <Verdict told={told} meta={meta} what="prototype" commenting={commenting} setCommenting={setCommenting} versions={{ all: versions, shown: version, choose: (one) => (setCommenting(false), setViewing(one)) }} onAlone={openAlone} />
       <PinsOn
         told={told}
         pins={pins}
-        current={prototype.version}
-        commenting={commenting}
+        current={version}
+        commenting={commenting && version === latest}
         done={() => setCommenting(false)}
         target={{ target: 'prototype' }}
         look={(x, y) => whatIsAt(frame.current, x, y)}
       >
         <iframe
-          key={prototype.version}
+          key={version}
           ref={frame}
           class="prototype-frame"
-          title={`Prototype, version ${prototype.version}`}
-          src={addressed(`/prototype/${session.id}/${prototype.version}`, 'frames')}
+          title={`Prototype, version ${version}`}
+          src={address}
           sandbox="allow-scripts"
           referrerpolicy="no-referrer"
+          data-version={version}
         />
       </PinsOn>
+      {alone && (
+        <div class="prototype-alone" role="dialog" aria-label={`The prototype alone, version ${version}`}>
+          <div class="prototype-alone-bar">
+            <span>
+              Prototype · version {version}
+              {version < latest ? ', an earlier version' : ''}
+            </span>
+            <button class="mg-button" onClick={() => setAlone(false)} autoFocus title="Back (Esc)">
+              Back
+            </button>
+          </div>
+          <iframe class="prototype-alone-frame" title={`Prototype, version ${version}, alone`} src={address} sandbox="allow-scripts" referrerpolicy="no-referrer" />
+        </div>
+      )}
       <p class="layout-told" role="status" aria-live="polite" hidden={!layoutTold}>
         {layoutTold && `Your agent was told: ${layoutTold}.`}
       </p>
