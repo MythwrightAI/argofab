@@ -305,7 +305,7 @@ try {
   const cardGlass = await glassOf(`${shown} .slides-foot .mg-composer-row`);
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot, ${shown} .slides-nav`).count()) === 0, 'the interview is slides side by side, the current question\'s (home) in view, and no dots: the steps bar says where');
-  const lower = (height) => Math.min(0.16 * height, 180);
+  const lower = (height) => Math.min(0.2 * height, 200);
   // The field under the stage, lower than on the front screen by one room on every slide; ‹ (and › where there is a slide after) just outside
   // its edge and a little over its top line (argofab-63).
   for (const [width, height] of [[1920, 1080], [1275, 800], [1144, 739]]) {
@@ -738,11 +738,8 @@ try {
           const tall = (selector) => Math.round(at(selector)?.getBoundingClientRect().height ?? -1);
           return { top: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().top), scrolls: body.scrollHeight > body.clientHeight, beside: at('.q-visual').getBoundingClientRect().right <= at('.slide.stage .options').getBoundingClientRect().left + 1, view: tall('.slides-track'), here: tall('.slide.is-here'), q: tall('.slide.stage .card-question'), shows: tall('.slide.stage .q-shows'), said: tall('.slide.stage .remark') };
         });
-        // A question showing something has a taller stage (card argofab-22): the field moves down a tenth of the
-        // window, 40 to 120 px, and never up.
-        const moved = Math.round(placed.top - frontTop[`${width}x${height}`]);
-        const room = Math.min(120, Math.max(40, height / 10));
-        said(moved >= -2 && moved <= room + 40 && !placed.scrolls && placed.beside, `at ${width}x${height}, the visual beside the choices, nothing scrolling, the field ${moved} px under the front screen's, a modest move (${JSON.stringify(placed)})`);
+        const moved = Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`] - lower(height)));
+        said(moved <= 40 && !placed.scrolls && placed.beside, `at ${width}x${height}, the visual beside the choices, nothing scrolling, the field ${moved} px from its place (${JSON.stringify(placed)})`);
       }
       await page.setViewportSize({ width: 1144, height: 739 });
       await settled(page);

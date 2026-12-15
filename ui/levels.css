@@ -333,9 +333,12 @@
   align-items: center;
   justify-content: flex-start;
   gap: 6px;
+  /* One height whatever is on it (a mark from another font makes a line taller): the field under it never moves. */
+  height: 17px;
   margin: 0 6px 6px;
   color: var(--w-dim);
   font-size: 12px;
+  line-height: 17px;
 }
 
 .agent-line .dot {

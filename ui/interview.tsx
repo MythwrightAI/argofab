@@ -582,6 +582,16 @@ export function Choices({ a }: { a: Answering }) {
       })}
     </div>
   );
+  // Under the choices: beside a preview, in their column, so it takes no room from the preview.
+  const hint = question.multi ? (
+    <div class="card-hint">Choose any that apply.</div>
+  ) : (
+    a.mayTake && (
+      <button type="button" class="card-hint card-more" aria-pressed={a.several} onClick={() => a.takeMore(!a.several)} data-tip={a.several ? 'Back to one answer' : 'Or hold Shift as you press a choice or its number'}>
+        {a.several ? 'Choose any that apply. Pick one only' : 'Pick more than one'}
+      </button>
+    )
+  );
   return (
     <div class="card-choices" ref={a.choices} onKeyDown={a.onKeyDown}>
       <FitText as="h1" class="card-question" id={`q-${question.id}`}>
@@ -593,19 +603,12 @@ export function Choices({ a }: { a: Answering }) {
         <div class={`q-shows ${large ? 'is-large' : ''}`} ref={shown}>
           <Visuals showing={showing} all={all} said={said} large={large} onLarge={toggle} />
           {options}
+          {hint}
         </div>
       ) : (
         options
       )}
-      {question.multi ? (
-        <div class="card-hint">Choose any that apply.</div>
-      ) : (
-        a.mayTake && (
-          <button type="button" class="card-hint card-more" aria-pressed={a.several} onClick={() => a.takeMore(!a.several)} data-tip={a.several ? 'Back to one answer' : 'Or hold Shift as you press a choice or its number'}>
-            {a.several ? 'Choose any that apply. Pick one only' : 'Pick more than one'}
-          </button>
-        )
-      )}
+      {!all.length && hint}
     </div>
   );
 }

@@ -50,7 +50,8 @@ function Earlier({ before }: { before: NonNullable<Question['before']> }) {
   );
 }
 
-/** Edit and its key's way in: Esc leaves an edit as it was, without leaving the slide. */
+/** Edit and its key's way in: Esc leaves an edit as it was, without leaving the slide. Heard before the composer, whose
+ *  own Esc only lets the keyboard go. */
 const cancelling = (cancel: () => void) => (event: KeyboardEvent) => {
   if (event.key !== 'Escape') return;
   event.preventDefault();
@@ -90,7 +91,7 @@ function Changing({ question }: { question: Question }) {
     <div class="card past-editing" role="group" aria-labelledby={`q-${question.id}`} onKeyDown={keys}>
       <Choices a={a} />
       <InField>
-        <div onKeyDown={keys}>
+        <div onKeyDownCapture={keys}>
           <AnswerField a={a} />
         </div>
       </InField>
@@ -170,7 +171,7 @@ function Rewriting({ was }: { was: string }) {
   };
   return (
     <InField>
-      <div class="glass" ref={field} onKeyDown={cancelling(leave)}>
+      <div class="glass" ref={field} onKeyDownCapture={cancelling(leave)}>
         <AgentLine />
         <Composer look="glass" label="What you want to build" initial={was} rows={10} onSend={change} />
         {error && <p class="error">{error}</p>}

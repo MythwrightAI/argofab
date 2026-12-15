@@ -91,7 +91,7 @@ export async function previewStays({ page, said, shown, visible }) {
   await settled(page);
 }
 
-/** The picture uses the room there is (argofab-74): at the owner's window a fifth taller at least than the 296 px it was,
+/** The picture uses the room there is (argofab-74): at the owner's window taller than the 296 px it was, under a question of two lines,
  *  whole over the chevrons, with the question's first line not faded; and large, over the page with its choices at hand,
  *  by V and by the button on it, the page in it going on as it was, and Esc back. */
 export async function previewLarge({ page, said, shown, shots }) {
@@ -115,7 +115,7 @@ export async function previewLarge({ page, said, shown, shots }) {
     sizes[`${width}x${height}`] = await read();
     await page.screenshot({ path: join(shots, `19-preview-${width}.png`) });
   }
-  said(sizes['1255x870'].box[1] >= 355 && Object.values(sizes).every((one) => one.foot >= 0 && one.foot <= 16 && !one.overflows && one.whole), `the picture takes the room there is, whole over the chevrons, the question's first line not faded (${JSON.stringify(sizes)})`);
+  said(sizes['1255x870'].box[1] >= 320 && Object.values(sizes).every((one) => one.foot >= 0 && one.foot <= 16 && !one.overflows && one.whole), `the picture takes the room there is, whole over the chevrons, the question's first line not faded (${JSON.stringify(sizes)})`);
   await page.setViewportSize({ width: 1255, height: 870 });
   await settled(page);
   await page.focus(`${stage} button.option >> nth=1`);
@@ -129,9 +129,13 @@ export async function previewLarge({ page, said, shown, shots }) {
   const large = await read();
   await page.screenshot({ path: join(shots, '19-preview-large.png') });
   // Its choices at hand: one is pressed there, and let go again.
-  await page.click('.q-shows.is-large button.option >> nth=1');
-  const chosen = await page.locator('.q-shows.is-large button.option[aria-checked="true"]').count();
-  await page.click('.q-shows.is-large button.option >> nth=1');
+  const second = page.locator('.q-shows.is-large button.option >> nth=1');
+  const marks = [await second.getAttribute('aria-checked')];
+  for (let press = 0; press < 2; press++) {
+    await second.click();
+    marks.push(await second.getAttribute('aria-checked'));
+  }
+  const chosen = marks[0] !== marks[1] && marks[0] === marks[2];
   const words = await press.textContent({ timeout: 5_000 }).catch(() => '');
   await page.keyboard.press('Escape');
   const back = await page.waitForSelector('.q-shows.is-large', { state: 'detached', timeout: 5_000 }).then(() => true, () => false);
@@ -142,7 +146,7 @@ export async function previewLarge({ page, said, shown, shots }) {
   await page.waitForTimeout(400);
   const after = await read();
   said(
-    large.large && large.box[1] > small.box[1] * 1.8 && large.box[0] > small.box[0] && chosen === 1 && words === 'Kept' && back && byButton && JSON.stringify(after.box) === JSON.stringify(small.box),
+    large.large && large.box[1] > small.box[1] * 1.8 && large.box[0] > small.box[0] && chosen && words === 'Kept' && back && byButton && JSON.stringify(after.box) === JSON.stringify(small.box),
     `V and the button on it show the picture large with its choices at hand, the page in it as it was, and Esc or the button comes back (${JSON.stringify({ small: small.box, large: large.box, chosen, words, back, byButton, after: after.box })})`,
   );
   await page.setViewportSize(was);

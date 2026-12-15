@@ -88,6 +88,12 @@
   padding-top: 0;
 }
 
+/* Its preview ends over the chevrons by its own height (below), so the slide keeps the whole of the upper part and the
+   question's block its middle. */
+:root[data-layout='golden'] .interview-rail .slides .mg-stage-frame .mg-stage-slide:has(.q-shows) {
+  bottom: 0;
+}
+
 :root[data-layout='golden'] .interview-rail .slides-track .slide > .stage-inner {
   gap: 13px;
   padding-right: 21px;
