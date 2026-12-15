@@ -88,3 +88,4 @@ that exists, and this index to every entry with its status and date.
 | [0038](0038-no-prototype-before-the-spec.md) | No prototype before the spec; the template is still chosen early | accepted | 2026-12-14 |
 | [0039](0039-an-experiment-the-interview-laid-out-by-the-golden-ratio.md) | An experiment: the interview laid out by the golden ratio | proposed | 2026-12-14 |
 | [0040](0040-a-preview-says-its-palette-and-the-person-sets-it.md) | A preview says its palette, and the colours the person sets are an answer | accepted | 2026-12-14 |
+| [0041](0041-a-process-is-a-blueprint-small-ones-composed.md) | A process is a Mythwright blueprint, small ones composed | accepted | 2026-12-13 |
