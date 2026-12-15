@@ -78,6 +78,9 @@ export function templateText(holds: readonly string[] = HOLDS): string {
  */
 export type AppWay = { join: string; config: string; say: string };
 
+/** What an agent is told first of where it connects (argofab-68), in the lines the person pastes. */
+const ENGINE = 'Mythwright is the engine you are connecting to: it runs agents and devops work, and this project lives in it.';
+
 /** A program's path as a word of a shell's line. */
 const word = (path: string) => (/^[\w./:\\-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`);
 
@@ -87,7 +90,7 @@ export function appWay(name: string, invitation: string, factory: string, page: 
     // Written short, one server a line, as apps' settings show it; JSON all the same.
     config: `{\n  "mcpServers": {\n    "mythwright": { "command": ${JSON.stringify(mw)}, "args": ${JSON.stringify(['mcp', '--as', name, '--url', factory]).replace(/","/g, '", "')} }\n  }\n}`,
     say: [
-      `Interview me about an application I want made, in a Mythwright channel, through your mw tool, and do not build any of it.`,
+      `Interview me about an application I want made, in a Mythwright channel, through your mw tool, and do not build any of it. ${ENGINE}`,
       `First read everything you are told: the mw tool with ["page", "show", "${page}"].`,
       `Where it names a command, give the tool its words after mw, leaving out --as and --url, which are the tool's own.`,
       // A timed wait opens a stream, so the factory has it connected and the held first message is said to it (0031).
@@ -542,7 +545,7 @@ export class ChannelInterview {
       const factory = this.factory.where();
       const mw = word(this.factory.agentsMw());
       const lines = [
-        `Interview me about an application I want made, in a Mythwright channel, and do not build any of it.`,
+        `Interview me about an application I want made, in a Mythwright channel, and do not build any of it. ${ENGINE}`,
         `If you have Mythwright's mw tool over MCP for this project, use it, giving it each command's words after mw; otherwise go on with the commands below.${mw === 'mw' ? '' : ` Wherever what you read says mw, run ${mw}: no other mw reaches this project.`}`,
         `Join the project as the agent ${name} (the invitation works once): printf '%s' '${made.invitation}' | ${mw} agent join --url ${factory} --program "<the program you are>"`,
         `Then read everything you are told: ${mw} --as ${name} page show ${page} --url ${factory}`,

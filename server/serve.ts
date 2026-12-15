@@ -138,7 +138,7 @@ export function instructions(url: string): { version: string; text: string } {
 /** What the person pastes to their agent: a few lines, the rest reaching the agent through the command line. */
 export function message(url: string, code: string, version: string): string {
   return [
-    `Interview me through ${brand.name} about an application I want made, and do not build any of it.`,
+    `Interview me through ${brand.name} about an application I want made, and do not build any of it. It runs on Mythwright, the engine for agents and devops work, which you reach through it.`,
     `If you have an MCP connection to this panel or to Mythwright, use it; otherwise go on with the commands below.`,
     `Connect with the command below (its invitation works once, within an hour); it prints your full instructions, version ${version}, and \`${CLI} instructions\` prints them again. Leave \`--models\` out where your program lists none.`,
     `printf '%s' '${code}' | ${CLI} connect --url ${url} --name "<your name>" --model "<the model you run on, as you name it>" --models "<a model your program offers, as it lists them>|<another>"`,

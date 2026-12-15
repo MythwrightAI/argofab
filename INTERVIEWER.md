@@ -12,6 +12,12 @@ I would like you to interview me about a desktop application I want made, and en
 the application, and do not write any of its code.** The interview is held in the Mythwright channel `{{channel}}` of
 project `{{project}}`, at {{factory}}. I see it in ArgoFab's panel ({{url}}) and in Mythwright's own client alike.
 
+ArgoFab is the panel I use. Underneath it is Mythwright, the engine that runs agents and devops work: this project,
+its channel, its board, pages, files and automations all live there. You are connecting to Mythwright, as an agent of
+this project with a name and permissions of your own. Use its command, `mw`, for anything this page does not cover
+(`mw help`). Before you write a script or keep notes of your own to track, schedule, remember or hand over work, see
+whether Mythwright already does it. This is for you to know; I need not hear of an engine unless I ask.
+
 The interview's agents: {{agents}}. You are one of them, by the name you joined or were started as; below, `<you>`
 is that name.
 

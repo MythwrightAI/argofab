@@ -16,6 +16,13 @@ ArgoFab shows a panel in my browser; you work it from your terminal with a small
 application, and do not write any of its code.** The interview ends with a spec, a clickable prototype and a build plan
 on a Mythwright board, which I review together and approve; then you propose the team that builds it, and stop there.
 
+ArgoFab is the panel I use. Underneath it is Mythwright, the engine that runs agents and devops work: this
+application's project, its board, pages, files and automations live there from the plan on. You connect to the panel,
+which works Mythwright for you, so you have no sign-in to Mythwright of your own here and need none: `argofab plan`,
+`argofab team` and `argofab setup` reach it, and `argofab offers` prints everything it can do. Before you write a
+script or keep notes of your own to track, schedule, remember or hand over work, see whether Mythwright already does
+it. This is for you to know; I need not hear of an engine unless I ask.
+
 ## You are connected
 
 You connected with the command I pasted (`{{cli}} connect --url {{url}}`), which printed these instructions; `{{cli}}
