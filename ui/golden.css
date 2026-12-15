@@ -3,8 +3,9 @@
    other proportions. With Usual (no attribute) nothing here applies. golden.ts writes the same numbers for the fold and
    the browser check (test/browser-golden.mjs), which holds each proportion to a pixel.
 
-   - The steps column and the stage share the window as 1 : φ², the column 1 / (1 + φ²) = 27.6% of it, within its
-     least (200 px, its usual width) and most (610 px). It stands beside the stage, not over its left edge.
+   - The column is as wide as its words need, from 200 px (its usual width) to 200·φ = 324 px, and never more than
+     1 / (1 + φ²) = 27.6% of the window (1 : φ² with the stage): past 324 px (a window from 1171 px) that share gives
+     way. It stands beside the stage, not over its left edge; the stage's own proportions hold in what is left.
    - The stage's upper part (the slides) is 1/φ of its height, the field under it. The question block is centred
      between 1/φ⁴ and 1/φ of the stage's height, so its centre stands at 1/φ² (38.2%) down the stage.
    - The preview and its choices φ : 1 across the stage's content width; the preview a golden rectangle where there
@@ -15,20 +16,22 @@
 
 :root[data-layout='golden'] {
   --phi: 1.618034;
-  /* 1 + φ², and the column's width: its share of the window within its least and most. */
-  --golden-rail: clamp(200px, 100vw / 3.618034, 610px);
+  /* 1 + φ², and the widest the column may be: its share of the window, within its least and most. */
+  --golden-rail: clamp(200px, 100vw / 3.618034, 323.6068px);
 }
 
-/* The column beside the stage, not over it: a flex item of its share. Its first item 34 px down, its sides on the
-   scale. */
+/* The column beside the stage, not over it: as wide as its words, within its least and its widest. Its first item
+   34 px down, its sides on the scale. */
 :root[data-layout='golden'] .interview-rail > .steprail,
 :root[data-layout='golden'] .with-rail > .steprail {
   position: relative;
   top: auto;
   bottom: auto;
   box-sizing: border-box;
-  flex: 0 0 var(--golden-rail);
-  width: var(--golden-rail);
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: 200px;
+  max-width: var(--golden-rail);
   padding-right: 13px;
   padding-left: 13px;
 }
@@ -101,10 +104,12 @@
   gap: 13px;
 }
 
-/* The preview a golden rectangle, as tall as the room between the first line and the field allows (its question and
-   two gaps above it). */
+/* The preview a golden rectangle the whole width of its column, as tall as the room between the first line and the
+   field allows (its question and two gaps above it). The panel's own measure of that room (interview.tsx, argofab-23)
+   sets a height on the box itself; here the room is the bound below, so the height is the stylesheet's. */
 :root[data-layout='golden'] .interview-rail .q-visual {
-  height: auto;
+  width: 100%;
+  height: auto !important;
   aspect-ratio: 1.618034 / 1;
   max-height: max(120px, 76.3932cqh - 89px);
 }
@@ -149,10 +154,11 @@
 }
 
 /* The views' pill over the middle of the stage rather than of the window, while the column stands beside it (from
-   893 px, golden.ts's goldenFoldBelow; narrower, the column folds and the stage is the window's width). */
-@media (min-width: 893px) {
+   970 px, golden.ts's goldenFoldBelow; narrower, the column folds and the stage is the window's width). The column's
+   width is said by StepRail as --golden-column (golden.ts's sayColumn). */
+@media (min-width: 970px) {
   :root[data-layout='golden'] .session-head,
   :root[data-layout='golden'] .session-head.beside-rail {
-    left: calc(var(--golden-rail) + (100vw - var(--golden-rail)) / 2);
+    left: calc(var(--golden-column, var(--golden-rail)) + (100vw - var(--golden-column, var(--golden-rail))) / 2);
   }
 }

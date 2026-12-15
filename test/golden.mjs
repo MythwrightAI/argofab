@@ -52,10 +52,10 @@ try {
     }
   }
   const r = (n) => (Math.round(n * 10) / 10).toFixed(1);
-  console.log('\n| Window | Column (want) | Stage : column | Preview : choices | Preview w : h | Question centre (want) | Field (want) |');
+  console.log('\n| Window | Column (words, share) | Stage : column | Preview : choices | Preview w : h | Question centre (want) | Field (want) |');
   console.log('|---|---|---|---|---|---|---|');
   for (const m of rows) {
-    console.log(`| ${m.size.join('×')} | ${r(m.column.width)} (${r(m.column.want)}) | ${m.column.ratio.toFixed(3)} | ${r(m.preview.width)} : ${r(m.preview.choices)} = ${m.preview.ratio.toFixed(3)} | ${(m.preview.width / m.preview.height).toFixed(3)} | ${r(m.question.centre)} of ${r(m.question.stage)} (${r(m.question.want)}) | ${r(m.field.width)} (${r(m.field.want)}) |`);
+    console.log(`| ${m.size.join('×')} | ${r(m.column.width)} (${r(m.column.words)}, ${r(m.column.share)}) | ${m.column.ratio.toFixed(3)} | ${r(m.preview.width)} : ${r(m.preview.choices)} = ${m.preview.ratio.toFixed(3)} | ${(m.preview.width / m.preview.height).toFixed(3)} | ${r(m.question.centre)} of ${r(m.question.stage)} (${r(m.question.want)}) | ${r(m.field.width)} (${r(m.field.want)}) |`);
   }
 } finally {
   await end();

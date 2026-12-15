@@ -24,6 +24,7 @@ import { countOf, groupsOf, SETUP_GROUP } from '../shared/groups.ts';
 import { Outline } from '../../moonglass/src/preact/index.ts';
 import type { OutlineNode, OutlineSource } from '../../moonglass/src/preact/index.ts';
 import { ask } from './keys.tsx';
+import { sayColumn } from './golden.ts';
 
 /** Told when a session's folds change, so every bar drawing that session (the interview's, the spec's) shows them. */
 const foldsHeard = new Set<() => void>();
@@ -101,11 +102,13 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
       else delete one.dataset.autofocus;
     }
   });
+  // Its width said for the views' pill under Golden ratio (golden.ts, decision 0039).
+  useLayoutEffect(() => sayColumn(bar.current), [steps.length > 0]);
   // No objectives yet (before the person's first answer, until the agent proposes some): the column's head and foot
   // alone, where it has them; else no bar.
   if (!steps.length) {
     return head || foot ? (
-      <nav class="steprail" aria-label={label}>
+      <nav class="steprail" aria-label={label} ref={bar}>
         {head}
         {foot}
       </nav>
