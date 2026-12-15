@@ -20,6 +20,11 @@ export function nudgeAfterMs(): number {
   return tokens?.number('nudge-after') ?? 45_000;
 }
 
+/** How long the agent may be at what the person wrote, with no word, before the panel says since when (`slow_after`). */
+export function slowAfterMs(): number {
+  return tokens?.number('slow-after') ?? 60_000;
+}
+
 /** How long the pointer rests on a choice before its picture is shown (`preview_after`). */
 export function previewAfterMs(): number {
   return tokens?.number('preview-after') ?? 120;

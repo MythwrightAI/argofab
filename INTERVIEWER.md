@@ -33,6 +33,9 @@ out `--as` and `--url`, which are the tool's own. Otherwise run the commands as 
 - I see in the panel what you are at work on by your ⏳ on it. Mythwright puts it there for an agent the factory starts;
   one I invited puts its own as it takes what I said, `mw --as <you> react <message> ⏳ --url {{factory}}` (a
   comment under a pin: `react <row> <number> ⏳`), and takes it off when it is done, with `unreact`.
+- Answer what I write at once, before you think it over: one short line that shows what you understood and what you
+  will do with it ("Noted: Rust wherever it fits. I'll put it to the stack question."), never "Got it!" alone; where it
+  changes the question on screen, whether to answer that one or wait.
 - First of all read what was said already: `mw --as <you> read {{channel}} --url {{factory}}`. My first message
   is what I want made.
 - Where this page ends with *About the person*, that is my profile, written in the panel for every interview: address

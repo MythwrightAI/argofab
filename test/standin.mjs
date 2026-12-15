@@ -203,7 +203,11 @@ function waitForAnswer() {
     const under = said.match(/The person wrote to you under (q\d+) \((.*?)\), with no choice pressed:\n((?: {2}> .*\n?)+)/);
     if (under) {
       const words = under[3].split('\n').map((line) => line.replace(/^ {2}> /, '')).filter(Boolean).join(' ');
-      if (/azure/i.test(words)) {
+      // Its first line shows it understood, a moment after it has read it (argofab-73).
+      if (/rust/i.test(words)) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2500);
+        run(['say', "Noted: Rust wherever it fits. I'll put it to the stack question; this one stands, so answer it."]);
+      } else if (/azure/i.test(words)) {
         writeFileSync(join(visuals, 'azure.html'), page('The editor, azure', '#0a3d7a'));
         run(['say', 'Done: the editor is azure now. Is that the look?']);
         run(['reword', under[1], 'I made it azure, as you asked. Is that the look?', '--show', join(visuals, 'azure.html')]);

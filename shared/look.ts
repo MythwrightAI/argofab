@@ -59,6 +59,7 @@ export const LOOK_KEYS: readonly Key[] = [
   { key: 'front_examples', kind: 'strings', says: "The examples the front screen's field types out in turn (settings.toml's while this is not set)", fallback: EXAMPLES.map((one) => one.text), token: 'front-examples' },
   { key: 'front_foot_gap', kind: 'px', says: "On the front screen, the room between the column's project name and Help and settings under it", fallback: 18, least: 0, most: 200, token: 'front-foot-gap' },
   { key: 'nudge_after', kind: 'duration', says: 'How long what you sent may sit unread before the nudge, as 45s or 2m (settings.toml\'s while this is not set)', fallback: '45s', least: 1000, most: 3_600_000, token: 'nudge-after' },
+  { key: 'slow_after', kind: 'duration', says: 'How long your agent may have read what you wrote, with no word of its own, before the panel says how long it has been at it, as 60s or 2m', fallback: '60s', least: 1000, most: 3_600_000, token: 'slow-after' },
 ];
 
 /** The values in use, by key. */
@@ -132,6 +133,7 @@ export function lookToml(): string {
  * chosen.
  */
 export const OWN_TOKENS = [
+  { id: 'slow-after', kind: 'ms', says: 'How long the agent may be at what was written with no word before that is said', init: 60_000, least: 1000, most: 3_600_000 },
   { id: 'preview-after', kind: 'ms', says: 'How long the pointer rests on a choice before its picture is shown', init: 120, least: 0, most: 1000 },
   { id: 'nudge-after', kind: 'ms', says: 'How long what the person sent may sit unread before the nudge', init: 45_000, least: 1000, most: 3_600_000 },
   { id: 'front-line', kind: 'text', says: "The front screen's line", init: 'Describe your next workspace', most: 400 },
@@ -158,7 +160,7 @@ export function lookTokens(look: Look, scene: string, said: LookSaid = {}): Reco
   for (const one of LOOK_KEYS) {
     if (!one.token || (one.scene && one.scene !== scene)) continue;
     const value = look[one.key] ?? one.fallback;
-    if (one.kind === 'duration') out[one.token] = said.nudgeAfterMs ?? durationOf(String(value)) ?? 45_000;
+    if (one.kind === 'duration') out[one.token] = (one.key === 'nudge_after' ? said.nudgeAfterMs : undefined) ?? durationOf(String(value)) ?? durationOf(String(one.fallback))!;
     else if (one.key === 'front_line') out[one.token] = said.front?.line ?? String(value);
     else if (one.key === 'front_examples') out[one.token] = said.front?.examples ?? (value as string[]);
     else if (one.kind === 'choice' || one.kind === 'string' || one.kind === 'strings') out[one.token] = value as string | string[];

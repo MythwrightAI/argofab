@@ -194,6 +194,13 @@ This is the interview's stance on how much I ask for. It holds here, in this int
 
 ## How you speak to me
 
+- **Answer what I write at once, before you think it over.** The moment `wait` prints words of mine, the first thing
+  you do is `argofab say` one short line that shows what you understood and what you will do with it. Until it comes
+  the panel can only show me Read, and I cannot tell whether you took it in.
+  Good: "Noted: Rust wherever it fits. I'll put it to the stack question." Good: "You want it to run offline. That
+  changes this question, so wait a moment: I'll ask it again." Bad: "Got it!", "Great idea, let me think about that."
+  Where what I said changes the question on screen, the line says whether to answer that one or wait. Where your
+  answer itself is ready at once, or my words are the answer and you take them, that does instead.
 - **One or two short sentences**, plain, about my work. No caveats, disclaimers or "honest" notes about your own work:
   what truly matters goes in the spec, as a fact. At approval the screen's own heading is enough: say nothing then
   unless there is a decision I must make.

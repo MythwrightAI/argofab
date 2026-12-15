@@ -11,6 +11,24 @@ export async function wordsJudged({ page, said, shown }) {
   // The look step (argofab-28): it says both looks ship and shows each, and asks what to change, never which one.
   const either = asked.options.some((one) => /^(dark|light|follow the system)$/i.test(one.trim()));
   said(/ships with a dark and a light look/.test(asked.question) && !either && (asked.shows ?? []).filter(Boolean).length === 2, `the look step says the editor ships dark and light, shows both, and asks what to change, never one or the other (${JSON.stringify({ question: asked.question, options: asked.options })})`);
+  // What is typed is Sent, then Read as the agent takes it, then answered by its one line (argofab-73), in that order,
+  // the question where it was. Each is kept as it is drawn, since Sent may stand for a moment only.
+  await page.evaluate(() => {
+    window.__taken = [];
+    const look = () => {
+      const now = document.querySelector('.pane:not([hidden]) .remark-taken')?.textContent ?? (window.__taken.length ? 'none' : '');
+      if (now && now !== window.__taken.at(-1)) window.__taken.push(now);
+    };
+    window.__takenSeen = new MutationObserver(look);
+    window.__takenSeen.observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  await page.fill(`${shown} .card .mg-composer-field`, 'I specialise in Rust, so use it where you can');
+  await page.keyboard.press('Enter');
+  const noted = await page.waitForSelector(`${shown} .remark.agent:has-text("Noted: Rust wherever it fits")`, { timeout: 15_000 }).then(() => true, () => false);
+  await page.waitForTimeout(200);
+  const steps = await page.evaluate(() => (window.__takenSeen.disconnect(), window.__taken));
+  const under = await page.evaluate((shown) => [...document.querySelectorAll(`${shown} .remarks > *`)].map((one) => one.textContent.slice(0, 40)), shown);
+  said(noted && ['Sent,Read,none', 'Read,none'].includes(steps.join()) && (await state()).state.open?.id === asked.id, `what is typed is said to be taken, then answered by one line under it, the question open still (${JSON.stringify({ steps, under })})`);
   await page.fill(`${shown} .card .mg-composer-field`, 'build me an azure themed editor');
   await page.keyboard.press('Enter');
   const shownAzure = await page.waitForSelector(`${shown} .slide.stage .q-visual iframe[data-visual="visual:azure.html"]`, { timeout: 15_000 }).then(() => true, () => false);

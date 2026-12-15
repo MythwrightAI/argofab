@@ -84,8 +84,9 @@ export interface Told {
   nudgeAfterMs: number;
   /** The front screen's line and the examples its field types (`front_line`, `front_examples` in the settings). */
   front: { line: string; examples: string[] };
-  /** How far the agent has read what the person said: the number of the last entry `wait` handed it. */
+  /** How far the agent has read what the person said: the number of the last entry `wait` handed it; and when. */
   read: number;
+  readAt: string | null;
   /** In a channel, what the person said that the agent has its ⏳ on (argofab-31); null where its wait tells. */
   atWork: number[] | null;
   session: (Session & { brief: string }) | null;
@@ -211,11 +212,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null, offered: null, asking: false, cannot: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null, offered: null, asking: false, cannot: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt, atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
     const own = doors.agent();
     // Its own list stands; where it named none, what Mythwright lists for its program.
     const listed = own && !own.models.length ? offered.of(own) : null;
-    return { agent: own && { ...own, lists: 'agent', models: listed ? listed.models.map((one) => one.id) : own.models, offered: listed && { by: listed.by, labels: Object.fromEntries(listed.models.map((one) => [one.id, one.label])), using: inUse(own.model, listed.models) }, asking: offered.isAsking(own), cannot: own.asked ? null : cannotSwitch(session?.entries ?? [], own.model) }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
+    return { agent: own && { ...own, lists: 'agent', models: listed ? listed.models.map((one) => one.id) : own.models, offered: listed && { by: listed.by, labels: Object.fromEntries(listed.models.map((one) => [one.id, one.label])), using: inUse(own.model, listed.models) }, asking: offered.isAsking(own), cannot: own.asked ? null : cannotSwitch(session?.entries ?? [], own.model) }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
   };
 
   const changed = () => {
@@ -252,11 +253,17 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   /** The held waits' ways to end early, as the server stops. */
   const ending = new Set<(how: { stopping?: true; replaced?: string }) => void>();
 
+  /** When the agent last took something the person said, for how long it has been at it; none since the server began. */
+  let readAt: string | null = null;
+
   /** Holds a `wait` until the person says something the agent has not read, or the time runs out. */
   const wait = (request: IncomingMessage, response: ServerResponse, seconds: number) => {
     const session = openSession();
     const deliver = (entries: Entry[], from: Session, how: { stopping?: true; replaced?: string } = {}) => {
-      if (entries.length) store.setCursor(from, entries[entries.length - 1]!.seq);
+      if (entries.length) {
+        store.setCursor(from, entries[entries.length - 1]!.seq);
+        readAt = new Date().toISOString();
+      }
       send(response, 200, { session: from.id, entries, state: from.state, ...how });
     };
     const now = store.unread(session);

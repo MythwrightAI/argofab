@@ -66,7 +66,7 @@ test('what the person said is printed as a sentence with what to do next', () =>
   ];
   const state = fold(entries);
   assert.equal(describe(entries[2]!, state, 'cli'), 'The person answered q1 (Who?):\n  chose: Me\n  in their own words:\n  > and later\n  > my team');
-  assert.match(describe({ kind: 'message', from: 'person', text: 'Offline?', seq: 4, at: 't' }, state, 'cli'), /wrote to you:\n  > Offline\?\nAnswer them with cli say/);
+  assert.match(describe({ kind: 'message', from: 'person', text: 'Offline?', seq: 4, at: 't' }, state, 'cli'), /wrote to you:\n  > Offline\?\nAnswer them with cli say "\.\.\." before anything else, then go on: one short line that shows what you understood and what you will do with it/);
   assert.match(describe({ kind: 'approved', from: 'person', version: 2, seq: 4, at: 't' }, state, 'cli'), /approved version 2.*the interview goes on at the agent fleet. First write the plan to the project's board.*Next: propose the team.*team diagram/);
   const said = standing({ agent: { name: 'Stand-in', joined: 't' }, session: { id: 's1', entries, state }, unread: 0 }, 'cli');
   assert.match(said, /^Session s1: objective Purpose \(1 of 7\), interviewing\./);

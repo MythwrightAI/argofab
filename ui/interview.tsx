@@ -11,6 +11,8 @@ import { send, shown, upload, useTold } from './live.ts';
 import { nudgeAfterMs, previewAfterMs } from './look.ts';
 import { Composer, FitText, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
+import { unanswered } from '../shared/taken.ts';
+import { Taken } from './taken.tsx';
 import { NudgeCopy, Unheard } from './unheard.tsx';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { StepRail } from './steprail.tsx';
@@ -792,6 +794,9 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const said = lately.map((entry) =>
     entry.kind === 'say' ? <Remark key={entry.seq} who={told.agent?.name ?? 'Your agent'} text={entry.text} kind="agent" /> : entry.kind === 'message' ? <Remark key={entry.seq} who="You said" text={entry.text} kind="person" /> : null,
   );
+  // What became of the last thing written, under it, until the agent has answered it.
+  const waiting = unanswered(session.entries);
+  if (waiting && lately.some((one) => one.seq === waiting.seq)) said.push(<Taken key={`taken-${waiting.seq}`} told={told} entry={waiting} />);
   const frame = (main: ComponentChildren, foot: ComponentChildren, question: Question | null) => (
     <Carousel
       ids={ids}

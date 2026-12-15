@@ -15,6 +15,9 @@ const quoted = (text: string) => text.split('\n').map((line) => `  > ${line}`).j
 
 const size = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
+/** What an agent does first with what the person wrote (argofab-73), said each time it is handed some. */
+const ACKNOWLEDGE = 'one short line that shows what you understood and what you will do with it, never "Got it" alone.';
+
 /** The files that came with something, one a line, with where to read each. */
 function attachedOf(files: Attached[] | undefined): string {
   if (!files?.length) return '';
@@ -107,11 +110,12 @@ export function describe(entry: Entry, state: Folded, name: string): string {
       return `The person changed the objectives: ${entry.change}.\nRun ${name} objectives to see them. Go on over them in their order; one they added is to be worked through like yours.`;
     case 'message': {
       const under = entry.during ? state.questions.find((one) => one.id === entry.during) : undefined;
-      if (!under || under.answer) return `The person wrote to you:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer them with ${name} say "...", then go on.`;
+      if (!under || under.answer) return `The person wrote to you:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer them with ${name} say "..." before anything else, then go on: ${ACKNOWLEDGE}`;
       return [
         `The person wrote to you under ${under.id} (${under.question}), with no choice pressed:`,
         `${quoted(entry.text)}${attachedOf(entry.files)}`,
-        `Judge it before ${under.id} moves on. An answer to it: take it (${name} take ${under.id}${under.options.length ? `, --chose "..." where it names a choice` : ''}). A request to change something: do it, show it, then ask ${under.id} again (${name} reword ${under.id} "...", --show what changed) or go on if it answered too. A question: answer it (${name} say "..."); ${under.id} stays open. A change of direction: take it as one (note it, the objectives), then reword or drop ${under.id}.`,
+        `First, before you think it over: ${name} say "...". ${ACKNOWLEDGE}`,
+        `Then judge it before ${under.id} moves on. An answer to it: take it (${name} take ${under.id}${under.options.length ? `, --chose "..." where it names a choice` : ''}). A request to change something: do it, show it, then ask ${under.id} again (${name} reword ${under.id} "...", --show what changed) or go on if it answered too. A question: answer it (${name} say "..."); ${under.id} stays open. A change of direction: take it as one (note it, the objectives), then reword or drop ${under.id}.`,
       ].join('\n');
     }
     case 'model':

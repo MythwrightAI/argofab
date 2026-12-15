@@ -674,6 +674,13 @@
   padding: 0;
 }
 
+/* What became of what was written: Sent, Read, and how long since, under it and quieter (taken.tsx). */
+.remark-taken {
+  margin: -2px 0 0;
+  color: var(--w-faint);
+  font-size: 12px;
+}
+
 /* A question's picture shown at under half its size (argofab-41): said at its foot's right, with Open alone. */
 .q-visual-small {
   position: absolute;
