@@ -12,6 +12,7 @@ import type { Entry, Folded } from '../shared/session.ts';
 import { aboutSaid, atHand, clockSaid, didSaid, isLong, settledIn, usual, waits } from '../shared/waiting.ts';
 import type { Told } from './live.ts';
 import { readingOf } from './atwork.ts';
+import { refreshClear } from './bubbles.tsx';
 import { isApproval } from '../shared/steps.ts';
 import { Shaping, stillMaking } from './shaping.tsx';
 import { NudgeCopy } from './unheard.tsx';
@@ -56,6 +57,9 @@ export function Waiting({ told, state, entries, sent, gone, go, add }: { told: T
   const objectives = state.steps.filter((one) => !one.fixed);
   const done = objectives.filter((one) => state.done.includes(one.id) && !(state.reopened ?? []).includes(one.id)).length;
   const words = sentWords(sent);
+  // A part that comes with time, and not with a word of the server's, is told to the bubbles as it comes.
+  const parts = `${gone}${been >= DOING_MS}${been >= KNOWN_MS}${settled.length}${long}`;
+  useEffect(() => void requestAnimationFrame(refreshClear), [parts]);
   // Before approval the wait has a page of its own (shaping.tsx): as the spec begins to come, or once it is clear that it
   // is being written and no quick word.
   const atSpec = state.phase === 'interview' && !state.spec && isApproval(state.steps.find((one) => one.id === state.step));
@@ -91,8 +95,7 @@ export function Waiting({ told, state, entries, sent, gone, go, add }: { told: T
             </p>
             <p class="wait-time">
               <span class="wait-clock">{clockSaid(been)}</span>
-              {usually !== null && !long && ` It usually takes ${aboutSaid(usually)} here.`}
-              {long && usually !== null && ` Longer than the ${aboutSaid(usually).replace(/^about /, '')} it usually takes here.`}
+              {usually !== null && !long ? `; it usually takes ${aboutSaid(usually)} here.` : long && usually !== null ? `, longer than is usual here: ${aboutSaid(usually)}.` : '.'}
               {stood >= STILL_MS && ` ${hand ? 'At this' : 'Since then'} for ${clockSaid(stood)}.`}
             </p>
             {long && (
@@ -121,10 +124,11 @@ export function Waiting({ told, state, entries, sent, gone, go, add }: { told: T
             </div>
           )}
           <ul class="wait-lines">
-            {settled.map((one) => (
+            {settled.map((one, at) => (
               <li key={one.seq} class="arrive">
                 <button type="button" onClick={() => one.slide && go(one.slide)} disabled={!one.slide}>
-                  <span class="wait-step">{one.step}</span>
+                  {/* An objective's name once, over all that was settled under it. */}
+                  <span class="wait-step">{one.step === settled[at - 1]?.step ? '' : one.step}</span>
                   <span class="wait-words">{one.words}</span>
                 </button>
               </li>

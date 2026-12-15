@@ -134,7 +134,7 @@ export async function waitsShown(said, out) {
     await doing('done | Reading your answer', 'done | Warming the light look', 'doing | Warming the dark look', 'waiting | Asking where it should run');
     await moment('3-after-45s', 45_000, '.wait-hand:has-text("Warming the dark look")');
     const long = await moment('4-after-3min', 180_000, '.wait-choices');
-    said(long.there && /Longer than/.test(long.words), `past what is usual here it says so, and what the person can do (${long.words.slice(0, 260)})`);
+    said(long.there && /longer than is usual/.test(long.words), `past what is usual here it says so, and what the person can do (${long.words.slice(0, 260)})`);
     // Gone quiet: no list any more, and silent for longer than it may be.
     await doing('done | Warming the dark look').catch(() => undefined);
     await agent('doing', { tasks: [] });
@@ -163,7 +163,14 @@ export async function waitsShown(said, out) {
     await agent('figure?version=1&name=threads.svg', null, Buffer.from(figure('threads.svg')));
     await doing(...list(2));
     const third = await moment('7-a-third', 95_000, '.shape-item.is-done:has-text("Must-haves")', '.shaping');
-    said(third.there && /The spec 4 of 12/.test(third.words) && /Its pictures \/ 1 of 3/.test(third.words) && /Look and feel \/ Waiting/.test(third.words), `what has arrived is ticked, and only that (${third.words.slice(0, 400)})`);
+    const fits = await page.evaluate(() => {
+      const pane = document.querySelector('.pane:not([hidden])');
+      const slide = pane.querySelector('.slides-track > [data-place="here"]').getBoundingClientRect();
+      const list = pane.querySelector('.shape-list');
+      return { list: list.scrollHeight <= list.clientHeight + 1, whole: Math.round(slide.bottom - Math.max(...[...pane.querySelectorAll('.shape-window, .shape-list li')].map((one) => one.getBoundingClientRect().bottom))) };
+    });
+    said(fits.list && fits.whole >= 0, `the window and its list are whole over the composer at 1255 by 870 (${JSON.stringify(fits)})`);
+    said(third.there && /The spec 4 of 12/.test(third.words) && /Its pictures \/ 1 of 3/.test(third.words) && /Look and feel \/ Being made/.test(third.words) && /Platform \/ Waiting/.test(third.words), `what has arrived is ticked, and only that (${third.words.slice(0, 400)})`);
     await page.click('.shape-item:has-text("Screens and panels") button');
     const draft = await page.waitForSelector('#pane-spec:not([hidden]) .shape-draft', { timeout: 5_000 }).then((one) => one.textContent(), () => '');
     const verdict = await page.locator('#pane-spec button:has-text("Approve")').count();

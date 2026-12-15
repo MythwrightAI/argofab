@@ -12,7 +12,7 @@
   gap: 22px;
   box-sizing: border-box;
   width: 100%;
-  max-height: calc(100cqh - var(--mg-stage-first-line) - 8px);
+  max-height: calc(100cqh - var(--mg-stage-first-line) - 40px);
   text-align: left;
 }
 

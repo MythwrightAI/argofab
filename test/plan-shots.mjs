@@ -59,7 +59,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1593, height: 870 } });
   await page.goto(url);
   await until(page, async () => ((await window.panelState()).making?.board?.cards.length ?? 0) === 30, null, { timeout: 60_000 });
-  await page.keyboard.press('Control+4');
+  await page.waitForSelector('#seg-plan');
+  await page.click('#seg-plan');
   await page.waitForSelector('#seg-plan[aria-selected="true"]');
   const shot = async (name) => {
     await settled(page);
@@ -75,6 +76,8 @@ try {
   await page.waitForSelector('.plan-details');
   await shot('2-a-card-open');
   await page.keyboard.press('Escape');
+  if (await page.locator('.plan-details button[aria-label="Close the card\'s details"]').count()) await page.click('.plan-details button[aria-label="Close the card\'s details"]');
+  await page.waitForSelector('.plan-details', { state: 'detached' });
   await page.click('.pane:not([hidden]) .plan-graph-corner button:last-child');
   await shot('3-whole');
   await page.locator('.pane:not([hidden]) .spec-title').click();

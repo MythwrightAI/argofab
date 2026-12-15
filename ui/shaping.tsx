@@ -8,7 +8,7 @@ import type { Entry, Folded } from '../shared/session.ts';
 import type { Item } from '../shared/shaping.ts';
 import { draftText, itemsOf } from '../shared/shaping.ts';
 import { isApproval, SPEC_SECTIONS } from '../shared/steps.ts';
-import { aboutSaid, atHand, clockSaid, usual } from '../shared/waiting.ts';
+import { aboutSaid, clockSaid, usual } from '../shared/waiting.ts';
 import type { Told } from './live.ts';
 import { shown as addressed } from './live.ts';
 import { Markdown } from './markdown.tsx';
@@ -36,11 +36,10 @@ const SAYS = { waiting: 'Waiting', doing: 'Being made', done: 'Done' } as const;
 
 export function Shaping({ told, state, sent, gone, now }: { told: Told; state: Folded; entries: readonly Entry[]; sent: Entry | null; gone: boolean; now: number }) {
   const agent = told.agent?.name ?? 'Your agent';
-  const { tasks, before } = told.progress;
+  const { before } = told.progress;
   const items = itemsNow(told);
   const sections = items.filter((one) => one.kind === 'section');
   const rest = items.filter((one) => one.kind !== 'section');
-  const hand = atHand(tasks);
   const been = sent ? Math.max(0, now - Date.parse(sent.at)) : 0;
   const often = usual(before) ?? before.at(-1) ?? null;
   const done = sections.filter((one) => one.stands === 'done').length;
@@ -67,7 +66,9 @@ export function Shaping({ told, state, sent, gone, now }: { told: Told; state: F
               What has arrived is kept, and it carries on from there. <NudgeCopy />
             </>
           ) : (
-            "This may take a few minutes. You can leave this open; we'll tell you when it is ready."
+            <>
+              This may take a few minutes. You can leave this open; we'll tell you when it is ready. <span class="wait-clock">{clockSaid(been)}</span> so far{often !== null && `; it took ${aboutSaid(often)} ${before.length < 3 ? 'last time' : 'as a rule'}`}.
+            </>
           )}
         </p>
       </div>
@@ -81,13 +82,6 @@ export function Shaping({ told, state, sent, gone, now }: { told: Told; state: F
           <ul class="shape-rest">{rest.map(line)}</ul>
         </div>
       </div>
-      {!gone && (
-        <p class="wait-time shape-foot">
-          {hand && <span class="shape-hand">{hand.words}. </span>}
-          <span class="wait-clock">{clockSaid(been)}</span>
-          {often !== null && ` so far; it took ${aboutSaid(often)} ${before.length < 3 ? 'last time' : 'as a rule'}.`}
-        </p>
-      )}
     </div>
   );
 }
