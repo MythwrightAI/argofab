@@ -25,7 +25,7 @@ import { ChannelInterview, interviewerPage, LOOK_FILE } from './channelled.ts';
 import type { EngineTold } from './engine.ts';
 import { Engine } from './engine.ts';
 import { Factory } from './factory.ts';
-import { connected, either } from './mythwright.ts';
+import { connected, connectionTold, either } from './mythwright.ts';
 import { Offered } from './offered.ts';
 import { cannotSwitch, inUse } from '../shared/offered.ts';
 import { isPicture, keep, kept, PICTURES, setDuration, settings } from './uploads.ts';
@@ -59,6 +59,9 @@ export interface Options {
   /** The grace between one `wait` and the next: how long after a `wait` ends the agent still counts as listening. */
   listenMs?: number;
 }
+
+/** A Mythwright the person connected, as Help and settings shows it. */
+export type ConnectedTold = NonNullable<Awaited<ReturnType<typeof connectionTold>>>;
 
 /** What the page is told, whole, each time anything changes. The agent's `lists`: who says the models it offers, and so
  *  can be asked (argofab-42); null for one whose model is chosen in its own program alone. `offered`: the models are
@@ -430,6 +433,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const name = await factory.answers().catch((error: Error) => { throw new Answer(502, error.message); });
       return send(response, 200, { account: { name, factory: factory.where() } });
     }
+    if (method === 'GET' && path === '/api/connectors') return send(response, 200, { mythwright: await connectionTold(connection) });
     if (method === 'GET' && path === '/api/guides') return send(response, 200, { guides: guides() });
     if (method === 'GET' && path === '/api/sessions') return send(response, 200, { sessions: store.summaries(), open: store.open()?.id ?? null });
     const commented = method === 'GET' && path.match(/^\/api\/comments\/([A-Za-z0-9][A-Za-z0-9_-]{0,79})$/);

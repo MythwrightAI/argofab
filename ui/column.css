@@ -442,6 +442,46 @@
   margin: 0;
 }
 
+/* Connectors and extensions (connectors.tsx): a row each, its name and state on one line, what to do or know under. */
+.connector-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connector {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  border-radius: var(--w-radius);
+  background: var(--w-panel);
+}
+
+.connector-name {
+  color: var(--w-ink);
+  font-weight: 500;
+}
+
+.connector-state {
+  color: var(--w-faint);
+  font-size: 12px;
+}
+
+.connector.is-on .connector-state {
+  color: var(--w-accent);
+}
+
+.connector-more {
+  grid-column: 1 / -1;
+  color: var(--w-dim);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .mg-dialog-body .sheet-groups {
   padding: 0;
 }

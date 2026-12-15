@@ -4,6 +4,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { connectorsBare } from './browser-connectors.mjs';
 import { settled } from './rig.mjs';
 
 export async function profileKept({ browser, url, data, said, shots }) {
@@ -41,6 +42,8 @@ export async function profileKept({ browser, url, data, said, shots }) {
     const asks = await page.evaluate(() => /grant|terminal/i.test(document.body.innerText));
     said(about === 'Version 0.0.0-standin, inside this app.' && !asks, `About says it is powered by Mythwright, with its version, and nothing asks for a key (${about})`);
     await page.keyboard.press('Escape');
+    await page.waitForSelector('.mg-dialog', { state: 'detached', timeout: 5_000 });
+    await connectorsBare({ page, said, data, shots });
   } finally {
     await page.close();
   }

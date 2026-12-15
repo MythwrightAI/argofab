@@ -113,6 +113,18 @@ export function connected(url: () => string, token?: string, program = 'mw'): Wa
   };
 }
 
+/** The Mythwright the person connected, as Help and settings says it: its address, whether it answers, and whether the
+ *  panel holds a key it takes; never the key. Null where none is connected. */
+export async function connectionTold(theirs: Way): Promise<{ address: string; reached: boolean; granted: boolean; grant: string } | null> {
+  const address = theirs.where();
+  if (!address) return null;
+  const asked = async (headers: Record<string, string>, path: string) => fetch(address + path, { headers, signal: AbortSignal.timeout(5_000) }).then((answer) => answer, () => null);
+  const reached = Boolean(await asked({}, '/api/meta'));
+  const key = await theirs.reach().then((one) => one.token, () => '');
+  const granted = reached && Boolean(key) && Boolean((await asked({ authorization: `Bearer ${key}` }, '/api/me'))?.ok);
+  return { address, reached, granted, grant: grantSaid(address) };
+}
+
 /** The panel's own engine, or the Mythwright the person connected while the settings name one: read each time it is
  *  asked, so a change of the settings holds at once. */
 export function either(theirs: Way, own: Way): Way {

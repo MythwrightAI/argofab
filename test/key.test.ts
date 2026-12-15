@@ -5,10 +5,11 @@
 
 import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { brand, ROOT } from '../shared/brand.ts';
-import { Api, connected, keyFile, KEY_SCOPES } from '../server/mythwright.ts';
+import { Api, connected, connectionTold, keyFile, KEY_SCOPES } from '../server/mythwright.ts';
 
 mkdirSync(join(ROOT, 'target'), { recursive: true });
 const scratch = mkdtempSync(join(ROOT, 'target', 'key-'));
@@ -61,4 +62,27 @@ test('with no key, the panel says how to grant one, and asks nothing of the fact
 test('the key asks for no admin, shell, secrets, devices or every blueprint', () => {
   for (const wide of ['admin', 'shell', 'secrets:use', 'environments:secrets', 'fleet:write', 'blueprints:run', 'http:send', 'private']) assert.ok(!(KEY_SCOPES as readonly string[]).includes(wide), wide);
   assert.ok(KEY_SCOPES.every((one) => !one.endsWith(':*')));
+});
+
+test('a connected Mythwright is said by its address, whether it answers and whether it takes the key, never the key', async () => {
+  assert.equal(await connectionTold(connected(() => '')), null);
+  const server = createServer((request, response) => {
+    response.statusCode = request.url === '/api/me' && request.headers.authorization !== 'Bearer a-good-key' ? 401 : 200;
+    response.end('{}');
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const at = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  try {
+    const told = async (token?: string) => {
+      const said = await connectionTold(connected(() => at, token));
+      assert.ok(!JSON.stringify(said).includes('a-good-key'));
+      return [said!.address, said!.reached, said!.granted];
+    };
+    assert.deepEqual(await told('a-good-key'), [at, true, true]);
+    assert.deepEqual(await told('another'), [at, true, false]);
+    assert.deepEqual(await told(), [at, true, false], 'none granted yet');
+  } finally {
+    server.close();
+  }
+  assert.deepEqual([(await connectionTold(connected(() => at, 'a-good-key')))!.reached], [false], 'stopped');
 });

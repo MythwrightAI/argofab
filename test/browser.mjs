@@ -42,6 +42,7 @@ import { markDrawn, specIndex } from './browser-index.mjs';
 import { simulationPlayed } from './browser-simulation.mjs';
 import { scaledWhole } from './browser-scaled.mjs';
 import { focusGlows } from './browser-focus.mjs';
+import { connectorsThere } from './browser-connectors.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -784,6 +785,7 @@ try {
   said((await page.locator(`${shown} .spec-page h3`).count()) === 12 && /a dark and a light look, following the system/.test(await page.textContent(`${shown} .spec-page`)), 'with its twelve sections, Keys and gestures and Extensions among them, its look and feel dark and light, following the system (argofab-28)');
   said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Design') && (await page.locator('#seg-spec').textContent()).trim() === 'Design' && !(await page.locator('#seg-spec').getAttribute('class')).includes('is-dim'), 'the Design segment comes alive, chosen, and says Design alone, no version mark (argofab-57)');
   await specIndex({ page, said, shown });
+  await connectorsThere({ page, said, agent: 'Stand-in agent', extensions: ['Google Drive', 'itch.io'], shots });
   await focusGlows({ page, said, shots, where: 'the spec', shot: { heading: '.spec-index .mg-outline-line', action: '.spec-actions button' } });
   // With the spec out, the Interview reads the whole interview from the top: every objective with its questions and
   // answers; and an answer may be changed from there, reaching the agent as a changed answer.

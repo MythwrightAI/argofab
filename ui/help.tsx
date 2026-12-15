@@ -2,8 +2,8 @@
 // left and registered by name, so an editor made later can take the same shell with sections of its own. The panel's are
 // Profile (the person's name and about them, profile.toml, then the nudge's wait, the look file and the data folder),
 // Appearance (Turn off animations, following the system, the background, the layout), Keyboard shortcuts (the ? sheet's, inline),
-// Guides (docs/guides, and everything the agent is told) and About (the commit, the moon glass checked with, the
-// repositories and licences, as text: nothing is fetched).
+// Guides (docs/guides, and everything the agent is told), About (the commit, the moon glass checked with, the
+// repositories and licences, as text: nothing is fetched) and Connectors and extensions (connectors.tsx).
 
 import { useEffect, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
@@ -15,6 +15,7 @@ import { Markdown } from './markdown.tsx';
 import { animationsOff, followSystem, followingSystem, listenAnimations, systemReduces, toggleAnimations } from './motion.ts';
 import { background, chooseBackground, listenBackground } from './bubbles.tsx';
 import { chooseLayout, layout, listenLayout } from './golden.ts';
+import { Connectors } from './connectors.tsx';
 
 /** A duration as the settings write it, from milliseconds: "45s", "2m". */
 const durationOf = (ms: number) => (ms % 60_000 === 0 ? `${ms / 60_000}m` : `${Math.round(ms / 1000)}s`);
@@ -274,6 +275,7 @@ export function Help({ app, meta }: { app: MoonGlass; meta: Meta }) {
       app.dialogs.addSection('help', { id: 'keys', title: 'Keyboard shortcuts', body: () => <ShortcutGroups groups={shortcutGroups(app)} /> }),
       app.dialogs.addSection('help', { id: 'guides', title: 'Guides', body: () => <Guides /> }),
       app.dialogs.addSection('help', { id: 'about', title: 'About', body: () => <About meta={meta} /> }),
+      app.dialogs.addSection('help', { id: 'connectors', title: 'Connectors and extensions', body: () => <Connectors app={app} /> }),
     ];
     return () => gone.forEach((one) => one());
   }, [app, meta]);
