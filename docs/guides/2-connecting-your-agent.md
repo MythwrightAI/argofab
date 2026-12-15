@@ -1,3 +1,4 @@
+<!-- public -->
 # Connecting your agent
 
 ArgoFab runs no agent of its own: your coding agent connects to this panel through a small command line.

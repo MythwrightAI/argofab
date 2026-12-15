@@ -36,7 +36,8 @@ export function guides(): { id: string; title: string; text: string }[] {
     .filter((one) => one.endsWith('.md'))
     .sort()
     .map((one) => {
-      const text = readFileSync(join(folder, one), 'utf8');
+      // A guide marked for the site's /docs (`<!-- public -->`, argofab-54) is shown without the mark.
+      const text = readFileSync(join(folder, one), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '');
       const title = text.match(/^#\s+(.+)$/m)?.[1]?.trim() ?? one;
       return { id: one.replace(/^\d+-|\.md$/g, ''), title, text: text.replace(/^#\s+.+\n+/, '') };
     });

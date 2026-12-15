@@ -1,3 +1,4 @@
+<!-- public -->
 # Changing an answer
 
 Every answer can be changed, your first message included.
