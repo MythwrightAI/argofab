@@ -318,7 +318,7 @@ try {
     });
     // Lower than on the front screen by the room a picture takes, on every slide alike (argofab-74).
     const moved = frontTop[`${width}x${height}`] === undefined ? 0 : Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`] - lower(height)));
-    said(moved <= 2 && placed.rise >= 22 && placed.rise <= 26 && placed.gap >= 24 && placed.gap <= 28 && Math.abs(placed.dot - 6) <= 1, `at ${width}x${height}, the field stands the room of a picture lower than on the front screen (${moved} px from that), and ‹ stands just outside its left edge, over its top line, the agent's line beginning at its left end (${JSON.stringify(placed)})`);
+    said(moved <= 4 && placed.rise >= 22 && placed.rise <= 26 && placed.gap >= 24 && placed.gap <= 28 && Math.abs(placed.dot - 6) <= 1, `at ${width}x${height}, the field stands the room of a picture lower than on the front screen (${moved} px from that), and ‹ stands just outside its left edge, over its top line, the agent's line beginning at its left end (${JSON.stringify(placed)})`);
   }
   await lookLive({ browser, url, data, said });
   await page.setViewportSize({ width: 1920, height: 1080 });

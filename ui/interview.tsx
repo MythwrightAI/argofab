@@ -294,13 +294,17 @@ function useHeldStill(box: { current: HTMLElement | null }) {
  * each in its own sandboxed frame, loaded once and shown as it is pointed at. A picture is drawn as one. `said` names
  * the choice whose picture is shown, under it; none for the question's own.
  */
+const LEAST_ROOM = 120;
+
 export function Visuals({ showing, all, said = null, large = false, onLarge }: { showing: string | null; all: string[]; said?: string | null; large?: boolean; onLarge?: () => void }) {
   const told = useTold();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   // Beside the choices, the box is no taller than the stage leaves under its top (and above what follows the choices),
   // so what it shows is never cut by the stage's foot (argofab-23); above the choices, the stylesheet's height holds.
-  const [room, setRoom] = useState<number | null>(null);
+  // Small until it is measured: a first drawing too tall for the stage would have the question set smaller for it, and
+  // then larger again under the person's press.
+  const [room, setRoom] = useState<number | null>(LEAST_ROOM);
   useLayoutEffect(() => {
     const at = box.current;
     if (!at) return;
@@ -311,7 +315,8 @@ export function Visuals({ showing, all, said = null, large = false, onLarge }: {
       if (at.closest('.is-large')) return setRoom(null);
       const shows = at.closest<HTMLElement>('.q-shows');
       const options = shows?.querySelector<HTMLElement>('.options')?.getBoundingClientRect();
-      const here = at.getBoundingClientRect();
+      // The whole of it, the bar of tools over the picture too: with one, the picture takes what is left.
+      const here = (at.closest('.q-preview') ?? at).getBoundingClientRect();
       if (!upper || !shows || !options || options.left < here.right - 1) return setRoom(null);
       const after = (at.closest<HTMLElement>('.card-choices')?.getBoundingClientRect().bottom ?? 0) - shows.getBoundingClientRect().bottom;
       // Its slide ends sooner than the stage, over the chevrons beside it (slides.css).
@@ -367,9 +372,9 @@ export function Visuals({ showing, all, said = null, large = false, onLarge }: {
   const away = (one: string) => one !== showing || loads.failed(one);
   // Above it, the bar of tools for what is shown (decision 0040): its colours first.
   return (
-    <div class="q-preview">
+    <div class="q-preview" style={room !== null && !large ? { '--preview-h': `${Math.max(LEAST_ROOM, Math.min(previewTallest(), room))}px` } : undefined}>
       <PreviewBar box={box} showing={showing} />
-      <div class="q-visual" aria-live="polite" ref={box} style={room !== null && !large ? { height: `${Math.max(120, Math.min(previewTallest(), room))}px` } : undefined}>
+      <div class="q-visual" aria-live="polite" ref={box}>
         {onLarge && (
           <button type="button" class="q-visual-large" aria-pressed={large} onClick={onLarge} aria-label={large ? 'Back to the question' : 'See it large'} data-tip={large ? 'Back to the question' : 'See it large'} data-tip-key={large ? 'Esc' : 'V'}>
             <svg viewBox="0 0 16 16" aria-hidden="true">

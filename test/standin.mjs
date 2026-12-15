@@ -221,7 +221,8 @@ function waitForAnswer() {
       continue;
     }
     if (open) run(['reword', open[1], open[2], '--show', join(visuals, 'look.html')]);
-    else if (said.includes('The person wrote to you')) run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
+    // One thing it takes and says nothing of, for the check of what is said meanwhile (browser-quiet.mjs).
+    else if (said.includes('The person wrote to you') && !/> One more thing\n/.test(said)) run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
     if (said.includes('The person answered') || said.includes('The person skipped') || said.includes('approved') || said.includes('asks for changes')) return said;
   }
   throw new Error('the person said nothing in 200 waits');

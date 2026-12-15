@@ -99,7 +99,7 @@ export async function simulationPlayed({ page, said, shown, cli, data, agent, sh
     const [a, b] = ['.simulation', '#pane-prototype .prototype-frame'].map((one) => document.querySelector(one).getBoundingClientRect());
     return Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width), Math.abs(a.height - b.height));
   });
-  said(from === 'seg-spec' && way.join(' > ').startsWith('spec > ') && way.join(' > ').endsWith('prototype coming > prototype still > prototype still dims') && over < 1, `Enter shows it, a thing at a time: the prototype first, still; the copy exactly over it; the rest dimming; then the first stop (${JSON.stringify({ from, way, over })})`);
+  said(from === 'seg-spec' && way.join(' > ').startsWith('spec > ') && /prototype coming > (prototype still > )?prototype still dims( > prototype playing dims)?$/.test(way.join(' > ')) && over < 1, `Enter shows it, a thing at a time: the prototype first, still; the copy exactly over it; the rest dimming; then the first stop (${JSON.stringify({ from, way, over })})`);
 
   // Its first step presses a tile in the simulation's own copy; the Prototype view's frame is untouched.
   await page.waitForSelector('.mg-tour[data-tour-settled="0"]', { timeout: 15_000 });

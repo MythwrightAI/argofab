@@ -126,6 +126,10 @@
   max-width: none;
 }
 
+:root[data-layout='golden'] .interview-rail .q-shows:not(.is-large) > .q-preview {
+  --preview-h: max(120px, min(360px, 50vh - 140px)) !important;
+}
+
 /* The preview a golden rectangle the whole width of its column, as tall as the room between the first line and the
    field allows (its question and two gaps above it). The panel's own measure of that room (interview.tsx, argofab-23)
    sets a height on the box itself; here the room is the bound below, so the height is the stylesheet's. */
