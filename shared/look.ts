@@ -36,8 +36,9 @@ export const LOOK_KEYS: readonly Key[] = [
   { key: 'first_line_gap', kind: 'px', says: "The least room between the views' pill and the slides' first line", fallback: 64, least: 0, most: 400, token: 'stage-first-gap' },
   { key: 'first_line_share', kind: 'number', says: "How far down the window the slides' first line stands, in hundredths of its height, where that is lower", fallback: 16, least: 0, most: 50, token: 'stage-first-share' },
   { key: 'field_gap', kind: 'px', says: 'The room between the bottom of the stage (the slides) and the field under it', fallback: 8, least: 0, most: 120, token: 'stage-field-gap' },
-  { key: 'chevron_gap', kind: 'px', says: "How far ‹ and › stand outside the widest a slide's content may be", fallback: 14, least: 0, most: 200, token: 'nav-gap' },
-  { key: 'wide', kind: 'px', says: 'The widest a slide\'s content goes (a long list of choices, in columns); ‹ and › stand outside it on every slide', fallback: 1080, least: 480, most: 2400, token: 'content-width' },
+  { key: 'chevron_gap', kind: 'px', says: "How far ‹ and › stand outside the field's left and right edges", fallback: 14, least: 0, most: 200, token: 'nav-gap' },
+  { key: 'chevron_rise', kind: 'px', says: "How far over the field's top line the middles of ‹ and › stand", fallback: 10, least: -40, most: 14, token: 'chevron-rise' },
+  { key: 'wide', kind: 'px', says: 'The widest a slide\'s content goes (a long list of choices, in columns)', fallback: 1080, least: 480, most: 2400, token: 'content-width' },
   { key: 'page_margin', kind: 'px', lengths: true, says: "The page's margin outside the slides' ‹ and ›, and either side of their foot, as wide as the front screen's", fallback: 'clamp(18px, 3vw, 40px)', least: 0, most: 400, token: 'page-margin' },
   { key: 'question_size', kind: 'px', says: "The question's type at its largest (it is smaller on a narrow window)", fallback: 28, least: 14, most: 64, token: 'display-max' },
   { key: 'question_smallest', kind: 'px', says: "The question's type at its smallest, on a narrow window", fallback: 22, least: 10, most: 64, token: 'display-min' },
@@ -135,6 +136,7 @@ export const OWN_TOKENS = [
   { id: 'front-examples', kind: 'list', says: "The examples the front screen's field types out in turn", init: EXAMPLES.map((one) => one.text), least: 1, longest: 400 },
   { id: 'backdrop', kind: 'choice', says: 'What is drawn behind the front screen and the interview, until a browser chooses', init: 'bubbles', choices: ['bubbles', 'flowers', 'none'] },
   { id: 'front-foot-gap', kind: 'px', says: "On the front screen, the room between the column's project name and Help and settings", init: 18, least: 0, most: 200, css: '--look-front-foot-gap' },
+  { id: 'chevron-rise', kind: 'px', says: "How far over the field's top line the middles of ‹ and › stand", init: 10, least: -40, most: 14, css: '--look-chevron-rise' },
 ] as const;
 
 /** What the server says of the front screen and the nudge, look.toml's over settings.toml's. */

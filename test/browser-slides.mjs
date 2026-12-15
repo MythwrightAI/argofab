@@ -41,19 +41,21 @@ function fixed(page, shown) {
     const field = pane.querySelector('.slides-field').getBoundingClientRect();
     const upper = pane.querySelector('.slides-track > .mg-stage-slide[data-place="here"]');
     const line = upper.getBoundingClientRect().top + parseFloat(getComputedStyle(upper).paddingTop);
-    // The widest a slide's content may be on this window (a long list of choices' grid), as slides.css works it out.
-    const root = getComputedStyle(document.documentElement);
-    const frame = pane.querySelector('.mg-stage-upper').getBoundingClientRect();
-    const pad = Math.min(40, Math.max(18, innerWidth * 0.03));
-    const grid = Math.min(parseFloat(root.getPropertyValue('--mg-content-width') || 1080), frame.width - 2 * pad - 2 * ((parseFloat(root.getPropertyValue('--mg-stage-nav-gap')) || 14) + 36));
-    const column = { left: frame.left + frame.width / 2 - grid / 2, right: frame.left + frame.width / 2 + grid / 2 };
+    const row = pane.querySelector('.slides-foot .mg-composer-row')?.getBoundingClientRect();
+    // What of the slide is drawn where, cut by the stage: none of it may be under a chevron.
+    const stage = pane.querySelector('.slides-track').getBoundingClientRect();
+    const drawn = [...slide.querySelectorAll('.option, .q-visual, .card-question, .past-field, .card-why, img')].map((one) => one.getBoundingClientRect()).filter((box) => box.width && box.top < stage.bottom);
+    const over = (chevron) => drawn.some((box) => box.left < chevron.right && box.right > chevron.left && box.top < chevron.bottom && Math.min(box.bottom, stage.bottom) > chevron.top);
     const before = pane.querySelector('.mg-stage-nav.is-before:not(:disabled)')?.getBoundingClientRect();
     const after = pane.querySelector('.mg-stage-nav.is-after:not(:disabled)')?.getBoundingClientRect();
     return {
       line: Math.round(line),
-      // The chevrons' distance from the column, and their middle against the middle of the first line to the field.
-      gaps: [before ? Math.round(column.left - before.right) : null, after ? Math.round(after.left - column.right) : null],
-      off: [before, after].filter(Boolean).map((box) => Math.round(Math.abs((box.top + box.bottom) / 2 - (line + field.top) / 2))),
+      // The chevrons' distance from the field's edges, how far their middles stand over the composer's top line, and
+      // whether anything of the slide is under one; `wide`, the slide's content being wider than the field.
+      gaps: [before ? Math.round(field.left - before.right) : null, after ? Math.round(after.left - field.right) : null],
+      rise: row ? [before, after].filter(Boolean).map((box) => Math.round(row.top - (box.top + box.bottom) / 2)) : [],
+      under: [before, after].filter(Boolean).some((box) => over(box) || (row && row.left < box.right && row.right > box.left && row.top < box.bottom && row.bottom > box.top)),
+      wide: drawn.some((box) => box.right > field.right + 1),
       id: slide.dataset.slide,
       first: Math.round(range.getBoundingClientRect().top * 10) / 10,
       before: middle(pane.querySelector('.mg-stage-nav.is-before:not(:disabled)')),
@@ -70,7 +72,9 @@ function fixed(page, shown) {
  * outside the stage has moved.
  */
 async function stageHolds({ page, said, shown }) {
-  for (const [width, height] of [[1135, 656], [1593, 825], [1620, 885], [1920, 1080]]) {
+  // The narrowest leaves no room beside the field: the chevrons stand in the page's margin, over neither.
+  for (const [width, height] of [[820, 760], [1135, 656], [1593, 825], [1620, 885], [1920, 1080]]) {
+    const narrow = width < 860;
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(300);
     await settled(page);
@@ -94,8 +98,9 @@ async function stageHolds({ page, said, shown }) {
     const sides = (side) => all.map((one) => one[side]).filter(Boolean);
     const still = (points) => points.every((one) => near(one.x, points[0].x) && near(one.y, points[0].y));
     const same = firsts.every((one) => near(one, firsts[0])) && fields.size === 1 && still(sides('before')) && still(sides('after'));
-    const placed = all.every((one) => one.line - one.pill >= 64 && one.gaps.every((gap) => gap === null || (gap >= 12 && gap <= 16)) && one.off.every((off) => off <= 1));
-    said(placed, `at ${width}x${height}, the first line stands at least 64 px under the pill (${all[0].line - all[0].pill}), and the chevrons 12 to 16 px outside the widest content, a long list's grid (${all[0].gaps.join(', ')}), at the middle of the first line to the field (${[...new Set(all.flatMap((one) => one.off))].join(', ')} px off)`);
+    if (narrow) said(all.every((one) => !one.under), `at ${width}x${height}, with no room beside the field, the chevrons stand over neither it nor a slide's content (${all[0].gaps.join(', ')} px from the field's edges)`);
+    const placed = all.every((one) => one.line - one.pill >= 64 && one.gaps.every((gap) => gap === null || (gap >= 12 && gap <= 16)) && one.rise.every((rise) => rise >= 6 && rise <= 14) && !one.under);
+    if (!narrow) said(placed && all.some((one) => one.wide), `at ${width}x${height}, the first line stands at least 64 px under the pill (${all[0].line - all[0].pill}), and the chevrons 12 to 16 px outside the field (${[...new Set(all.flatMap((one) => one.gaps))].join(', ')}), their middles a little over the composer's top line (${[...new Set(all.flatMap((one) => one.rise))].join(', ')} px), with nothing of a slide under one, the ones wider than the field too (${all.filter((one) => one.under).map((one) => one.id).join(', ') || 'none'}; ${new Set(all.filter((one) => one.wide).map((one) => one.id)).size} wider)`);
     said(all.length > 4 && same && !moved.length, `at ${width}x${height}, across ${new Set(all.map((one) => one.id)).size} slides the first line's top (${[...new Set(firsts)].join(', ')}), the chevrons' middles and the field's box (${[...fields].join(' | ')}) stay put, and midway through a move nothing outside the stage moves${moved.length ? `; ${moved.slice(0, 2).join('; ')}` : ''}`);
   }
 }

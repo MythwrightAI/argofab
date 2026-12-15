@@ -4,8 +4,8 @@
 // is one box from the floor under the views' pill to the anchor over the field, the same size on every slide: each
 // slide is laid out in it top-aligned, so the question's first line starts at the same height on every one, and a short
 // slide leaves its room below; where the interview stands with no question open, its short group is centred between
-// the first line and the field. The ‹ and › stand at the middle of the room from the first line to the field, just
-// outside the column every slide's content stays in (a long list's grid at its widest), so they never move. In the foot
+// the first line and the field. The ‹ and › stand just outside the field's edges, a little over its top line (argofab-63;
+// slides.css), under the stage, so no slide's content reaches them and they never move. In the foot
 // one box holds the field (on the slide of the question open now) or Back and Edit (on any other), crossfading in
 // place. A slide too tall for the stage has its question (moon glass's FitText) a type step smaller, then clamped with
 // "more"; past that it scrolls inside the stage, with fades at its edges. Going to a slide is a crossfade and a short
@@ -13,7 +13,8 @@
 //
 // The first line is the lower of look.toml's gap under the views' pill and its share of the window (the kit's
 // `firstLine`); the stage's height is held (`upper`), so the field stays at the front screen's height whatever stands
-// under it; ‹ and › stand midway between the first line and the field (`navAt`); the foot is as wide as the page
+// under it; ‹ and › stand midway between the first line and the field (`navAt`) only where the window has no room for
+// them beside it; the foot is as wide as the page
 // (`footWidth`), the field in the front screen's column inside it. slides.css draws ‹ and › as round glass.
 
 import type { ComponentChildren } from 'preact';

@@ -5,21 +5,16 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { settled } from './rig.mjs';
 
-/** The slides' first line and the ‹'s distance from the column, as the page lays them out now. */
+/** The slides' first line and the ‹'s distance from the field, as the page lays them out now. */
 const measured = (page) =>
   page.evaluate(() => {
     const pane = document.querySelector('.pane:not([hidden])');
     const upper = pane.querySelector('.slides-track > .mg-stage-slide[data-place="here"]');
     const before = pane.querySelector('.mg-stage-nav.is-before:not(:disabled)').getBoundingClientRect();
-    // The widest a slide's content may be on this window (a long list of choices' grid), as slides.css works it out.
-    const root = getComputedStyle(document.documentElement);
-    const frame = pane.querySelector('.mg-stage-upper').getBoundingClientRect();
-    const pad = Math.min(40, Math.max(18, innerWidth * 0.03));
-    const grid = Math.min(parseFloat(root.getPropertyValue('--mg-content-width') || 1080), frame.width - 2 * pad - 2 * ((parseFloat(root.getPropertyValue('--mg-stage-nav-gap')) || 14) + 36));
-    const column = { left: frame.left + frame.width / 2 - grid / 2, right: frame.left + frame.width / 2 + grid / 2 };
+    const field = pane.querySelector('.slides-field').getBoundingClientRect();
     return {
       line: Math.round(upper.getBoundingClientRect().top + parseFloat(getComputedStyle(upper).paddingTop)),
-      gap: Math.round(column.left - before.right),
+      gap: Math.round(field.left - before.right),
     };
   });
 
@@ -41,7 +36,7 @@ export async function lookLive({ browser, url, data, said }) {
     }, before, { timeout: 5_000 }).then(() => true, () => false);
     await settled(page);
     const after = await measured(page);
-    said(moved && after.line === 37 + 200 && after.gap === 40 && (await page.evaluate(() => window.__notReloaded === true)), `look.toml changed, the open page moves its first line (${before.line} → ${after.line}) and its chevrons (${before.gap} → ${after.gap} px from the widest content) with no reload`);
+    said(moved && after.line === 37 + 200 && after.gap === 40 && (await page.evaluate(() => window.__notReloaded === true)), `look.toml changed, the open page moves its first line (${before.line} → ${after.line}) and its chevrons (${before.gap} → ${after.gap} px from the field) with no reload`);
     writeFileSync(file, 'first_line_gap = 200\nchevron_gap = "wide"\n');
     // Help and settings from the column, inline or in its drawer where the column is folded.
     if (await page.locator('.rail-button').count()) await page.click('.rail-button');

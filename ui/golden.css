@@ -142,6 +142,11 @@
   padding-bottom: 21px;
 }
 
+/* ‹ and › stand by that field (slides.css). */
+:root[data-layout='golden'] .interview-rail .slides .mg-stage-frame .mg-stage-nav {
+  --field-wide: calc(min(var(--mg-content-width, 1080px), 100cqw - 2 * var(--mg-stage-page-margin, 0px) - 2 * var(--mg-stage-nav-room)) / 1.618034);
+}
+
 :root[data-layout='golden'] .interview-rail .slides-foot .remarks {
   gap: 8px;
   margin-top: 13px;

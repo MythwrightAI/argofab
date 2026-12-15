@@ -303,17 +303,17 @@ try {
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot, ${shown} .slides-nav`).count()) === 0, 'the interview is slides side by side, the current question\'s (home) in view, and no dots: the steps bar says where');
   // The field where it stood on the front screen, under the stage; ‹ (and › where there is a slide after) just outside
-  // the content, at the middle of the slides' first line to the field.
+  // its edge and a little over its top line (argofab-63).
   for (const [width, height] of [[1920, 1080], [1275, 800], [1144, 739]]) {
     await page.setViewportSize({ width, height });
     await settled(page);
     const placed = await page.evaluate(() => {
       const box = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`)?.getBoundingClientRect();
-      const last = box('.slide.stage .option:last-child'), field = box('.slides-foot .mg-composer-row'), before = box('.mg-stage-nav.is-before:not(:disabled)'), content = { top: box('.slides-track').top + parseFloat(getComputedStyle(document.querySelector('.pane:not([hidden]) .slides-track > [data-place="here"]')).paddingTop) }, column = box('.slide.stage .options');
-      return { top: Math.round(field.top), centred: Math.round(Math.abs((before.top + before.bottom) / 2 - (content.top + box('.slides-field').top) / 2)), outside: before.right <= column.left, before: Math.round(before.right), column: Math.round(column.left), last: Math.round(last.bottom) };
+      const last = box('.slide.stage .option:last-child'), field = box('.slides-foot .mg-composer-row'), before = box('.mg-stage-nav.is-before:not(:disabled)');
+      return { top: Math.round(field.top), rise: Math.round(field.top - (before.top + before.bottom) / 2), gap: Math.round(field.left - before.right), last: Math.round(last.bottom) };
     });
     const moved = frontTop[`${width}x${height}`] === undefined ? 0 : Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`]));
-    said(moved <= 2 && placed.centred <= 1 && placed.outside, `at ${width}x${height}, the field stays where the front screen had it (${moved} px from it), and ‹ sits outside the content, at the middle of the first line to the field (${JSON.stringify(placed)})`);
+    said(moved <= 2 && placed.rise >= 6 && placed.rise <= 14 && placed.gap >= 12 && placed.gap <= 16, `at ${width}x${height}, the field stays where the front screen had it (${moved} px from it), and ‹ stands just outside its left edge, a little over its top line (${JSON.stringify(placed)})`);
   }
   await lookLive({ browser, url, data, said });
   await page.setViewportSize({ width: 1920, height: 1080 });
