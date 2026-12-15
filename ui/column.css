@@ -507,11 +507,18 @@
 
 .session-head .segments {
   display: inline-flex;
-  gap: 2px;
+  gap: var(--look-tab-gap, 8px);
   padding: 0;
   border: 0;
   background: none;
   box-shadow: none;
+}
+
+/* A narrow window takes the room between the tabs first, never their words. */
+@media (max-width: 1000px) {
+  .session-head .segments {
+    gap: min(2px, var(--look-tab-gap, 8px));
+  }
 }
 
 .session-head .segment {
