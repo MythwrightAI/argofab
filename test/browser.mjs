@@ -16,6 +16,7 @@ import { rig, root, settled } from './rig.mjs';
 import { planAndTeam } from './browser-plan.mjs';
 import { fromTemplate } from './browser-template.mjs';
 import { versionsAndAlone } from './browser-versions.mjs';
+import { wordsJudged } from './browser-words.mjs';
 import { clearOfTop, oneEdge } from './browser-column.mjs';
 import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
@@ -734,9 +735,12 @@ try {
         .then(() => true, () => false);
       said(back, 'Try again loads it');
     }
-    await page.focus('.card button.option >> nth=0');
-    await page.keyboard.press('1');
-    await page.keyboard.press('Enter');
+    if (asked === 3) await wordsJudged({ page, said, shown });
+    else {
+      await page.focus('.card button.option >> nth=0');
+      await page.keyboard.press('1');
+      await page.keyboard.press('Enter');
+    }
     if (asked === 3) {
       await page.waitForSelector('.card[aria-labelledby="q-q4"]');
       said(await inView(`${shown} .slide.stage`), 'after an answer, the next question is home, in view');

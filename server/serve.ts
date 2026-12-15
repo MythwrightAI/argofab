@@ -526,11 +526,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         return send(response, 200, { left: true });
       }
       const body = await json(request);
-      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', reask: 'reask', drop: 'drop', title: 'title', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan', team: 'team', setup: 'setup' };
+      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', reask: 'reask', drop: 'drop', take: 'taken', title: 'title', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan', team: 'team', setup: 'setup' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
       const held = store.channelOf(openSession());
-      if (held && (kind === 'ask' || kind === 'reword' || kind === 'reask' || kind === 'say' || kind === 'unsay')) {
+      if (held && (kind === 'ask' || kind === 'reword' || kind === 'reask' || kind === 'taken' || kind === 'say' || kind === 'unsay')) {
         throw new Answer(409, `This interview is held in the Mythwright channel ${held.channel} of project ${held.project} (decision 0030): ask and say things there, as yourself, with a question's choices in a \`decide\` block (two to sixteen of them). ${CLI} instructions says how.`);
       }
       if (held && kind === 'prototype' && typeof body.template === 'string' && typeof body.html === 'string') {
@@ -719,7 +719,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (store.channelOf(openSession()) && (kind === 'answer' || kind === 'revise' || kind === 'message')) {
       // Held in a channel: said there as the person, and read back from it.
       const session = openSession();
-      if (kind === 'message') await built(() => channelled.message(session, String(body.text ?? ''), files ?? []));
+      // Words under an open question go there as its answer in words, as before, until the channel's step judges
+      // them itself (mythwright-1487).
+      const during = kind === 'message' && typeof body.during === 'string' && session.state.open?.id === body.during ? body.during : null;
+      if (during) await built(() => channelled.answer(session, { kind: 'answer', question: during, chosen: [], text: String(body.text ?? ''), files }));
+      else if (kind === 'message') await built(() => channelled.message(session, String(body.text ?? ''), files ?? []));
       else await built(() => channelled.answer(session, { ...body, files, kind } as Extract<Asked, { kind: 'answer' | 'revise' }>));
       changed();
       return send(response, 200, { entry: session.entries.at(-1) ?? null });

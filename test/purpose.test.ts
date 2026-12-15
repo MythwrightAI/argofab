@@ -90,3 +90,13 @@ test('the instructions hold a short rule to show, not describe: the template cho
   assert.ok(text.includes('first\nshown to me now, with the spec'), 'the prototype comes with the spec');
   assert.ok(text.includes('`--show <file>` draws something beside the choices'), 'and ask says how');
 });
+
+test('the instructions have the agent judge words typed under a question before the step moves on (argofab-29)', () => {
+  const { text } = instructions('http://127.0.0.1:1');
+  const section = text.slice(text.indexOf('**Judge what I write before the step moves on.**'), text.indexOf('**Answer my questions.**'));
+  assert.ok(section.length > 0 && section.length < 1600, 'one short rule, beside answering the person');
+  // Three kinds of words, and what each does to the open question: taken, asked again after the change, left open.
+  for (const rule of ['**an answer**', 'argofab take q4', '**a request to change something** ("build me an azure themed editor")', 'do it, and show it, then ask the question\n    again in place', 'Never move the step on a request alone', '**a question** for you', 'the question stays open', '**a change of direction**', 'The step moves on only once its question is answered']) assert.ok(section.includes(rule), rule);
+  assert.ok(!text.includes('Words with no choice are the answer'), 'words alone are no longer the answer');
+  assert.ok(text.includes('**Words with no choice pressed are not yet an answer**'), 'and the commands say so where answers are described');
+});

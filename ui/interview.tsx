@@ -27,7 +27,9 @@ type Revising = { chosen: string[]; text: string; done: () => void };
  * A question being answered: what is chosen, the send, and the keys. Its choices (`Choices`) and its field
  * (`AnswerField`) may stand apart, as on the interview's slides, where the field stays below them; `Card` puts the two
  * together. A click or a digit only selects; the answer goes when the person sends it (the composer's send or Enter,
- * or Enter on a choice): the choices with the words, or the words alone. Alt+Shift+S skips.
+ * or Enter on a choice): the choices, with the words. Words with no choice pressed are words, not the answer: they go
+ * to the agent as a message under the question, which it judges before the question moves on (card argofab-29).
+ * Alt+Shift+S skips.
  */
 export function useAnswer(question: Question, revising?: Revising) {
   const [chosen, setChosen] = useState<string[]>(revising?.chosen ?? []);
@@ -59,6 +61,9 @@ export function useAnswer(question: Question, revising?: Revising) {
         await send('/api/revise', { question: question.id, chosen: picked, text, files: ids });
         setSending(false);
         revising.done();
+      } else if (!skipped && !picked.length) {
+        await send('/api/message', { text, files: ids, during: question.id });
+        setSending(false);
       } else await send('/api/answer', { question: question.id, chosen: picked, text, skipped, files: ids });
       return true;
     } catch (failed) {
@@ -436,12 +441,12 @@ export function Card({ question, revising }: { question: Question; revising?: Re
 
 /** What the agent said, and what the person asked it, since the person last answered or approved. */
 function sinceLast(entries: readonly Entry[]): Entry[] {
-  const last = entries.findLastIndex((one) => one.kind === 'answer' || one.kind === 'approved' || one.kind === 'changes' || one.kind === 'started' || one.kind === 'brief');
+  const last = entries.findLastIndex((one) => one.kind === 'answer' || one.kind === 'taken' || one.kind === 'approved' || one.kind === 'changes' || one.kind === 'started' || one.kind === 'brief');
   return entries.slice(last + 1).filter((one) => one.kind === 'say' || one.kind === 'message');
 }
 
 /** What the agent does that the person reads: until one of these comes after what they sent, the agent owes them. */
-const ANSWERING = new Set(['ask', 'say', 'spec', 'prototype', 'reword', 'pin-reply']);
+const ANSWERING = new Set(['ask', 'say', 'spec', 'prototype', 'reword', 'pin-reply', 'taken']);
 const SENDING = new Set(['answer', 'message', 'brief', 'rebrief', 'changes', 'revise', 'pin', 'pin-reply']);
 
 /** Whether the agent owes the person a reply: what they sent last, whether the agent has read it, and when the panel

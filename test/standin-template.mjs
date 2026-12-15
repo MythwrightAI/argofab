@@ -51,6 +51,12 @@ function answered() {
     const change = said.match(/changed the prototype's layout \([a-z0-9-]+\): (.*)\./)?.[1];
     if (change) run(['note', `Layout: ${change}`]);
     if (said.includes('The person answered') || said.includes('The person skipped')) return true;
+    // Words with no choice pressed are judged first (argofab-29): here they answer it, and are taken so.
+    const under = said.match(/The person wrote to you under (q\d+)/)?.[1];
+    if (under) {
+      run(['take', under]);
+      return true;
+    }
   }
   return false;
 }

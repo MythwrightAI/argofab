@@ -90,6 +90,17 @@ once no other is open, in the order the questions were first asked. An answer th
 Takes back the open question (or one waiting to be asked again) when a changed answer makes it moot: it is asked no
 more, and the panel shows it as dropped with your reason. Reword it instead (reword) where it still matters.`,
   },
+  take: {
+    flags: { chose: 'string' },
+    words: 'needed',
+    line: 'take q4 [--chose "Yes"]: take what the person wrote under the open question as its answer',
+    usage: `take <question id> [--chose "a|b"]
+
+What the person types under a question with no choice pressed comes to you as words ("The person wrote to you
+under q4"), never as its answer: judge them first. Where they answer it, take them as its answer: the question is
+answered with their words, and the choices they name where --chose says (one, or several where it takes several).
+A request, a question or a change of direction is no answer: do what it asks, and ask again (reword) or go on.`,
+  },
   wait: {
     flags: { timeout: 'string', forever: 'boolean' },
     words: 'none',

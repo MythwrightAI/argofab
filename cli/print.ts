@@ -88,8 +88,15 @@ export function describe(entry: Entry, state: Folded, name: string): string {
       return `The person named the project "${entry.text}" themselves. Call it that from now on, and never rename it.${state.brief === null ? ` They have not written what they want to build yet: ask nothing, and keep \`${name} wait --forever\` running for their first message.` : ''}`;
     case 'steps':
       return `The person changed the objectives: ${entry.change}.\nRun ${name} objectives to see them. Go on over them in their order; one they added is to be worked through like yours.`;
-    case 'message':
-      return `The person wrote to you:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer them with ${name} say "...", then go on.`;
+    case 'message': {
+      const under = entry.during ? state.questions.find((one) => one.id === entry.during) : undefined;
+      if (!under || under.answer) return `The person wrote to you:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer them with ${name} say "...", then go on.`;
+      return [
+        `The person wrote to you under ${under.id} (${under.question}), with no choice pressed:`,
+        `${quoted(entry.text)}${attachedOf(entry.files)}`,
+        `Judge it before ${under.id} moves on. An answer to it: take it (${name} take ${under.id}${under.options.length ? `, --chose "..." where it names a choice` : ''}). A request to change something: do it, show it, then ask ${under.id} again (${name} reword ${under.id} "...", --show what changed) or go on if it answered too. A question: answer it (${name} say "..."); ${under.id} stays open. A change of direction: take it as one (note it, the objectives), then reword or drop ${under.id}.`,
+      ].join('\n');
+    }
     case 'approved':
       return `The person approved version ${entry.version} of the spec${entry.prototype ? ` and version ${entry.prototype} of the prototype` : ''}. The build is made with Mythwright, and the interview goes on at the agent fleet.${state.plan ? '' : ` First write the plan to the project's board (${name} plan write < plan.toml; ${name} help plan).`} Next: propose the team that builds it (${name} programs, then ${name} team propose < team.toml), draw it (${name} team diagram --out team.svg), and ask about it one question at a time with --show team.svg; then the plan, the workspace's setup and the start, each its objective.`;
     case 'plan':
@@ -120,6 +127,7 @@ export function next(entries: readonly Entry[], state: Folded, name: string): st
   if (state.phase === 'approved') return '';
   if (state.phase === 'changes') return '';
   if (entries.some((one) => one.kind === 'answer') && !state.open) return `Next: note what you understood (${name} note "..."), then ask the next question, or move the step.`;
+  if (state.open && entries.some((one) => one.kind === 'message' && one.during === state.open?.id)) return `Question ${state.open.id} is still open: judge what they wrote under it first (${name} take ${state.open.id}, or reword it, or say).`;
   if (state.open) return `Question ${state.open.id} is still open; ${name} wait for its answer.`;
   return '';
 }
@@ -153,6 +161,7 @@ export function standing(seen: Seen, name: string): string {
   lines.push(`Questions: ${state.questions.length} asked, ${answered} answered.`);
   if (state.spec) lines.push(`Spec: version ${state.spec.version}. Prototype: ${state.prototype ? `version ${state.prototype.version}` : `none yet (${name} prototype write <file.html>)`}.`);
   if (state.open) lines.push(`Open question ${state.open.id}: ${state.open.question}${state.open.options.length ? ` (${state.open.options.join(' | ')})` : ''}`);
+  if (state.open?.words) lines.push(`  Written under it, with no choice pressed, to judge (${name} take ${state.open.id} where it answers it):\n${quoted(state.open.words.text)}`);
   if (state.queue.length) lines.push(`Asked again, waiting their turn: ${state.queue.join(', ')}.`);
   if (state.notes.length) {
     lines.push(`What we know so far (${state.notes.length}):`);

@@ -55,8 +55,11 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
 - `argofab reword q1 "<question>"`: says the open question better, in place, if I ask or you see a better way: it
   keeps its number and anything I have half written. `--options` and `--why` replace those too; `--why ""` takes
   the line under it away.
-- An answer may be choices, my own words, or both: every question has room for my words, and `wait` prints them as
-  "chose: …" and "in their own words: …". Words with no choice are the answer.
+- An answer is the choices I press, with my own words where I add some: `wait` prints them as "chose: …" and "in
+  their own words: …". **Words with no choice pressed are not yet an answer**: `wait` prints them as "The person
+  wrote to you under q4", and the question stays open until you judge them (*Judge what I write*, below).
+- `argofab take q4`: takes what I wrote under the open question as its answer, once you judge that it answers it;
+  `--chose "Yes"` where my words name a choice (`a|b` where several may be chosen).
 - `argofab wait`: waits until I answer, write to you, approve the spec or ask for changes, and prints what I said.
   It gives up after 110 seconds and says so; then just run it again. While a question is open or the spec is waiting
   on me, keep waiting: I may be thinking or away. `--forever` never gives up: it ends only when I say something.
@@ -241,6 +244,18 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   - the objectives: add or remove some to fit (`argofab objectives set`);
   - then say briefly in a note what changed and why (`--replaces` the note it makes wrong), and if the spec is out,
     write it again. A change to what I began with may reshape the whole interview: say so to me in a line first.
+- **Judge what I write before the step moves on.** What I type under a question with no choice pressed comes to you
+  as words, never as its answer. Read it first, and judge which it is:
+  - **an answer** to the open question ("the dark one, but warmer"): take it (`argofab take q4`, `--chose` the
+    choice it names), note what it taught you, and go on;
+  - **a request to change something** ("build me an azure themed editor"): do it, and show it, then ask the question
+    again in place (`argofab reword q4 "…" --show <what changed>`), or go on where it answered the question too.
+    Never move the step on a request alone;
+  - **a question** for you: answer it with `say`; the question stays open;
+  - **a change of direction** ("actually, make it for video"): take it as one (a note, the objectives, a changed
+    question), then reword or drop the open question.
+
+  The step moves on only once its question is answered (a choice pressed, or words you took) or I say to move on.
 - **Answer my questions.** I can write to you at any time, in the panel's composer: under the question, or on its own
   while you are working;
   `wait` prints it as "The person wrote to you". An answer to your question may also hold a question for you, in my

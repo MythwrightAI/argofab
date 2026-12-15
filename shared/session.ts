@@ -92,7 +92,13 @@ export type Said =
   | { kind: 'reask'; from: 'agent'; question: string; why: string; text: string | null; options: string[] | null; was: { chosen: string[]; text: string; skipped: boolean }; show?: string | null; shows?: (string | null)[] | null }
   /** The open question (or one waiting to be asked again) taken back by the agent, with why: it is asked no more. */
   | { kind: 'drop'; from: 'agent'; question: string; why: string }
-  | { kind: 'message'; from: 'person'; text: string; files?: Attached[] }
+  /**
+   * What the person wrote to the agent. `during` is the question open as they wrote it with no choice pressed: words,
+   * which the agent judges before the question is answered (card argofab-29).
+   */
+  | { kind: 'message'; from: 'person'; text: string; files?: Attached[]; during?: string }
+  /** The person's words under the open question (`message`, the message's number), taken by the agent as its answer. */
+  | { kind: 'taken'; from: 'agent'; question: string; message: number; text: string; chosen: string[] }
   /** A comment the person pinned to a spot: of the prototype (with the view it showed and what was there), or of a figure. */
   | { kind: 'pin'; from: 'person'; id: string; target: PinTarget; figure: string; version: number; x: number; y: number; view: string; spot: Spot | null; text: string }
   /** What was said in a pin's thread after it: the person, or the agent answering. */
@@ -174,6 +180,8 @@ export interface Question {
   reasked?: string | null;
   /** Why the agent took it back, unanswered; none otherwise. */
   dropped?: string | null;
+  /** The person's last words written under it while it was open with no choice pressed, until it is answered. */
+  words?: { text: string; seq: number } | null;
 }
 
 export interface Note {
@@ -312,10 +320,24 @@ export function fold(entries: readonly Entry[]): Folded {
         if (asked) {
           asked.answer = { chosen: entry.chosen, text: entry.text, skipped: entry.skipped, seq: entry.seq };
           asked.reasked = null;
+          asked.words = null;
         }
         if (state.open?.id === entry.question) state.open = nextAsked(state);
         break;
       }
+      case 'taken': {
+        const asked = state.questions.find((one) => one.id === entry.question);
+        if (asked) {
+          asked.answer = { chosen: entry.chosen, text: entry.text, skipped: false, seq: entry.seq };
+          asked.reasked = null;
+          asked.words = null;
+        }
+        if (state.open?.id === entry.question) state.open = nextAsked(state);
+        break;
+      }
+      case 'message':
+        if (entry.during && state.open?.id === entry.during) state.open.words = { text: entry.text, seq: entry.seq };
+        break;
       case 'brief':
         state.brief = entry.text;
         break;
@@ -458,7 +480,8 @@ export type Asked =
   | { kind: 'reask'; question: string; why: string; text?: string; options?: string[]; show?: string; shows?: (string | null)[] }
   | { kind: 'drop'; question: string; why: string }
   | { kind: 'steps'; steps: { id?: string; name: string; learn?: string; group?: string }[]; by?: 'person' | 'agent'; clear?: boolean }
-  | { kind: 'message'; text: string; files?: Attached[] }
+  | { kind: 'message'; text: string; files?: Attached[]; during?: string }
+  | { kind: 'taken'; question: string; chosen?: string[] }
   | { kind: 'say'; text: string }
   | { kind: 'unsay'; id: string }
   | { kind: 'extensions'; extensions: { name: string; does?: string; supply?: string }[] }
@@ -661,7 +684,21 @@ export function admit(state: Folded, asked: Asked): Said {
     }
     case 'message': {
       const files = attachments(asked.files);
-      return { kind: 'message', from: 'person', text: files && !String(asked.text ?? '').trim() ? '(see what is attached)' : words(asked.text, 'The message'), ...(files ? { files } : {}) };
+      // Words under a question that is no longer open are words all the same: they go, with no question named.
+      const during = typeof asked.during === 'string' && state.open?.id === asked.during.trim() ? state.open.id : null;
+      return { kind: 'message', from: 'person', text: files && !String(asked.text ?? '').trim() ? '(see what is attached)' : words(asked.text, 'The message'), ...(files ? { files } : {}), ...(during ? { during } : {}) };
+    }
+    case 'taken': {
+      asking();
+      const open = state.open;
+      const id = String(asked.question ?? '').trim();
+      if (!open || open.id !== id) throw new Refused(`Only the open question's answer can be taken from what the person wrote${open ? `; the open one is ${open.id}` : '; none is open'}.`);
+      if (!open.words) throw new Refused(`The person has written nothing under ${open.id} since it was asked: wait for their answer.`);
+      const chosen = (asked.chosen ?? []).map((one) => one.trim()).filter(Boolean);
+      const unknown = chosen.find((one) => !open.options.includes(one));
+      if (unknown !== undefined) throw new Refused(`"${unknown}" is not one of ${open.id}'s choices, which are: ${open.options.join('; ')}.`);
+      if (!open.multi && chosen.length > 1) throw new Refused(`Only one choice may be given to ${open.id}.`);
+      return { kind: 'taken', from: 'agent', question: open.id, message: open.words.seq, text: open.words.text, chosen };
     }
     case 'say':
       return { kind: 'say', from: 'agent', text: words(asked.text, 'What you say'), id: `m${state.says.length + 1}` };

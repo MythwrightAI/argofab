@@ -370,6 +370,15 @@ async function run(argv: string[]): Promise<void> {
       console.log(`Dropped ${id}.${open ? ` ${open.id} is open now: ${NAME} wait for its answer.` : ` No question is open: ask the next, or ${NAME} wait.`}`);
       return;
     }
+    case 'take': {
+      const id = words.trim();
+      if (!/^q\d+$/.test(id)) throw new Said(`Name the open question whose answer the person wrote: ${NAME} take q4, with --chose "Yes" where their words name a choice.`);
+      const chosen = typeof flags.chose === 'string' ? flags.chose.split('|').map((one) => one.trim()).filter(Boolean) : [];
+      const answer = await call(url, 'POST', '/api/agent/take', { question: id, chosen });
+      const open = (answer.state as Folded).open;
+      console.log(`Took what the person wrote as the answer to ${id}${chosen.length ? ` (chose: ${chosen.join('; ')})` : ''}.${open ? ` ${open.id} is open now: ${NAME} wait for its answer.` : ` Next: note what you understood (${NAME} note "..."), then ask the next question, or move the step.`}`);
+      return;
+    }
     case 'wait':
       return waitFor(url, secondsOf(flags.timeout, WAIT_S, MOST_WAIT_S), flags.forever === true);
     case 'note': {

@@ -181,6 +181,24 @@ function waitForAnswer() {
     if (pinned) run(['reply', pinned[1], pinned[2] ? 'I will split it into two cards: undo first, then redo.' : 'I will make that larger in the next version.']);
     // Asked to see something, it shows it: the open question reworded in place with a visual beside its choices.
     const open = /show me|can i see/i.test(said) ? run(['session']).match(/Open question (q\d+): (.*?)(?: \(|$)/m) : null;
+    // Words under the open question are judged first (argofab-29): a request is done and shown, and the question asked
+    // again in place; a question answered, the question left open; an answer taken, a choice it names with it.
+    const under = said.match(/The person wrote to you under (q\d+) \((.*?)\), with no choice pressed:\n((?: {2}> .*\n?)+)/);
+    if (under) {
+      const words = under[3].split('\n').map((line) => line.replace(/^ {2}> /, '')).filter(Boolean).join(' ');
+      if (/azure/i.test(words)) {
+        writeFileSync(join(visuals, 'azure.html'), page('The editor, azure', '#0a3d7a'));
+        run(['say', 'Done: the editor is azure now. Is that the look?']);
+        run(['reword', under[1], 'I made it azure, as you asked. Is that the look?', '--show', join(visuals, 'azure.html')]);
+      } else if (words.trim().endsWith('?')) run(['say', 'Yes; and you can change it later.']);
+      else {
+        const choices = run(['session']).match(/Open question q\d+: .*? \((.*)\)$/m)?.[1].split(' | ') ?? [];
+        const named = choices.find((one) => new RegExp(`\\b${one.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(words));
+        run(['take', under[1], ...(named ? ['--chose', named] : [])]);
+        return `The person answered ${under[1]}:\n${named ? `  chose: ${named}\n` : ''}  in their own words:\n  > ${words}\n`;
+      }
+      continue;
+    }
     if (open) run(['reword', open[1], open[2], '--show', join(visuals, 'look.html')]);
     else if (said.includes('The person wrote to you')) run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
     if (said.includes('The person answered') || said.includes('The person skipped') || said.includes('approved') || said.includes('asks for changes')) return said;
