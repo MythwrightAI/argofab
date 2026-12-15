@@ -2,6 +2,8 @@
 // person's `serve`. Its credential is kept in the person's settings (decision 0013), one file per address, readable
 // by them alone and never printed.
 
+import type { Try } from '../shared/tries.ts';
+import { deadSaid, leftOut, triesIn, TriesRefused } from '../shared/tries.ts';
 import type { Task } from '../shared/waiting.ts';
 import { atHand, tasksIn, TasksRefused } from '../shared/waiting.ts';
 import { alike } from '../shared/several.ts';
@@ -191,7 +193,8 @@ async function waitFor(url: string, seconds: number, forever = false): Promise<v
       }
       tries = 0;
       if (forever && !answer.entries.length) continue;
-      return printWaited(answer, seconds);
+      printWaited(answer, seconds);
+      return answer.entries.length ? sayDead(answer.state as Folded) : undefined;
     } catch (error) {
       if (!(error instanceof Said) || !error.message.startsWith('Nothing answers at') || tries++ >= 30) throw error;
       await new Promise((done) => setTimeout(done, 1_000));
@@ -225,6 +228,22 @@ async function prototypeFrom(url: string, id: string, flags: Asked['flags']): Pr
   if (written.warned) console.log(`Left out: ${written.warned.split('\n').map((one) => one.replace(/^template: /, '')).join('; ')}.`);
   if (typeof flags.out === 'string') console.log(`The file is kept as ${flags.out}: edit it where options cannot say what the spec does, then ${NAME} prototype write ${flags.out}.`);
   console.log(`Change it with --options first. Show a panel of it beside a question with --show prototype#<panel>. Each layout change and each colour the person sets reaches your wait. Next: ${NAME} wait.`);
+}
+
+/** The controls of the latest prototype that did nothing as the panel pressed them in a copy of it (argofab-81). */
+function sayDead(state: Folded | undefined): void {
+  const version = state?.prototype?.version;
+  const found = version ? state?.pressed?.[String(version)] : undefined;
+  const said = found && state?.phase !== 'approved' ? deadSaid(version!, found.pressed, found.dead) : '';
+  if (said) console.log(said);
+}
+
+function refusingTries(text: string): Try[] {
+  try {
+    return triesIn(text);
+  } catch (error) {
+    throw error instanceof TriesRefused ? new Said(error.message) : error;
+  }
 }
 
 async function run(argv: string[]): Promise<void> {
@@ -496,7 +515,19 @@ async function run(argv: string[]): Promise<void> {
     case 'prototype': {
       const [verb, ...rest] = words.split(' ');
       if (verb === 'from') return prototypeFrom(url, rest.join(' ').trim(), flags);
-      if (verb !== 'write') throw new Said(`prototype takes the word from or write: ${NAME} prototype from video-editor, or ${NAME} prototype write <file.html>`);
+      if (verb === 'try') {
+        if (process.stdin.isTTY) throw new Said(`Hand the list on standard input, a line each: printf 'works | Run a kernel | #run\\nshown | Read its counters | a page cannot read them' | ${NAME} prototype try`);
+        const tries = refusingTries(await readAll());
+        const answer = await call(url, 'POST', '/api/agent/tries', { tries });
+        const state = answer.state as Folded;
+        const works = tries.filter((one) => one.works).length;
+        console.log(`The person sees what they can try in version ${answer.entry.version}: ${works}, and ${tries.length - works} shown only.`);
+        const left = state.spec ? leftOut(state.spec.text, tries) : [];
+        if (left.length) console.log(`The spec's must-haves this leaves out, which the person is told are missing: ${left.join('; ')}. Make each work, or say why it is only shown.`);
+        sayDead(state);
+        return;
+      }
+      if (verb !== 'write') throw new Said(`prototype takes the word from, write or try: ${NAME} prototype from video-editor, or ${NAME} prototype write <file.html>`);
       const path = rest.join(' ').trim();
       let html: string;
       if (path) {
@@ -508,7 +539,7 @@ async function run(argv: string[]): Promise<void> {
       const answer = await call(url, 'POST', '/api/agent/prototype', { html });
       console.log(`Prototype version ${answer.entry.version} is shown to the person beside the spec, in a sandbox: it runs its own scripts and reaches nothing else.`);
       for (const one of prototypeWarnings(html)) console.log(one);
-      console.log(`Next: ${NAME} wait for the person to try it, and approve or ask for changes.`);
+      console.log(`Next: do each must-have in it yourself, say which work (${NAME} prototype try < list), its simulation, the plan, then ${NAME} wait.`);
       return;
     }
     case 'simulation': {
@@ -529,6 +560,7 @@ async function run(argv: string[]): Promise<void> {
       const steps = (answer.entry.tour as { steps: unknown[] }).steps.length;
       console.log(`The simulation of prototype version ${answer.entry.version} is kept, ${steps} ${steps === 1 ? 'step' : 'steps'}: the person is asked whether to see it, and Play simulation plays it whenever.`);
       if (steps > SIMULATION_STEPS) console.log(`It has ${steps} steps; about ${SIMULATION_STEPS} at most keeps it short enough to watch. Leave out what repeats, keeping every main screen once.`);
+      sayDead(answer.state as Folded);
       console.log(`Next: ${NAME} wait: where the person leaves it reaches you.`);
       return;
     }
@@ -563,6 +595,7 @@ async function run(argv: string[]): Promise<void> {
       const renamed = Object.entries(answer.ids as Record<string, string>).filter(([mine, theirs]) => mine !== theirs);
       if (renamed.length) console.log(`Each new card's id on the board: ${renamed.map(([mine, theirs]) => `${mine} is ${theirs}`).join(', ')}. Use those from now on (${NAME} plan toml prints them).`);
       if (board) console.log(`\n${planTable(board, NAME)}`);
+      sayDead(answer.state as Folded);
       return;
     }
     case 'programs': {

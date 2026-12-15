@@ -135,7 +135,7 @@ const PROTOTYPE = (version, changes) => `<!doctype html>
   main { transform-origin: 0 0; }
 </style></head>
 <body>
-  <aside><h2>Tiles</h2><div id="tiles"></div><p id="picked">Picked: grass</p><select id="theme" aria-label="Theme" style="width:140px"><option>System</option><option>Dark</option><option>Light</option></select><p><button data-view="Level">Level</button> <button data-view="Tiles">Tiles</button></p>${changes ? `<p id="changed">${changes}</p>` : ''}</aside>
+  <aside><h2>Tiles</h2><div id="tiles"></div><p id="picked">Picked: grass</p><select id="theme" aria-label="Theme" style="width:140px"><option>System</option><option>Dark</option><option>Light</option></select><p><button data-view="Level">Level</button> <button data-view="Tiles">Tiles</button> <button id="export">Export</button></p>${changes ? `<p id="changed">${changes}</p>` : ''}</aside>
   <main id="grid" aria-label="The level" tabindex="-1"></main>
   <div class="label">Prototype, version ${version}: not the application · ? for keys</div>
   <div id="keys" role="dialog" aria-label="Keys"><h2>Keys</h2><p>Ctrl + / - or Ctrl+wheel: zoom · 0: fit · 1: 100% · arrows: pan · ?: this sheet · Esc: close</p></div>

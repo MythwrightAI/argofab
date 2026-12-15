@@ -2,6 +2,7 @@
 // comes to (`fold`), with the checks each new entry is held to. Pure, so the store, the server, the command line and
 // the panel share it, and its cases are tested with no files and no server.
 
+import { deadOf, triesOf } from './tries.ts';
 import { changesText, MOST_CHANGES, PARTS } from './changes.ts';
 import { apart } from './several.ts';
 import type { Step } from './steps.ts';
@@ -29,7 +30,7 @@ function nextAsked(state: Folded): Question | null {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, briefBefore: [], queue: [], reopened: [], prototype: null, simulations: {}, played: [], removedFixed: [], layout: null, palettes: {}, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, briefBefore: [], queue: [], reopened: [], prototype: null, simulations: {}, tries: {}, pressed: {}, played: [], removedFixed: [], layout: null, palettes: {}, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
   // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
   const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
   const left: string[] = [];
@@ -180,6 +181,12 @@ export function fold(entries: readonly Entry[]): Folded {
       case 'simulation':
         state.simulations[String(entry.version)] = entry.tour;
         break;
+      case 'tries':
+        state.tries[String(entry.version)] = entry.tries;
+        break;
+      case 'pressed':
+        state.pressed[String(entry.version)] = { pressed: entry.pressed, dead: entry.dead };
+        break;
       case 'played':
         state.played.push({ version: entry.version, how: entry.how, step: entry.step, of: entry.of, seq: entry.seq });
         break;
@@ -283,6 +290,8 @@ export type Asked =
   | { kind: 'spec'; text: string; figures?: string[] }
   | { kind: 'prototype'; html: string; template?: string; options?: string }
   | { kind: 'simulation'; tour: unknown }
+  | { kind: 'tries'; tries: unknown }
+  | { kind: 'pressed'; version?: unknown; pressed?: unknown; dead?: unknown }
   | { kind: 'played'; version: number; how: string; step: number }
   | { kind: 'layout'; version: number; layout: unknown; before?: unknown }
   | { kind: 'palette'; of: string; version?: number; colours: unknown }
@@ -616,6 +625,16 @@ export function admit(state: Folded, asked: Asked): Said {
       if (!state.prototype) throw new Refused('There is no prototype yet to play a simulation of: write the prototype first.');
       const tour = refusing(() => readTour(asked.tour));
       return { kind: 'simulation', from: 'agent', version: state.prototype.version, tour };
+    }
+    case 'tries': {
+      stopped();
+      if (!state.prototype) throw new Refused('There is no prototype yet to try anything in: write the prototype first.');
+      return { kind: 'tries', from: 'agent', version: state.prototype.version, tries: refusing(() => triesOf(asked.tries)) };
+    }
+    case 'pressed': {
+      const version = Number(asked.version);
+      if (version !== state.prototype?.version || state.pressed[String(version)]) throw new Refused('That version is not the latest, or its controls were pressed already.');
+      return { kind: 'pressed', from: 'system', version, pressed: Math.max(0, Math.min(500, Math.floor(Number(asked.pressed) || 0))), dead: deadOf(asked.dead) };
     }
     case 'played': {
       const tour = state.simulations[String(asked.version)];

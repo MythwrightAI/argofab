@@ -1,6 +1,7 @@
 // What is said in an interview session (its entries, as its transcript keeps them) and what they come to, as types:
 // session.ts folds the one into the other and checks each new one.
 
+import type { Dead, Try } from './tries.ts';
 import type { Step } from './steps.ts';
 import type { Team } from './team.ts';
 import type { SetupItem } from './setup.ts';
@@ -119,6 +120,10 @@ export type Said =
   | { kind: 'prototype'; from: 'agent'; version: number; html: string; template?: string; options?: string }
   /** A played simulation of a version of the prototype (argofab-49): moon glass's tour, steps through it as the person would use it. */
   | { kind: 'simulation'; from: 'agent'; version: number; tour: Tour }
+  /** What can be done in a version of the prototype, as the agent tried it, and what is only shown (argofab-81). */
+  | { kind: 'tries'; from: 'agent'; version: number; tries: Try[] }
+  /** The panel pressed the controls of a copy of a version: how many, and those nothing came of. */
+  | { kind: 'pressed'; from: 'system'; version: number; pressed: number; dead: Dead[] }
   /** The person played a version's simulation: to its end, or left at a step (from 0) of how many. */
   | { kind: 'played'; from: 'person'; version: number; how: 'done' | 'left'; step: number; of: number }
   /**
@@ -233,6 +238,9 @@ export interface Folded {
   prototype: { version: number; html: string; seq: number; template?: string; options?: string } | null;
   /** Each version's simulation, the last the agent wrote for it, by the prototype's version (argofab-49). */
   simulations: Record<string, Tour>;
+  /** What can be tried in each version of the prototype, by its number, and the controls of it that do nothing. */
+  tries: Record<string, Try[]>;
+  pressed: Record<string, { pressed: number; dead: Dead[] }>;
   /** Each time the person played one: its version, how it ended and where. */
   played: { version: number; how: 'done' | 'left'; step: number; of: number; seq: number }[];
   /** The objectives every interview ends with that the person took away. */

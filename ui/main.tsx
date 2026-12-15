@@ -20,6 +20,7 @@ import { SignIn } from './signin.tsx';
 import { ask, Sheet, wireKeys } from './keys.tsx';
 import { wireVersions } from './versions.tsx';
 import { wireEarlierPins } from './earlier.tsx';
+import { Pressed } from './tries.tsx';
 import { ChangesDrawer } from './changes.tsx';
 import { SimulationPlayer } from './simulation.tsx';
 import { DevTools } from './devtools.tsx';
@@ -147,6 +148,7 @@ function SessionViews({ told }: { told: Told }) {
       )}
       <SessionHead told={told} views={views} />
       <SimulationPlayer told={told} meta={meta} />
+      <Pressed told={told} />
       <div class="session-body">
         <Pane view="interview">
           <Interview told={told} name={meta.name} openSpec={openSpec} openPrototype={openPrototype} />

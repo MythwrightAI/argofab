@@ -17,7 +17,7 @@ import { framedTourPage, TourPlayer } from '../../moonglass/src/preact/index.ts'
 import type { Folded } from '../shared/session.ts';
 import type { SimulationWhen } from '../shared/simulation.ts';
 import { SIMULATION_WHENS, tourSaid, unoffered } from '../shared/simulation.ts';
-import { useAsked } from './keys.tsx';
+import { ask, useAsked } from './keys.tsx';
 import type { Meta, Told } from './live.ts';
 import { send, shown as addressed } from './live.ts';
 import { simulationSaid } from './look.ts';
@@ -104,7 +104,7 @@ const NOTED_MS = 7_000;
 
 /** The offer: a small card at the foot of the page the person is on. Enter takes it and Esc puts it away, wherever the
  *  keyboard is but in words, a choice or a button; the keyboard itself is never taken. */
-function Offer({ title, said, show, later, look }: { title: string; said: string; show: () => void; later: () => void; look: () => void }) {
+function Offer({ title, said, show, use, later, look }: { title: string; said: string; show: () => void; use: () => void; later: () => void; look: () => void }) {
   const acts = useRef({ show, later });
   acts.current = { show, later };
   useEffect(() => {
@@ -127,6 +127,9 @@ function Offer({ title, said, show, later, look }: { title: string; said: string
       <div class="simulation-offer-acts">
         <button type="button" class="mg-button primary" onClick={show} aria-keyshortcuts="Enter">
           Show me <kbd>Enter</kbd>
+        </button>
+        <button type="button" class="mg-button" onClick={use} data-tip="Run it as an application of its own" data-tip-key="R">
+          Use it yourself
         </button>
         <button type="button" class="mg-button quiet" onClick={later} aria-keyshortcuts="Escape">
           Not now <kbd>Esc</kbd>
@@ -202,6 +205,11 @@ export function SimulationPlayer({ told, meta }: { told: Told; meta: Meta }) {
             if (localStorage.getItem(NOTED)) return;
             localStorage.setItem(NOTED, 'yes');
             setNoted(true);
+          }}
+          use={() => {
+            answered();
+            choose('prototype');
+            ask('run');
           }}
           look={() => (answered(), choose('prototype'))}
         />

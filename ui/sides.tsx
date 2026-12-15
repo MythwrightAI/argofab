@@ -26,6 +26,7 @@ import { EarlierPins } from './earlier.tsx';
 import { DraftSpec } from './shaping.tsx';
 import { PlayButton } from './simulation.tsx';
 
+import { TriesButton, TriesDrawer } from './tries.tsx';
 import type { Versions } from './versions.tsx';
 
 export function Spec({ told, meta }: { told: Told; meta: Meta }) {
@@ -110,6 +111,7 @@ export function Verdict({
   versions,
   onRun,
   earlier,
+  tries,
 }: {
   told: Told;
   meta: Meta;
@@ -122,6 +124,8 @@ export function Verdict({
   onRun?: () => void;
   /** Comments made on earlier versions of the prototype, listed where the latest is shown (argofab-48). */
   earlier?: ComponentChildren;
+  /** You can try: what works in the prototype, as the agent tried it (argofab-81). */
+  tries?: ComponentChildren;
 }) {
   const session = told.session!;
   const state = session.state;
@@ -194,8 +198,9 @@ export function Verdict({
               </button>
             ))}
           {earlier}
+          {tries}
           {what === 'prototype' && prototype && onRun && (
-            <button class="mg-button quiet run-button" onClick={onRun} title="Run it as an application of its own (R)">
+            <button class="mg-button primary run-button" onClick={onRun} title="Run it as an application of its own (R)">
               <svg class="run-icon" viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M5 3.5v9l7.5-4.5z" />
               </svg>
@@ -205,7 +210,7 @@ export function Verdict({
           {spec && state.phase !== 'approved' && <ChangesButton session={session.id} />}
           {state.phase === 'spec' && spec && (
             <>
-              <button class="mg-button primary" onClick={press} title={`Approve (${mac ? '⌘' : 'Ctrl'}+Enter)`}>
+              <button class={`mg-button ${what === 'prototype' ? '' : 'primary'}`} onClick={press} title={`Approve (${mac ? '⌘' : 'Ctrl'}+Enter)`}>
                 {state.plan ? (prototype ? 'Approve spec, prototype and plan' : 'Approve spec and plan') : prototype ? 'Approve spec and prototype' : 'Approve'}
               </button>
             </>
@@ -270,6 +275,8 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
     );
   };
   useAsked('run', run);
+  const [trying, setTrying] = useState(false);
+  useAsked('tries', () => setTrying((was) => !was));
   // The frame is shown once its page has loaded, so one still coming is never seen half drawn (argofab-50); one that
   // never says so is shown all the same after a while.
   const [loaded, setLoaded] = useState('');
@@ -299,7 +306,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   const versions = session.entries.filter((one) => one.kind === 'prototype').map((one) => ({ version: (one as { version: number }).version, at: String((one as { at?: string }).at ?? '') }));
   return (
     <div class="prototype" ref={held}>
-      <Verdict told={told} meta={meta} what="prototype" commenting={commenting} setCommenting={setCommenting} versions={{ all: versions, shown: version, choose: (one) => (setCommenting(false), setViewing(one)) }} onRun={run} earlier={before.length ? <EarlierPins pins={before} go={goTo} /> : null} />
+      <Verdict told={told} meta={meta} what="prototype" commenting={commenting} setCommenting={setCommenting} versions={{ all: versions, shown: version, choose: (one) => (setCommenting(false), setViewing(one)) }} onRun={run} earlier={before.length ? <EarlierPins pins={before} go={goTo} /> : null} tries={<TriesButton told={told} version={version} open={trying} toggle={() => setTrying(!trying)} />} />
       <PinsOn
         told={told}
         pins={pins}
@@ -339,6 +346,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
           <iframe class="prototype-alone-frame" title={`Prototype, version ${version}, alone`} src={address} sandbox="allow-scripts" referrerpolicy="no-referrer" />
         </div>
       )}
+      <TriesDrawer told={told} version={version} open={trying} close={() => setTrying(false)} frame={frame} />
       <p class="run-told" role="status" aria-live="polite" hidden={ran?.version !== version}>
         {ran?.version === version && ran.said}
       </p>

@@ -34,13 +34,28 @@ export const PROTOTYPE_POLICY = [
 const HELPER = `<script>(()=>{const roles={BUTTON:'button',A:'link',INPUT:'input',SELECT:'select',TEXTAREA:'textbox',IMG:'image',H1:'heading',H2:'heading',H3:'heading',LI:'item',CANVAS:'canvas'};const say=(e)=>{if(!e)return null;const label=e.getAttribute('aria-label')||e.getAttribute('alt')||e.getAttribute('title')||'';const text=(e.innerText||e.textContent||'').trim().replace(/\\s+/g,' ').slice(0,80);const path=[];for(let n=e;n&&n!==document.body&&path.length<4;n=n.parentElement)path.unshift(n.tagName.toLowerCase()+(n.id?'#'+n.id:'')+(n.classList.length?'.'+[...n.classList].slice(0,2).join('.'):''));return{role:e.getAttribute('role')||roles[e.tagName]||e.tagName.toLowerCase(),label:label.slice(0,80),text,path:path.join(' > ')}};addEventListener('message',(m)=>{const q=m.data;if(!q||q.type!=='argofab:at')return;parent.postMessage({type:'argofab:at',id:q.id,spot:say(document.elementFromPoint(q.x*innerWidth,q.y*innerHeight)),view:(document.querySelector('meta[name="view"]')||{}).content||(document.body&&document.body.dataset.view)||location.hash.slice(1)||document.title||''},'*')});addEventListener('message',(m)=>{const q=m.data;if(!q||q.type!=='argofab:in')return;const W=innerWidth,H=innerHeight,l=q.x*W,t=q.y*H,r=(q.x+q.w)*W,b=(q.y+q.h)*H,found=[];for(const e of document.body?document.body.querySelectorAll('*'):[]){const x=e.getBoundingClientRect(),a=x.width*x.height;if(!a||a>0.9*W*H)continue;const o=Math.max(0,Math.min(x.right,r)-Math.max(x.left,l))*Math.max(0,Math.min(x.bottom,b)-Math.max(x.top,t));if(o>=a/2)found.push([a,e])}found.sort((one,two)=>two[0]-one[0]);const kept=[];for(const [,e] of found){if(kept.some((k)=>k.contains(e)))continue;kept.push(e);if(kept.length>=12)break}parent.postMessage({type:'argofab:in',id:q.id,inside:kept.map(say)},'*')});addEventListener('load',()=>{const h=decodeURIComponent(location.hash.slice(1)),t=window.moonglassTemplate;if(!h||!t||!t.app||!t.app.views.get(h))return;t.app.openView(h);requestAnimationFrame(()=>{const v=document.querySelector('[data-view="'+CSS.escape(h)+'"]'),g=v&&v.closest('.mg-group');if(g){g.style.outline='2px solid var(--mg-accent,#e8a33d)';g.style.outlineOffset='-2px';g.dataset.shown='1'}})})})();</script>`;
 
 /**
+ * What can be tried, gone to (argofab-81): the panel names a selector of the page, or several with `>>` between them, and
+ * the helper presses each but the last and shows that one, outlined for a moment; it answers whether it is there.
+ */
+const GOES = `<script>addEventListener('message',async(m)=>{const q=m.data;if(!q||q.type!=='argofab:go')return;const say=(there)=>parent.postMessage({type:'argofab:go',id:q.id,there},'*');const find=async(s)=>{for(let n=0;n<10;n++){let e=null;try{e=document.querySelector(s)}catch{return null}if(e&&e.getClientRects().length)return e;await new Promise((d)=>setTimeout(d,60))}return null};const steps=String(q.at||'').split('>>').map((s)=>s.trim()).filter(Boolean);for(const s of steps.slice(0,-1)){const e=await find(s);if(!e)return say(false);e.click()}const e=steps.length?await find(steps[steps.length-1]):null;if(!e)return say(false);e.scrollIntoView({block:'nearest',inline:'nearest'});const was=[e.style.outline,e.style.outlineOffset];e.style.outline='2px solid #8ab4f8';e.style.outlineOffset='2px';setTimeout(()=>{e.style.outline=was[0];e.style.outlineOffset=was[1]},1800);say(true)})</script>`;
+
+/**
+ * Added to a copy of the prototype no one sees (argofab-81): each control that can be pressed is, once, and what nothing
+ * comes of is told to the panel. Something came of it where the page's tree, its scroll, its keyboard or a canvas
+ * changed, or it asked or opened anything. Where a page changes by itself a dead control may pass; none is named that
+ * is not dead. A page that is not being drawn (its window in the background) says nothing at all.
+ */
+const PRESSES = `<script>addEventListener('load',()=>setTimeout(async()=>{const drawn=()=>new Promise((d)=>{let ok=false;requestAnimationFrame(()=>requestAnimationFrame(()=>{ok=true;setTimeout(()=>d(true),70)}));setTimeout(()=>ok||d(false),1500)});let came=false;const yes=()=>{came=true};for(const n of ['alert','open','print'])window[n]=()=>{yes();return null};window.confirm=()=>{yes();return true};window.prompt=()=>{yes();return ''};new MutationObserver(yes).observe(document,{childList:true,subtree:true,attributes:true,characterData:true});for(const e of ['scroll','play','fullscreenchange','toggle','change','input','submit'])addEventListener(e,yes,true);const marks=()=>[...document.querySelectorAll('canvas')].slice(0,4).map((c)=>{try{return c.width+'x'+c.height+c.toDataURL('image/png').slice(-400)}catch{return ''}}).join();const path=(e)=>{const p=[];for(let n=e;n&&n!==document.body&&p.length<4;n=n.parentElement)p.unshift(n.tagName.toLowerCase()+(n.id?'#'+n.id:'')+(n.classList.length?'.'+[...n.classList].slice(0,2).join('.'):''));return p.join(' > ')};const pressable='button,[role=button],[role=tab],[role=menuitem],[role=switch],a';const on=(e)=>e.matches('[aria-selected=true],[aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true][role=radio]');const seen=new Set(),dead=[];const until=Date.now()+20000;let pressed=0;for(;;){const e=[...document.querySelectorAll(pressable)].find((one)=>!seen.has(one)&&one.getClientRects().length&&!one.disabled&&one.getAttribute('aria-disabled')!=='true'&&!one.closest('[inert]'));if(!e||seen.size>=120||Date.now()>until)break;seen.add(e);if(on(e))continue;const label=(e.getAttribute('aria-label')||e.innerText||e.title||'').trim().slice(0,80),where=path(e);await 0;came=false;const was=marks(),focus=document.activeElement;pressed+=1;try{e.click()}catch{yes()}if(!(await drawn()))return;if(!came&&document.activeElement===focus&&marks()===was)dead.push({label,path:where})}parent.postMessage({type:'argofab:pressed',pressed,dead},'*')},900))</script>`;
+
+/**
  * A prototype with the helper added at its end, and moon glass's page's side of the palette, in the brand's word, where
  * it says one (decision 0040; one made from a moon glass template before its line was written is given it here).
  */
 export function withHelper(html: string): string {
   const said = servedPalette(html, brand.id);
   const at = said.toLowerCase().lastIndexOf('</body>');
-  return at < 0 ? said + HELPER + SHOWN : said.slice(0, at) + HELPER + SHOWN + said.slice(at);
+  const added = HELPER + GOES + SHOWN;
+  return at < 0 ? said + added : said.slice(0, at) + added + said.slice(at);
 }
 
 /**
@@ -85,7 +100,7 @@ export function withShown(name: string, bytes: Buffer, whole = false): Buffer {
  * its scripts and nothing more, and held to what it carries itself. It cannot fetch anything, reach the panel or its
  * API, or be framed by another page; opened alone in a tab, it is held the same.
  */
-export function prototype(response: ServerResponse, html: string): void {
+export function prototype(response: ServerResponse, html: string, pressed = false): void {
   response.writeHead(200, {
     'content-type': 'text/html; charset=utf-8',
     'cache-control': 'no-store',
@@ -93,5 +108,5 @@ export function prototype(response: ServerResponse, html: string): void {
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
   });
-  response.end(withHelper(html));
+  response.end(pressed ? withHelper(html) + PRESSES : withHelper(html));
 }

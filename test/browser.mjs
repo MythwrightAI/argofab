@@ -24,6 +24,7 @@ import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
 import { motionKept } from './browser-motion.mjs';
 import { changesAsked } from './browser-changes.mjs';
+import { triesShown } from './browser-tries.mjs';
 import { waitsShown } from './waiting.mjs';
 import { composerHeld, statusCentred } from './browser-slides.mjs';
 import { lookLive } from './browser-look.mjs';
@@ -894,6 +895,7 @@ try {
   said((await page.locator('#seg-prototype').textContent()).trim() === 'Prototype', 'its segment still says Prototype alone, the version said where it is chosen');
   said((await page.frameLocator('iframe.prototype-frame').locator('#changed').textContent()) === 'Changed as asked: Add a minimap', 'C asks for changes and Ctrl+Enter sends them: the prototype came back as version 2');
   await versionsAndAlone({ page, said, shown, data });
+  await triesShown({ page, said, shown, cli, shots });
   await simulationPlayed({ page, said, shown, cli, data, agent, shots });
   await devTools({ page, said });
   // On the head's word, not its middle, where the versions' menu stands and would take the keys.

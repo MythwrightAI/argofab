@@ -206,9 +206,10 @@ to read while the rest is written; a section sent again takes its own place. It 
   prototype: {
     flags: { options: 'string', title: 'string', accent: 'string', layout: 'string', out: 'string' },
     words: 'needed',
-    line: 'prototype from <template>: start the prototype from an editor template; prototype write <file.html>: show your own',
+    line: 'prototype from <template>: start the prototype from an editor template; prototype write <file.html>: show your own; prototype try < list: what can be done in it, and what is only shown',
     usage: `prototype from <template> [--options '<json>'|options.json] [--title "…"] [--accent "#ff6b4a"] [--layout layout.json] [--out prototype.html]
 prototype write <file.html>      (or: prototype write < file.html)
+prototype try < list.txt
 
 from writes the prototype from one of moon glass's editor templates (templates lists them) in under a second: a
 playable editor of that kind, its panels docked, every command keyed. Change it with --options (the template's own,
@@ -221,6 +222,13 @@ template's own) and show it with prototype write.
 write shows a prototype you made: one self-contained HTML file, its styles and scripts inside it, nothing fetched.
 Only for a kind no template covers. Keep its colours as CSS variables on :root and say them in its head, as
 <meta name="palette" content="background: --bg; text: --text; accent: --accent">, so the person can set them.
+
+try says what can be done in the latest version, once you have done each yourself, a line each on standard input:
+"works | Run a kernel and see its threads light up | #run", what can be done and where it is in the page (a selector, or
+several with >> between them, each pressed but the last, which is shown), or "shown | Read the card's counters | a page
+cannot read them", what is only shown and why. The person sees the list beside the prototype, a press on a line going
+there. The spec's must-haves it leaves out are said to be missing. The panel also presses every control of a copy of each
+version, and tells you of those that do nothing.
 
 Either way the panel runs it in a sandbox that blocks the network and everything outside the file. Each is a new
 version; the person approves the spec and the prototype together, or asks for changes to either.`,

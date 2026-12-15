@@ -299,7 +299,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const html = session && store.prototype(session, Number(shown[2]));
       if (!html) throw new Answer(404, 'There is no such prototype.');
       // To be toured (a simulation played, argofab-49), the page's side of moon glass's tour is written in.
-      return prototype(response, url.searchParams.get('tour') ? withTourScript(html, brand.id) : html);
+      return prototype(response, url.searchParams.get('tour') ? withTourScript(html, brand.id) : html, url.searchParams.has('press'));
     }
     // A prototype run as an application of its own (argofab-44, decision 0043): its window has no sign-in of the panel's,
     // so its address carries a secret that opens that one version alone, held as a prototype is.
@@ -554,7 +554,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         return send(response, 200, { left: true });
       }
       const body = await json(request);
-      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', reask: 'reask', drop: 'drop', take: 'taken', title: 'title', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', simulation: 'simulation', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan', team: 'team', setup: 'setup' };
+      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', reask: 'reask', drop: 'drop', take: 'taken', title: 'title', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', simulation: 'simulation', tries: 'tries', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan', team: 'team', setup: 'setup' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
       const held = store.channelOf(openSession());
@@ -789,7 +789,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       changed();
       return send(response, 200, { session: session.id });
     }
-    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', layout: 'layout', palette: 'palette', theme: 'theme', rebrief: 'rebrief', title: 'title', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve', played: 'played', plan: 'plan', team: 'team', setup: 'setup' };
+    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', layout: 'layout', palette: 'palette', theme: 'theme', rebrief: 'rebrief', title: 'title', message: 'message', approve: 'approved', changes: 'changes', 'prototype-pressed': 'pressed', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve', played: 'played', plan: 'plan', team: 'team', setup: 'setup' };
     const kind = kinds[path.slice('/api/'.length)];
     if (!kind) throw new Answer(404, `There is nothing at ${path}.`);
     const files = body.files === undefined ? undefined : filesFor(openSession(), body.files);

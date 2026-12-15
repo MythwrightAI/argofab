@@ -15,7 +15,7 @@ import { choose, chosenView } from './views.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'plan-start' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'preview';
+export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'plan-start' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'tries' | 'preview';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -204,6 +204,12 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     if (typing() || !now()?.session?.state.prototype) return false;
     ask('simulation');
   });
+  add('prototype.tries', 'Show what can be tried in the prototype', () => {
+    const state = now()?.session?.state;
+    if (typing() || !state?.prototype || !state.tries?.[String(state.prototype.version)]) return false;
+    choose('prototype');
+    later(() => ask('tries'));
+  });
   // A question's picture large, with its choices beside it (argofab-74), and back.
   add('preview.large', "See the question's picture large", () => {
     const open = now()?.session?.state.open;
@@ -267,6 +273,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         c: 'spec.changes',
         r: 'prototype.run',
         p: 'simulation.play',
+        y: 'prototype.tries',
         v: 'preview.large',
         m: 'comment.toggle',
         'alt+n': 'session.new',

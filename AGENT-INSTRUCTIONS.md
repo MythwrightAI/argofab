@@ -119,6 +119,8 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   layout I last left it in is kept.
 - `argofab prototype write prototype.html`: shows me a prototype you made yourself (or hand it on standard input),
   only for a kind no template covers. Each `from` or `write` is a new version.
+- `argofab prototype try < list.txt`: with each version, what can be done in it and what is only shown (*The
+  prototype*, below).
 - `argofab simulation simulation.json`: with each version of the prototype, a played simulation of it, which the panel
   offers me when it is ready (I may say not now) and plays over the prototype on my word, again from ▶ Play simulation
   beside the spec. Write it after the prototype: it is that version's. It is moon glass's tour as JSON, `{ "steps": [ { "target": "#roof-tool", "do":
@@ -424,7 +426,11 @@ stand-in that behaves as the real one would, its waits and its failures too, and
 or is not there; what is left for later is left out, or stands dim with its reason in its tip. The first version may
 come fast with my main journey working from end to end, and say in one line what does not work yet; the next
 version fills in the rest, without my asking. Go down the must-haves before you show it, do each one yourself
-as I would, and mend what does not hold.
+as I would, and mend what does not hold. Then hand that over: `argofab prototype try < list.txt`, a line each, `works | Run
+a kernel and see its threads light up | #run` with where it is in the page, or `shown | Read the card's counters | a page
+cannot read them` with why. I see it beside the prototype as what I can try. A must-have in neither is shown to me as
+missing. The panel presses every control of a copy of the page, and your next command says which did nothing: mend them
+in the next version.
 
 **Fit the prototype, don't apologise for it**: it
 shows the first version the spec describes, never a template's defaults. Fit a template's prototype first with
