@@ -122,8 +122,7 @@ function Offer({ title, said, show, use, later, look }: { title: string; said: s
   }, []);
   return (
     <section class="simulation-offer arrive" role="status" aria-label="A tour of the prototype">
-      <p class="simulation-offer-title">{title} is ready. Take a short tour?</p>
-      <p class="simulation-offer-said">{said}</p>
+      <p class="simulation-offer-title">{title} is ready. Take a short tour? <span class="simulation-offer-said">{said}</span></p>
       <div class="simulation-offer-acts">
         <button type="button" class="mg-button primary" onClick={show} aria-keyshortcuts="Enter">
           Show me <kbd>Enter</kbd>

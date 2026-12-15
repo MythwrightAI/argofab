@@ -30,13 +30,16 @@ const line = (value: unknown, most: number, what: string): string => {
   return said;
 };
 
+/** A name as the person typed it, begun with a capital; one with a capital or a digit in it is written its own way. */
+const named = (name: string) => (/[\p{Lu}\d]/u.test(name) ? name : name.charAt(0).toUpperCase() + name.slice(1));
+
 /** The cards held to their shape, as the agent hands them; the first thing wrong, as a sentence. */
 export function servicesOf(given: unknown): Service[] {
   if (!Array.isArray(given) || !given.length) throw new ServicesRefused('The services are a list, one for each the person named: { "name", "line", "does": ["…", "…"], "needs", "leaves", "icon" }.');
   if (given.length > MOST_SERVICES) throw new ServicesRefused(`That is ${given.length} services; keep it to ${MOST_SERVICES}, those the person named.`);
   const all = given.map((one: unknown): Service => {
     const said = (one ?? {}) as Record<string, unknown>;
-    const name = line(said.name, 60, 'A service\'s name');
+    const name = named(line(said.name, 60, 'A service\'s name'));
     if (!name) throw new ServicesRefused('Each service has its name, as the person said it.');
     const listed = (value: unknown, what: string) => (Array.isArray(value) ? value.map((each) => line(each, 100, `${name}'s ${what}`)).filter(Boolean) : []);
     const does = listed(said.does, 'suggestion');

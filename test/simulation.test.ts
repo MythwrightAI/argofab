@@ -2,16 +2,11 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Tour } from '../../moonglass/src/core/tour.ts';
 import { tourSaid, unoffered } from '../shared/simulation.ts';
 
-const tour = (stops: number, pace?: number): Tour => ({ steps: Array.from({ length: stops }, (_, at) => ({ title: `Stop ${at}`, ...(at % 2 ? { target: '#a', do: 'press' as const } : {}) })), ...(pace ? { pace } : {}) });
-
-test('the offer says about how long the tour takes and how many stops it has', () => {
-  assert.equal(tourSaid(tour(11)), 'About a minute, 11 stops.');
-  assert.equal(tourSaid(tour(1)), 'A few seconds, 1 stop.');
-  assert.equal(tourSaid(tour(7)), 'About half a minute, 7 stops.');
-  assert.equal(tourSaid(tour(12, 12_000)), 'About 3 minutes, 12 stops.');
+test('the offer says how many stops the tour has, and nothing of how long', () => {
+  assert.equal(tourSaid({ steps: Array.from({ length: 11 }, () => ({ title: 'A stop' })) }), '11 stops');
+  assert.equal(tourSaid({ steps: [{ title: 'One' }] }), '1 stop');
 });
 
 test('a simulation is offered once for a version, and never one played already', () => {

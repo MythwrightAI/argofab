@@ -62,7 +62,7 @@ export async function simulationPlayed({ page, said, shown, cli, data, agent, sh
   const asks = await page.waitForSelector(offer, { timeout: 5_000 }).then((one) => one.innerText(), () => '');
   if (shots) await page.screenshot({ path: join(shots, 'simulation-offer.png') });
   const unmoved = { view: await chosen(), playing: await page.locator('.simulation').count(), keyboard: await field.evaluate((one) => document.activeElement === one) };
-  said(/simulation of prototype version 2 is kept, 4 steps/.test(kept) && across === 0 && /is ready\. Take a short tour\?/.test(asks) && /About 4 minutes, 4 stops\./.test(asks) && unmoved.view === 'seg-interview' && unmoved.playing === 0 && unmoved.keyboard, `the agent's simulation is offered once the person's words are out of the field, and nothing moves (${JSON.stringify({ across, asks: asks.replace(/\s+/g, ' '), unmoved })})`);
+  said(/simulation of prototype version 2 is kept, 4 steps/.test(kept) && across === 0 && /is ready\. Take a short tour\? 4 stops/.test(asks) && unmoved.view === 'seg-interview' && unmoved.playing === 0 && unmoved.keyboard, `the agent's simulation is offered once the person's words are out of the field, and nothing moves (${JSON.stringify({ across, asks: asks.replace(/\s+/g, ' '), unmoved })})`);
 
   // Not now: put away with Esc, said once where it is, and not asked again for this version.
   await page.keyboard.press('Escape');

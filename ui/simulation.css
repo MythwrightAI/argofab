@@ -114,6 +114,7 @@
 
 .simulation-offer-said {
   color: var(--w-dim);
+  font-weight: 400;
 }
 
 .simulation-offer-acts {

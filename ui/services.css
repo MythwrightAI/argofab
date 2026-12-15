@@ -76,6 +76,7 @@
 }
 
 .service.is-removed {
+  align-self: start;
   display: flex;
   align-items: center;
   justify-content: space-between;

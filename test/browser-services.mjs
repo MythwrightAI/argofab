@@ -43,24 +43,24 @@ export async function servicesAsked({ said, shots }) {
       const field = pane.querySelector('.slides-foot .mg-composer-row').getBoundingClientRect();
       return { cards: [...pane.querySelectorAll('.service')].map((one) => ({ name: one.ariaLabel, icon: one.querySelector('.service-icon img') ? 'picture' : one.querySelector('.service-icon').textContent, ticks: one.querySelectorAll('.option').length, ticked: one.querySelectorAll('[aria-checked="true"]').length })), title: document.title, ends: slide.getBoundingClientRect().bottom <= field.top, across: slide.scrollWidth <= slide.clientWidth };
     });
-    said(JSON.stringify(seen.cards) === JSON.stringify([{ name: 'Google Sheets', icon: 'picture', ticks: 3, ticked: 0 }, { name: 'Notion', icon: 'N', ticks: 2, ticked: 0 }, { name: 'my calendar', icon: 'M', ticks: 4, ticked: 0 }, { name: 'Zorbly', icon: 'Z', ticks: 0, ticked: 0 }]) && !/run/.test(seen.title) && seen.ends && seen.across, `a card for each service named, in order, nothing ticked, an icon only where one was sent, drawn as a picture that runs nothing (${JSON.stringify(seen)})`);
+    said(JSON.stringify(seen.cards) === JSON.stringify([{ name: 'Google Sheets', icon: 'picture', ticks: 3, ticked: 0 }, { name: 'Notion', icon: 'N', ticks: 2, ticked: 0 }, { name: 'My calendar', icon: 'M', ticks: 4, ticked: 0 }, { name: 'Zorbly', icon: 'Z', ticks: 0, ticked: 0 }]) && !/run/.test(seen.title) && seen.ends && seen.across, `a card for each service named, in order, nothing ticked, an icon only where one was sent, drawn as a picture that runs nothing (${JSON.stringify(seen)})`);
 
     const tick = (name, text) => page.click(`${card(name)} .option:has-text("${text}")`);
     await tick('Google Sheets', 'Keep each solved');
     await tick('Google Sheets', 'A chart of');
-    await tick('my calendar', 'Google Calendar');
-    await tick('my calendar', 'Outlook');
-    await tick('my calendar', 'A lesson a day');
+    await tick('My calendar', 'Google Calendar');
+    await tick('My calendar', 'Outlook');
+    await tick('My calendar', 'A lesson a day');
     await page.fill(`${card('Google Sheets')} input`, '1 sheet a week');
     await page.click(`${card('Zorbly')} button:has-text("Remove")`);
     await page.fill('.services-foot input', 'Trello');
     await page.keyboard.press('Enter');
-    const which = await page.locator(`${card('my calendar')} [role="radio"][aria-checked="true"]`).allTextContents();
+    const which = await page.locator(`${card('My calendar')} [role="radio"][aria-checked="true"]`).allTextContents();
     await settled(page);
     await page.screenshot({ path: join(shots, '20-services-chosen.png') });
     await page.click('.services-foot button:has-text("Done")');
     const answer = await until(page, async () => (await window.panelState()).session.state.questions[0]?.answer, null, { timeout: 10_000 });
-    said(which.length === 1 && /Outlook/.test(which[0]) && answer.chosen.join(' | ') === 'Google Sheets: Keep each solved kernel as a row | Google Sheets: A chart of your run times | my calendar is Outlook | my calendar: A lesson a day, at a time you choose' && answer.text === 'Google Sheets: 1 sheet a week\nLeave out Zorbly.\nAlso connect Trello.', `Done sends what was ticked, one meaning of a name, the words on a card, the one taken away and the one added (${JSON.stringify(answer)})`);
+    said(which.length === 1 && /Outlook/.test(which[0]) && answer.chosen.join(' | ') === 'Google Sheets: Keep each solved kernel as a row | Google Sheets: A chart of your run times | My calendar is Outlook | My calendar: A lesson a day, at a time you choose' && answer.text === 'Google Sheets: 1 sheet a week\nLeave out Zorbly.\nAlso connect Trello.', `Done sends what was ticked, one meaning of a name, the words on a card, the one taken away and the one added (${JSON.stringify(answer)})`);
   } finally {
     await end();
   }

@@ -14,7 +14,8 @@ const given = [SHEETS, { name: 'Notion', line: '', does: ['Notes beside each les
 
 test('the cards are held to their shape, and one that cannot be connected says so with nothing to tick', () => {
   const all = servicesOf(given);
-  assert.deepEqual(all.map((one) => [one.name, one.does.length, one.icon ?? '', Boolean(one.trouble)]), [['Google Sheets', 2, 'visual:sheets.svg', false], ['Notion', 2, '', false], ['my calendar', 0, '', false], ['Zorbly', 0, '', true]]);
+  assert.deepEqual(all.map((one) => [one.name, one.does.length, one.icon ?? '', Boolean(one.trouble)]), [['Google Sheets', 2, 'visual:sheets.svg', false], ['Notion', 2, '', false], ['My calendar', 0, '', false], ['Zorbly', 0, '', true]]);
+  assert.deepEqual(['notion', 'eBay', 'n8n', 'my calendar'].map((name) => servicesOf([{ ...SHEETS, name }])[0]!.name), ['Notion', 'eBay', 'n8n', 'My calendar'], 'a capital, but where the name has its own way');
   assert.equal(servicesOf([{ ...SHEETS, icon: 'https://example.com/x.svg' }])[0]!.icon, undefined, 'nothing but a picture that was sent');
   for (const [wrong, why] of [[[], /a list/], [[{ name: 'Notion', does: ['One'] }], /Notion has 1 things it could do/], [[SHEETS, { ...SHEETS, name: 'google sheets' }], /given twice/], [[{ ...SHEETS, name: '' }], /its name/], [[{ name: 'Cal', does: [], which: ['One'] }], /two or more/]] as const) assert.throws(() => servicesOf(wrong), (error: Error) => error instanceof ServicesRefused && why.test(error.message));
 });
@@ -26,10 +27,10 @@ test('they are one question, several to choose, and the agent hears what was tic
   add({ kind: 'ask', question: 'What should each of these do?', services: given });
   const open = fold(entries).open!;
   assert.ok(open.multi);
-  assert.deepEqual(open.options, ['Google Sheets: Keep each solved kernel as a row', 'Google Sheets: A chart of your run times', 'Notion: Notes beside each lesson', 'Notion: A page a lesson', 'my calendar is Google Calendar', 'my calendar is Outlook']);
+  assert.deepEqual(open.options, ['Google Sheets: Keep each solved kernel as a row', 'Google Sheets: A chart of your run times', 'Notion: Notes beside each lesson', 'Notion: A page a lesson', 'My calendar is Google Calendar', 'My calendar is Outlook']);
   assert.equal(open.services?.length, 4);
   const words = wordsOfServices(open.services as Service[], { 'Google Sheets': ' one sheet a lesson ', Zorbly: 'gone' }, ['Zorbly'], ['Trello']);
   assert.equal(words, 'Google Sheets: one sheet a lesson\nLeave out Zorbly.\nAlso connect Trello.');
-  add({ kind: 'answer', question: 'q1', chosen: ['Google Sheets: A chart of your run times', 'my calendar is Outlook'], text: words });
-  assert.match(describe(entries.at(-1)!, fold(entries), 'argofab'), /chose: Google Sheets: A chart of your run times; my calendar is Outlook[\s\S]*Also connect Trello\./);
+  add({ kind: 'answer', question: 'q1', chosen: ['Google Sheets: A chart of your run times', 'My calendar is Outlook'], text: words });
+  assert.match(describe(entries.at(-1)!, fold(entries), 'argofab'), /chose: Google Sheets: A chart of your run times; My calendar is Outlook[\s\S]*Also connect Trello\./);
 });
