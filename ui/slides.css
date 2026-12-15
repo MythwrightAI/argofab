@@ -289,22 +289,37 @@
   }
 }
 
-/* ‹ and › stand by the field (argofab-63): --mg-stage-nav-gap (look.toml's chevron_gap) outside its left and right
+/* ‹ and › stand by the field (argofab-63): --look-chevron-gap (look.toml's chevron_gap) outside its left and right
    edges, their middles --look-chevron-rise (chevron_rise) over its top line, the same on every slide, put away at an
-   end. The field's top is the foot's, a gap under the stage, and the line the agent's name stands on; so they are under
-   the stage and beside the field, and a slide's content, however wide, never reaches them. Where the window leaves no
-   room beside the field they stand in the page's margin at the middle of the first line to the field (the kit's own
-   navAt), which no slide's content reaches either. `top` is both places in one sum: `--beside`,
-   the room left over at a side, is below nothing only where there is none, which puts the place by the field far above
-   the other. */
-.slides .mg-stage-frame .mg-stage-nav {
+   end. The field's top is the foot's, a gap under the stage, and the line the agent's name stands on. Where the window
+   leaves no room beside the field they stand in the page's margin at the middle of the first line to the field (the
+   kit's own navAt), which no slide's content reaches. `top` is both places in one sum: `--beside`, the room left over at
+   a side, is below nothing only where there is none, which puts the place by the field far above the other. */
+.slides .mg-stage-frame :is(.mg-stage-nav, .mg-stage-slide) {
   --field-wide: min(720px, 100cqw - 2 * var(--mg-stage-page-margin, 0px));
-  --mg-stage-column: var(--field-wide);
+  --chevron: calc(var(--look-chevron-gap, 26px) + 36px);
   --agent-line-h: 23px;
-  --beside: calc((100cqw - var(--field-wide)) / 2 - var(--mg-stage-nav-room) - max(4px, var(--mg-stage-page-margin, 0px)));
-  --by-field: calc(100cqh + var(--mg-stage-field-gap, 8px) + var(--agent-line-h) - var(--look-chevron-rise, 10px));
+  --beside: calc((100cqw - var(--field-wide)) / 2 - var(--chevron) - max(4px, var(--mg-stage-page-margin, 0px)));
+}
+
+.slides .mg-stage-frame .mg-stage-nav {
+  --by-field: calc(100cqh + var(--mg-stage-field-gap, 8px) + var(--agent-line-h) - var(--look-chevron-rise, 24px));
   --midway: calc((var(--mg-stage-first-line) + 100cqh + var(--mg-stage-field-gap, 8px)) / 2);
   top: max(var(--midway), var(--by-field) - 1000 * max(0px, 0px - var(--beside)));
+}
+
+.slides .mg-stage-frame .mg-stage-nav.is-before {
+  left: max(4px, var(--mg-stage-page-margin, 0px), (100cqw - var(--field-wide)) / 2 - var(--chevron));
+}
+
+.slides .mg-stage-frame .mg-stage-nav.is-after {
+  right: max(4px, var(--mg-stage-page-margin, 0px), (100cqw - var(--field-wide)) / 2 - var(--chevron));
+}
+
+/* Raised so, a chevron's round (18 px over its middle, and its target and a little air) comes up beside the stage's foot.
+   A slide wider than the field ends over it: its content is fitted to that, and scrolls within it, never under one. */
+.slides .mg-stage-frame .mg-stage-slide:has(.options.cols-2, .options.cols-3, .q-shows) {
+  bottom: min(max(0px, var(--look-chevron-rise, 24px) + 26px - var(--agent-line-h) - var(--mg-stage-field-gap, 8px)), 1000 * max(0px, var(--beside)));
 }
 
 /* Round glass buttons here (the round menu button's

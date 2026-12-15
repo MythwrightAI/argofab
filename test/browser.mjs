@@ -315,7 +315,7 @@ try {
       return { top: Math.round(field.top), rise: Math.round(field.top - (before.top + before.bottom) / 2), gap: Math.round(field.left - before.right), last: Math.round(last.bottom) };
     });
     const moved = frontTop[`${width}x${height}`] === undefined ? 0 : Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`]));
-    said(moved <= 2 && placed.rise >= 6 && placed.rise <= 14 && placed.gap >= 12 && placed.gap <= 16, `at ${width}x${height}, the field stays where the front screen had it (${moved} px from it), and ‹ stands just outside its left edge, a little over its top line (${JSON.stringify(placed)})`);
+    said(moved <= 2 && placed.rise >= 22 && placed.rise <= 26 && placed.gap >= 24 && placed.gap <= 28, `at ${width}x${height}, the field stays where the front screen had it (${moved} px from it), and ‹ stands just outside its left edge, a little over its top line (${JSON.stringify(placed)})`);
   }
   await lookLive({ browser, url, data, said });
   await page.setViewportSize({ width: 1920, height: 1080 });

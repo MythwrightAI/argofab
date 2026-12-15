@@ -62,6 +62,8 @@
 :root[data-layout='golden'] .interview-rail {
   --mg-stage-page-margin: 34px;
   --mg-stage-nav-gap: 13px;
+  --look-chevron-gap: 21px;
+  --look-chevron-rise: 21px;
   --mg-stage-field-gap: 8px;
   --golden-upper: 61.8034%;
 }
@@ -142,8 +144,8 @@
   padding-bottom: 21px;
 }
 
-/* ‹ and › stand by that field (slides.css). */
-:root[data-layout='golden'] .interview-rail .slides .mg-stage-frame .mg-stage-nav {
+/* ‹ and › stand by that field (slides.css), as far out and up as the scale's 21 px. */
+:root[data-layout='golden'] .interview-rail .slides .mg-stage-frame :is(.mg-stage-nav, .mg-stage-slide) {
   --field-wide: calc(min(var(--mg-content-width, 1080px), 100cqw - 2 * var(--mg-stage-page-margin, 0px) - 2 * var(--mg-stage-nav-room)) / 1.618034);
 }
 

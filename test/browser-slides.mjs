@@ -42,8 +42,8 @@ function fixed(page, shown) {
     const upper = pane.querySelector('.slides-track > .mg-stage-slide[data-place="here"]');
     const line = upper.getBoundingClientRect().top + parseFloat(getComputedStyle(upper).paddingTop);
     const row = pane.querySelector('.slides-foot .mg-composer-row')?.getBoundingClientRect();
-    // What of the slide is drawn where, cut by the stage: none of it may be under a chevron.
-    const stage = pane.querySelector('.slides-track').getBoundingClientRect();
+    // What of the slide is drawn where, cut by the slide's own box: none of it may be under a chevron.
+    const stage = upper.getBoundingClientRect();
     const drawn = [...slide.querySelectorAll('.option, .q-visual, .card-question, .past-said-words, .past-change, .card-why, img')].map((one) => one.getBoundingClientRect()).filter((box) => box.width && box.top < stage.bottom);
     const over = (chevron) => drawn.some((box) => box.left < chevron.right && box.right > chevron.left && box.top < chevron.bottom && Math.min(box.bottom, stage.bottom) > chevron.top);
     const before = pane.querySelector('.mg-stage-nav.is-before:not(:disabled)')?.getBoundingClientRect();
@@ -79,7 +79,7 @@ export async function heldAcross({ page, shown }) {
     }
   const one = (side) => new Set(all.map((each) => each[side] && `${Math.round(each[side].x)},${Math.round(each[side].y)}`).filter(Boolean));
   const boxes = new Set(all.map((each) => `${each.composer} ×${each.composers}`));
-  return { slides: new Set(all.map((each) => each.id)).size, held: boxes.size === 1 && all[0].composers === 1 && one('before').size === 1 && one('after').size <= 1, boxes: [...boxes], before: [...one('before')], after: [...one('after')] };
+  return { slides: new Set(all.map((each) => each.id)).size, held: !all.some((each) => each.under) && boxes.size === 1 && all[0].composers === 1 && one('before').size === 1 && one('after').size <= 1, boxes: [...boxes], before: [...one('before')], after: [...one('after')] };
 }
 
 /**
@@ -116,8 +116,8 @@ async function stageHolds({ page, said, shown }) {
     const boxes = new Set(all.map((one) => `${one.composer} ×${one.composers}`));
     const same = firsts.every((one) => near(one, firsts[0])) && fields.size === 1 && boxes.size === 1 && all[0].composers === 1 && still(sides('before')) && still(sides('after'));
     if (narrow) said(all.every((one) => !one.under), `at ${width}x${height}, with no room beside the field, the chevrons stand over neither it nor a slide's content (${all[0].gaps.join(', ')} px from the field's edges)`);
-    const placed = all.every((one) => one.line - one.pill >= 64 && one.gaps.every((gap) => gap === null || (gap >= 12 && gap <= 16)) && one.rise.every((rise) => rise >= 6 && rise <= 14) && !one.under);
-    if (!narrow) said(placed && all.some((one) => one.wide), `at ${width}x${height}, the first line stands at least 64 px under the pill (${all[0].line - all[0].pill}), and the chevrons 12 to 16 px outside the field (${[...new Set(all.flatMap((one) => one.gaps))].join(', ')}), their middles a little over the composer's top line (${[...new Set(all.flatMap((one) => one.rise))].join(', ')} px), with nothing of a slide under one, the ones wider than the field too (${all.filter((one) => one.under).map((one) => one.id).join(', ') || 'none'}; ${new Set(all.filter((one) => one.wide).map((one) => one.id)).size} wider)`);
+    const placed = all.every((one) => one.line - one.pill >= 64 && one.gaps.every((gap) => gap === null || (gap >= 24 && gap <= 28)) && one.rise.every((rise) => rise >= 22 && rise <= 26) && !one.under);
+    if (!narrow) said(placed && all.some((one) => one.wide), `at ${width}x${height}, the first line stands at least 64 px under the pill (${all[0].line - all[0].pill}), and the chevrons 24 to 28 px outside the field (${[...new Set(all.flatMap((one) => one.gaps))].join(', ')}), their middles over the composer's top line (${[...new Set(all.flatMap((one) => one.rise))].join(', ')} px), with nothing of a slide under one, the ones wider than the field too (${all.filter((one) => one.under).map((one) => one.id).join(', ') || 'none'}; ${new Set(all.filter((one) => one.wide).map((one) => one.id)).size} wider)`);
     said(all.length > 4 && same && !moved.length, `at ${width}x${height}, across ${new Set(all.map((one) => one.id)).size} slides the first line's top (${[...new Set(firsts)].join(', ')}), the chevrons' middles, the field's box (${[...fields].join(' | ')}) and the one composer's (${[...boxes].join(' | ')}) stay put, back to the first slide too, and midway through a move nothing outside the stage moves${moved.length ? `; ${moved.slice(0, 2).join('; ')}` : ''}`);
   }
 }

@@ -296,7 +296,9 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
       const here = at.getBoundingClientRect();
       if (!upper || !shows || !options || options.left < here.right - 1) return setRoom(null);
       const after = (at.closest<HTMLElement>('.card-choices')?.getBoundingClientRect().bottom ?? 0) - shows.getBoundingClientRect().bottom;
-      setRoom(Math.floor(upper.getBoundingClientRect().bottom - here.top - Math.max(0, after) - ROOM_SPARE));
+      // Its slide may end sooner than the stage, over the chevrons beside it (slides.css).
+      const floor = at.closest('.mg-stage-slide')?.getBoundingClientRect().bottom ?? Infinity;
+      setRoom(Math.floor(Math.min(upper.getBoundingClientRect().bottom - ROOM_SPARE, floor - 8) - here.top - Math.max(0, after)));
     };
     const seen = new ResizeObserver(measure);
     seen.observe(at);
