@@ -15,7 +15,7 @@ import { mac } from '../../moonglass/src/preact/index.ts';
 import { useAsked } from './keys.tsx';
 import { SpecIndex } from './specindex.tsx';
 import { indexOf, inView, linesOf } from './contents.ts';
-import { choose } from './views.ts';
+import { choose, listenViews } from './views.ts';
 import { useLayoutHeard } from './layout.tsx';
 import { animationsOff } from './motion.ts';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
@@ -425,15 +425,15 @@ export function PinsOn({
   // (a menu's, the slides'): drawn again on a resolve, nothing is left open (argofab-30).
   const [resolves, setResolves] = useState(0);
   const files = usePinFiles(told.session?.id ?? '', pins, resolves);
+  const kept = useKeptOpen();
   const post = async (path: string, body: Record<string, unknown>, attached: File[] = []) => {
     try {
       // Its files first: where one cannot be sent nothing is, and the words and files stay in the box.
       const ids = await Promise.all(attached.map(upload));
-      await send(path, ids.length ? { ...body, files: ids } : body);
-      return true;
+      return await send<{ entry?: { id?: string } }>(path, ids.length ? { ...body, files: ids } : body);
     } catch (failed) {
       alert((failed as Error).message);
-      return false;
+      return null;
     }
   };
   return (
@@ -445,18 +445,67 @@ export function PinsOn({
       label="Comments pinned here"
       onCreate={async ({ x, y }, sent) => {
         const seen = look ? await look(x, y) : { spot: null, view: '' };
-        const kept = await post('/api/pin', { ...target, version: current, x, y, view: seen.view, spot: seen.spot, text: sent.text }, sent.files);
-        if (kept) done();
-        return kept;
+        const made = await post('/api/pin', { ...target, version: current, x, y, view: seen.view, spot: seen.spot, text: sent.text }, sent.files);
+        if (!made) return false;
+        done();
+        // Its thread opens where the box was, with the words just sent in it (argofab-47).
+        if (made.entry?.id) kept.open(made.entry.id);
+        return true;
       }}
-      onReply={(id, sent) => post('/api/pin-reply', { pin: id, text: sent.text }, sent.files)}
+      onReply={async (id, sent) => Boolean(await post('/api/pin-reply', { pin: id, text: sent.text }, sent.files))}
       onResolve={(id, resolved) => {
         if (resolved) setResolves((was) => was + 1);
         void post('/api/pin-resolve', { pin: id, resolved });
       }}
     >
       {files}
+      {kept.anchor}
       {children}
     </Pins>
   );
+}
+
+/**
+ * A pin's thread kept open after Send (argofab-47): moon glass's Pins closes the box a new comment is written in, so the
+ * new pin's thread is opened in its place as the pin arrives, with the keyboard in its Answer box for a second line.
+ * An open thread closes on a press outside it, on the keyboard going into the prototype's frame (a press there, which
+ * the panel never hears), on leaving the view, and as before on Esc and on another pin opened.
+ */
+function useKeptOpen(): { open: (id: string) => void; anchor: ComponentChildren } {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const layer = () => anchor.current?.closest<HTMLElement>('.mg-pins') ?? null;
+  const marker = (id: string) => layer()?.querySelector<HTMLElement>(`.mg-pin[data-pin="${CSS.escape(id)}"]`) ?? null;
+  const shut = () => layer()?.querySelector<HTMLElement>('.mg-pins-layer > .mg-pin.is-open')?.click();
+  useEffect(() => {
+    const one = opening && marker(opening);
+    if (!one) return;
+    setOpening(null);
+    if (!one.classList.contains('is-open')) one.click();
+    requestAnimationFrame(() => layer()?.querySelector<HTMLTextAreaElement>('.mg-pin-dialog textarea')?.focus());
+  });
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      const at = event.target as Element | null;
+      if (!layer()?.querySelector('.mg-pin.is-open') || at?.closest('.mg-pin-dialog, .mg-pin, .mg-viewer, .lightbox, .mg-menu-layer')) return;
+      shut();
+    };
+    // A press in a frame moves the keyboard there, out of this window: the only word the panel has of it.
+    const away = () => requestAnimationFrame(() => {
+      const there = document.activeElement;
+      if (there instanceof HTMLIFrameElement && layer()?.contains(there)) shut();
+    });
+    const gone = listenViews(() => {
+      const held = layer();
+      if (held && held.offsetParent === null) shut();
+    });
+    document.addEventListener('pointerdown', outside, true);
+    window.addEventListener('blur', away);
+    return () => {
+      document.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('blur', away);
+      gone();
+    };
+  }, []);
+  return { open: setOpening, anchor: <span ref={anchor} hidden /> };
 }

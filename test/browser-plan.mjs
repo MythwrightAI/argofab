@@ -204,9 +204,10 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   await page.keyboard.press('Enter');
   // The pin's own marker, by its id once the server has it (not the draft drawn while it is being posted).
   const planPin = await until(page, async () => (await window.panelState()).session.state.pins.find((one) => one.target === 'plan')?.id, null, { timeout: 15_000 });
-  await page.click(`${level} .plan-node .mg-pin[data-pin="${planPin}"]`);
+  // Sent, its thread stays open (argofab-47), and the agent's answer comes into it.
+  const open = await page.waitForSelector(`${level} .plan-node .mg-pin.is-open[data-pin="${planPin}"]`, { timeout: 5_000 }).then(() => true, () => false);
   await page.waitForSelector(`${shown} .mg-pin-thread li.is-other:has-text("split it into two cards")`);
-  said(true, 'a comment pinned on a card of the plan is answered by the agent in its thread');
+  said(open, 'a comment pinned on a card of the plan stays open as it is sent, and is answered by the agent in its thread');
   await page.keyboard.press('Escape');
   await page.keyboard.press('m');
 

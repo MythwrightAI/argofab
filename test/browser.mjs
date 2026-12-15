@@ -34,7 +34,7 @@ import { runOneForMe } from './browser-run.mjs';
 import { signInByLink } from './browser-signin.mjs';
 import { goldenHeld } from './browser-golden.mjs';
 import { pillHeld } from './browser-pill.mjs';
-import { attachTo, pinFiles } from './browser-pinfiles.mjs';
+import { pinnedOnPrototype } from './browser-pins.mjs';
 import { dropdownStays } from './browser-dropdown.mjs';
 import { noFlash } from './browser-flash.mjs';
 import { markDrawn, specIndex } from './browser-index.mjs';
@@ -856,31 +856,7 @@ try {
   await page.screenshot({ path: join(shots, '3-prototype.png') });
   await noFlash({ browser, url, said });
 
-  // A comment pinned to a spot of the prototype: comment mode, a click on the frame, Post; the agent answers in the
-  // thread; resolve folds it away.
-  await page.locator(`${shown} .spec-title`).click();
-  await page.keyboard.press('m');
-  await page.waitForSelector(`${shown} .mg-pins.is-active`);
-  const box = await page.locator(`${shown} .prototype .mg-pins-layer`).boundingBox();
-  await page.mouse.click(box.x + 60, box.y + 60);
-  await page.waitForSelector(`${shown} .mg-pin-dialog .mg-composer-field`);
-  await page.fill(`${shown} .mg-pin-dialog .mg-composer-field`, 'Make the tiles bigger');
-  const bytes = await attachTo(page, `${shown} .mg-pin-dialog`, 'palette.png');
-  await page.locator(`${shown} .mg-pin-dialog .mg-composer-field`).focus();
-  await page.keyboard.press('Enter');
-  await page.waitForSelector(`${shown} .mg-pin[data-pin="p1"]`);
-  said((await page.locator(`${shown} .mg-pins.is-active`).count()) === 0, 'comment mode, a click on the prototype, and Post pin a numbered marker there');
-  const pinned = (await (await fetch(`${url}/api/state`)).json()).session.state.pins[0];
-  said(pinned.spot?.path.includes('aside') && pinned.view === 'Level', `the pin keeps what was at the spot, and the view the prototype says in its head (${pinned.spot?.role} ${pinned.spot?.path}, ${pinned.view})`);
-  await page.click(`${shown} .mg-pin[data-pin="p1"]`);
-  // Taken by the agent's wait, it is at work on it under the thread, until it answers there (argofab-25).
-  const atWork = await page.waitForSelector(`${shown} .mg-pin-note:has-text("is at work on it")`, { timeout: 8_000 }).then(() => true, () => false);
-  await page.waitForSelector(`${shown} .mg-pin-thread li.is-other:has-text("I will make that larger")`);
-  said(atWork && (await page.locator(`${shown} .mg-pin-note:has-text("at work")`).count()) === 0, 'the agent is seen at work under the pin\'s thread, and answers there, the line gone');
-  await pinFiles({ page, said, shown, shots, bytes });
-  await page.click(`${shown} .mg-pin-resolve`);
-  await page.waitForSelector(`${shown} .mg-pin[data-pin="p1"]`, { state: 'detached' });
-  said((await page.locator(`${shown} .mg-pins-resolved`).textContent()).includes('Show resolved (1)'), 'resolve folds it away, kept');
+  await pinnedOnPrototype({ page, said, shown, shots, url, fetch });
 
   // Changes to both by keys, then approval of both together by keys.
   await page.locator(`${shown} .spec-title`).click();
