@@ -873,9 +873,10 @@ export function withHelper(html: string): string {
  * The line a page drawn in the panel's frame says once it has loaded (card argofab-18): a frame of no origin cannot be
  * read from the panel, so a frame that loads and never says it holds the browser's own error page (a connection reset
  * between the window and the server, as through WSL's forwarding), and the panel says so and tries again. It carries
- * nothing but its kind.
+ * its kind and whether the page is a whole editor from a moon glass template (argofab-23: the panel then draws it at a
+ * screen's size, scaled whole into its box, whatever the agent named the file), and nothing else.
  */
-const SHOWN = `<script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown'},'*'))</script>`;
+const SHOWN = `<script>addEventListener('load',()=>parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate},'*'))</script>`;
 
 /** A visual as it is served: an HTML page or an SVG (both drawn in a frame) with the line that says it loaded. */
 export function withShown(name: string, bytes: Buffer): Buffer {

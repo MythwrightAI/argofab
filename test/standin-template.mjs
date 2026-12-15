@@ -6,7 +6,8 @@
 //   printf '%s' '<invitation>' | node test/standin-template.mjs --url http://127.0.0.1:7794
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -56,6 +57,15 @@ function answered() {
 // Then a long question with three choices, and a last one: the person clicks through the slides between them.
 if (answered()) {
   run(['ask', LONG, '--options', 'Cut by hand on the timeline|Let it suggest cuts from the music|Both, with suggestions I accept one by one']);
+  // The look, each choice its own editor in that look, as files the agent wrote itself from a template (argofab-23):
+  // the image editor, which takes the keyboard as it loads.
+  const looks = mkdtempSync(join(tmpdir(), 'standin-looks-'));
+  const script = join(process.env[`${id.toUpperCase()}_MOONGLASS`] ?? join(root, '..', 'moonglass'), 'scripts', 'template.mjs');
+  for (const [name, theme] of [['dark', 'grid-iron'], ['light', 'grid-iron']]) spawnSync(process.execPath, [script, 'image-editor', '--out', join(looks, `${name}.html`), '--options', JSON.stringify({ theme })]);
+  // The light one in its look's light variant, as an agent marks it in its own file (moon glass's data-light).
+  const light = join(looks, 'light.html');
+  writeFileSync(light, readFileSync(light, 'utf8').replace(/<html\b/i, '<html data-light="true"'));
+  if (answered()) run(['ask', 'Which look should it have?', '--options', `Dark::${join(looks, 'dark.html')}|Light::${join(looks, 'light.html')}|Follow the system`]);
   if (answered()) {
     run(['step', 'approve the spec']);
     // A remark too long for the panel's two lines: it is drawn clamped, with "more".

@@ -134,6 +134,7 @@ async function visualOf(url: string, said: string): Promise<string> {
     const name = `template-${template[1]}-${createHash('sha256').update(options).digest('hex').slice(0, 10)}.html`;
     let html: string;
     try {
+      // Its look among its options: `"look":"light"`, `"dark"` or `"system"` (writeTemplate, argofab-24).
       ({ html } = writeTemplate(template[1]!, { options }));
     } catch (error) {
       throw new Said(`${said} could not be drawn: ${(error as Error).message}`);

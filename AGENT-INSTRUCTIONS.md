@@ -48,8 +48,10 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   `--show prototype#timeline` the prototype at that anchor; a choice shows its own while I point at it or choose it,
   `--options "Ripple::ripple.html|Free tracks::free.html"`. `template:<id>{options}` in place of a file draws an
   editor template as that choice would make it, `--options 'Dark::template:video-editor{"theme":"moon"}|Light::…'`,
-  with no file of yours (themes: `moon`, `neutral` and `calm` are dark; `grid-iron`, `rose-pine` and
-  `tokyo-midnight` light). Each file is self-contained and fetches nothing, as the prototype (below).
+  with no file of yours. Every theme is dark as it stands (`moon`, `neutral`, `calm`, `grid-iron`, `rose-pine`,
+  `tokyo-midnight`); `"look":"light"` draws `grid-iron`, `rose-pine` or `tokyo-midnight` in its light variant and
+  `"look":"system"` as my system asks (`Light::template:video-editor{"theme":"grid-iron","look":"light"}`); the
+  other three have no light variant. `prototype from --options` takes `look` too. Each file is self-contained and fetches nothing, as the prototype (below).
 - `argofab reword q1 "<question>"`: says the open question better, in place, if I ask or you see a better way: it
   keeps its number and anything I have half written. `--options` and `--why` replace those too; `--why ""` takes
   the line under it away.
@@ -149,8 +151,9 @@ This is the interview's stance on how much I ask for. It holds here, in this int
 - **Choices that look or move differently each show their own.** One picture for choices I would see differently
   (a dark or a light look, two layouts, ripple or free tracks) is wrong: give each its own (`--options
   "Ripple::ripple.html|Free tracks::free.html"`). A template drawn as each choice makes it costs no file
-  (`"Dark::template:<id>{\"theme\":\"moon\"}|Light::template:<id>{…}"`, its options as `templates` lists them). The
-  panel shows each as I move through them and says which it is.
+  (`"Dark::template:<id>{\"theme\":\"grid-iron\"}|Light::template:<id>{\"theme\":\"grid-iron\",\"look\":\"light\"}"`, its
+  options as `templates` lists them), drawn whole and scaled to fit. The panel shows each as I move through them and
+  says which it is.
 - **My layout is an answer.** Once I have the prototype, each change I make to a template's panels reaches `wait` in
   words and as JSON: take it into the spec, and do not ask what I just showed you.
 - **Keep the question to one or two short lines**: the visual does the explaining.

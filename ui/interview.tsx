@@ -126,7 +126,7 @@ const SCREEN = { w: 1440, h: 900 };
 const SAY_MS = 2_500;
 const LOAD_MS = 12_000;
 
-type Load = { again: number; tried: number; ok: boolean; failed: boolean; timer?: ReturnType<typeof setTimeout> };
+type Load = { again: number; tried: number; ok: boolean; failed: boolean; screen: boolean; timer?: ReturnType<typeof setTimeout> };
 
 /**
  * Whether each thing a question shows has loaded (card argofab-18). A frame of no origin cannot be read from here, so
@@ -142,7 +142,7 @@ function useLoads(all: readonly string[]) {
   const frames = useRef(new Map<string, HTMLIFrameElement>());
   const of = (one: string): Load => {
     let load = loads.current.get(one);
-    if (!load) loads.current.set(one, (load = { again: 0, tried: 0, ok: false, failed: false }));
+    if (!load) loads.current.set(one, (load = { again: 0, tried: 0, ok: false, failed: false, screen: false }));
     return load;
   };
   const wait = (one: string, ms: number) => {
@@ -161,12 +161,14 @@ function useLoads(all: readonly string[]) {
     } else load.failed = true;
     redraw();
   };
-  const shown = (one: string) => {
+  const shown = (one: string, screen = false) => {
     const load = of(one);
     clearTimeout(load.timer);
     load.ok = true;
-    if (load.failed) {
+    // A whole editor (a page from a moon glass template, as its line says) is drawn as a screen, scaled into the box.
+    if (load.failed || (screen && !load.screen)) {
       load.failed = false;
+      load.screen ||= screen;
       redraw();
     }
   };
@@ -176,8 +178,9 @@ function useLoads(all: readonly string[]) {
   }, [all.join('\n')]);
   useEffect(() => {
     const heard = (event: MessageEvent) => {
-      if ((event.data as { type?: unknown } | null)?.type !== 'argofab:shown') return;
-      for (const [one, frame] of frames.current) if (frame.contentWindow === event.source) shown(one);
+      const said = event.data as { type?: unknown; screen?: unknown } | null;
+      if (said?.type !== 'argofab:shown') return;
+      for (const [one, frame] of frames.current) if (frame.contentWindow === event.source) shown(one, said.screen === true);
     };
     addEventListener('message', heard);
     return () => {
@@ -189,6 +192,8 @@ function useLoads(all: readonly string[]) {
     /** Which load of it this is, for its address. */
     again: (one: string) => of(one).again,
     failed: (one: string) => of(one).failed,
+    /** Whether its page said it is a whole editor. */
+    screen: (one: string) => of(one).screen,
     frame: (one: string) => (at: HTMLIFrameElement | null) => void (at ? frames.current.set(one, at) : frames.current.delete(one)),
     /** A frame loaded: its page has a moment to say it is the one sent. */
     loaded: (one: string) => void (of(one).ok ? undefined : wait(one, SAY_MS)),
@@ -205,6 +210,38 @@ function useLoads(all: readonly string[]) {
 }
 
 /**
+ * Holds what holds the question still while a frame of it takes the keyboard by itself (argofab-23): a page in a frame
+ * that focuses a field of its own as it loads (an editor template does) makes the browser scroll every box around the
+ * frame to show it, which took the question out of view. A scroll that comes with the keyboard inside the frame and no
+ * wheel, key, touch or press of the person's just before it is put back; any of theirs is kept.
+ */
+function useHeldStill(box: { current: HTMLElement | null }) {
+  useEffect(() => {
+    const at = box.current;
+    if (!at) return;
+    const around: HTMLElement[] = [];
+    for (let up = at.parentElement; up; up = up.parentElement) around.push(up);
+    const kept = new Map(around.map((one) => [one, [one.scrollTop, one.scrollLeft] as const]));
+    let theirs = 0;
+    const touched = () => void (theirs = performance.now());
+    const scrolled = (event: Event) => {
+      const one = event.currentTarget as HTMLElement;
+      const byFrame = at.contains(document.activeElement) && document.activeElement?.tagName === 'IFRAME' && performance.now() - theirs > 600;
+      if (!byFrame) return void kept.set(one, [one.scrollTop, one.scrollLeft]);
+      const [top, left] = kept.get(one) ?? [0, 0];
+      if (one.scrollTop !== top || one.scrollLeft !== left) one.scrollTo({ top, left, behavior: 'instant' });
+    };
+    const inputs = ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const;
+    for (const kind of inputs) addEventListener(kind, touched, { capture: true, passive: true });
+    for (const one of around) one.addEventListener('scroll', scrolled, { passive: true });
+    return () => {
+      for (const kind of inputs) removeEventListener(kind, touched, { capture: true });
+      for (const one of around) one.removeEventListener('scroll', scrolled);
+    };
+  }, []);
+}
+
+/**
  * What a question shows beside its choices (decision 0026): the visual the agent sent, or its prototype at an anchor,
  * each in its own sandboxed frame, loaded once and shown as it is pointed at. A picture is drawn as one. `said` names
  * the choice whose picture is shown, under it; none for the question's own.
@@ -213,14 +250,29 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
   const told = useTold();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  // Beside the choices, the box is no taller than the stage leaves under its top (and above what follows the choices),
+  // so what it shows is never cut by the stage's foot (argofab-23); above the choices, the stylesheet's height holds.
+  const [room, setRoom] = useState<number | null>(null);
   useLayoutEffect(() => {
     const at = box.current;
     if (!at) return;
-    const seen = new ResizeObserver(() => setSize({ w: at.clientWidth, h: at.clientHeight }));
+    const upper = at.closest<HTMLElement>('.mg-stage-upper');
+    const measure = () => {
+      setSize({ w: at.clientWidth, h: at.clientHeight });
+      const shows = at.closest<HTMLElement>('.q-shows');
+      const options = shows?.querySelector<HTMLElement>('.options')?.getBoundingClientRect();
+      const here = at.getBoundingClientRect();
+      if (!upper || !shows || !options || options.left < here.right - 1) return setRoom(null);
+      const after = (at.closest<HTMLElement>('.card-choices')?.getBoundingClientRect().bottom ?? 0) - shows.getBoundingClientRect().bottom;
+      setRoom(Math.floor(upper.getBoundingClientRect().bottom - here.top - Math.max(0, after) - 12));
+    };
+    const seen = new ResizeObserver(measure);
     seen.observe(at);
+    if (upper) seen.observe(upper);
     return () => seen.disconnect();
   }, []);
   const loads = useLoads(all);
+  useHeldStill(box);
   const session = told?.session;
   if (!session) return null;
   // The address, with which load it is (a frame tried again is a new request, never the error page kept).
@@ -232,18 +284,35 @@ export function Visuals({ showing, all, said = null }: { showing: string | null;
   // be, never squeezed into the box; one not shown keeps its size, hidden, so it never runs at none.
   const scale = Math.min(size.w / SCREEN.w, size.h / SCREEN.h) || 0;
   const fitted = (one: string) => ({ width: `${SCREEN.w}px`, height: `${SCREEN.h}px`, transform: `scale(${scale})`, left: `${(size.w - SCREEN.w * scale) / 2}px`, top: `${(size.h - SCREEN.h * scale) / 2}px`, visibility: one === showing ? 'visible' : 'hidden' });
-  // A whole screen (the prototype, or a template drawn as a choice would make it) is fitted; a visual made for the
-  // question fills the box.
-  const screen = (one: string) => one.startsWith('prototype') || one.startsWith('visual:template-');
+  // A whole screen (the prototype, a template drawn as a choice would make it, or any page that says it is a template's
+  // editor, whatever the agent named it) is laid out at a screen's size and scaled whole into the box, one at a time;
+  // a visual made for the question fills the box (argofab-23).
+  const screen = (one: string) => one.startsWith('prototype') || one.startsWith('visual:template-') || loads.screen(one);
+  // A frame not shown is hidden and inert: it takes no focus, so nothing in it can scroll the question away.
+  const away = (one: string) => one !== showing || loads.failed(one);
   return (
-    <div class="q-visual" aria-live="polite" ref={box}>
+    <div class="q-visual" aria-live="polite" ref={box} style={room !== null ? { height: `${Math.max(120, Math.min(360, room))}px` } : undefined}>
       {all.map((one) =>
         /\.(png|jpe?g|webp|gif)$/i.test(one) ? (
           <img key={one} src={src(one)} alt="" hidden={one !== showing || loads.failed(one)} data-visual={one} onLoad={() => loads.shown(one)} onError={() => loads.missed(one)} />
-        ) : screen(one) ? (
-          <iframe key={one} ref={loads.frame(one)} onLoad={() => loads.loaded(one)} class="q-visual-screen" src={src(one)} title="What this question shows" sandbox="allow-scripts" referrerpolicy="no-referrer" style={{ ...fitted(one), ...(loads.failed(one) ? { visibility: 'hidden' } : {}) }} aria-hidden={one !== showing} tabIndex={one === showing ? 0 : -1} data-visual={one} />
         ) : (
-          <iframe key={one} ref={loads.frame(one)} onLoad={() => loads.loaded(one)} src={src(one)} title="What this question shows" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden={one !== showing || loads.failed(one)} data-visual={one} />
+          <iframe
+            key={one}
+            ref={loads.frame(one)}
+            onLoad={() => loads.loaded(one)}
+            class={screen(one) ? 'q-visual-screen' : undefined}
+            src={src(one)}
+            title="What this question shows"
+            sandbox="allow-scripts"
+            referrerpolicy="no-referrer"
+            style={screen(one) ? { ...fitted(one), ...(away(one) ? { visibility: 'hidden' } : {}) } : undefined}
+            hidden={!screen(one) && away(one)}
+            inert={away(one)}
+            aria-hidden={away(one)}
+            tabIndex={away(one) ? -1 : 0}
+            data-visual={one}
+            data-screen={screen(one) || undefined}
+          />
         ),
       )}
       {!showing && <p class="q-visual-hint">Point at a choice to see it.</p>}

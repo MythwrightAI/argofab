@@ -372,7 +372,8 @@
   border: 1px solid var(--w-rule-strong);
   border-radius: var(--w-radius);
   background: var(--w-panel);
-  overflow: hidden;
+  /* Clipped, never scrolled: a frame in it that takes the keyboard cannot move what is in it (argofab-23). */
+  overflow: clip;
 }
 
 .q-visual iframe,
@@ -382,6 +383,12 @@
   height: 100%;
   border: 0;
   object-fit: contain;
+}
+
+/* One picture at a time: a frame or picture not shown stays hidden, whatever display the rule above gives it (it drew
+   two looks stacked, argofab-23). */
+.q-visual :is(iframe, img)[hidden] {
+  display: none;
 }
 
 .q-visual-hint {

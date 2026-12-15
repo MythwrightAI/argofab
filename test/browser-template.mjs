@@ -3,8 +3,12 @@
 // the person drags the Inspector's tab to the left edge of the Media panel, and the agent's wait hears the change in
 // words; the question beside it shows the template open at the Inspector, marked.
 
-import { join } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { slidesHold } from './browser-slides.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 export async function fromTemplate({ page, said, shown, url, shots, standin, fetch }) {
   await page.click('.away button:has-text("New project")');
@@ -90,6 +94,8 @@ export async function fromTemplate({ page, said, shown, url, shots, standin, fet
   await page.locator(`${shown} .slide.stage button.option >> nth=2`).click();
   await page.locator(`${shown} .slides-foot .mg-composer-field`).fill('and show me the beats');
   await page.keyboard.press('Enter');
+  await looksWhole({ page, said, shown, shots });
+  await themesTrue({ page, said, shots });
   await page.waitForSelector(`${shown} .slide.stage .card-question:has-text("Anything else")`, { timeout: 15_000 });
   // The agent's long remark, under the field: two lines and "more", which opens it whole.
   const remark = page.locator(`${shown} .slides-foot .remark.is-long`).first();
@@ -105,6 +111,97 @@ export async function fromTemplate({ page, said, shown, url, shots, standin, fet
   await page.keyboard.press('Enter');
   said((await Promise.race([agent.ended, new Promise((done) => setTimeout(() => done('still running'), 20_000))])) === 0, 'the agent, answered, ends');
   return agent;
+}
+
+/**
+ * The look question (argofab-23): each choice an editor the agent wrote from a template in that look. At 1920, 1440
+ * and 1280 wide, moving through the choices by the arrows shows one whole editor at a time, laid out at a screen's
+ * size and scaled into the box, nothing cut and nothing scrolled, the question in view above it; a shot at each.
+ */
+async function looksWhole({ page, said, shown, shots }) {
+  await page.waitForSelector(`${shown} .slide.stage .card-question:has-text("Which look")`, { timeout: 20_000 });
+  const look = () =>
+    page.evaluate((shown) => {
+      const stage = document.querySelector(`${shown} .slide.stage`);
+      const box = stage.querySelector('.q-visual').getBoundingClientRect();
+      const question = stage.querySelector('.card-question').getBoundingClientRect();
+      const slide = stage.closest('.mg-stage-slide') ?? stage;
+      const frames = [...stage.querySelectorAll('.q-visual iframe')].filter((one) => getComputedStyle(one).display !== 'none' && getComputedStyle(one).visibility !== 'hidden');
+      const one = frames[0]?.getBoundingClientRect();
+      const inside = one && one.left >= box.left - 1 && one.top >= box.top - 1 && one.right <= box.right + 1 && one.bottom <= box.bottom + 1;
+      const view = slide.getBoundingClientRect();
+      const upper = stage.closest('.mg-stage-upper')?.getBoundingClientRect();
+      return {
+        uncut: Boolean(upper) && box.bottom <= upper.bottom + 1,
+        frames: frames.map((each) => `${each.dataset.visual.split('/').pop()}${each.dataset.screen ? ' (screen)' : ''}`),
+        inside: Boolean(inside),
+        scale: one ? Math.round((one.width / 1440) * 100) / 100 : 0,
+        question: question.top >= view.top - 1 && question.bottom <= box.top + 1 && question.bottom > 0,
+        scrolled: Math.round(slide.scrollTop),
+        said: stage.querySelector('.q-visual-said')?.textContent ?? '',
+      };
+    }, shown);
+  const settle = async () => {
+    await page.waitForFunction((shown) => document.querySelector(`${shown} .slide.stage .q-visual iframe[data-screen]`), shown, { timeout: 15_000 }).catch(() => {});
+    await page.waitForTimeout(600);
+  };
+  for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await page.locator(`${shown} .slide.stage button.option >> nth=0`).focus();
+    await settle();
+    const dark = await look();
+    await page.keyboard.press('ArrowDown');
+    await settle();
+    const light = await look();
+    await page.screenshot({ path: join(shots, `looks-${width}.png`) });
+    const whole = (seen, name) => seen.frames.length === 1 && seen.frames[0].startsWith(`visual:${name}`) && seen.frames[0].endsWith('(screen)') && seen.inside && seen.uncut && seen.scale > 0 && seen.scale < 1 && seen.question && seen.scrolled === 0;
+    said(whole(dark, 'dark.html') && dark.said === 'Dark' && whole(light, 'light.html') && light.said === 'Light', `at ${width}x${height}, each look one whole editor scaled into the box, the question above, nothing scrolled (${JSON.stringify({ dark, light })})`);
+  }
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.locator(`${shown} .slide.stage button.option:has-text("Dark")`).click();
+  await page.locator(`${shown} .slides-foot .mg-composer-field`).focus();
+  await page.keyboard.press('Enter');
+}
+
+/**
+ * Each theme drawn as `template:<id>{...}` draws it (argofab-24), its ground read in the browser: every theme dark as
+ * written, each light variant light, `system` as the browser asks; and the instructions call light exactly the themes
+ * that are light by this measure.
+ */
+export async function themesTrue({ page, said, shots }) {
+  const { writeTemplate } = await import('../cli/templates.ts');
+  const { THEMES } = await import('../../moonglass/src/core/tiers.ts');
+  const folder = join(shots, '..', 'themes');
+  mkdirSync(folder, { recursive: true });
+  // A page of its own, apart from the panel's (whose context takes no second page).
+  const tab = await page.context().browser().newPage();
+  const ground = async (theme, look, scheme = 'dark') => {
+    const file = join(folder, `${theme}-${look}.html`);
+    writeFileSync(file, writeTemplate('image-editor', { options: JSON.stringify({ theme, look }) }).html);
+    await tab.emulateMedia({ colorScheme: scheme });
+    await tab.goto(`file://${file}`);
+    await tab.waitForTimeout(300);
+    return tab.evaluate(() => {
+      const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
+      return Math.round(((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255) * 100) / 100;
+    });
+  };
+  const measured = {};
+  for (const theme of THEMES) {
+    measured[theme] = { dark: await ground(theme, 'dark') };
+    try {
+      measured[theme].light = await ground(theme, 'light');
+    } catch {
+      measured[theme].light = null; // refused: no light variant
+    }
+  }
+  const light = THEMES.filter((theme) => (measured[theme].light ?? 0) > 0.6);
+  const allDark = THEMES.every((theme) => measured[theme].dark < 0.2);
+  const system = { light: await ground('grid-iron', 'system', 'light'), dark: await ground('grid-iron', 'system', 'dark') };
+  await tab.close();
+  const told = readFileSync(join(root, 'AGENT-INSTRUCTIONS.md'), 'utf8').match(/`"look":"light"` draws ([^]*?) in its light variant/)?.[1] ?? '';
+  const called = [...told.matchAll(/`([a-z-]+)`/g)].map((one) => one[1]).sort();
+  said(allDark && light.length > 0 && system.light > 0.6 && system.dark < 0.2 && called.join() === [...light].sort().join(), `each theme drawn as said: all dark as written, light where it has a light variant, system as the browser asks, and the instructions call light exactly ${light.join(', ')} (${JSON.stringify({ measured, system, called })})`);
 }
 
 async function waitFor(check, ms = 10_000) {
