@@ -53,11 +53,11 @@ test('a second question is refused while one is open, saying to wait', () => {
   refused(play({ kind: 'ask', question: 'One?' }), { kind: 'ask', question: 'Two?' }, /q1 is still open.*wait/);
 });
 
-test('an answer must fit its question: open, among its choices, one unless several may be chosen', () => {
+test('an answer must fit its question: open, and among its choices, one or several (argofab-75)', () => {
   const entries = play({ kind: 'ask', question: 'Which?', options: ['A', 'B'] });
   refused(entries, { kind: 'answer', question: 'q9', chosen: ['A'] }, /not open/);
   refused(entries, { kind: 'answer', question: 'q1', chosen: ['C'] }, /not one of the question's choices/);
-  refused(entries, { kind: 'answer', question: 'q1', chosen: ['A', 'B'] }, /Only one/);
+  assert.deepEqual((admit(fold(entries), { kind: 'answer', question: 'q1', chosen: ['A', 'B'] }) as { chosen: string[] }).chosen, ['A', 'B']);
   refused(entries, { kind: 'answer', question: 'q1' }, /Choose an answer/);
   const several = play({ kind: 'ask', question: 'Which?', options: ['A', 'B'], multi: true }, { kind: 'answer', question: 'q1', chosen: ['A', 'B'] });
   assert.deepEqual(fold(several).questions[0]!.answer?.chosen, ['A', 'B']);

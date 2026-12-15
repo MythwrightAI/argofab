@@ -80,9 +80,9 @@ export type Said =
    * (`visual:<name>`) or its prototype (`prototype`, or `prototype#<anchor>`); `shows`, one for each choice (or
    * null), what that choice shows while it is hovered, focused or chosen.
    */
-  | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean; show?: string | null; shows?: (string | null)[] | null }
+  | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean; /** The choices that stand alone, taken without the others (argofab-75). */ alone?: string[]; show?: string | null; shows?: (string | null)[] | null }
   /** An open question reworded in place: it keeps its number, and the person's half-written answer. */
-  | { kind: 'reword'; from: 'agent'; question: string; text: string; options: string[] | null; why: string | null; show?: string | null; shows?: (string | null)[] | null }
+  | { kind: 'reword'; from: 'agent'; question: string; text: string; options: string[] | null; why: string | null; /** Asked of several from now on; left out where that is as it was. */ multi?: boolean; alone?: string[]; show?: string | null; shows?: (string | null)[] | null }
   | { kind: 'answer'; from: 'person'; question: string; chosen: string[]; text: string; skipped: boolean; files?: Attached[] }
   /** An answer the person changed later, from the objective it was asked under; `was` is what it said before. */
   | { kind: 'revise'; from: 'person'; question: string; chosen: string[]; text: string; files?: Attached[]; was: { chosen: string[]; text: string; skipped: boolean } }
@@ -178,6 +178,8 @@ export interface Question {
   options: string[];
   why: string;
   multi: boolean;
+  /** Its choices that stand alone (argofab-75). */
+  alone?: string[];
   step: string;
   asked: number;
   answer: { chosen: string[]; text: string; skipped: boolean; seq: number } | null;

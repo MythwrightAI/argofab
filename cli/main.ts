@@ -2,6 +2,7 @@
 // person's `serve`. Its credential is kept in the person's settings (decision 0013), one file per address, readable
 // by them alone and never printed.
 
+import { alike } from '../shared/several.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -335,9 +336,11 @@ async function run(argv: string[]): Promise<void> {
     }
     case 'ask': {
       const { options, shows, show } = await choicesOf(url, flags);
-      const answer = await call(url, 'POST', '/api/agent/ask', { question: words, options, why: typeof flags.why === 'string' ? flags.why : '', multi: Boolean(flags.multi), ...(show ? { show } : {}), ...(shows.some(Boolean) ? { shows } : {}) });
+      const answer = await call(url, 'POST', '/api/agent/ask', { question: words, options, why: typeof flags.why === 'string' ? flags.why : '', multi: Boolean(flags.multi), ...aloneIn(flags), ...(show ? { show } : {}), ...(shows.some(Boolean) ? { shows } : {}) });
       const visuals = [show, ...shows].filter(Boolean).length;
       console.log(`Asked ${answer.entry.id}; the panel shows it${options.length ? ` with ${options.length} choices` : ''}${visuals ? `, ${visuals === 1 ? 'a visual' : `${visuals} visuals`} beside them` : ''} and room for the person's own answer.`);
+      const word = !flags.multi && alike(options);
+      if (word) console.log(`Several choices begin with "${word}": could any two of them be wanted together? The person may take several all the same; next time ask with --multi (now: ${NAME} reword ${answer.entry.id} "<the question>" --multi).`);
       if (flags.wait) return waitFor(url, secondsOf(flags.timeout, WAIT_S, MOST_WAIT_S));
       console.log(`Next: ${NAME} wait for the answer.`);
       return;
@@ -352,6 +355,7 @@ async function run(argv: string[]): Promise<void> {
       if (shows.some(Boolean)) body.shows = shows;
       if (show) body.show = show;
       if (typeof flags.why === 'string') body.why = flags.why;
+      Object.assign(body, flags.multi ? { multi: true } : {}, aloneIn(flags));
       await call(url, 'POST', '/api/agent/reword', body);
       console.log(`Reworded ${id} in place${show || shows.some(Boolean) ? ', with what it shows' : ''}; the person's half-written answer stays. Next: ${NAME} wait for the answer.`);
       return;
@@ -635,6 +639,9 @@ function running(): number | null {
     return null;
   }
 }
+
+/** The choices `--alone` names, split as the choices are. */
+const aloneIn = (flags: Asked['flags']) => (typeof flags.alone === 'string' ? { alone: flags.alone.split('|').map((one) => one.trim()).filter(Boolean) } : {});
 
 /** The port a command was given, or the panel's own. */
 function portOf(flags: Asked['flags']): number {

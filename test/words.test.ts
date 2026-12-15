@@ -55,7 +55,8 @@ test('nothing is taken that was not written, nor a choice the question does not 
   refused(play(look), { kind: 'taken', question: 'q1' }, /written nothing under q1/);
   const written = play(look, { kind: 'message', text: 'the blue one', during: 'q1' });
   refused(written, { kind: 'taken', question: 'q1', chosen: ['Blue'] }, /"Blue" is not one of q1's choices/);
-  refused(written, { kind: 'taken', question: 'q1', chosen: ['Yes', 'Change it'] }, /Only one choice/);
+  // Several may be taken where one was asked (argofab-75): the words may name two.
+  assert.deepEqual((admit(fold(written), { kind: 'taken', question: 'q1', chosen: ['Yes', 'Change it'] }) as { chosen: string[] }).chosen, ['Yes', 'Change it']);
   refused(written, { kind: 'taken', question: 'q2' }, /the open one is q1/);
   // Reworded after a request, the words stay to be judged; answered with a choice, they are gone.
   const reworded = play(look, { kind: 'message', text: 'make it azure', during: 'q1' }, { kind: 'reword', question: 'q1', text: 'Azure, as asked: is that right?' });

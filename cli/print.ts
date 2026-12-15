@@ -29,6 +29,7 @@ function answerOf(question: Question | undefined, entry: Extract<Entry, { kind: 
   if (entry.skipped) return `The person skipped ${title}. Decide by your own judgment, say so if it matters, and go on.`;
   const lines = [`The person answered ${title}:`];
   if (entry.chosen.length) lines.push(`  chose: ${entry.chosen.join('; ')}`);
+  if (question && !question.multi && entry.chosen.length > 1) lines.push(`  (they took ${entry.chosen.length} where you asked for one: do all of them)`);
   if (entry.text) lines.push(`  in their own words:`, quoted(entry.text));
   return lines.join('\n') + attachedOf(entry.files);
 }

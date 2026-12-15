@@ -542,6 +542,21 @@ code.code,
   color: var(--w-stage-dim);
 }
 
+.card-more {
+  justify-self: center;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.card-more:hover {
+  color: var(--w-stage-ink);
+}
+
 .card-actions {
   display: flex;
   align-items: center;

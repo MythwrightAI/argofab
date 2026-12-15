@@ -271,7 +271,7 @@ writeFileSync(
 );
 for (const question of QUESTIONS.slice(1)) {
   run(['step', question.step]);
-  const shown = question.step === 'look-and-feel' ? ['--show', join(visuals, 'look.html'), '--options', `Keep both as they are::${join(visuals, 'calm.html')}|Change the light look::${join(visuals, 'other.html')}|A theme of my own`] : [];
+  const shown = question.step === 'look-and-feel' ? ['--alone', 'Keep both as they are', '--show', join(visuals, 'look.html'), '--options', `Keep both as they are::${join(visuals, 'calm.html')}|Change the light look::${join(visuals, 'other.html')}|A theme of my own`] : [];
   run(['ask', ...question.ask.filter((one, at, all) => !shown.length || (one !== '--options' && all[at - 1] !== '--options')), ...shown]);
   const said = waitForAnswer();
   run(['note', `${question.label}: ${answerOf(said)}`]);

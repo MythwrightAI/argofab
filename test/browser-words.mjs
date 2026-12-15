@@ -5,6 +5,27 @@
 export async function wordsJudged({ page, said, shown }) {
   // The page's own reading of the state, signed in as the person.
   const state = async () => (await page.evaluate(() => window.panelState())).session;
+  // Asked for one answer, several may be taken (argofab-75): with Shift and a number, or by Pick more than one; the one
+  // that stands alone lets the others go, and they let it go.
+  const on = () => page.locator(`${shown} .slide.stage .option[aria-checked="true"] .option-text`).allTextContents();
+  for (const one of await page.locator(`${shown} .slide.stage .option[aria-checked="true"]`).all()) await one.click();
+  await page.focus(`${shown} .slide.stage .option >> nth=1`);
+  await page.keyboard.press('2');
+  const one = await on();
+  await page.keyboard.press('Shift+Digit3');
+  const two = await on();
+  const roles = await page.locator(`${shown} .slide.stage .option[role="checkbox"]`).count();
+  await page.keyboard.press('Shift+Digit1');
+  const alone = await on();
+  await page.keyboard.press('2');
+  const after = await on();
+  await page.keyboard.press('3');
+  await page.click(`${shown} .card-more`);
+  const back = [await on(), await page.textContent(`${shown} .card-more`)];
+  said(
+    one.length === 1 && two.length === 2 && roles === 3 && alone.join() === 'Keep both as they are' && after.join() === 'Change the light look' && back[0].length === 1 && back[1] === 'Pick more than one',
+    `on a question of one answer several may be taken, and the choice that stands alone is alone (${JSON.stringify({ one, two, roles, alone, after, back })})`,
+  );
   // Nothing pressed: the choices the keys selected are let go, so the words go alone.
   for (const on of await page.locator(`${shown} .slide.stage .option[aria-checked="true"]`).all()) await on.click();
   const asked = (await state()).state.open;

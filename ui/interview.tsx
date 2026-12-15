@@ -11,6 +11,7 @@ import { send, shown, upload, useTold } from './live.ts';
 import { nudgeAfterMs, previewAfterMs, previewTallest } from './look.ts';
 import { Composer, FitText, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
+import { pressed } from '../shared/several.ts';
 import { unanswered } from '../shared/taken.ts';
 import type { Fitting } from '../shared/fitted.ts';
 import { refitted, UNFITTED } from '../shared/fitted.ts';
@@ -82,8 +83,19 @@ export function useAnswer(question: Question, revising?: Revising) {
   };
   // A click only selects: a single choice is changed by a click on another and cleared by a second click on itself;
   // several are toggled. Nothing is sent until the person sends, with the composer's send or Enter.
-  const choose = (option: string) =>
-    setChosen((was) => (question.multi ? (was.includes(option) ? was.filter((one) => one !== option) : [...was, option]) : was[0] === option ? [] : [option]));
+  // Where the agent asked for one, the person may take more all the same (argofab-75): by Pick more than one, or with
+  // Shift or Ctrl held. In a channel Mythwright takes one answer to such a question, and it is not offered.
+  const [more, setMore] = useState((revising?.chosen.length ?? 0) > 1);
+  const mayTake = question.multi || (!useTold()?.channel && question.options.length > 1);
+  const several = question.multi || (mayTake && more);
+  const choose = (option: string, add = false) => {
+    if (add && mayTake) setMore(true);
+    setChosen((was) => pressed(was, option, several || (add && mayTake), question.alone));
+  };
+  const takeMore = (on: boolean) => {
+    setMore(on);
+    if (!on) setChosen((was) => was.slice(0, 1));
+  };
   const picked = useRef<string[]>([]);
   picked.current = chosen;
   /** Sends what is selected with the composer's words and files, through its send. */
@@ -97,14 +109,16 @@ export function useAnswer(question: Question, revising?: Revising) {
       if (!chosen.length) return;
       event.preventDefault();
       submit();
-    } else if (!typing && /^[0-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    } else if (!typing && (/^[0-9]$/.test(event.key) || (event.shiftKey && /^Digit[0-9]$/.test(event.code))) && !event.ctrlKey && !event.metaKey && !event.altKey) {
       // 1 to 9, and 0 for the tenth. The keyboard goes to the choice too, so what it shows is shown at once, as the
       // arrows and the pointer show it (card argofab-19).
-      const at = event.key === '0' ? 9 : Number(event.key) - 1;
+      // With Shift it is taken beside what is chosen already.
+      const digit = /^[0-9]$/.test(event.key) ? event.key : event.code.slice(-1);
+      const at = digit === '0' ? 9 : Number(digit) - 1;
       const option = question.options[at];
       if (option) {
         event.preventDefault();
-        choose(option);
+        choose(option, event.shiftKey);
         choices.current?.querySelectorAll<HTMLButtonElement>('.option')[at]?.focus({ preventScroll: true });
       }
     } else if (!typing && (event.target as Element).classList.contains('option') && /^Arrow(Up|Down|Left|Right)$/.test(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey) {
@@ -120,7 +134,7 @@ export function useAnswer(question: Question, revising?: Revising) {
       to?.focus();
     }
   };
-  return { question, revising, chosen, choose, error, sending, answer, picked, onKeyDown, choices, field };
+  return { question, revising, chosen, choose, several, mayTake, takeMore, error, sending, answer, picked, onKeyDown, choices, field };
 }
 
 export type Answering = ReturnType<typeof useAnswer>;
@@ -540,18 +554,18 @@ export function Choices({ a }: { a: Answering }) {
   const options = question.options.length > 0 && (
     // A long list is a grid of compact tiles, wider than the column: one column up to four, two up to eight, three
     // past that, as the room allows (slides.css); beside a preview, always one.
-    <div ref={list} class={`options cols-${all.length || question.options.length <= 4 ? 1 : question.options.length <= 8 ? 2 : 3}`} role={question.multi ? 'group' : 'radiogroup'} aria-labelledby={`q-${question.id}`}>
+    <div ref={list} class={`options cols-${all.length || question.options.length <= 4 ? 1 : question.options.length <= 8 ? 2 : 3}`} role={a.several ? 'group' : 'radiogroup'} aria-labelledby={`q-${question.id}`}>
       {question.options.map((option, at) => {
         const key = chosen.includes(option) ? '✓' : at < 9 ? String(at + 1) : at === 9 ? '0' : '';
         return (
           <button
             key={option}
             class="option"
-            role={question.multi ? 'checkbox' : 'radio'}
+            role={a.several ? 'checkbox' : 'radio'}
             aria-checked={chosen.includes(option)}
             disabled={a.sending}
             data-shown={all.length > 0 && from === at ? 'true' : undefined}
-            onClick={() => a.choose(option)}
+            onClick={(event) => a.choose(option, event.shiftKey || event.ctrlKey || event.metaKey)}
             onMouseEnter={(event) => over(at, event)}
             onMouseMove={(event) => over(at, event)}
             onMouseLeave={off}
@@ -583,7 +597,15 @@ export function Choices({ a }: { a: Answering }) {
       ) : (
         options
       )}
-      {question.multi && <div class="card-hint">Choose any that apply.</div>}
+      {question.multi ? (
+        <div class="card-hint">Choose any that apply.</div>
+      ) : (
+        a.mayTake && (
+          <button type="button" class="card-hint card-more" aria-pressed={a.several} onClick={() => a.takeMore(!a.several)} data-tip={a.several ? 'Back to one answer' : 'Or hold Shift as you press a choice or its number'}>
+            {a.several ? 'Choose any that apply. Pick one only' : 'Pick more than one'}
+          </button>
+        )
+      )}
     </div>
   );
 }

@@ -223,6 +223,7 @@ export class ChannelInterview {
       const text = (asked.text ?? '').trim();
       const files = asked.files ?? [];
       const multi = session.state.questions.find((one) => one.id === asked.question)?.multi ?? false;
+      if (!multi && chosen.length > 1 && where.by === 'decide') throw new Refused('Mythwright takes one answer to this question: choose one, and say the other in your own words.');
       if (where.by === 'decide') {
         const comment = text || (asked.kind === 'answer' && asked.skipped && !chosen.length ? SKIPPED : undefined);
         const said = await this.factory.api.post(`/api/messages/${at(where.message)}/decide`, {

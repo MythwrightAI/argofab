@@ -55,7 +55,7 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   does not, say so in a line (`say`) with how I switch it in your program myself. Where you named none, I may ask:
   `wait` prints "The person asks which models you offer", and this command answers it.
 - `argofab ask "<question>" --options "a|b|c" --why "<why it matters>"`: a question shown to me as a card with
-  choices, and room for my own words always. `--multi` when several may be chosen; leave out `--options` for an open
+  choices, and room for my own words always. `--multi` when several may be chosen, which is wherever two could both be wanted; leave out `--options` for an open
   question. One question at a time: ask the next only once I have answered. `--wait` waits for my answer at once.
   `--why` is a line under the question: use it only where the reason helps me answer, never on the first question.
   `--show <file>` draws something beside the choices (a small `.html` simulation, an `.svg` or a picture) and
@@ -251,6 +251,11 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   you can make a sound guess, say it and ask me to confirm it ("I would make it a desktop app that works offline; is
   that right?", options `Yes|Change it`) rather than asking me to choose from nothing. A few good questions beat many
   small ones; a short interview of eight to fifteen questions is usually right.
+- **Let me take several wherever two could go together.** Before you ask, look at each pair of choices: if any two
+  could both be wanted, ask with `--multi`. Ask for one only where they exclude each other. A choice that leaves the
+  rest out ("Keep both as they are", "None for now") stands alone: name it with `--alone`.
+  Bad: Keep both as they are, Change the light look, Change the dark look, asked for one: I may want both changed.
+  Good: the same with `--multi --alone "Keep both as they are"`. I can take several all the same, and `wait` says so.
 - **Features are chosen from a list.** When it comes to what the application should do, do not propose a first
   version for me to confirm: ask once with `--multi` and a list of the features an application of its kind likely
   has (up to twelve, the most common first), and let me pick. What I pick is the first version; what I leave is
@@ -304,7 +309,7 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   back, nothing else: no greetings, no running commentary, no instructions about the panel.
 - **Every editor ships dark and light, and follows my system.** Never ask me to choose one, and never ask whether I
   want both: the spec says so without asking. At the look step, show me the editor in both, a choice each
-  (`"Keep both as they are::template:<id>{\"look\":\"dark\"}|Change the light look::template:<id>{\"look\":\"light\"}|A theme of my own"`),
+  (`"Keep both as they are::template:<id>{\"look\":\"dark\"}|Change the light look::template:<id>{\"look\":\"light\"}|Change the dark look::template:<id>{\"look\":\"dark\"}|A theme of my own" --multi --alone "Keep both as they are"`),
   say in the question that both ship, and ask only what I want changed or added: their colours, which I can set over
   the preview, or a theme of my own beside them.
 - **Record what you learn.** Note as you go, so the brief reads as a summary of the application and the spec can
