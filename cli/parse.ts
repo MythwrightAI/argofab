@@ -44,7 +44,7 @@ what you know; never guess.`,
   },
   session: { flags: {}, words: 'none', line: 'which session is open, where it stands, and what to do next', usage: 'session\n\nSays the open session: its step, the question open, the notes, the spec, and what the person said last.' },
   ask: {
-    flags: { options: 'string', why: 'string', multi: 'boolean', alone: 'string', wait: 'boolean', timeout: 'string', show: 'string' },
+    flags: { options: 'string', why: 'string', multi: 'boolean', alone: 'string', services: 'string', wait: 'boolean', timeout: 'string', show: 'string' },
     words: 'needed',
     line: 'ask the person a question, with choices and room for their own answer',
     usage: `ask "<question>" [--options "a|b|c"] [--why "<why it matters>"] [--multi [--alone "<choice>"]] [--show <file>|prototype[#anchor]] [--wait [--timeout <seconds>]]
@@ -54,7 +54,12 @@ choices be taken: say it wherever any two could both be wanted. --alone names a 
 ("Keep both as they are"), several split at |. --why says in a line why it matters. --show draws something beside the choices: an .html page (a
 small simulation), an .svg or a picture, or the prototype (prototype#timeline opens it at that anchor). A choice may
 show its own while it is pointed at or chosen: "Ripple::ripple.html|Free tracks::free.html". --wait waits for the
-answer as wait does.`,
+answer as wait does.
+
+--services <file.json> asks about the services the person named, a card each: [ { "name": "Notion", "line": "Notes beside
+each lesson", "does": [two to four things it could do here], "needs": "an integration key", "leaves": "the notes you
+send", "icon": "notion.svg" } ]. One that cannot be connected or that you do not know says its "trouble" in place of does;
+a name that could be two things says "which". The icon is a picture file of yours, left out where you have none.`,
   },
   reword: {
     flags: { options: 'string', why: 'string', show: 'string', multi: 'boolean', alone: 'string' },

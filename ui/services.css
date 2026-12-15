@@ -1,0 +1,94 @@
+/* The services the person named, a card each (services.tsx, argofab-77): two beside each other where the stage is wide, the
+   stage scrolling where they are many. */
+.services {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+  text-align: left;
+}
+
+.service {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--w-radius);
+  background: var(--w-panel);
+}
+
+.service header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.service h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.service-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--w-radius);
+  background: var(--w-raised);
+  color: var(--w-dim);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.service-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.service p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.service-line,
+.service-gives {
+  color: var(--w-dim);
+  font-size: 13px;
+}
+
+.service-trouble {
+  color: var(--w-ink);
+}
+
+.service .option {
+  min-height: 34px;
+  background: var(--w-raised);
+}
+
+.service .option-text {
+  white-space: normal;
+}
+
+.service.is-removed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--w-dim);
+}
+
+.services-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+}
+
+.services-foot .field {
+  flex: 1;
+  min-width: 0;
+}

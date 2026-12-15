@@ -25,7 +25,6 @@ import { fieldCentred } from './browser-field.mjs';
 import { motionKept } from './browser-motion.mjs';
 import { changesAsked } from './browser-changes.mjs';
 import { triesShown } from './browser-tries.mjs';
-import { waitsShown } from './waiting.mjs';
 import { composerHeld, statusCentred } from './browser-slides.mjs';
 import { lookLive } from './browser-look.mjs';
 import { groupsAtApproval, groupsFold } from './browser-groups.mjs';
@@ -33,7 +32,7 @@ import { profileKept } from './browser-profile.mjs';
 import { inWindow } from './browser-window.mjs';
 import { rootLog, watchRoot } from './browser-root.mjs';
 import { connectLines } from './browser-lines.mjs';
-import { runOneForMe } from './browser-run.mjs';
+import { onTheirOwn } from './browser-own.mjs';
 import { signInByLink } from './browser-signin.mjs';
 import { goldenHeld } from './browser-golden.mjs';
 import { pillHeld } from './browser-pill.mjs';
@@ -970,8 +969,7 @@ try {
   await page.keyboard.press('Escape');
   agent = await fromTemplate({ page, said, shown, url, shots, standin, fetch });
   await fieldCentred({ browser, url, page, said });
-  await runOneForMe({ said, shots });
-  await waitsShown(said, join(shots, 'waiting'));
+  await onTheirOwn({ said, shots });
   said(true, `screenshots in ${shots}`);
 } catch (error) {
   await browser.contexts()[0]?.pages()[0]?.screenshot({ path: join(shots, 'failed.png') }).catch(() => undefined);

@@ -1,6 +1,7 @@
 // What is said in an interview session (its entries, as its transcript keeps them) and what they come to, as types:
 // session.ts folds the one into the other and checks each new one.
 
+import type { Service } from './services.ts';
 import type { Dead, Try } from './tries.ts';
 import type { Step } from './steps.ts';
 import type { Team } from './team.ts';
@@ -81,7 +82,7 @@ export type Said =
    * (`visual:<name>`) or its prototype (`prototype`, or `prototype#<anchor>`); `shows`, one for each choice (or
    * null), what that choice shows while it is hovered, focused or chosen.
    */
-  | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean; /** The choices that stand alone, taken without the others (argofab-75). */ alone?: string[]; show?: string | null; shows?: (string | null)[] | null }
+  | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean; /** The choices that stand alone, taken without the others (argofab-75). */ alone?: string[]; show?: string | null; shows?: (string | null)[] | null; /** A card for each service the person named, its choices what each could do (argofab-77). */ services?: Service[] }
   /** An open question reworded in place: it keeps its number, and the person's half-written answer. */
   | { kind: 'reword'; from: 'agent'; question: string; text: string; options: string[] | null; why: string | null; /** Asked of several from now on; left out where that is as it was. */ multi?: boolean; alone?: string[]; show?: string | null; shows?: (string | null)[] | null }
   | { kind: 'answer'; from: 'person'; question: string; chosen: string[]; text: string; skipped: boolean; files?: Attached[] }
@@ -192,6 +193,8 @@ export interface Question {
   /** What it shows beside its choices, and what each choice shows (see the `ask` entry); none where it shows nothing. */
   show?: string | null;
   shows?: (string | null)[] | null;
+  /** The services it is about, a card each, its choices theirs (argofab-77). */
+  services?: Service[] | null;
   /** Its earlier answers, oldest first: changed by the person, or asked again by the agent with its reason. */
   before?: { chosen: string[]; text: string; skipped: boolean; seq: number; by: 'person' | 'agent'; why: string }[];
   /** Why the agent asked it again, while it waits for its new answer; none otherwise. */

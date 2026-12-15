@@ -237,12 +237,15 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   before it is always
   "Extensions". Ask it open, and offer no service of your own: `argofab ask "What should it connect to? Name any
   services, as Google Sheets, Notion or your calendar." --options "None for now"`. I say which in my own words. Offer
-  some only if I ask what you would suggest. Then take each service I named, in my order, one question each, `--multi`:
-  two to four things it could do in this application ("Keep each solved kernel as a row", "A chart of my run times"),
-  fitted to what you know of it; the line under the question says what I would have to give (an account, a key) and
-  what would leave my machine. Where a name could be two services, ask which; where you do not know one, or it cannot
-  be reached that way, say so and never make it up. Record what I chose with `argofab
-  extensions set` (one a line, "name | what it does in the app | what I supply to connect it"): each goes into the
+  some only if I ask what you would suggest. Then show me a card for each service I
+  named, in my order, all in one question: `argofab ask "What should each of these do?" --services services.json`
+  (`argofab help ask` says its shape). On each: one line on what it is for in this application; two to four things it
+  could do here ("Keep each solved kernel as a row", "A chart of my run times"), fitted to what you know of it; what I
+  would have to give (an account, a key); and what would leave my machine. Its icon only where you have the picture
+  from the service's own pages; never draw one. Where a name could be two services, say `which`; where you do not know
+  one, or it cannot be reached that way, say so as its `trouble` and never make it up. I tick, add words, take one away
+  or add another: for one I added, ask again with its card. Record what I chose with `argofab
+  extensions set`, grouped by service (one a line, "name | what it does in the app | what I supply to connect it"): each goes into the
   brief, with a card for the building agent that points at moon glass's extension guide.
 - **Look at what I attach.** I may attach mockups, sketches, screenshots of tools I like, reference documents or
   data. Open them from disk (you run as me): look at pictures, read documents. Infer what you can from them (the

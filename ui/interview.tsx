@@ -18,6 +18,7 @@ import { refitted, UNFITTED } from '../shared/fitted.ts';
 import { Taken } from './taken.tsx';
 import { stillMaking } from './shaping.tsx';
 import { isApproval } from '../shared/steps.ts';
+import { ServiceCards } from './services.tsx';
 import { Waiting } from './waiting.tsx';
 import { NudgeCopy, Unheard } from './unheard.tsx';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
@@ -49,6 +50,7 @@ export function useAnswer(question: Question, revising?: Revising) {
   const [sending, setSending] = useState(false);
   const choices = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLDivElement>(null);
+  const extra = useRef<() => string>(() => '');
   // A new question takes the keyboard only where the person was not typing elsewhere (the / field): its first choice
   // after an answer, so digits go on choosing; as the page loads, with nothing focused yet, the composer's field.
   useEffect(() => {
@@ -63,8 +65,10 @@ export function useAnswer(question: Question, revising?: Revising) {
   useEffect(() => setChosen((was) => was.filter((one) => question.options.includes(one))), [question.options.join('|')]);
 
   /** Sends the answer: the choices given, the words and files of the composer; false where it failed, to keep them. */
-  const answer = async (picked: string[], text: string, files: File[] = [], skipped = false): Promise<boolean> => {
+  const answer = async (picked: string[], typed: string, files: File[] = [], skipped = false): Promise<boolean> => {
     if (sending) return false;
+    // What was written and done on the services' cards goes with the composer's words (services.tsx).
+    const text = skipped ? typed : [extra.current(), typed].filter((one) => one.trim()).join('\n') || (question.services && !picked.length ? 'None of these for now.' : '');
     setSending(true);
     try {
       const ids = await Promise.all(files.map(upload));
@@ -73,7 +77,7 @@ export function useAnswer(question: Question, revising?: Revising) {
         await send('/api/revise', { question: question.id, chosen: picked, text, files: ids });
         setSending(false);
         revising.done();
-      } else if (!skipped && !picked.length) {
+      } else if (!skipped && !picked.length && !question.services) {
         await send('/api/message', { text, files: ids, during: question.id });
         setSending(false);
       } else await send('/api/answer', { question: question.id, chosen: picked, text, skipped, files: ids });
@@ -104,10 +108,14 @@ export function useAnswer(question: Question, revising?: Revising) {
   /** Sends what is selected with the composer's words and files, through its send. */
   const submit = () => field.current?.querySelector<HTMLButtonElement>('.mg-composer-send:not(:disabled)')?.click();
   const onKeyDown = (event: KeyboardEvent) => {
-    const typing = (event.target as Element).tagName === 'TEXTAREA';
+    const typing = ['TEXTAREA', 'INPUT'].includes((event.target as Element).tagName);
     if (event.altKey && event.shiftKey && event.code === 'KeyS') {
       event.preventDefault();
       void answer([], '', [], true);
+    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && question.services) {
+      event.preventDefault();
+      event.stopPropagation();
+      submit();
     } else if (event.key === 'Enter' && !event.shiftKey && !typing && (event.target as Element).classList.contains('option')) {
       if (!chosen.length) return;
       event.preventDefault();
@@ -137,7 +145,7 @@ export function useAnswer(question: Question, revising?: Revising) {
       to?.focus();
     }
   };
-  return { question, revising, chosen, choose, several, mayTake, takeMore, error, sending, answer, picked, onKeyDown, choices, field };
+  return { question, revising, chosen, choose, several, mayTake, takeMore, error, sending, answer, picked, onKeyDown, choices, field, extra, submit };
 }
 
 export type Answering = ReturnType<typeof useAnswer>;
@@ -610,7 +618,9 @@ export function Choices({ a }: { a: Answering }) {
       </FitText>
       {question.reasked && <p class="card-reasked">Asked again: {question.reasked}</p>}
       {question.why && <p class="card-why">{question.why}</p>}
-      {all.length > 0 ? (
+      {question.services ? (
+        <ServiceCards a={a} services={question.services} />
+      ) : all.length > 0 ? (
         <div class={`q-shows ${large ? 'is-large' : ''}`} ref={shown}>
           <Visuals showing={showing} all={all} said={said} large={large} onLarge={toggle} />
           {options}
@@ -619,7 +629,7 @@ export function Choices({ a }: { a: Answering }) {
       ) : (
         options
       )}
-      {!all.length && hint}
+      {!all.length && !question.services && hint}
     </div>
   );
 }
@@ -638,7 +648,7 @@ export function AnswerField({ a }: { a: Answering }) {
           label="Your answer, in your own words"
           placeholder={question.options.length ? (chosen.length ? 'Add your own words, or send' : 'Or answer in your own words') : 'Your answer'}
           disabled={a.sending}
-          mayBeEmpty={chosen.length > 0}
+          mayBeEmpty={chosen.length > 0 || Boolean(question.services)}
           onSend={({ text, files }: Sent) => a.answer(a.picked.current, text, files)}
         />
       </div>

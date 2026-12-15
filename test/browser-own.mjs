@@ -1,0 +1,12 @@
+// The browser check's parts that have a server of their own, called by browser.mjs at its end.
+
+import { join } from 'node:path';
+import { runOneForMe } from './browser-run.mjs';
+import { servicesAsked } from './browser-services.mjs';
+import { waitsShown } from './waiting.mjs';
+
+export async function onTheirOwn({ said, shots }) {
+  await runOneForMe({ said, shots });
+  await servicesAsked({ said, shots });
+  await waitsShown(said, join(shots, 'waiting'));
+}

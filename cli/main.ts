@@ -10,7 +10,7 @@ import { alike } from '../shared/several.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve as resolvePath } from 'node:path';
+import { basename, dirname, join, resolve as resolvePath } from 'node:path';
 import { createInterface } from 'node:readline';
 import { openWindow } from './window.ts';
 import { brand, CLI, configDir, dataDir, env, keepWaiting, PORT, ROOT } from '../shared/brand.ts';
@@ -369,6 +369,23 @@ async function run(argv: string[]): Promise<void> {
       return;
     }
     case 'ask': {
+      if (typeof flags.services === 'string') {
+        // A card for each service the person named, with what it could do here (argofab-77); its icon sent first.
+        let given: unknown;
+        try {
+          if (!existsSync(flags.services)) throw new Said(`There is no file ${flags.services}.`);
+          given = JSON.parse(readFileSync(flags.services, 'utf8'));
+        } catch (error) {
+          throw error instanceof Said ? error : new Said(`${flags.services} is not JSON (${(error as Error).message}): a list of { "name", "line", "does": ["…", "…"], "needs", "leaves", "icon": "notion.svg" }.`);
+        }
+        const beside = dirname(resolvePath(flags.services));
+        const services = await Promise.all((Array.isArray(given) ? given : []).map(async (one: Record<string, unknown>) => (typeof one?.icon === 'string' ? { ...one, icon: await visualOf(url, resolvePath(beside, one.icon)) } : one)));
+        const answer = await call(url, 'POST', '/api/agent/ask', { question: words, services, why: typeof flags.why === 'string' ? flags.why : '' });
+        console.log(`Asked ${answer.entry.id}; the panel shows a card for each of ${services.map((one) => one.name).join(', ')}, with room for more on each and Add another.`);
+        if (flags.wait) return waitFor(url, secondsOf(flags.timeout, WAIT_S, MOST_WAIT_S));
+        console.log(`Next: ${NAME} wait for the answer; then ${NAME} extensions set with what they ticked.`);
+        return;
+      }
       const { options, shows, show } = await choicesOf(url, flags);
       const answer = await call(url, 'POST', '/api/agent/ask', { question: words, options, why: typeof flags.why === 'string' ? flags.why : '', multi: Boolean(flags.multi), ...aloneIn(flags), ...(show ? { show } : {}), ...(shows.some(Boolean) ? { shows } : {}) });
       const visuals = [show, ...shows].filter(Boolean).length;
