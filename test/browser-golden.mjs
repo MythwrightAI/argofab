@@ -1,7 +1,7 @@
 // Layout: Golden ratio (decision 0039, card argofab-21), read from the boxes as drawn: with a question open that shows a
 // preview beside its choices, at 1920×1080, 1440×900 and 1280×800, each proportion holds within a pixel. The steps column
-// is as wide as its words need, from 200 px to 200·φ and within its 1 : φ² share of the window, and the stage the rest,
-// the views' pill over its middle; the preview and its choices φ : 1 across the stage's content width; the
+// is as wide as its words need, from 200 px to 200·φ and within its 1 : φ² share of the window, and the stage the rest;
+// the views' pill at the window's middle (decision 0042); the preview and its choices φ : 1 across the stage's content width; the
 // question block's centre 1/φ² down the stage; the field 1/φ of the content width, centred under it. Usual is left to
 // the rest of test/browser.mjs, which holds it as before.
 //
@@ -64,7 +64,7 @@ export function measure(page) {
       size: [W, innerHeight],
       folded: Boolean(document.querySelector('.rail-button')),
       column: { width: column.width, want: Math.max(200, Math.min(words, most, share)), words, share, most, left: column.left, ratio: stage.width / column.width, whole: column.width + stage.width, overflows: rail.scrollWidth > rail.clientWidth + 1 },
-      pill: { centre: pill.left + pill.width / 2, want: stage.left + stage.width / 2 },
+      pill: { centre: pill.left + pill.width / 2, want: W / 2 },
       content: { width: shows.width, want: wide },
       preview: { width: preview.width, choices: choices.width, want: choices.width * PHI, ratio: preview.width / choices.width, height: preview.height },
       question: { centre: block.top + block.height / 2 - stage.top, want: stage.height / (PHI * PHI), stage: stage.height, top: block.top, bottom: block.bottom },
@@ -80,7 +80,7 @@ export function held(m, said) {
   const at = `at ${m.size.join('×')}, Golden ratio:`;
   said(m.layout === 'golden' && !m.folded, `${at} the root says data-layout="golden" and the column stands beside the stage, not folded`);
   said(near(m.column.width, m.column.want) && near(m.column.left, 0) && near(m.column.whole, m.size[0]) && !m.column.overflows, `${at} the column ${r(m.column.width)} px: its words need ${r(m.column.words)}, held to 200..${r(m.column.most)} and its 1 : φ² share ${r(m.column.share)}; the stage the rest (${m.column.ratio.toFixed(3)} : 1)`);
-  said(near(m.pill.centre, m.pill.want), `${at} the views' pill over the middle of the stage (${r(m.pill.centre)}, ${r(m.pill.want)})`);
+  said(near(m.pill.centre, m.pill.want), `${at} the views' pill at the window's middle (${r(m.pill.centre)}, ${r(m.pill.want)})`);
   said(near(m.content.width, m.content.want), `${at} the preview and its choices span the content width, ${r(m.content.width)} px (${r(m.content.want)})`);
   said(near(m.preview.width, m.preview.want), `${at} the preview ${r(m.preview.width)} px to its choices' ${r(m.preview.choices)}, φ : 1 (${m.preview.ratio.toFixed(3)})`);
   said(near(m.question.centre, m.question.want), `${at} the question block's centre ${r(m.question.centre)} px down the stage's ${r(m.question.stage)}, 1/φ² is ${r(m.question.want)}`);

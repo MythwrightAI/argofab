@@ -33,6 +33,7 @@ import { connectLines } from './browser-lines.mjs';
 import { runOneForMe } from './browser-run.mjs';
 import { signInByLink } from './browser-signin.mjs';
 import { goldenHeld } from './browser-golden.mjs';
+import { pillHeld } from './browser-pill.mjs';
 import { attachTo, pinFiles } from './browser-pinfiles.mjs';
 
 const failed = [];
@@ -907,6 +908,7 @@ try {
   await page.keyboard.press('Control+1');
   await page.waitForSelector('.remark.agent:has-text("Thank you")');
   await page.screenshot({ path: join(shots, '5-interview.png') });
+  await pillHeld({ browser, url, said });
 
   // Another agent takes over (as Switch agent's lines would bring it): the panel says so, quietly, by the agent's name.
   const invited = await (await fetch(`${url}/api/invitation`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json();

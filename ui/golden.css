@@ -40,6 +40,14 @@
   --column-top: 34px;
 }
 
+/* Where the widest column and the pill at the window's middle (decision 0042) would meet, the column's first item stands
+   a step lower, 34 + 13 px, under the pill's foot. */
+@media (max-width: 1340px) {
+  :root[data-layout='golden'] {
+    --column-top: 47px;
+  }
+}
+
 :root[data-layout='golden'][data-desktop-chrome] {
   --column-top: calc(var(--window-top-h) + 8px);
 }
@@ -151,14 +159,4 @@
 :root[data-layout='golden'] .interview-rail .card-reasked,
 :root[data-layout='golden'] .interview-rail .slides-foot .remark {
   font-size: 13px;
-}
-
-/* The views' pill over the middle of the stage rather than of the window, while the column stands beside it (from
-   970 px, golden.ts's goldenFoldBelow; narrower, the column folds and the stage is the window's width). The column's
-   width is said by StepRail as --golden-column (golden.ts's sayColumn). */
-@media (min-width: 970px) {
-  :root[data-layout='golden'] .session-head,
-  :root[data-layout='golden'] .session-head.beside-rail {
-    left: calc(var(--golden-column, var(--golden-rail)) + (100vw - var(--golden-column, var(--golden-rail))) / 2);
-  }
 }

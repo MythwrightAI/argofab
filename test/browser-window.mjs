@@ -8,7 +8,7 @@ import { settled } from './rig.mjs';
 import { clearOfTop } from './browser-column.mjs';
 
 /** What the window would put in a page before its own script. */
-const windowSays = () => {
+export const windowSays = () => {
   window.asked = [];
   window.ipc = { postMessage: (message) => window.asked.push(JSON.parse(message).window) };
   Object.defineProperty(window, 'moonglassDesktop', {

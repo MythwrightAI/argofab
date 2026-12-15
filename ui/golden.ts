@@ -33,26 +33,10 @@ export function goldenColumn(width: number, words: number): number {
 }
 
 /** The window width below which the column folds under Golden ratio: the column at its widest and the stage's content
- *  at its least, with ‹ and › and the page's margin either side, no longer fit side by side. golden.css's media query
- *  for the views' pill says the same (970 px). */
+ *  at its least, with ‹ and › and the page's margin either side, no longer fit side by side (970 px). */
 export function goldenFoldBelow(navRoom = NAV_GAP + 36): number {
   const stage = CONTENT_LEAST + 2 * (navRoom + PAGE_MARGIN);
   return Math.ceil(Math.max(stage / (1 - COLUMN_SHARE), stage + COLUMN_MOST));
-}
-
-/**
- * Says the column's width, as drawn beside a view, as `--golden-column` on the page's body, so the views' pill (outside
- * the view) can stand over the middle of the stage beside it. A column not drawn (its view hidden) or folded into the
- * drawer says nothing. Returns what stops it.
- */
-export function sayColumn(column: HTMLElement | null): () => void {
-  if (!column || typeof ResizeObserver !== 'function') return () => {};
-  const seen = new ResizeObserver(() => {
-    const width = column.getBoundingClientRect().width;
-    if (width > 0 && column.parentElement?.classList.contains('with-rail')) document.body.style.setProperty('--golden-column', `${width}px`);
-  });
-  seen.observe(column);
-  return () => seen.disconnect();
 }
 
 /** The layout chosen in this browser: Usual until the person (or the address) chooses Golden ratio. */
