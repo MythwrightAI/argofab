@@ -443,10 +443,10 @@ async function run(argv: string[]): Promise<void> {
       return;
     }
     case 'spec': {
-      if (words !== 'write') throw new Said(`spec takes one word, write: ${NAME} spec write < spec.md`);
-      if (process.stdin.isTTY) throw new Said(`Hand the spec on standard input: ${NAME} spec write < spec.md`);
+      if (words !== 'write' && words !== 'draft') throw new Said(`spec takes one word, write, or draft for a piece of it: ${NAME} spec write < spec.md`);
+      if (process.stdin.isTTY) throw new Said(`Hand it on standard input: ${NAME} spec ${words} < spec.md`);
       const text = await readAll();
-      // The spec's figures: each picture on a line of its own, found in the folder --figures names.
+      // Its figures: each picture on a line of its own, found in the folder --figures names.
       const folder = resolvePath(typeof flags.figures === 'string' ? flags.figures : '.');
       const named = [...text.matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)].map((one) => one[1]!).filter((src) => !/^[a-z]+:/i.test(src));
       const found: { name: string; path: string }[] = [];
@@ -457,16 +457,27 @@ async function run(argv: string[]): Promise<void> {
         if (path && FIGURE_NAME.test(name)) found.push({ name, path });
         else missing.push(FIGURE_NAME.test(name) ? `${src} (not in ${folder})` : `${src} (a figure is a .png, .jpg, .webp or .svg with a plain name)`);
       }
+      const send = async (version: number) => {
+        for (const one of found) {
+          const response = await fetch(`${url}/api/agent/figure?version=${version}&name=${encodeURIComponent(one.name)}`, {
+            method: 'POST',
+            headers: { authorization: authorization(url), 'content-type': 'application/octet-stream' },
+            body: readFileSync(one.path),
+          });
+          if (!response.ok) missing.push(`${one.name} (${((await response.json().catch(() => ({}))) as { error?: string }).error ?? response.status})`);
+        }
+      };
+      if (words === 'draft') {
+        const told = (await call(url, 'POST', '/api/agent/spec-draft', { text })) as { draft: { sections: string[] } };
+        await send(1);
+        console.log(`The person can read ${told.draft.sections.length} of its sections as a draft: ${told.draft.sections.join(', ')}. They approve it only whole.`);
+        if (missing.length) console.log(`Pictures not here yet (send the section again with them, or the whole spec): ${missing.join('; ')}.`);
+        console.log(`Next: the sections after these, then the whole of it with ${NAME} spec write < spec.md.`);
+        return;
+      }
       const answer = await call(url, 'POST', '/api/agent/spec', { text, figures: found.map((one) => one.name) });
       const version = answer.entry.version as number;
-      for (const one of found) {
-        const response = await fetch(`${url}/api/agent/figure?version=${version}&name=${encodeURIComponent(one.name)}`, {
-          method: 'POST',
-          headers: { authorization: authorization(url), 'content-type': 'application/octet-stream' },
-          body: readFileSync(one.path),
-        });
-        if (!response.ok) missing.push(`${one.name} (${((await response.json().catch(() => ({}))) as { error?: string }).error ?? response.status})`);
-      }
+      await send(version);
       console.log(`Spec version ${version} is shown to the person, with Approve and Ask for changes${found.length ? `, and ${found.length - missing.filter((one) => found.some((f) => one.startsWith(f.name))).length} figure${found.length === 1 ? '' : 's'}` : ''}.`);
       if (missing.length) console.log(`Missing figures (the spec shows a marked gap for each): ${missing.join('; ')}.`);
       const headless = missingSections(text, (answer.state as Folded).steps);

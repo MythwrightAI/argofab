@@ -24,6 +24,7 @@ import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
 import { motionKept } from './browser-motion.mjs';
 import { changesAsked } from './browser-changes.mjs';
+import { waitsShown } from './waiting.mjs';
 import { composerHeld, statusCentred } from './browser-slides.mjs';
 import { lookLive } from './browser-look.mjs';
 import { groupsAtApproval, groupsFold } from './browser-groups.mjs';
@@ -968,6 +969,7 @@ try {
   agent = await fromTemplate({ page, said, shown, url, shots, standin, fetch });
   await fieldCentred({ browser, url, page, said });
   await runOneForMe({ said, shots });
+  await waitsShown(said, join(shots, 'waiting'));
   said(true, `screenshots in ${shots}`);
 } catch (error) {
   await browser.contexts()[0]?.pages()[0]?.screenshot({ path: join(shots, 'failed.png') }).catch(() => undefined);

@@ -3,6 +3,7 @@
 // doing`; the whole list each time, in the shape of Mythwright's `agent.planned`, whose own will take its place,
 // mythwright-1518). The list is over once the next question or the spec is there.
 
+import type { DraftTold } from '../shared/shaping.ts';
 import type { Did, Task } from '../shared/waiting.ts';
 import { tells } from '../shared/waiting.ts';
 
@@ -13,17 +14,39 @@ export interface ProgressTold {
   tasksAt: string | null;
 }
 
+/** With what is being made before approval (argofab-79): the spec as far as it was sent; whether the first one is out
+ *  with the agent still at the rest of it; and how long this took in the person's own earlier interviews. */
+export interface MakingTold extends ProgressTold {
+  draft: DraftTold;
+  figures: string[];
+  rest: boolean;
+  before: number[];
+}
+
 /** What ends the work a list was of: the next thing for the person is there. */
-const OVER = new Set(['ask', 'reword', 'reask', 'spec', 'leave']);
+const OVER = new Set(['ask', 'reword', 'reask', 'leave']);
 
 export class Progress {
   private now: ProgressTold = { did: null, tasks: [], tasksAt: null };
+  /** The last entry there as the agent last waited on the person; none since the server began. */
+  private waitedAt: number | null = null;
 
   told = (): ProgressTold => this.now;
 
   /** The agent took what the person sent. */
   took(): void {
     this.now = { ...this.now, did: { what: 'read', count: 1, at: new Date().toISOString() } };
+  }
+
+  /** The agent waits on the person: with the spec out, all it had to make is made. */
+  waited(last: number, out: boolean): void {
+    this.waitedAt = last;
+    if (out) this.now = { ...this.now, tasks: [], tasksAt: null };
+  }
+
+  /** Whether something written as entry `seq` came after the agent last waited: it is still at what goes with it. */
+  since(seq: number | undefined): boolean {
+    return seq !== undefined && this.waitedAt !== null && seq > this.waitedAt;
   }
 
   /** A command of the agent's, done. */

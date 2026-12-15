@@ -132,6 +132,9 @@ export const STEP_SECTIONS: Readonly<Record<string, string>> = {
   confirm: 'Recommended stack',
 };
 
+/** Whether an objective is the last of the agent's own, where the spec is written and approved. */
+export const isApproval = (step: Pick<Step, 'name'> | undefined): boolean => /approve( the)? spec/i.test(step?.name ?? '');
+
 /** A heading's words as the spec's sections are compared: small letters and dashes. */
 export function sectionSlug(text: string): string {
   return slug(text);

@@ -22,6 +22,7 @@ import type { Meta, Told } from './live.ts';
 import { send, shown as addressed } from './live.ts';
 import { simulationSaid } from './look.ts';
 import { animationsOff } from './motion.ts';
+import { stillMaking } from './shaping.tsx';
 import type { ViewId } from './views.ts';
 import { choose, chosenView, listenViews } from './views.ts';
 
@@ -146,7 +147,7 @@ export function SimulationPlayer({ told, meta }: { told: Told; meta: Meta }) {
   const state = session?.state;
   const one = state ? playable(state) : null;
   const when = simulationWhen();
-  const due = Boolean(session && state?.spec && state.phase !== 'approved' && one?.tour && !playing && when !== 'never' && unoffered(session.id, one.version, state.played ?? [], asked()));
+  const due = Boolean(session && state?.spec && state.phase !== 'approved' && one?.tour && !stillMaking(told) && !playing && when !== 'never' && unoffered(session.id, one.version, state.played ?? [], asked()));
   const [offered, setOffered] = useState<string | null>(null);
   const [noted, setNoted] = useState(false);
   const key = session && one ? `${session.id}/${one.version}` : '';

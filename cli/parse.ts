@@ -191,13 +191,17 @@ answer. The next question or the spec ends it.`,
   spec: {
     flags: { figures: 'string' },
     words: 'needed',
-    line: 'spec write < spec.md: show the final spec, for the person to approve or change',
+    line: 'spec draft < part.md: show sections of the spec as they are written; spec write < spec.md: show it whole, for the person to approve or change',
     usage: `spec write [--figures <folder>] < spec.md
+spec draft [--figures <folder>] < part.md
 
 Shows the spec in the panel, with Approve and Ask for changes; each write is a new version. A picture on a line of
 its own, ![caption](develop.png), is a figure: --figures names the folder its files are in (where the command runs,
 if left out); PNG, JPEG, WebP or SVG. Each is kept with this version and drawn in the spec with its caption. Says
-which figures are missing (the spec still shows, with a gap marked) and which sections have no heading.`,
+which figures are missing (the spec still shows, with a gap marked) and which sections have no heading.
+
+With draft, before the first spec: one or more of its sections, each with its "## " heading, shown to the person at once
+to read while the rest is written; a section sent again takes its own place. It is never approved: write it whole after.`,
   },
   prototype: {
     flags: { options: 'string', title: 'string', accent: 'string', layout: 'string', out: 'string' },

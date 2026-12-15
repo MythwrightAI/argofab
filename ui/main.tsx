@@ -39,7 +39,9 @@ import { TeamView } from './team.tsx';
 import { SetupView } from './setup.tsx';
 import { Prototype, Spec } from './sides.tsx';
 import type { ViewId } from './views.ts';
-import { choose, seenAll, track } from './views.ts';
+import { readyNow, sayReady } from './ready.ts';
+import { stillMaking } from './shaping.tsx';
+import { choose, chosenView, seenAll, track } from './views.ts';
 
 type Stage = 'loading' | 'front' | 'connect' | 'session';
 
@@ -238,6 +240,7 @@ listen(() => {
   const session = told?.session;
   const version = session?.state.spec?.version ?? 0;
   const tried = session?.state.prototype?.version ?? 0;
+  const ready = readyNow(told);
   if (next !== stage) app.setDock(() => layoutFor(next));
   if (session && session.id !== sessionId) {
     // A page opened, or a new interview: it has seen what is there; the spec is in front if there is one.
@@ -248,8 +251,12 @@ listen(() => {
     track(told);
     // Approving brings the board forward (the team comes next); a plan drafted during the interview is marked new.
     if (session?.state.phase === 'approved' && phase !== 'approved' && phase !== '' && session.state.plan) choose('plan');
-    else if (version > specVersion) choose('spec');
-    else if (tried > prototypeVersion && prototypeVersion > 0) choose('prototype');
+    else if (ready) {
+      // Made whole: the spec comes forward where the person is still on the wait for it, and is marked new elsewhere.
+      if (chosenView() === 'interview') choose('spec');
+      sayReady(session?.state.title?.text ?? meta.name, meta.name);
+    } else if (version > specVersion && !(told && stillMaking(told))) choose('spec');
+    else if (tried > prototypeVersion && prototypeVersion > 0 && !(told && stillMaking(told))) choose('prototype');
   }
   stage = next;
   sessionId = session?.id ?? '';

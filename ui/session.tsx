@@ -48,7 +48,7 @@ export function Segments({ told, views }: { told: Told; views: ViewId[] }) {
   const holder = useRef<HTMLDivElement>(null);
   const state = told.session?.state;
   const now = chosenView();
-  const available = (view: ViewId) => (view === 'spec' ? Boolean(state?.spec) : view === 'prototype' ? Boolean(state?.prototype) : view === 'plan' ? Boolean(told.making) : view === 'team' ? Boolean(state?.plan || state?.team) : view === 'setup' ? Boolean(state?.phase === 'approved' || state?.setup) : true);
+  const available = (view: ViewId) => (view === 'spec' ? Boolean(state?.spec || told.progress?.draft.sections.length) : view === 'prototype' ? Boolean(state?.prototype) : view === 'plan' ? Boolean(told.making) : view === 'team' ? Boolean(state?.plan || state?.team) : view === 'setup' ? Boolean(state?.phase === 'approved' || state?.setup) : true);
   const cards = told.making?.board?.cards.length ?? 0;
   // No version marks (argofab-57): a version is said where it is chosen, beside the spec and the prototype; the plan's
   // count of cards stays, which is no version.

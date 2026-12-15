@@ -86,6 +86,11 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   `/run/<session>/<N>/<secret>`; with no window found it says so and opens the prototype in a tab as Open alone did.
   The checks never open a window: `test/standin-window.mjs` stands in for it (`ARGOFAB_WINDOW`, `rig.mjs`'s
   `windowAt`).
+- The wait before approval (argofab-79): `argofab spec draft` sends sections of the spec ahead of the whole, kept as the
+  session's `draft.md` (`server/draft.ts`) until `spec write`, read on Design as a draft and never approved. The stage
+  shows what is being made (`ui/shaping.tsx`, its list `itemsOf` in `shared/shaping.ts`: ticked only by what arrived)
+  until the agent waits again, which is when it is ready (`ui/ready.ts`: the title, and the system's notice where the
+  person turned it on). `node test/waiting.mjs [<folder>]` takes the pictures of both waits.
 - The played simulation (argofab-49): the agent's `argofab simulation <file.json>` keeps moon glass's tour (its decision
   0165) as the latest prototype version's (`simulation` in `shared/session.ts`, `readTour` holding it; in a channel the
   project's file `prototype/simulation.json`, read by `projected.ts`). `ui/simulation.tsx` plays it with `TourPlayer`

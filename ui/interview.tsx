@@ -16,6 +16,8 @@ import { unanswered } from '../shared/taken.ts';
 import type { Fitting } from '../shared/fitted.ts';
 import { refitted, UNFITTED } from '../shared/fitted.ts';
 import { Taken } from './taken.tsx';
+import { stillMaking } from './shaping.tsx';
+import { isApproval } from '../shared/steps.ts';
 import { Waiting } from './waiting.tsx';
 import { NudgeCopy, Unheard } from './unheard.tsx';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
@@ -663,7 +665,10 @@ function owed(told: Told, entries: readonly Entry[]) {
   if (!sent) return null;
   // What it has not read it has not answered: a reply to what came before may land after it (argofab-39).
   const read = (told.read ?? 0) >= sent.seq;
-  if (read && answered && answered.seq > sent.seq) return null;
+  // A word of its own answers what was written to it; after an answer it goes on to the next question, and while it is
+  // at that it owes one still (argofab-76).
+  const onlySaid = answered?.kind === 'say' && told.working && (sent.kind === 'answer' || sent.kind === 'brief' || sent.kind === 'rebrief' || sent.kind === 'changes');
+  if (read && answered && answered.seq > sent.seq && !onlySaid) return null;
   return { read, late: Date.parse(sent.at) + nudgeAfterMs() };
 }
 
@@ -852,7 +857,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const jump = (step: string) => {
     if (step === 'start') return go('start');
     const objective = steps.find((one) => one.id === step);
-    if (objective && /approve( the)? spec/i.test(objective.name) && state.spec) return openSpec();
+    if (objective && isApproval(objective) && state.spec) return openSpec();
     // An objective's first slide: its first past question, else its own.
     go(objective ? (pastUnder(objective)[0] ?? step) : step);
   };
@@ -867,7 +872,8 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const now = headline(told, state, name, session.entries, Date.now());
   // While it is the agent's turn the stage itself says what was sent and what came back (waiting.tsx).
   const sent = session.entries.findLast((one) => one.from === 'person' && SENDING.has(one.kind));
-  const onAgent = Boolean(!open && sent && state.brief !== null && pending && (now.busy || now.nudge));
+  const making = stillMaking(told);
+  const onAgent = Boolean(!open && sent && state.brief !== null && (making || (pending && (now.busy || now.nudge))));
   const stageKey = open ? open.id : `${state.phase}-${now.thinking}`;
   const said = lately.map((entry) =>
     entry.kind === 'say' ? <Remark key={entry.seq} who={told.agent?.name ?? 'Your agent'} text={entry.text} kind="agent" /> : entry.kind === 'message' ? <Remark key={entry.seq} who="You said" text={entry.text} kind="person" /> : null,
@@ -897,7 +903,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     />
   );
   // Waiting on the agent: what it heard, what it is at and what is known so far, in the status' place (waiting.tsx).
-  const status = onAgent && !now.nudge ? (
+  const status = onAgent && (making || !now.nudge) ? (
     <Waiting told={told} state={state} entries={session.entries} sent={sent!} gone={false} go={go} add={() => root.current?.querySelector<HTMLElement>('.slides-field-home .mg-composer-field')?.focus({ preventScroll: true })} />
   ) : onAgent ? (
     <Waiting told={told} state={state} entries={session.entries} sent={sent!} gone go={go} add={() => undefined} />

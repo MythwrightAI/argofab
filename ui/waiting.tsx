@@ -12,6 +12,8 @@ import type { Entry, Folded } from '../shared/session.ts';
 import { aboutSaid, atHand, clockSaid, didSaid, isLong, settledIn, usual, waits } from '../shared/waiting.ts';
 import type { Told } from './live.ts';
 import { readingOf } from './atwork.ts';
+import { isApproval } from '../shared/steps.ts';
+import { Shaping, stillMaking } from './shaping.tsx';
 import { NudgeCopy } from './unheard.tsx';
 
 /** When each part comes, from what was sent on. */
@@ -54,6 +56,10 @@ export function Waiting({ told, state, entries, sent, gone, go, add }: { told: T
   const objectives = state.steps.filter((one) => !one.fixed);
   const done = objectives.filter((one) => state.done.includes(one.id) && !(state.reopened ?? []).includes(one.id)).length;
   const words = sentWords(sent);
+  // Before approval the wait has a page of its own (shaping.tsx): as the spec begins to come, or once it is clear that it
+  // is being written and no quick word.
+  const atSpec = state.phase === 'interview' && !state.spec && isApproval(state.steps.find((one) => one.id === state.step));
+  if (stillMaking(told) || (!state.spec && told.progress.draft.sections.length > 0) || (atSpec && (tasks.length > 0 || been >= DOING_MS))) return <Shaping told={told} state={state} entries={entries} sent={sent} gone={gone} now={now} />;
   const taken = agentWith({ seq: sent.seq, answered: false }, readingOf(told)) !== 'sent';
   const title = gone ? `${agent} isn't listening.` : state.phase === 'changes' ? `${agent} is making your changes` : taken ? `${agent} has what you sent` : `Sent to ${agent}`;
   return (

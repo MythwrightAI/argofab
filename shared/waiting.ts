@@ -65,6 +65,7 @@ const DID: Record<string, (count: number) => string> = {
   step: () => 'Went on to the next objective',
   title: () => 'Named the project',
   visual: (count) => (count === 1 ? 'Drew a picture for the next question' : `Drew ${count} pictures for the next question`),
+  'spec-draft': (count) => (count === 1 ? 'Wrote a part of the spec' : `Wrote ${count} parts of the spec`),
   spec: () => 'Wrote the spec',
   figure: (count) => (count === 1 ? 'Drew a figure of the spec' : `Drew ${count} figures of the spec`),
   prototype: () => 'Made the prototype',

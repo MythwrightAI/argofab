@@ -23,6 +23,7 @@ import { usePinFiles } from './pinfiles.tsx';
 import { usePalettes } from './palette.tsx';
 import { VersionButton } from './versions.tsx';
 import { EarlierPins } from './earlier.tsx';
+import { DraftSpec } from './shaping.tsx';
 import { PlayButton } from './simulation.tsx';
 
 import type { Versions } from './versions.tsx';
@@ -50,6 +51,7 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   const letGo = () => {
     held.current = null;
   };
+  if (session && !spec && told.progress.draft.sections.length) return <DraftSpec told={told} />;
   if (!session || !spec) return <div class="spec empty">No spec yet. Your agent writes one at the end of the interview.</div>;
   const jump = (id: string) => {
     const one = linesOf(index).find((each) => each.id === id);

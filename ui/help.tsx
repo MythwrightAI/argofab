@@ -16,6 +16,7 @@ import { animationsOff, followSystem, followingSystem, listenAnimations, systemR
 import { background, chooseBackground, listenBackground } from './bubbles.tsx';
 import { chooseLayout, layout, listenLayout } from './golden.ts';
 import { chooseSimulationWhen, listenSimulation, simulationWhen } from './simulation.tsx';
+import { canNotice, listenNotice, noticeOn, toggleNotice } from './ready.ts';
 import { Connectors } from './connectors.tsx';
 
 /** A duration as the settings write it, from milliseconds: "45s", "2m". */
@@ -26,6 +27,7 @@ function Appearance() {
   useFollowing(listenBackground, background);
   useFollowing(listenLayout, layout);
   useFollowing(listenSimulation, simulationWhen);
+  useFollowing(listenNotice, noticeOn);
   return (
     <div class="help-settings">
       <button type="button" class="mg-switch help-switch" role="switch" aria-checked={animationsOff()} onClick={toggleAnimations}>
@@ -38,6 +40,13 @@ function Appearance() {
         <span>Follow the system</span>
         <small class="dim">{systemReduces() ? 'It asks for reduced motion now' : 'It asks for no less motion now'}</small>
       </button>
+      {canNotice() && (
+        <button type="button" class="mg-switch help-switch help-notice" role="switch" aria-checked={noticeOn()} onClick={() => void toggleNotice()}>
+          <span class="mg-knob" aria-hidden="true" />
+          <span>Tell me when my workspace is ready</span>
+          <small class="dim">{Notification.permission === 'denied' ? "Your browser doesn't allow it for this page" : "The system's own notice, with no sound, while this window is not in front"}</small>
+        </button>
+      )}
       <div class="help-field" role="radiogroup" aria-label="Background">
         <span>Background</span>
         <div class="help-choices">

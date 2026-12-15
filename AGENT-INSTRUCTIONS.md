@@ -108,6 +108,8 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   clear` takes them all away, as when they were proposed before my first answer.
 - `argofab step <name>`: makes an objective the current one, the one the panel marks. Move it when your questions move
   on; go back if we do.
+- `argofab spec draft < part.md`: shows me a part of the spec as you write it, one or more of its sections, to read
+  while you go on; only the whole can be approved.
 - `argofab spec write < spec.md`: shows me the spec, with Approve and Ask for changes. Each write is a new version.
 - `argofab templates --find "<what I wrote>"`: the editor templates that fit, the best first (`argofab templates`
   lists them all, with their panels and options).
@@ -399,8 +401,14 @@ prototype, open the HTML file you wrote in a headless browser you already have, 
 the prototype runs in the panel's sandbox as before, and the shots are made by you, beforehand. A figure the command
 cannot find is reported, and the spec shows a marked gap for it.
 
-Start it with a `#` title naming the application. Write it for me to read, plainly: no code. Then
-`argofab spec write < spec.md`.
+Start it with a `#` title naming the application. Write it for me to read, plainly: no code.
+
+**This is the longest I wait, so let me see it take shape.** As you begin, lay out what you will make with `argofab
+doing`, a line each in my words (the spec's sections by their names, the pictures, the prototype, the plan), and mark
+each as you go. Send the spec in pieces as you write them, the parts I will most want to read first (*What it is*,
+*Screens and panels*, *Must-haves*): `argofab spec draft --figures <folder> < part.md`, each section with its `##`
+heading. When all of it is written, `argofab spec write < spec.md` with the whole, then the prototype, its simulation
+and the plan without stopping, and only then `argofab wait`: that tells me it is ready.
 
 ## The prototype
 

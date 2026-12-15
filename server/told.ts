@@ -5,7 +5,7 @@ import type { Profile } from '../shared/profile.ts';
 import type { BuildTold } from './building.ts';
 import type { EngineTold } from './engine.ts';
 import type { connectionTold } from './mythwright.ts';
-import type { ProgressTold } from './progress.ts';
+import type { MakingTold } from './progress.ts';
 import type { Session } from './store.ts';
 
 /** A Mythwright the person connected, as Help and settings shows it. */
@@ -35,7 +35,7 @@ export interface Told {
   read: number;
   readAt: string | null;
   /** What it last did since, and the list of what it is doing where it says one (argofab-76). */
-  progress: ProgressTold;
+  progress: MakingTold;
   /** In a channel, what the person said that the agent has its ⏳ on (argofab-31); null where its wait tells. */
   atWork: number[] | null;
   session: (Session & { brief: string }) | null;

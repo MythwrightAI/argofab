@@ -19,7 +19,9 @@ import { Doors } from './auth.ts';
 import { PROTOTYPE_POLICY, prototype, VISUAL_TYPES, withShown } from './framed.ts';
 import { guides, instructions, message } from './instructions.ts';
 import { Listening } from './listening.ts';
+import { Draft } from './draft.ts';
 import { Progress } from './progress.ts';
+import { approvalWait, figuresIn, sectionsIn } from '../shared/shaping.ts';
 import type { Told } from './told.ts';
 import { tasksOf, TasksRefused } from '../shared/waiting.ts';
 import { BuildRefused, Building } from './building.ts';
@@ -164,11 +166,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null, offered: null, asking: false, cannot: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt, progress: progress.told(), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null, offered: null, asking: false, cannot: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt, progress: makingTold(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
     const own = doors.agent();
     // Its own list stands; where it named none, what Mythwright lists for its program.
     const listed = own && !own.models.length ? offered.of(own) : null;
-    return { agent: own && { ...own, lists: 'agent', models: listed ? listed.models.map((one) => one.id) : own.models, offered: listed && { by: listed.by, labels: Object.fromEntries(listed.models.map((one) => [one.id, one.label])), using: inUse(own.model, listed.models) }, asking: offered.isAsking(own), cannot: own.asked ? null : cannotSwitch(session?.entries ?? [], own.model) }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt, progress: progress.told(), atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
+    return { agent: own && { ...own, lists: 'agent', models: listed ? listed.models.map((one) => one.id) : own.models, offered: listed && { by: listed.by, labels: Object.fromEntries(listed.models.map((one) => [one.id, one.label])), using: inUse(own.model, listed.models) }, asking: offered.isAsking(own), cannot: own.asked ? null : cannotSwitch(session?.entries ?? [], own.model) }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt, progress: makingTold(session), atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
   };
 
   const changed = () => {
@@ -183,7 +185,9 @@ export async function serve(options: Options): Promise<{ port: number; server: S
 
   const add = (asked: Asked): Entry => {
     try {
-      return store.add(openSession(), asked);
+      const entry = store.add(openSession(), asked);
+      if (entry.kind === 'spec') draft.done(openSession().id);
+      return entry;
     } catch (error) {
       if (error instanceof Refused) throw new Answer(409, error.message);
       throw error;
@@ -208,10 +212,19 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   /** When the agent last took something the person said, for how long it has been at it; none since the server began. */
   let readAt: string | null = null;
   const progress = new Progress();
+  // The spec before it is whole (argofab-79), and how long the same wait was in the interviews before this one.
+  const draft = new Draft((session) => join(store.dir, 'sessions', session));
+  let before: { session: string; waits: number[] } | null = null;
+  const makingTold = (session: Session | null) => {
+    if (session && before?.session !== session.id) before = { session: session.id, waits: store.list().filter((id) => id !== session.id).flatMap((id) => approvalWait(store.get(id)?.entries ?? []) ?? []) };
+    const spec = session?.state.spec;
+    return { ...progress.told(), draft: draft.of(session?.id), figures: draft.figures(session?.id), rest: session?.state.phase === 'spec' && spec?.version === 1 && progress.since(spec.seq), before: before?.waits ?? [] };
+  };
 
   /** Holds a `wait` until the person says something the agent has not read, or the time runs out. */
   const wait = (request: IncomingMessage, response: ServerResponse, seconds: number) => {
     const session = openSession();
+    progress.waited(session.state.last, session.state.spec !== null);
     const deliver = (entries: Entry[], from: Session, how: { stopping?: true; replaced?: string } = {}) => {
       if (entries.length) {
         store.setCursor(from, entries[entries.length - 1]!.seq);
@@ -437,6 +450,17 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         changed();
         return send(response, 200, { progress: progress.told() });
       }
+      if (what === 'spec-draft') {
+        // A piece of the spec, shown as a draft while the rest is written (argofab-79); the whole takes its place.
+        const session = openSession();
+        if (session.state.spec) throw new Answer(409, 'The spec is written already: write it whole again, with spec write.');
+        const text = String((await json(request)).text ?? '');
+        if (!sectionsIn(text).sections.length) throw new Answer(409, 'A piece of the spec is one or more of its sections, each with its "## " heading.');
+        const told = draft.add(session.id, text);
+        progress.command(what);
+        changed();
+        return send(response, 200, { draft: { title: told.title, sections: told.sections.map((one) => one.heading) }, figures: figuresIn(text) });
+      }
       // Told once it is done, not as it is asked: a command refused did nothing.
       response.once('finish', () => {
         if (response.statusCode >= 300 || what === 'wait') return;
@@ -470,8 +494,12 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         const version = Number(url.searchParams.get('version'));
         const name = url.searchParams.get('name') ?? '';
         const spec = session.entries.find((one) => one.kind === 'spec' && one.version === version);
-        if (!spec || spec.kind !== 'spec') throw new Answer(404, `There is no spec version ${version}; write the spec first, naming its figures.`);
-        if (!(spec.figures ?? []).includes(name)) throw new Answer(409, `Spec version ${version} names no figure "${name}"; its figures are ${(spec.figures ?? []).join(', ') || 'none'}.`);
+        // Of a draft: kept where the first spec's will be, which names it again.
+        const ofDraft = !session.state.spec && version === 1 && FIGURE_NAME.test(name) && draft.of(session.id).sections.some((one) => figuresIn(one.text).includes(name));
+        if (!ofDraft) {
+          if (!spec || spec.kind !== 'spec') throw new Answer(404, `There is no spec version ${version}; write the spec first, naming its figures.`);
+          if (!(spec.figures ?? []).includes(name)) throw new Answer(409, `Spec version ${version} names no figure "${name}"; its figures are ${(spec.figures ?? []).join(', ') || 'none'}.`);
+        }
         const bytes = await raw(request, settings(store.dir).maxFileMb * 1024 * 1024);
         const folder = join(store.dir, 'sessions', session.id, 'spec', String(version));
         mkdirSync(folder, { recursive: true, mode: 0o700 });
