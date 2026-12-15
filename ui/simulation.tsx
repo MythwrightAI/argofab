@@ -77,7 +77,7 @@ function busy(): boolean {
   return writing || Boolean(document.querySelector('.mg-pin-dialog, .mg-pin.is-open, .mg-button[aria-pressed="true"], .mg-menu-layer, .mg-scrim, .mg-palette, [aria-modal="true"]'));
 }
 
-/** ▶ Play simulation, beside "Spec · version N": there always, disabled with why where there is nothing to play. */
+/** ▶ Play simulation, beside the version of the spec and of the prototype: there always, disabled with why where there is nothing to play. */
 export function PlayButton({ state }: { state: Folded }) {
   const one = playable(state);
   const why = !one ? 'There is no prototype yet to play a simulation of' : !one.tour ? `Your agent has written no simulation of prototype version ${one.version} yet` : '';

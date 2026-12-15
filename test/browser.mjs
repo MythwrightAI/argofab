@@ -25,7 +25,7 @@ import { fieldCentred } from './browser-field.mjs';
 import { motionKept } from './browser-motion.mjs';
 import { changesAsked } from './browser-changes.mjs';
 import { triesShown } from './browser-tries.mjs';
-import { composerHeld, statusCentred } from './browser-slides.mjs';
+import { composerHeld, offPlaceIn, statusLow } from './browser-slides.mjs';
 import { lookLive } from './browser-look.mjs';
 import { groupsAtApproval, groupsFold } from './browser-groups.mjs';
 import { profileKept } from './browser-profile.mjs';
@@ -44,7 +44,7 @@ import { markDrawn, specIndex } from './browser-index.mjs';
 import { simulationPlayed } from './browser-simulation.mjs';
 import { devTools } from './browser-devtools.mjs';
 import { previewLarge, previewStays, scaledWhole } from './browser-scaled.mjs';
-import { focusGlows } from './browser-focus.mjs';
+import { focusGlows, pointedAt } from './browser-focus.mjs';
 import { connectorsThere } from './browser-connectors.mjs';
 
 const failed = [];
@@ -307,7 +307,7 @@ try {
   const cardGlass = await glassOf(`${shown} .slides-foot .mg-composer-row`);
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot, ${shown} .slides-nav`).count()) === 0, 'the interview is slides side by side, the current question\'s (home) in view, and no dots: the steps bar says where');
-  const lower = (height) => Math.min(0.2 * height, 200);
+  const offPlace = offPlaceIn(page, frontTop);
   // The field under the stage, lower than on the front screen by one room on every slide; ‹ (and › where there is a slide after) just outside
   // its edge and a little over its top line (argofab-63).
   for (const [width, height] of [[1920, 1080], [1275, 800], [1144, 739]]) {
@@ -316,11 +316,11 @@ try {
     const placed = await page.evaluate(() => {
       const box = (selector) => document.querySelector(`.pane:not([hidden]) ${selector}`)?.getBoundingClientRect();
       const last = box('.slide.stage .option:last-child'), field = box('.slides-foot .mg-composer-row'), before = box('.mg-stage-nav.is-before:not(:disabled)');
-      return { top: Math.round(field.top), rise: Math.round(field.top - (before.top + before.bottom) / 2), gap: Math.round(field.left - before.right), last: Math.round(last.bottom), dot: Math.round(box('.slides-foot .agent-line .dot').left - field.left) };
+      return { top: Math.round(field.top), rise: Math.round(field.top - (before.top + before.bottom) / 2), gap: Math.round(field.left - before.right), last: Math.round(last.bottom), line: Math.round(field.right - [...document.querySelectorAll('.pane:not([hidden]) .slides-foot .agent-line > *')].at(-1).getBoundingClientRect().right) };
     });
     // Lower than on the front screen by the room a picture takes, on every slide alike (argofab-74).
-    const moved = frontTop[`${width}x${height}`] === undefined ? 0 : Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`] - lower(height)));
-    said(moved <= 4 && placed.rise >= 22 && placed.rise <= 26 && placed.gap >= 24 && placed.gap <= 28 && Math.abs(placed.dot - 6) <= 1, `at ${width}x${height}, the field stands the room of a picture lower than on the front screen (${moved} px from that), and ‹ stands just outside its left edge, over its top line, the agent's line beginning at its left end (${JSON.stringify(placed)})`);
+    const moved = frontTop[`${width}x${height}`] === undefined ? 0 : await offPlace(placed.top, `${width}x${height}`, height);
+    said(moved <= 4 && placed.rise >= 22 && placed.rise <= 26 && placed.gap >= 24 && placed.gap <= 28 && Math.abs(placed.line - 6) <= 1, `at ${width}x${height}, the field stands the room of a picture lower than on the front screen (${moved} px from that), and ‹ stands just outside its left edge, over its top line, the agent's line ending at its right end (${JSON.stringify(placed)})`);
   }
   await lookLive({ browser, url, data, said });
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -658,7 +658,7 @@ try {
             keys: [...document.querySelectorAll('.pane:not([hidden]) .slide.stage .option')].map((one) => one.querySelector('.option-key')?.textContent ?? '').join(','),
           };
         });
-        const moved = Math.round(Math.abs(laid.top - frontTop[`${width}x${height}`] - lower(height)));
+        const moved = await offPlace(laid.top, `${width}x${height}`, height);
         said(laid.columns > 1 && laid.wide > laid.column && moved <= 40 && !laid.scrolls, `at ${width}x${height}, twelve choices stand in ${laid.columns} columns ${laid.wide} px wide, the column's ${laid.column}, the field ${moved} px from its place, nothing scrolling`);
         said(laid.keys === '1,2,3,4,5,6,7,8,9,0,,', `their keys are 1 to 9 and 0, none past the tenth (${laid.keys})`);
       }
@@ -740,7 +740,7 @@ try {
           const tall = (selector) => Math.round(at(selector)?.getBoundingClientRect().height ?? -1);
           return { top: Math.round(at('.slides-foot .mg-composer-row').getBoundingClientRect().top), scrolls: body.scrollHeight > body.clientHeight, beside: at('.q-visual').getBoundingClientRect().right <= at('.slide.stage .options').getBoundingClientRect().left + 1, view: tall('.slides-track'), here: tall('.slide.is-here'), q: tall('.slide.stage .card-question'), shows: tall('.slide.stage .q-shows'), said: tall('.slide.stage .remark') };
         });
-        const moved = Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`] - lower(height)));
+        const moved = await offPlace(placed.top, `${width}x${height}`, height);
         said(moved <= 40 && !placed.scrolls && placed.beside, `at ${width}x${height}, the visual beside the choices, nothing scrolling, the field ${moved} px from its place (${JSON.stringify(placed)})`);
       }
       await page.setViewportSize({ width: 1144, height: 739 });
@@ -829,7 +829,8 @@ try {
   await page.waitForSelector('#seg-interview[aria-selected="true"]');
   await page.click(`${shown} .slides-foot .slides-back`);
   await slidTo(`${shown} .slide.stage`, 'Back to where the interview stands brings the Interview home');
-  await statusCentred({ page, said, shown, what: 'the spec ready to approve' });
+  await statusLow({ page, said, shown, what: 'the spec ready to approve' });
+  await pointedAt({ page, said, shown });
   await page.setViewportSize({ width: 1920, height: 1080 });
   await settled(page);
   await page.locator(`${shown} .stage-title`).click();

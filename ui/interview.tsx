@@ -329,10 +329,14 @@ export function Visuals({ showing, all, said = null, large = false, onLarge }: {
       // The whole of it, the bar of tools over the picture too: with one, the picture takes what is left.
       const here = (at.closest('.q-preview') ?? at).getBoundingClientRect();
       if (!upper || !shows || !options || options.left < here.right - 1) return setRoom(null);
-      const after = (at.closest<HTMLElement>('.card-choices')?.getBoundingClientRect().bottom ?? 0) - shows.getBoundingClientRect().bottom;
-      // Its slide ends sooner than the stage, over the chevrons beside it (slides.css).
-      const floor = Math.min(upper.getBoundingClientRect().bottom, at.closest('.mg-stage-slide')?.getBoundingClientRect().bottom ?? Infinity);
-      setRoom(Math.floor(floor - PREVIEW_SPARE - here.top - Math.max(0, after)));
+      // What stands over it and under it on its slide, however far down the stage the slide stands (argofab-91).
+      const inner = at.closest('.stage-inner, .slide-inner')?.getBoundingClientRect() ?? here;
+      const after = Math.max(0, inner.bottom - shows.getBoundingClientRect().bottom);
+      // Its slide ends sooner than the stage, over the chevrons beside it (slides.css), and begins at the first line.
+      const slide = at.closest('.mg-stage-slide');
+      const floor = Math.min(upper.getBoundingClientRect().bottom, slide?.getBoundingClientRect().bottom ?? Infinity);
+      const first = slide ? slide.getBoundingClientRect().top + parseFloat(getComputedStyle(slide).paddingTop) : inner.top;
+      setRoom(Math.floor(floor - PREVIEW_SPARE - first - (here.top - inner.top) - after));
     };
     const seen = new ResizeObserver(measure);
     seen.observe(at);
@@ -554,7 +558,8 @@ export function Choices({ a }: { a: Answering }) {
   // What is shown: the choice last looked at (rested on by the pointer, or reached by the keys), which stays until
   // another is, so the pointer can go into the preview (argofab-72); before any is, the last chosen with a visual of
   // its own, else the question's own, else the first choice's. Which choice that is is said under it, and marked on it.
-  const { looked, look, over, off } = useLooked(question.id);
+  // Asked again in place with another picture, that one is shown, whatever the pointer was left on.
+  const { looked, look, over, off } = useLooked(`${question.id} ${question.show ?? ''}`);
   const { large, toggle, shown } = useLarge();
   const shows = question.shows ?? [];
   const chosenAt = chosen.map((one) => question.options.indexOf(one)).filter((at) => shows[at]).at(-1) ?? null;
@@ -634,7 +639,7 @@ export function Choices({ a }: { a: Answering }) {
   );
 }
 
-/** The answer's field: moon glass's composer in the front screen's glass, with the agent over Send. */
+/** The answer's field: moon glass's composer in the front screen's glass, with the agent over its right end. */
 export function AnswerField({ a }: { a: Answering }) {
   const { question, chosen } = a;
   return (

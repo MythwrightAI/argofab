@@ -289,6 +289,22 @@
   color: var(--w-dim);
 }
 
+/* It says what is being made itself, so the objective's line over it goes; and its list is a little closer together where
+   the window is no taller than a laptop's, so the whole of it stands over the composer (argofab-91). */
+.slides-track .slide > .stage-inner:has(.shaping) > .slide-objective {
+  display: none;
+}
+
+@media (max-height: 900px) {
+  .shape-item button {
+    line-height: 18px;
+  }
+
+  .shape-body {
+    gap: 12px 24px;
+  }
+}
+
 /* A short window keeps the list and the prototype, and lets the row under it go. */
 @media (max-height: 780px) {
   .shape-window {

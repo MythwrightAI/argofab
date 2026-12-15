@@ -33,8 +33,8 @@ interface Key {
 
 /** Every key, in the order the file says them. */
 export const LOOK_KEYS: readonly Key[] = [
-  { key: 'first_line_gap', kind: 'px', says: "The least room between the views' pill and the slides' first line", fallback: 64, least: 0, most: 400, token: 'stage-first-gap' },
-  { key: 'first_line_share', kind: 'number', says: "How far down the window the slides' first line stands, in hundredths of its height, where that is lower", fallback: 16, least: 0, most: 50, token: 'stage-first-share' },
+  { key: 'first_line_gap', kind: 'px', says: "The least room between the views' pill and the slides' first line, up to which a slide grows from the composer", fallback: 28, least: 0, most: 400, token: 'stage-first-gap' },
+  { key: 'first_line_share', kind: 'number', says: "How far down the window the slides' first line stands, in hundredths of its height, where that is lower", fallback: 0, least: 0, most: 50, token: 'stage-first-share' },
   { key: 'field_gap', kind: 'px', says: 'The room between the bottom of the stage (the slides) and the field under it', fallback: 8, least: 0, most: 120, token: 'stage-field-gap' },
   { key: 'chevron_gap', kind: 'px', says: "How far ‹ and › stand outside the field's left and right edges", fallback: 26, least: 0, most: 200, token: 'chevron-gap' },
   { key: 'chevron_rise', kind: 'px', says: "How far over the field's top line the middles of ‹ and › stand", fallback: 24, least: -40, most: 120, token: 'chevron-rise' },
@@ -50,7 +50,7 @@ export const LOOK_KEYS: readonly Key[] = [
   { key: 'remark_lines', kind: 'number', says: 'A long remark of the agent stands as this many lines, with "more"', fallback: 2, least: 1, most: 12, token: 'clamp-lines' },
   { key: 'slide_ms', kind: 'ms', says: "How long going from one slide to another takes (the crossfade and its drift)", fallback: 560, least: 0, most: 3000, token: 'slide-ms' },
   { key: 'preview_tallest', kind: 'px', says: 'The tallest the picture beside a question is drawn, where the window has the room', fallback: 520, least: 120, most: 1600, token: 'preview-tallest' },
-  { key: 'preview_room', kind: 'number', says: 'How much further down than on the front screen the field stands through the interview, the same on every slide, to give a picture beside a question that room, in hundredths of the window\'s height', fallback: 20, least: 0, most: 40, token: 'preview-room' },
+  { key: 'preview_room', kind: 'number', says: 'How much further down than on the front screen the field stands through the interview, the same on every slide, to give a picture beside a question that room, in hundredths of the window\'s height', fallback: 4, least: 0, most: 40, token: 'preview-room' },
   { key: 'preview_choices', kind: 'number', says: 'The widest the choices beside a picture are, in hundredths of the row; they are as narrow as their words allow, and the picture takes the rest', fallback: 26, least: 10, most: 60, token: 'preview-choices' },
   { key: 'preview_after', kind: 'ms', says: 'How long the pointer rests on a choice before its picture is shown beside the choices; crossing one on the way to the picture shows nothing new', fallback: 120, least: 0, most: 1000, token: 'preview-after' },
   { key: 'backdrop', kind: 'choice', says: 'What is drawn behind the front screen and the interview, until a browser chooses in Help and settings', fallback: 'bubbles', choices: ['bubbles', 'flowers', 'none'], token: 'backdrop' },
@@ -139,7 +139,7 @@ export function lookToml(): string {
  */
 export const OWN_TOKENS = [
   { id: 'preview-tallest', kind: 'px', says: 'The tallest the picture beside a question is drawn', init: 520, least: 120, most: 1600, css: '--look-preview-tallest' },
-  { id: 'preview-room', kind: 'number', says: 'How much further down than on the front screen the field stands through the interview, in hundredths of the window', init: 20, least: 0, most: 40, css: '--look-preview-room' },
+  { id: 'preview-room', kind: 'number', says: 'How much further down than on the front screen the field stands through the interview, in hundredths of the window', init: 4, least: 0, most: 40, css: '--look-preview-room' },
   { id: 'preview-choices', kind: 'number', says: 'The widest the choices beside a picture are, in hundredths of the row', init: 26, least: 10, most: 60, css: '--look-preview-choices' },
   { id: 'slow-after', kind: 'ms', says: 'How long the agent may be at what was written with no word before that is said', init: 60_000, least: 1000, most: 3_600_000 },
   { id: 'preview-after', kind: 'ms', says: 'How long the pointer rests on a choice before its picture is shown', init: 120, least: 0, most: 1000 },

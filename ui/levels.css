@@ -336,12 +336,12 @@
   }
 }
 
-/* The agent over the composer's left end (argofab-78): small and quiet, its dot (blue while it waits on the person) in
-   line with the field's edge, its name and model still as what it says grows to the right. */
+/* The agent over the composer's right end (argofab-78): small and quiet, its dot (blue while it waits on the person), its
+   name and its model; "working" stands alone at the left end while it is at work, so the name never moves for it. */
 .agent-line {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: flex-end;
   gap: 6px;
   /* One height whatever is on it (a mark from another font makes a line taller): the field under it never moves. */
   height: 17px;
@@ -364,8 +364,8 @@
   background: var(--w-accent);
 }
 
-/* At work between one wait and the next: the dot breathes, and the dots after "working" keep their room, so the line,
-   which ends at the right, never moves as they come and go. Still with less motion. */
+/* At work between one wait and the next: the dot breathes, and the dots after "working" come and go at its end, so
+   nothing moves for them. Still with less motion. */
 .agent-line.is-working .dot {
   background: var(--w-accent);
   animation: agent-working 1.8s ease-in-out infinite;
@@ -426,6 +426,17 @@
   color: var(--w-faint);
 }
 
+.agent-line-state.is-working {
+  order: -1;
+  margin-right: auto;
+}
+
+/* On an earlier slide the way back stands at that end, and "working" beside the name. */
+.slides-field:has(.slides-over) .agent-line-state.is-working {
+  order: 0;
+  margin-right: 0;
+}
+
 /* The models the agent offers (argofab-27): its model a quiet word button, as the prototype's version is, no box;
    pointed at, only its words lighten, and reached by the keys they glow too (focus.css). */
 .agent-line .agent-line-models {
@@ -456,6 +467,7 @@
 /* On the front screen it floats over the field, so nothing there moves as an agent connects. */
 .front-composer .agent-line {
   position: absolute;
+  right: 0;
   left: 0;
   bottom: 100%;
 }

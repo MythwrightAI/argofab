@@ -8,7 +8,6 @@ import type { Folded } from '../shared/session.ts';
 import { titleOf, UNTITLED } from '../shared/session.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { ask } from './keys.tsx';
-import { choose } from './views.ts';
 import { send, useTold } from './live.ts';
 import { readProjects } from './sessions.tsx';
 import { Folded as FoldedColumn, useFolded } from './fold.tsx';
@@ -19,7 +18,6 @@ const alt = (key: string) => (mac ? `⌥${key}` : `Alt+${key}`);
 const ICONS: Record<string, string> = {
   load: 'M2 4.5h4.2l1.5 1.5H14v6.5H2z',
   new: 'M8 3v10M3 8h10',
-  objectives: 'M13 8H3.5M7 4.5 3.5 8 7 11.5',
   help: 'M8 2.2a5.8 5.8 0 1 0 0 11.6A5.8 5.8 0 0 0 8 2.2zM6.4 6.3a1.7 1.7 0 0 1 3.3.5c0 1.1-1.7 1.4-1.7 2.5M8 11.2v.1',
 };
 
@@ -124,11 +122,6 @@ export function ProjectHead({ state }: { state: Folded }) {
       <Name state={state} />
     </div>
   );
-}
-
-/** On Design, under the project's name: back to the objectives, which are Chat's (argofab-43), by its view's key. */
-export function ObjectivesLine() {
-  return <Item name="objectives" label="Objectives" keys={alt('1')} aria="Alt+1" run={() => choose('interview')} />;
 }
 
 /** Help and settings (F1), the column's last item, where the panel's settings, its keys, its guides and its About are. */

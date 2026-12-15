@@ -46,7 +46,12 @@
   --mg-accent: var(--w-accent);
   --mg-font: var(--w-font);
   --mg-mono: var(--w-mono);
-  --mg-glow: none;
+  /* No glow of moon glass's own look, which is cyan: what a button pointed at, a slider's thumb, a mark and a heading
+     wear at the full tier (a list of shadows where the kit adds the focus glow to it, so never `none`; argofab-93). */
+  --look-chosen-glow: 0 0 #0000;
+  --look-thumb-glow: none;
+  --look-mark-glow: none;
+  --look-text-glow: none;
   /* The menu (moon glass's drawer): frosted glass at full, lighter frost at reduced, solid at flat. */
   --look-drawer: rgba(27, 28, 31, 0.62);
   --look-drawer-filter: blur(18px) saturate(1.5);

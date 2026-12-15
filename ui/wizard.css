@@ -77,8 +77,13 @@ code.code,
   color: var(--w-on-fill);
 }
 
+/* The main button pointed at: no line at its edge, a soft glow outside it in the panel's blue (argofab-93). */
 .mg-button.primary:hover:not(:disabled) {
-  border-color: var(--w-accent);
+  border-color: transparent;
+}
+
+.mg-button.primary:hover:not(:disabled, :focus-visible) {
+  box-shadow: 0 0 14px color-mix(in srgb, var(--w-accent) 32%, transparent);
 }
 
 .mg-button.quiet {

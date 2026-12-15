@@ -26,7 +26,7 @@ export async function quietAgent({ page, said, shown, data, hold, shots }) {
   const clock = await page.waitForSelector(`${shown} .wait-doing .wait-clock`, { timeout: 8_000 }).then((one) => one.textContent(), () => '');
   said(heard === 'One more thing' && early === 0 && /^\d+ s$/.test(clock), `what was sent is said to be taken, in the person's words, and after a few seconds for how long it has been at it (${JSON.stringify({ heard, early, clock })})`);
   const tip = await page.getAttribute(`${line} .dot`, 'data-tip');
-  const at = () => page.locator(line).evaluate((one) => ({ text: one.textContent, name: Math.round(one.querySelector('.agent-line-name').getBoundingClientRect().left) }));
+  const at = () => page.locator(line).evaluate((one) => ({ text: one.textContent, name: Math.round(one.querySelector('.agent-line-name').getBoundingClientRect().left), ends: [one.querySelector('.agent-line-state'), [...one.children].findLast((each) => !each.matches('.agent-line-state'))].map((each) => each && Math.round(Math.min(each.getBoundingClientRect().left - one.getBoundingClientRect().left, one.getBoundingClientRect().right - each.getBoundingClientRect().right))) }));
   await send('Are you there?');
   await until(page, async () => (await window.panelState()).session.entries.at(-1)?.text === 'Are you there?');
   said((await page.locator(`${shown} .stage-title:has-text("Sent to Stand-in agent")`).count()) === 1, 'sent while it works, the status says so');
@@ -37,6 +37,8 @@ export async function quietAgent({ page, said, shown, data, hold, shots }) {
     seen.every((one) => /working/.test(one.text) && !/inactive/.test(one.text) && !one.nudged) && new Set(seen.map((one) => one.name)).size === 1,
     `between waits the line says working throughout, never inactive, standing still, and no nudge comes though what was sent is unread (${tip}; ${JSON.stringify([...new Set(seen.map((one) => one.text))])})`,
   );
+  // "working" alone over the composer's left end, the agent's name and model over its right (argofab-78).
+  said(seen.every((one) => one.ends.every((off) => off !== null && Math.abs(off) <= 1)), `the word stands alone at the line's left end and the name and model at its right (${JSON.stringify(seen.at(-1).ends)} px off)`);
   await page.screenshot({ path: join(shots, '17-working.png') });
 
   await page.waitForSelector(`${line}:has-text("(inactive)")`, { timeout: 20_000 });

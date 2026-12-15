@@ -47,7 +47,7 @@ test("look.toml's values are moon glass's layout tokens, each a token there is, 
   const tokens = lookTokens({ ...LOOK_DEFAULTS, wide: 900, slide_ms: 300, bubbles_density: 2, flowers_density: 0.5, nudge_after: '2m' }, 'bubbles');
   assert.equal(tokens['content-width'], 900);
   assert.equal(tokens['slide-ms'], 300);
-  assert.equal(tokens['stage-first-share'], 16, "the first line's share of the window (the kit's, with firstLine)");
+  assert.equal(tokens['stage-first-share'], 0, "the first line's share of the window (the kit's, with firstLine)");
   assert.equal(tokens['backdrop'], 'bubbles');
   assert.equal(tokens['front-line'], 'Describe your next workspace');
   assert.equal(tokens['backdrop-density'], 2, "the bubbles' density while they are drawn");
@@ -110,7 +110,7 @@ test('the page is told what look.toml sets as the file changes, and the last goo
     writeFileSync(file, 'wide = 900\nfirst_line_gap = "far"\n');
     const kept = await toldUntil((told) => Boolean(told.look.problem));
     assert.equal(kept.look.set.wide, 900, 'a value that is not one keeps the last good file');
-    assert.equal(kept.look.problem, 'look.toml: first_line_gap is a number of pixels from 0 to 400 (by default 64), not "far". The last good look.toml is kept until it is fixed.');
+    assert.equal(kept.look.problem, 'look.toml: first_line_gap is a number of pixels from 0 to 400 (by default 28), not "far". The last good look.toml is kept until it is fixed.');
     writeFileSync(file, lookToml());
     assert.deepEqual((await toldUntil((told) => told.look.set.wide === undefined && !told.look.problem)).look.set, {}, 'back to the defaults');
   } finally {

@@ -50,21 +50,23 @@
   scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
 }
 
-/* Each slide its own height, from the stage's top (the stage's min-height of 100% would make a short one overflow). */
+/* Every slide stands at the stage's foot, just over the composer, so the two read as one group (argofab-91): a short
+   one's last line `--over-line` over the agent's line, and what is added to it grows upward, up to the first line. One
+   taller than that takes the rest of the stage too, then scrolls. */
 .slides-track > .mg-stage-slide > .slide {
+  --over-line: 56px;
   display: flex;
+  box-sizing: border-box;
   min-width: 0;
-  min-height: 0;
+  min-height: calc(100% - var(--over-line) + var(--mg-stage-field-gap, 8px));
+  align-items: flex-end;
   background: none;
 }
 
-/* Where the interview stands with no question open (the spec ready to approve, sent to the agent, waiting for it): a
-   short group, centred between the first line and the field (8 px at its top makes up the notch over the field). */
-.slides-track > .mg-stage-slide > .slide.is-status {
-  box-sizing: border-box;
-  min-height: 100%;
-  align-items: center;
-  padding-top: var(--mg-stage-field-gap, 8px);
+/* A picture beside a question takes the whole stage, which ends over the chevrons already (below), but for the air it
+   keeps under it (interview.tsx's PREVIEW_SPARE). */
+.slides-track > .mg-stage-slide > .slide:has(.q-shows) {
+  min-height: calc(100% - 12px);
 }
 
 .slides-track .slide > .stage-inner {
@@ -165,16 +167,16 @@
     visibility 0s;
 }
 
-/* What stands over the composer's right end, at the other end of the agent's line: the way back from an earlier slide, or what is being
+/* What stands over the composer's left end, across from the agent's name: the way back from an earlier slide, or what is being
    changed and the way to leave it. With no agent connected there is no such line, and it stands just over the field. */
 .slides-over {
   position: absolute;
   top: 0;
-  right: 6px;
+  left: 6px;
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: 45%;
+  max-width: 50%;
   font-size: 12px;
   line-height: 17px;
 }
@@ -420,6 +422,14 @@
    above them where it is not. Its height: above the choices, as it was; beside them, the room the stage leaves under
    it, up to look.toml's preview_tallest (the stage leaves it that room on every slide: carousel.tsx's UPPER;
    cards argofab-22 and -74). */
+/* A question over a picture takes the row's whole width, so it is on one line where it can be and leaves the picture its
+   height (argofab-91). */
+.card-choices:has(> .q-shows) > :is(.card-question, .card-why) {
+  width: 100cqw;
+  max-width: none;
+  margin-left: calc((100% - 100cqw) / 2);
+}
+
 .q-shows {
   --preview-h: max(120px, min(360px, 50vh - 140px));
   display: grid;

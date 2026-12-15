@@ -3,7 +3,6 @@
 // to edit. Cards may be grouped in each column by kind or by workstream.
 
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
 import type { Board, PlanCard } from '../shared/plan.ts';
 import { laneOf } from '../shared/plan.ts';
 import type { Grouping, Marks } from './plan.tsx';
@@ -20,7 +19,6 @@ interface Props {
 }
 
 export function BoardView({ board, cards, marks, grouping, edit, act, pinned }: Props) {
-  const [over, setOver] = useState<string | null>(null);
   const title = (id: string) => board.cards.find((one) => one.id === id)?.title ?? id;
   const groupOf = (card: PlanCard) => (grouping === 'kind' ? card.kind || 'other' : grouping === 'lane' ? laneOf(card) : grouping === 'epic' ? (card.partOf ? title(card.partOf) : marks.parts.has(card.id) ? card.title : 'No epic') : '');
   const move = (card: PlanCard, by: number) => {
@@ -36,17 +34,13 @@ export function BoardView({ board, cards, marks, grouping, edit, act, pinned }: 
         return (
           <section
             key={column}
-            class={`plan-column ${over === column ? 'is-over' : ''}`}
+            class="plan-column"
             role="listitem"
             aria-label={`${columnName(column)}, ${mine.length} cards`}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setOver(column);
-            }}
-            onDragLeave={() => setOver((was) => (was === column ? null : was))}
+            // A card may be let go in it; it looks as ever while one is over it (argofab-95).
+            onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
               event.preventDefault();
-              setOver(null);
               const id = event.dataTransfer?.getData('text/plain');
               const card = board.cards.find((one) => one.id === id);
               if (card && card.status !== column) void act({ id: card.id, status: column });

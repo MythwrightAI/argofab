@@ -92,3 +92,24 @@ export async function focusGlows({ page, said, shots, where, shot }) {
   }, tierWas);
   await was.evaluate((one) => one?.focus?.());
 }
+
+/** Pointed at, a button has no line lit at its edge and nothing of moon glass's cyan (argofab-93): the main one a soft
+ *  glow outside it, any other only its ground. */
+export async function pointedAt({ page, said, shown }) {
+  const seen = {};
+  for (const [name, at] of [['main', '.mg-button.primary'], ['other', '.mg-button:not(.primary)']]) {
+    const button = page.locator(`${shown} ${at} >> visible=true`).first();
+    const ground = await button.evaluate((one) => getComputedStyle(one).backgroundColor);
+    await button.hover();
+    await page.waitForTimeout(400);
+    // Each shadow that draws something: its colour, how far it is blurred and spread, and whether it is within.
+    seen[name] = await button.evaluate((one, ground) => {
+      const style = getComputedStyle(one);
+      const drawn = style.boxShadow.split(/,(?![^(]*\))/).filter((each) => each !== 'none' && !/rgba\(0, 0, 0, 0\)/.test(each));
+      return { tier: document.documentElement.dataset.tier, drawn: drawn.map((each) => each.trim()), lighter: style.backgroundColor !== ground };
+    }, ground);
+  }
+  await page.mouse.move(2, 2);
+  const lines = [...seen.main.drawn, ...seen.other.drawn].filter((one) => /inset/.test(one) || / 0px 0px 0px [1-9]/.test(one));
+  said(!lines.length && seen.main.drawn.length === 1 && / 0px 0px 14px 0px/.test(seen.main.drawn[0]) && !seen.other.drawn.length && seen.main.lighter && seen.other.lighter, `a button pointed at has no bright line at its edge: the main one a soft glow outside it, the others only a lighter ground (${JSON.stringify(seen)})`);
+}

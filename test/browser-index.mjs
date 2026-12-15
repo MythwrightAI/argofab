@@ -1,6 +1,6 @@
 // The column on Design is the spec's index (argofab-43), called by browser.mjs with the spec's first version shown: its
 // headings and no objectives, the one in view marked and the mark on it as the page scrolls, a press and Enter going to
-// a section, and the line back to the objectives on Chat.
+// a section; nothing between the project's name and the index (argofab-92).
 
 /** The index's line names, the headings the page draws, the line in view, and where the mark and that line stand. */
 const read = (shown) => ({
@@ -63,10 +63,11 @@ export async function specIndex({ page, said, shown }) {
   const offKeyed = await page.evaluate(offTop, [shown, first.names[2]]);
   said(keyed.inView.join() === first.names[2] && offKeyed !== null && Math.abs(offKeyed) <= 4, `the keys move along the index and Enter goes to a section (${keyed.inView.join()}, ${offKeyed} px from the top)`);
 
-  // The way back to the objectives: Chat, where they are.
-  await page.click(`${shown} .spec-index .column-objectives`);
+  // No line back to the objectives (argofab-92): the index comes next under the project's name.
+  const heads = await page.evaluate((shown) => [...document.querySelector(`${shown} .spec-index`).children].map((one) => one.className), shown);
+  said(heads[1] === 'steprail-lines' && !/Objectives/.test(await page.textContent(`${shown} .spec-index`)), `the index stands right under the project's name, with no line back to the objectives (${heads.join(' / ')})`);
+  await page.keyboard.press('Control+1');
   await page.waitForSelector('#seg-interview[aria-selected="true"]');
-  said((await page.locator('.pane:not([hidden]) .interview-rail .steprail .mg-outline-line[data-line="start"]').count()) === 1, 'Objectives, under the project\'s name on Design, opens Chat with the objectives');
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
   await page.waitForTimeout(400);

@@ -2,13 +2,12 @@
 // content jumps around too much"), on moon glass's SlideStage framed (its decision 0052): the content column, the
 // first line's inset, ‹ and › outside the column, the fit of a slide too tall, and the foot under the stage. The stage
 // is one box from the floor under the views' pill to the anchor over the field, the same size on every slide: each
-// slide is laid out in it top-aligned, so the question's first line starts at the same height on every one, and a short
-// slide leaves its room below; where the interview stands with no question open, its short group is centred between
-// the first line and the field. The ‹ and › stand just outside the field's edges, a little over its top line (argofab-63;
+// slide stands at its foot, just over the composer, so the two read as one group whatever the slide's length, and what
+// is added to it grows upward (argofab-91). The ‹ and › stand just outside the field's edges, a little over its top line (argofab-63;
 // slides.css), under the stage, so no slide's content reaches them and they never move. In the foot
 // stands the one composer (argofab-71, decision 0045): the same on every slide, where it is and as it is, with what is
 // half written in it, whichever slide is in view. On an earlier slide a small "Back to the question" stands over its
-// right end, across from the agent's line. What was said is shown on the stage as words (history.tsx); changed, the change is
+// left end, across from the agent's name. What was said is shown on the stage as words (history.tsx); changed, the change is
 // written in that same place, the composer's own words kept under it until it is sent or left, and the line over it
 // says what is being changed. A slide too tall for the stage has its question (moon glass's FitText) a type step smaller, then clamped with
 // "more"; past that it scrolls inside the stage, with fades at its edges. Going to a slide is a crossfade and a short
@@ -34,10 +33,11 @@ const FRONT = 'calc(max(50% - 12px + 1vh, var(--mg-stage-first-line) + var(--mg-
 /**
  * The upper part's height, the same through the whole interview whatever a question shows (the owner, 2026-12-15: the
  * composer never moves), lower than the front screen's by look.toml's `preview_room`, the room a picture beside a
- * question takes (argofab-74), as far as the field keeps its own under it. Golden ratio (golden.css) sets its own,
+ * question takes (argofab-74), and in a short window by what three choices and a picture need, as far as the field keeps
+ * its own under it. Golden ratio (golden.css) sets its own,
  * `--golden-upper`, on an element round the stage.
  */
-const UPPER = `var(--golden-upper, min(calc(${FRONT} + min(var(--look-preview-room, 20) * 1vh, 200px)), max(${FRONT}, 100% - 140px)))`;
+const UPPER = `var(--golden-upper, min(max(calc(${FRONT} + min(var(--look-preview-room, 4) * 1vh, 200px)), var(--mg-stage-first-line) + 390px), max(${FRONT}, 100% - 140px)))`;
 
 /** The answer being changed, for the slides: which, how one begins and is left, and where its field is drawn. */
 export const Editing = createContext<{ editing: string | null; edit: (slide: string) => void; leave: () => void; slot: { current: HTMLElement | null } }>({ editing: null, edit: () => undefined, leave: () => undefined, slot: { current: null } });

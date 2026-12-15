@@ -78,14 +78,15 @@
   --mg-stage-first-line: 23.6068cqh;
 }
 
-/* Every slide's content centred between the first line and the field: 1/φ⁴ and 1/φ of the stage, so its middle at
-   (1/φ⁴ + 1/φ) / 2 = 1/φ². */
-:root[data-layout='golden'] .interview-rail .slides-track > .mg-stage-slide > .slide,
-:root[data-layout='golden'] .interview-rail .slides-track > .mg-stage-slide > .slide.is-status {
-  box-sizing: border-box;
+/* A picture beside its question centred between the first line and the field: 1/φ⁴ and 1/φ of the stage, so its middle
+   at (1/φ⁴ + 1/φ) / 2 = 1/φ². Every other slide stands over the composer, as in Usual, by the scale's 55 px. */
+:root[data-layout='golden'] .interview-rail .slides-track > .mg-stage-slide > .slide {
+  --over-line: 55px;
+}
+
+:root[data-layout='golden'] .interview-rail .slides-track > .mg-stage-slide > .slide:has(.q-shows) {
   min-height: 100%;
   align-items: center;
-  padding-top: 0;
 }
 
 /* Its preview ends over the chevrons by its own height (below), so the slide keeps the whole of the upper part and the

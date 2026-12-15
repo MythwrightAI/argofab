@@ -26,8 +26,10 @@ moved (argofab-63), looking as if they had.
   its choices, or under "You asked for" on the first slide. Edit stands by them.
 - Edit makes the choices live on the stage and puts the words in the composer's place, with a line over it naming what
   is being changed, and Cancel (Esc). What was half written is kept under it, and is there again after.
-- On an earlier slide "Back to the question" is a small button over the composer's right end,
-  across from the agent's line.
+- On an earlier slide "Back to the question" is a small button over the composer's left end,
+  across from the agent's name.
+- A slide's content stands at the stage's foot, its last line 56 px over the agent's line, and grows upward, so a short
+  one and the composer read as one group (argofab-91). A picture beside a question takes the whole stage.
 - This supersedes 0024 in part: the answer's field no longer gives way on the other slides. Its slides, its Edit and
   what a change does are as they were.
 

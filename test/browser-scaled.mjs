@@ -91,8 +91,8 @@ export async function previewStays({ page, said, shown, visible }) {
   await settled(page);
 }
 
-/** The picture uses the room there is (argofab-74): at the owner's window taller than the 296 px it was, under a question of two lines,
- *  whole over the chevrons, with the question's first line not faded; and large, over the page with its choices at hand,
+/** The picture uses the room there is (argofab-74): whole under a question of two lines, with the composer close under every
+ *  slide since (argofab-91), so at 1255 by 870 no less than 230 px; whole over the chevrons, with the question's first line not faded; and large, over the page with its choices at hand,
  *  by V and by the button on it, the page in it going on as it was, and Esc back. */
 export async function previewLarge({ page, said, shown, shots }) {
   const stage = `${shown} .slide.stage`;
@@ -115,7 +115,7 @@ export async function previewLarge({ page, said, shown, shots }) {
     sizes[`${width}x${height}`] = await read();
     await page.screenshot({ path: join(shots, `19-preview-${width}.png`) });
   }
-  said(sizes['1255x870'].box[1] >= 320 && Object.values(sizes).every((one) => one.foot >= 0 && one.foot <= 16 && !one.overflows && one.whole), `the picture takes the room there is, whole over the chevrons, the question's first line not faded (${JSON.stringify(sizes)})`);
+  said(sizes['1255x870'].box[1] >= 230 && Object.values(sizes).every((one) => one.foot >= 0 && one.foot <= 16 && !one.overflows && one.whole), `the picture takes the room there is, whole over the chevrons, the question's first line not faded (${JSON.stringify(sizes)})`);
   await page.setViewportSize({ width: 1255, height: 870 });
   await settled(page);
   await page.focus(`${stage} button.option >> nth=1`);

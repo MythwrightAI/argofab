@@ -30,7 +30,8 @@ async function step(page, shown, side) {
   await settled(page);
 }
 
-/** What must not move between slides: the slide's first line, the chevrons' middles, the field's box, and the pill. */
+/** What must not move between slides: the chevrons' middles, the field's box, and the pill; and how far over the
+ *  agent's line the slide's content ends (argofab-91). */
 function fixed(page, shown) {
   return page.evaluate((shown) => {
     const pane = document.querySelector(shown);
@@ -58,6 +59,8 @@ function fixed(page, shown) {
       wide: drawn.some((box) => box.right > field.right + 1),
       id: slide.dataset.slide,
       first: Math.round(range.getBoundingClientRect().top * 10) / 10,
+      over: Math.round((field.top - slide.querySelector('.stage-inner, .slide-inner').getBoundingClientRect().bottom) * 10) / 10,
+      pictured: Boolean(slide.querySelector('.q-shows')),
       before: middle(pane.querySelector('.mg-stage-nav.is-before:not(:disabled)')),
       after: middle(pane.querySelector('.mg-stage-nav.is-after:not(:disabled)')),
       field: `${Math.round(field.top)},${Math.round(field.height)}`,
@@ -83,8 +86,9 @@ export async function heldAcross({ page, shown }) {
 }
 
 /**
- * The stage holds still (the owner, 2026-12-13, at 1135×656): across every slide, after each has settled, the first
- * line's top, the chevrons' middles and the field's box are the same within 1 px; and midway through a move nothing
+ * The stage holds still (the owner, 2026-12-13, at 1135×656): across every slide, after each has settled, the chevrons'
+ * middles and the field's box are the same within 1 px, and each slide's content ends 56 px over the agent's line, one
+ * too tall for that, or with a picture, taking the rest of the stage, then scrolling in it (argofab-91); and midway through a move nothing
  * outside the stage has moved.
  */
 async function stageHolds({ page, said, shown }) {
@@ -109,16 +113,17 @@ async function stageHolds({ page, said, shown }) {
     while ((await page.locator(`${shown} .mg-stage-nav.is-after:not(:disabled)`).count()) > 0) await go('after');
     while ((await page.locator(`${shown} .mg-stage-nav.is-before:not(:disabled)`).count()) > 0) await go('before');
     const near = (a, b) => Math.abs(a - b) <= 1;
-    const firsts = all.map((one) => one.first);
+    const ends = all.map((one) => one.over);
+    const low = all.every((one) => near(one.over, 56) || (one.over < 56 && (one.pictured || one.first <= one.line + 26)));
     const fields = new Set(all.map((one) => one.field));
     const sides = (side) => all.map((one) => one[side]).filter(Boolean);
     const still = (points) => points.every((one) => near(one.x, points[0].x) && near(one.y, points[0].y));
     const boxes = new Set(all.map((one) => `${one.composer} ×${one.composers}`));
-    const same = firsts.every((one) => near(one, firsts[0])) && fields.size === 1 && boxes.size === 1 && all[0].composers === 1 && still(sides('before')) && still(sides('after'));
+    const same = low && fields.size === 1 && boxes.size === 1 && all[0].composers === 1 && still(sides('before')) && still(sides('after'));
     if (narrow) said(all.every((one) => !one.under), `at ${width}x${height}, with no room beside the field, the chevrons stand over neither it nor a slide's content (${all[0].gaps.join(', ')} px from the field's edges)`);
-    const placed = all.every((one) => one.line - one.pill >= 64 && one.gaps.every((gap) => gap === null || (gap >= 24 && gap <= 28)) && one.rise.every((rise) => rise >= 22 && rise <= 26) && !one.under);
-    if (!narrow) said(placed && all.some((one) => one.wide), `at ${width}x${height}, the first line stands at least 64 px under the pill (${all[0].line - all[0].pill}), and the chevrons 24 to 28 px outside the field (${[...new Set(all.flatMap((one) => one.gaps))].join(', ')}), their middles over the composer's top line (${[...new Set(all.flatMap((one) => one.rise))].join(', ')} px), with nothing of a slide under one, the ones wider than the field too (${all.filter((one) => one.under).map((one) => one.id).join(', ') || 'none'}; ${new Set(all.filter((one) => one.wide).map((one) => one.id)).size} wider)`);
-    said(all.length > 4 && same && !moved.length, `at ${width}x${height}, across ${new Set(all.map((one) => one.id)).size} slides the first line's top (${[...new Set(firsts)].join(', ')}), the chevrons' middles, the field's box (${[...fields].join(' | ')}) and the one composer's (${[...boxes].join(' | ')}) stay put, back to the first slide too, and midway through a move nothing outside the stage moves${moved.length ? `; ${moved.slice(0, 2).join('; ')}` : ''}`);
+    const placed = all.every((one) => one.line - one.pill >= 28 && one.gaps.every((gap) => gap === null || (gap >= 24 && gap <= 28)) && one.rise.every((rise) => rise >= 22 && rise <= 26) && !one.under);
+    if (!narrow) said(placed && all.some((one) => one.wide), `at ${width}x${height}, the first line stands at least 28 px under the pill (${all[0].line - all[0].pill}), and the chevrons 24 to 28 px outside the field (${[...new Set(all.flatMap((one) => one.gaps))].join(', ')}), their middles over the composer's top line (${[...new Set(all.flatMap((one) => one.rise))].join(', ')} px), with nothing of a slide under one, the ones wider than the field too (${all.filter((one) => one.under).map((one) => one.id).join(', ') || 'none'}; ${new Set(all.filter((one) => one.wide).map((one) => one.id)).size} wider)`);
+    said(all.length > 4 && same && !moved.length, `at ${width}x${height}, across ${new Set(all.map((one) => one.id)).size} slides the content ends 56 px over the agent's line or fills the stage (${[...new Set(ends)].join(', ')}), the chevrons' middles, the field's box (${[...fields].join(' | ')}) and the one composer's (${[...boxes].join(' | ')}) stay put, back to the first slide too, and midway through a move nothing outside the stage moves${moved.length ? `; ${moved.slice(0, 2).join('; ')}` : ''}`);
   }
 }
 
@@ -292,28 +297,39 @@ export async function slidesHold({ page, said, shown }) {
 }
 
 /**
- * Where the interview stands with no question open (the owner, 2026-12-13, at 1593×825 on the approval slide: "spacing
- * is really weird here"): its short group centred between the slides' first line and the field, at each size.
+ * Where the interview stands with no question open (the owner, 2026-12-15, at 1919×1079: the message and the composer
+ * "should be much closer together"): its short group ends 56 px over the agent's line, at each size, and the two
+ * together stand about the middle of the window (lower in a short one, where a picture needs the room over it).
  */
-export async function statusCentred({ page, said, shown, what }) {
+export async function statusLow({ page, said, shown, what }) {
   const placed = [];
-  for (const [width, height] of [[1593, 825], [1135, 656], [1620, 885], [1920, 1080]]) {
+  for (const [width, height] of [[1593, 825], [1135, 656], [1255, 870], [1919, 1079]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(200);
     await settled(page);
     placed.push(await page.evaluate(({ shown, size }) => {
       const pane = document.querySelector(shown);
-      const upper = pane.querySelector('.slides-track > .mg-stage-slide[data-place="here"]');
-      const line = upper.getBoundingClientRect().top + parseFloat(getComputedStyle(upper).paddingTop);
-      const field = pane.querySelector('.slides-field').getBoundingClientRect().top;
+      const line = pane.querySelector('.slides-field').getBoundingClientRect().top;
+      const composer = pane.querySelector('.slides-foot .mg-composer-row').getBoundingClientRect();
       const kids = [...pane.querySelectorAll('.slides-track .slide.is-here.is-status .stage-inner > *')].map((one) => one.getBoundingClientRect()).filter((box) => box.height > 0);
       const top = Math.min(...kids.map((box) => box.top));
       const bottom = Math.max(...kids.map((box) => box.bottom));
-      return { size, off: Math.round(Math.abs((top + bottom) / 2 - (line + field) / 2)) };
+      return { size, over: Math.round(line - bottom), middle: Math.round(((top + composer.bottom) / 2 / innerHeight) * 100) };
     }, { shown, size: `${width}x${height}` }));
   }
-  said(placed.every((one) => one.off <= 2), `${what}: its group centred between the first line and the field (${placed.map((one) => `${one.size} ${one.off} px off`).join(', ')})`);
+  said(placed.every((one) => Math.abs(one.over - 56) <= 1 && one.middle >= 42 && one.middle <= (one.size === '1135x656' ? 65 : 60)), `${what}: its group ends 56 px over the agent's line, and with the composer stands about the window's middle (${placed.map((one) => `${one.size} ${one.over} px, ${one.middle}% down`).join(', ')})`);
 }
+
+/** How far the composer stands from its place: under the front screen's (`frontTop`, by window size) by the room a picture
+ *  takes, or lower in a short window, where three choices and a picture have 390 px from the first line, or what the window has. */
+export const offPlaceIn = (page, frontTop) => async (top, size, height) => {
+  const lower = Math.min(0.04 * height, 200);
+  const room = await page.evaluate(() => {
+    const stage = document.querySelector('.pane:not([hidden]) .slides-track');
+    return stage.clientHeight - parseFloat(getComputedStyle(stage.querySelector('[data-place="here"]')).paddingTop);
+  });
+  return room <= 391 && top >= frontTop[size] + lower - 4 ? 0 : Math.round(Math.abs(top - frontTop[size] - lower));
+};
 
 /** The composer's box at one window size, question after question, one with a picture among them (argofab-74): it has one
  *  place through the whole interview. `at` reads it with a question open, `end` says whether it ever moved. */

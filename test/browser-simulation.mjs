@@ -44,6 +44,8 @@ export async function simulationPlayed({ page, said, shown, cli, data, agent, sh
   const playedOf = () => page.evaluate(async () => (await window.panelState()).session.state.played);
   const before = await page.evaluate((at) => { const one = document.querySelector(at); return one && { off: one.getAttribute('aria-disabled'), tip: one.dataset.tip }; }, button);
   said(before?.off === 'true' && /no simulation of prototype version 2 yet/.test(before.tip), `▶ Play simulation stands beside the spec's version, disabled, saying why, while there is none (${JSON.stringify(before)})`);
+  // On the Prototype too: the same button beside its version.
+  said((await page.locator('#pane-prototype .spec-title .play-simulation[aria-disabled="true"]').count()) === 1, 'and beside the prototype\'s version too');
 
   // Written by the agent as the person writes to it: nothing comes across their words. Their field left empty, a small
   // card asks, with the view as it was; nothing plays until they say so.

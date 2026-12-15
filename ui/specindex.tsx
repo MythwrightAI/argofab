@@ -1,13 +1,13 @@
 // The column on Design (argofab-43): the spec's index, its headings nested by level in moon glass's Outline, the one in
 // view marked by one mark that glides to the next as the page scrolls; a press, or Enter on the keys, scrolls to it. The
-// objectives are Chat's: a quiet line under the project's name leads back there. Narrow, where the column folds to one
+// objectives are Chat's, whose tab leads there. Narrow, where the column folds to one
 // line, that line lists the headings.
 
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Folded } from '../shared/session.ts';
 import type { OutlineNode, OutlineSource } from '../../moonglass/src/preact/index.ts';
 import { Outline } from '../../moonglass/src/preact/index.ts';
-import { ColumnFoot, ObjectivesLine, ProjectHead } from './column.tsx';
+import { ColumnFoot, ProjectHead } from './column.tsx';
 import type { Entry } from './contents.ts';
 import { linesOf } from './contents.ts';
 
@@ -64,9 +64,6 @@ export function SpecIndex({ state, index, viewing, jump }: { state: Folded; inde
   return (
     <nav class="steprail spec-index" aria-label={LABEL}>
       <ProjectHead state={state} />
-      <div class="column-head spec-index-back">
-        <ObjectivesLine />
-      </div>
       <div class="steprail-lines" ref={lines}>
         <Outline
           source={source}

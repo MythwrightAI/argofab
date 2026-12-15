@@ -315,8 +315,3 @@
 :root[data-tier='flat'] .spec-index-mark {
   transition: none;
 }
-
-/* Under the project's name, back to the objectives on Chat: a quiet item, a little apart from the index. */
-.spec-index-back {
-  margin-bottom: 8px;
-}

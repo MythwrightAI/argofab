@@ -172,7 +172,7 @@ export function Verdict({
           ) : (
             <span class="dim">· version {shown?.version}</span>
           )}
-          {what === 'spec' && <PlayButton state={state} />}
+          <PlayButton state={state} />
           {older ? (
             <span class="tag older">
               an earlier version, not the latest{' '}

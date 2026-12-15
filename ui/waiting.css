@@ -1,18 +1,12 @@
-/* The stage while the agent works (waiting.tsx, argofab-76): from the first line down, each part under the one before and
-   never moved by the next, in the question's column; what is settled takes the room that is left and scrolls within it. */
-.slides-track > .mg-stage-slide > .slide.is-status:has(.waiting) {
-  align-items: flex-start;
-  min-height: 0;
-  padding-top: 0;
-}
-
+/* The stage while the agent works (waiting.tsx, argofab-76): over the composer as every slide is, each part under the one
+   before, in the question's column; what is settled takes the room that is left and scrolls within it. */
 .waiting {
   display: flex;
   flex-direction: column;
   gap: 22px;
   box-sizing: border-box;
   width: 100%;
-  max-height: calc(100cqh - var(--mg-stage-first-line) - 40px);
+  max-height: calc(100cqh - var(--mg-stage-first-line) - 8px);
   text-align: left;
 }
 

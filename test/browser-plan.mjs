@@ -92,6 +92,12 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   await pillGlides({ page, said });
   await fleetAsked({ page, said, shown, url, agent, fetch });
   const columns = await page.locator(`${shown} .plan-column-head`).allTextContents();
+  // A card held over a column changes nothing of it: no light, no line (argofab-95).
+  const look = () => page.locator(`${shown} .plan-column`).evaluateAll((all) => all.map((one) => { const style = getComputedStyle(one); return [one.className, style.backgroundColor, style.outlineStyle, style.boxShadow, style.borderColor].join(); }).join(' | '));
+  const atRest = await look();
+  const taken = await page.locator(`${shown} .plan-column`).nth(1).evaluate((one) => !one.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })));
+  await page.waitForTimeout(300);
+  said(taken && (await look()) === atRest, 'a card dragged over a column may be let go there, and the column looks as it did');
   said(columns[0].startsWith('Backlog') && columns.length === 5, `the Plan comes forward as a board of Mythwright's columns, Backlog first (${columns.map((one) => one.split(' ')[0]).join(', ')})`);
   // The board drawn is the one read after that write: what each card waits on is set once all of them are there.
   const marked = await page
