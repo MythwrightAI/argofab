@@ -70,6 +70,12 @@ export function describe(entry: Entry, state: Folded, name: string): string {
       );
     case 'pin':
       return `The person commented at pin ${entry.id} on ${where(entry, state)}:\n${quoted(entry.text)}${attachedOf(entry.files)}\nTake it as a change request: answer in its thread (${name} reply ${entry.id} "..."), ${entry.target === 'plan' ? `change the plan (${name} plan toml, then ${name} plan write)` : `revise the ${entry.target === 'figure' ? 'spec' : 'prototype'}`}, and say in the thread what changed.`;
+    case 'played': {
+      // Where the simulation was left, by the step's own title, so the agent can ask after it (argofab-49).
+      const title = state.simulations[String(entry.version)]?.steps[entry.step]?.title;
+      const where = entry.how === 'done' ? `to its end (${entry.of} steps)` : `and left it at step ${entry.step + 1} of ${entry.of}${title ? ` ("${title}")` : ''}`;
+      return `The person played the simulation of prototype version ${entry.version} ${where}; the spec is shown to them now.${entry.how === 'left' ? ' If it was left early, ask whether something there was unclear or wrong.' : ''}`;
+    }
     case 'layout':
       return `The person changed the prototype's layout (${entry.template}): ${entry.change}.\nThe layout, as JSON: ${JSON.stringify(entry.layout)}\nTake it into the spec where it says how the screen is laid out; ${name} prototype from ${entry.template} keeps it when you make the prototype again. Ask only if a change leaves you unsure what they want.`;
     case 'theme':

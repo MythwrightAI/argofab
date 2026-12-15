@@ -38,6 +38,7 @@ import { pinnedOnPrototype } from './browser-pins.mjs';
 import { dropdownStays } from './browser-dropdown.mjs';
 import { noFlash } from './browser-flash.mjs';
 import { markDrawn, specIndex } from './browser-index.mjs';
+import { simulationPlayed } from './browser-simulation.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -868,13 +869,14 @@ try {
   await page.waitForSelector('#seg-prototype:has-text("v2")');
   said((await page.frameLocator('iframe.prototype-frame').locator('#changed').textContent()) === 'Changed as asked: Add a minimap', 'C asks for changes and Ctrl+Enter sends them: the prototype came back as version 2');
   await versionsAndAlone({ page, said, shown, data });
+  await simulationPlayed({ page, said, shown, cli, data, agent });
   // On the head's word, not its middle, where the versions' menu stands and would take the keys.
   await page.locator(`${shown} .spec-title`).click({ position: { x: 4, y: 6 } });
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
   await page.waitForSelector(`${shown} .spec-title:has-text("version 2")`);
   said((await page.locator(`${shown} .spec-page`).textContent()).includes('Changed as asked: Add a minimap'), 'Ctrl+2 shows the spec, changed too');
-  await page.locator(`${shown} .spec-title`).click();
+  await page.locator(`${shown} .spec-title`).click({ position: { x: 4, y: 6 } });
   await page.keyboard.press('Control+Enter');
   // Approving brings the board forward: the plan was drafted with the spec, and the team comes next.
   await page.waitForSelector('#seg-plan[aria-selected="true"]');

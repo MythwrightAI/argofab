@@ -34,6 +34,8 @@ let asFlag: unknown;
 const NAME = brand.id;
 const WAIT_S = 110;
 const MOST_WAIT_S = 280;
+/** About how many steps a simulation may have and still be short enough to watch (argofab-49). */
+const SIMULATION_STEPS = 12;
 
 class Said extends Error {}
 
@@ -472,6 +474,27 @@ async function run(argv: string[]): Promise<void> {
       console.log(`Prototype version ${answer.entry.version} is shown to the person beside the spec, in a sandbox: it runs its own scripts and reaches nothing else.`);
       for (const one of prototypeWarnings(html)) console.log(one);
       console.log(`Next: ${NAME} wait for the person to try it, and approve or ask for changes.`);
+      return;
+    }
+    case 'simulation': {
+      const path = words.trim();
+      let text: string;
+      if (path) {
+        if (!existsSync(path)) throw new Said(`There is no file ${path}.`);
+        text = readFileSync(path, 'utf8');
+      } else if (process.stdin.isTTY) throw new Said(`Name the file, or hand it on standard input: ${NAME} simulation simulation.json`);
+      else text = await readAll();
+      let tour: unknown;
+      try {
+        tour = JSON.parse(text);
+      } catch (error) {
+        throw new Said(`The simulation is not JSON (${(error as Error).message}): write moon glass's tour, { "steps": [ { "target", "do", "title", "says" } ] }.`);
+      }
+      const answer = await call(url, 'POST', '/api/agent/simulation', { tour });
+      const steps = (answer.entry.tour as { steps: unknown[] }).steps.length;
+      console.log(`The simulation of prototype version ${answer.entry.version} is kept, ${steps} ${steps === 1 ? 'step' : 'steps'}: the person sees it played over the prototype when it is ready, and again from Play simulation.`);
+      if (steps > SIMULATION_STEPS) console.log(`It has ${steps} steps; about ${SIMULATION_STEPS} at most keeps it short enough to watch. Leave out what repeats, keeping every main screen once.`);
+      console.log(`Next: ${NAME} wait: where the person leaves it reaches you.`);
       return;
     }
     case 'plan': {

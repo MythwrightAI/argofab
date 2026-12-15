@@ -85,6 +85,12 @@ I see each in ArgoFab's panel the moment the factory says it changed.
   again for each version. Keep its colours as CSS variables on `:root`, said in its head as
   `<meta name="palette" content="background: --bg; text: --text; accent: --accent">`, so I can change them over it;
   take those I set into the spec.
+- **Its simulation** is the file beside it, `prototype/simulation.json`: with each version, a played tour of it, which
+  the panel plays to me when it is ready and again on my word. It is moon glass's tour as JSON, `{ "steps": [ {
+  "target": "#roof-tool", "do": "press", "title": "Draw the roof", "says": "…" } ] }` (a step's `do` is `point`,
+  `press`, `type` with `words`, `drag` with `to` or `wait` with `until`): a real job of mine from the interview, every
+  main screen once, no more than about twelve steps. Write it after the prototype; a file that is not a tour is not
+  played. Where I left it is said in the channel.
 - **Pins** are my comments on a spot of the prototype or of the plan: the rows of the table `pins` (`mw record list
   {{project}} pins`), the comment its `title`. What I attach to one is attached to its row, and the comment
   ends by naming it (`[attached to this row: …]`): `mw record attachments <row>` lists it, and `mw attachment <id> --out

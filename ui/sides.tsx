@@ -24,6 +24,7 @@ import { usePinFiles } from './pinfiles.tsx';
 import { usePalettes } from './palette.tsx';
 import { VersionButton } from './versions.tsx';
 import { EarlierPins } from './earlier.tsx';
+import { PlayButton } from './simulation.tsx';
 import type { Versions } from './versions.tsx';
 
 export function Spec({ told, meta }: { told: Told; meta: Meta }) {
@@ -165,6 +166,7 @@ export function Verdict({
           ) : (
             <span class="dim">· version {shown?.version}</span>
           )}
+          {what === 'spec' && <PlayButton state={state} />}
           {older ? (
             <span class="tag older">
               an earlier version, not the latest{' '}

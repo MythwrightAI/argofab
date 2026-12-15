@@ -385,3 +385,22 @@ test('a comment on an earlier version of the prototype keeps that version, and t
   refused(entries, { kind: 'pin', target: 'prototype', version: 0, x: 0, y: 0, text: 'x' }, /no version 0/);
   assert.equal(fold(play({ kind: 'spec', text: '# One' }, { kind: 'prototype', html: '<p>one</p>' }, { kind: 'prototype', html: '<p>two</p>' }, { kind: 'pin', target: 'prototype', version: 2, x: 0, y: 0, text: 'Latest' })).pins[0]!.version, 2);
 });
+
+test("a simulation is kept as the prototype version's, held to moon glass's tour, and where the person left it is told to the agent", () => {
+  const tour = { steps: [{ target: '#roof', do: 'press', title: 'Draw the roof', says: 'Press the roof tool.' }, { title: 'Read the quote' }, { target: '#send', title: 'Send it' }] };
+  refused(play({ kind: 'spec', text: '# One' }), { kind: 'simulation', tour }, /no prototype yet to play a simulation of/);
+  const entries = play({ kind: 'spec', text: '# One' }, { kind: 'prototype', html: '<p>one</p>' }, { kind: 'prototype', html: '<p>two</p>' }, { kind: 'simulation', tour });
+  const state = fold(entries);
+  const kept = entries.at(-1)!;
+  assert.equal(kept.kind === 'simulation' ? kept.version : null, 2, "the latest version's");
+  assert.deepEqual(state.simulations['2']!.steps.map((one) => one.title), ['Draw the roof', 'Read the quote', 'Send it']);
+  refused(entries, { kind: 'simulation', tour: { steps: [{ do: 'press', title: 'Press' }] } }, /^Step 1 presses its target, and has none\.$/);
+  refused(entries, { kind: 'simulation', tour: { steps: [] } }, /at least one step/);
+  refused(entries, { kind: 'played', version: 1, how: 'left', step: 0 }, /Version 1 of the prototype has no simulation/);
+  const left = [...entries, { ...admit(state, { kind: 'played', version: 2, how: 'left', step: 1 }), seq: 99, at: 't' } as Entry];
+  const after = fold(left);
+  assert.deepEqual(after.played.map(({ version, how, step, of }) => [version, how, step, of]), [[2, 'left', 1, 3]]);
+  assert.match(describe(left.at(-1)!, after, 'argofab'), /^The person played the simulation of prototype version 2 and left it at step 2 of 3 \("Read the quote"\); the spec is shown to them now\. If it was left early, ask/);
+  const done = { ...admit(after, { kind: 'played', version: 2, how: 'done', step: 9 }), seq: 100, at: 't' } as Entry;
+  assert.match(describe(done, fold([...left, done]), 'argofab'), /played the simulation of prototype version 2 to its end \(3 steps\); the spec is shown/);
+});

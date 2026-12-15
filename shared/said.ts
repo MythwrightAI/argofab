@@ -7,6 +7,7 @@ import type { SetupItem } from './setup.ts';
 import type { Layout } from './layout.ts';
 import type { ColourSet, ThemeColour } from './palette.ts';
 import type { Profile } from './profile.ts';
+import type { Tour } from '../../moonglass/src/core/tour.ts';
 
 /** A file the person attached: kept in the session's files/ folder, where the agent reads it (it runs as them). */
 export interface Attached {
@@ -111,6 +112,10 @@ export type Said =
   | { kind: 'spec'; from: 'agent'; version: number; text: string; figures?: string[] }
   /** A clickable prototype of the main screen: one self-contained HTML file, versioned as the spec is. */
   | { kind: 'prototype'; from: 'agent'; version: number; html: string; template?: string }
+  /** A played simulation of a version of the prototype (argofab-49): moon glass's tour, steps through it as the person would use it. */
+  | { kind: 'simulation'; from: 'agent'; version: number; tour: Tour }
+  /** The person played a version's simulation: to its end, or left at a step (from 0) of how many. */
+  | { kind: 'played'; from: 'person'; version: number; how: 'done' | 'left'; step: number; of: number }
   /**
    * The prototype's layout as the person left it, heard from a template's frame (moon glass's `moonglass:layout`):
    * the layout whole and what changed, in words, for the agent to take into the spec.
@@ -217,6 +222,10 @@ export interface Folded {
   /** The objectives with a question asked again and not yet answered: reopened, not done. */
   reopened: string[];
   prototype: { version: number; html: string; seq: number; template?: string } | null;
+  /** Each version's simulation, the last the agent wrote for it, by the prototype's version (argofab-49). */
+  simulations: Record<string, Tour>;
+  /** Each time the person played one: its version, how it ended and where. */
+  played: { version: number; how: 'done' | 'left'; step: number; of: number; seq: number }[];
   /** The objectives every interview ends with that the person took away. */
   removedFixed: string[];
   /** The prototype's layout as the person last left it, where it is a template's. */

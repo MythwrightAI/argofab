@@ -15,7 +15,7 @@ import { choose, chosenView } from './views.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run';
+export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -196,6 +196,11 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     if (typing() || !now()?.session?.state.prototype) return false;
     ask('run');
   });
+  // The latest prototype's simulation, played over it (argofab-49): ▶ Play simulation beside "Spec · version N".
+  add('simulation.play', 'Play the simulation of the prototype', () => {
+    if (typing() || !now()?.session?.state.prototype) return false;
+    ask('simulation');
+  });
   add('session.new', 'New project', () => actions.fresh());
   add('interviews.show', 'Load project', () => ask('interviews'));
   add('agent.reconnect', 'Connect your agent', () => (now()?.agent ? false : actions.reconnect()), () => !now()?.agent);
@@ -249,6 +254,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         'mod+enter': 'spec.approve',
         c: 'spec.changes',
         r: 'prototype.run',
+        p: 'simulation.play',
         m: 'comment.toggle',
         'alt+n': 'session.new',
         'alt+i': 'interviews.show',

@@ -12,6 +12,8 @@ import { FIGURE_NAME } from '../shared/session.ts';
 import type { FromChannel } from '../shared/fromchannel.ts';
 import type { Attached, PinTarget, Spot } from '../shared/session.ts';
 import type { Step } from '../shared/steps.ts';
+import type { Tour } from '../../moonglass/src/core/tour.ts';
+import { readTour } from '../../moonglass/src/core/tour.ts';
 import { commentKey, Marks } from './marks.ts';
 import type { Api, Heard } from './mythwright.ts';
 import { MythwrightRefused } from './mythwright.ts';
@@ -25,6 +27,8 @@ export const APPROVE = 'approve';
 export const PROTOTYPE = 'prototype/index.html';
 /** The editor template a prototype was made from, where it was, beside it. */
 export const PROTOTYPE_TEMPLATE = 'prototype/template.txt';
+/** Its played simulation, moon glass's tour as JSON, beside it (argofab-49). */
+export const SIMULATION = 'prototype/simulation.json';
 /** The project's tables, and the columns each is made with beside its title. */
 export const TABLES = {
   objectives: { title: 'Objectives', columns: [['Step', 'text'], ['Learn', 'text'], ['Order', 'number'], ['Fixed', 'flag'], ['Notes', 'text']] },
@@ -47,6 +51,8 @@ export interface Parts {
   spec: string | null;
   /** Each prototype the file was, in order: its versions, each kept whole (the file holds only the latest). */
   prototypes: { hash: string; at: string; html: string; template?: string }[];
+  /** Each simulation the file beside it was (argofab-49), with the prototype's version it was written for. */
+  simulations?: { hash: string; at: string; version: number; tour: Tour }[];
   /** What each part says, as entries, as last read. */
   said: { spec: FromChannel[]; prototype: FromChannel[]; objectives: FromChannel[]; pins: FromChannel[] };
 }
@@ -206,7 +212,22 @@ export class ProjectParts {
       prototypes = [...prototypes, { hash, at: new Date().toISOString(), html, ...(template ? { template } : {}) }];
     }
     const said = prototypes.map((one, nth) => ({ kind: 'prototype', from: 'agent', version: nth + 1, html: one.html, ...(one.template ? { template: one.template } : {}), at: one.at, message: `prototype#${nth + 1}` }) as FromChannel);
-    return { ...parts, prototypes, said: { ...parts.said, prototype: said } };
+    // The simulation beside it, for the version there when it was written; one that is not a tour is not played.
+    let simulations = parts.simulations ?? [];
+    const text = await this.api
+      .get(`/api/projects/${at(project)}/file?path=${at(SIMULATION)}`)
+      .then((answer) => String(answer.content ?? ''))
+      .catch(() => '');
+    const told = createHash('sha256').update(text).digest('hex');
+    if (text.trim() && simulations.at(-1)?.hash !== told) {
+      try {
+        simulations = [...simulations, { hash: told, at: new Date().toISOString(), version: prototypes.length, tour: readTour(JSON.parse(text)) }];
+      } catch {
+        // Not a tour: INTERVIEWER.md says the file is played only where it is one.
+      }
+    }
+    const played = simulations.filter((one) => one.version > 0).map((one, nth) => ({ kind: 'simulation', from: 'agent', version: one.version, tour: one.tour, at: one.at, message: `simulation#${nth + 1}` }) as FromChannel);
+    return { ...parts, prototypes, simulations, said: { ...parts.said, prototype: [...said, ...played] } };
   }
 
   /** The person's Approve, pressed on the spec's block. */

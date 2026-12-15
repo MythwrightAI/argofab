@@ -11,6 +11,7 @@ import { layoutChange, readLayout } from './layout.ts';
 import { paletteAsked, themeAsked } from './palette.ts';
 import { checkedProfile, saysAnything } from './profile.ts';
 import type { About, Attached, Entry, Extension, Folded, Question, Said, Spot } from './said.ts';
+import { readTour } from '../../moonglass/src/core/tour.ts';
 
 export type * from './said.ts';
 
@@ -26,7 +27,7 @@ function nextAsked(state: Folded): Question | null {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, briefBefore: [], queue: [], reopened: [], prototype: null, removedFixed: [], layout: null, palettes: {}, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, briefBefore: [], queue: [], reopened: [], prototype: null, simulations: {}, played: [], removedFixed: [], layout: null, palettes: {}, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
   // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
   const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
   const left: string[] = [];
@@ -172,6 +173,12 @@ export function fold(entries: readonly Entry[]): Folded {
         // A new prototype answers changes asked of it: the spec and it wait on the person again.
         if (state.spec) state.phase = 'spec';
         break;
+      case 'simulation':
+        state.simulations[String(entry.version)] = entry.tour;
+        break;
+      case 'played':
+        state.played.push({ version: entry.version, how: entry.how, step: entry.step, of: entry.of, seq: entry.seq });
+        break;
       case 'changes':
         state.phase = 'changes';
         break;
@@ -271,6 +278,8 @@ export type Asked =
   | { kind: 'step'; step: string }
   | { kind: 'spec'; text: string; figures?: string[] }
   | { kind: 'prototype'; html: string; template?: string }
+  | { kind: 'simulation'; tour: unknown }
+  | { kind: 'played'; version: number; how: string; step: number }
   | { kind: 'layout'; version: number; layout: unknown; before?: unknown }
   | { kind: 'palette'; of: string; version?: number; colours: unknown }
   | { kind: 'theme'; of: string; version?: number; name: string; colours: unknown }
@@ -571,6 +580,20 @@ export function admit(state: Folded, asked: Asked): Said {
       const template = asked.template === undefined ? undefined : String(asked.template);
       if (template !== undefined && !/^[a-z0-9][a-z0-9-]{0,59}$/.test(template)) throw new Refused('A template is named by its id, as video-editor.');
       return { kind: 'prototype', from: 'agent', version: (state.prototype?.version ?? 0) + 1, html, ...(template ? { template } : {}) };
+    }
+    case 'simulation': {
+      stopped();
+      if (!state.prototype) throw new Refused('There is no prototype yet to play a simulation of: write the prototype first.');
+      const tour = refusing(() => readTour(asked.tour));
+      return { kind: 'simulation', from: 'agent', version: state.prototype.version, tour };
+    }
+    case 'played': {
+      const tour = state.simulations[String(asked.version)];
+      if (!tour) throw new Refused(`Version ${String(asked.version)} of the prototype has no simulation to have played.`);
+      const how = asked.how === 'done' ? 'done' : asked.how === 'left' ? 'left' : null;
+      if (!how) throw new Refused('A simulation played ends done or left.');
+      const step = Math.max(0, Math.min(tour.steps.length - 1, Math.floor(Number(asked.step) || 0)));
+      return { kind: 'played', from: 'person', version: Number(asked.version), how, step, of: tour.steps.length };
     }
     case 'layout': {
       stopped();

@@ -32,6 +32,7 @@ import type { Profile } from '../shared/profile.ts';
 import { checkedProfile, NO_PROFILE, profileToml, readProfile, saysAnything } from '../shared/profile.ts';
 import { writeWhole } from './files.ts';
 import { opensRun, runPage, runTitle, writeRun } from './run.ts';
+import { withTourScript } from '../../moonglass/src/core/tourbridge.ts';
 import { openWindow, WINDOW_WHERE } from '../cli/window.ts';
 import type { Carried } from './signin.ts';
 import { BY, cookieName, cookieOf, PAGE_KEY, SignIns } from './signin.ts';
@@ -96,7 +97,8 @@ const MOST_BODY = 1 << 20;
 const FIGURE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const MOST_WAIT_S = 280;
 /** In an interview held in a channel, where each of the panel's old verbs is now the project's (A4), for the agent. */
-const PROJECTS: Record<'note' | 'spec' | 'prototype' | 'steps' | 'pin-reply', (project: string) => string> = {
+const PROJECTS: Record<'note' | 'spec' | 'prototype' | 'simulation' | 'steps' | 'pin-reply', (project: string) => string> = {
+  simulation: (project) => `Here the simulation is the project's file beside the prototype: mw file write ${project} prototype/simulation.json --from <file.json>.`,
   note: (project) => `Here the objectives' notes are the project's: mw record set <objective> notes="…" on the table objectives of ${project} (mw record list ${project} objectives).`,
   steps: (project) => `Here the objectives are the project's table objectives: mw record add|set ${project} objectives … (the instructions page says which columns).`,
   spec: (project) => `Here the spec is the project's page "Spec": mw page make Spec --project ${project} --body "$(cat spec.md)", then mw record set <page> "body=$(cat spec.md)", its Approve block kept at its top.`,
@@ -321,7 +323,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const session = store.get(shown[1]!);
       const html = session && store.prototype(session, Number(shown[2]));
       if (!html) throw new Answer(404, 'There is no such prototype.');
-      return prototype(response, html);
+      // To be toured (a simulation played, argofab-49), the page's side of moon glass's tour is written in.
+      return prototype(response, url.searchParams.get('tour') ? withTourScript(html, brand.id) : html);
     }
     // A prototype run as an application of its own (argofab-44, decision 0043): its window has no sign-in of the panel's,
     // so its address carries a secret that opens that one version alone, held as a prototype is.
@@ -532,7 +535,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         return send(response, 200, { left: true });
       }
       const body = await json(request);
-      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', reask: 'reask', drop: 'drop', take: 'taken', title: 'title', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan', team: 'team', setup: 'setup' };
+      const kinds: Record<string, Asked['kind']> = { ask: 'ask', reword: 'reword', reask: 'reask', drop: 'drop', take: 'taken', title: 'title', note: 'note', say: 'say', unsay: 'unsay', step: 'step', spec: 'spec', prototype: 'prototype', simulation: 'simulation', objectives: 'steps', extensions: 'extensions', reply: 'pin-reply', plan: 'plan', team: 'team', setup: 'setup' };
       const kind = kinds[what];
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
       const held = store.channelOf(openSession());
@@ -545,7 +548,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         changed();
         return send(response, 200, { entry: null, state: openSession().state });
       }
-      if (held && (kind === 'note' || kind === 'spec' || kind === 'prototype' || kind === 'steps' || kind === 'pin-reply')) {
+      if (held && (kind === 'note' || kind === 'spec' || kind === 'prototype' || kind === 'simulation' || kind === 'steps' || kind === 'pin-reply')) {
         throw new Answer(409, PROJECTS[kind](held.project));
       }
       if (kind === 'ask' || kind === 'reword' || kind === 'reask') {
@@ -753,7 +756,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       changed();
       return send(response, 200, { session: session.id });
     }
-    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', layout: 'layout', palette: 'palette', theme: 'theme', rebrief: 'rebrief', title: 'title', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve', plan: 'plan', team: 'team', setup: 'setup' };
+    const kinds: Record<string, Asked['kind']> = { answer: 'answer', revise: 'revise', layout: 'layout', palette: 'palette', theme: 'theme', rebrief: 'rebrief', title: 'title', message: 'message', approve: 'approved', changes: 'changes', steps: 'steps', pin: 'pin', 'pin-reply': 'pin-reply', 'pin-resolve': 'pin-resolve', played: 'played', plan: 'plan', team: 'team', setup: 'setup' };
     const kind = kinds[path.slice('/api/'.length)];
     if (!kind) throw new Answer(404, `There is nothing at ${path}.`);
     const files = body.files === undefined ? undefined : filesFor(openSession(), body.files);
@@ -780,6 +783,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (kind === 'pin' && body.target === 'plan' && !building.told(openSession())?.board?.cards.some((one) => one.id === body.figure)) throw new Answer(409, `The board has no card ${String(body.figure)} to pin a comment to.`);
     const entry = add({ ...body, files, kind } as Asked);
     changed();
+    // In a channel's interview the agent hears the channel, not wait: a simulation played is said there as the person.
+    if (entry.kind === 'played' && store.channelOf(openSession())) {
+      const title = openSession().state.simulations[String(entry.version)]?.steps[entry.step]?.title;
+      void channelled.message(openSession(), `I played the simulation of prototype version ${entry.version}${entry.how === 'done' ? ' to its end' : ` and left it at step ${entry.step + 1} of ${entry.of}${title ? ` ("${title}")` : ''}`}.`, []).catch(() => undefined);
+    }
     // The spec approved: its Mythwright project is made at once, so the plan has a board to go on. A factory that
     // does not answer leaves the approval as it is, and the panel says how to reach one.
     if (kind === 'approved') void building.project(openSession()).catch(() => undefined);

@@ -116,6 +116,11 @@ test('the spec, the prototype, the objectives and the pins are the project’s',
     await as('PUT', `/api/projects/${project}/file`, { path: 'prototype/index.html', content: '<p>two</p>' });
     await until('the prototype again', (one) => one.session.state.prototype?.version === 2);
     assert.match(await (await fetch(`${url}/prototype/${(await told()).session.id}/2`)).text(), /<p>two<\/p>/, 'served as the file says it now');
+    // Its simulation, the file beside it (argofab-49): the version's when written; one that is not a tour is not played.
+    await as('PUT', `/api/projects/${project}/file`, { path: 'prototype/simulation.json', content: 'not a tour' });
+    await as('PUT', `/api/projects/${project}/file`, { path: 'prototype/simulation.json', content: JSON.stringify({ steps: [{ target: '#grid', title: 'Place a tile' }] }) });
+    now = await until('the simulation', (one) => Boolean(one.session.state.simulations?.['2']));
+    assert.deepEqual(now.session.state.simulations, { '2': { steps: [{ target: '#grid', title: 'Place a tile' }] } });
 
     // A pin: a row the person puts, its thread the row's comments, resolved by the person.
     assert.equal((await post('/api/pin', { target: 'prototype', x: 0.5, y: 0.25, view: 'main', text: 'Bigger here' })).status, 200);

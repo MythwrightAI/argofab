@@ -64,10 +64,14 @@ test('what is added is written to the transcript and its renderings, and read ba
   assert.equal(summary.title, 'Untitled project', 'never named after the first message as typed');
   assert.equal(summary.phase, 'spec');
   assert.equal(JSON.parse(readFileSync(join(folder, 'answers.json'), 'utf8'))[0].answer.text, 'for a platformer');
+  // The latest prototype's simulation, beside it (argofab-49).
+  store.add(session, { kind: 'prototype', html: '<p>one</p>' });
+  store.add(session, { kind: 'simulation', tour: { steps: [{ target: '#roof', title: 'Draw the roof' }] } });
+  assert.deepEqual(JSON.parse(readFileSync(join(folder, 'simulation.json'), 'utf8')), { steps: [{ target: '#roof', title: 'Draw the roof' }] });
 
   const again = new Store(dir).open()!;
   assert.deepEqual(again.state, session.state);
-  assert.equal(again.entries.length, 7);
+  assert.equal(again.entries.length, 9);
 });
 
 test('a refused entry writes nothing', () => {

@@ -8,6 +8,7 @@
 //   brief.toml         what the interview came to, for the building agent: objectives, extensions, cards (brieffile.ts)
 //   spec.md            the spec as last written; every version is in the transcript
 //   prototype.html     the prototype as last written, likewise
+//   simulation.json    the latest prototype's simulation, where the agent wrote one (argofab-49)
 //   team.toml          the build team as proposed and changed, until the build starts (then Mythwright's)
 //   setup.toml         what Mythwright sets up for the application, likewise
 //   cursor.json        how far the agent has read what the person said
@@ -249,6 +250,8 @@ export class Store {
     writeWhole(join(folder, 'brief.toml'), writeBrief(session.id, state));
     if (state.spec) writeWhole(join(folder, 'spec.md'), state.spec.text.endsWith('\n') ? state.spec.text : `${state.spec.text}\n`);
     if (state.prototype) writeWhole(join(folder, 'prototype.html'), state.prototype.html);
+    const simulation = state.prototype && state.simulations[String(state.prototype.version)];
+    if (simulation) writeWhole(join(folder, 'simulation.json'), `${JSON.stringify(simulation, null, 2)}\n`);
     if (state.team) writeWhole(join(folder, 'team.toml'), writeTeam(state.team));
     if (state.setup) writeWhole(join(folder, 'setup.toml'), writeSetup(state.setup));
   }
