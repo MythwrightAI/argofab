@@ -25,8 +25,7 @@ import { usePalettes } from './palette.tsx';
 import { VersionButton } from './versions.tsx';
 import { EarlierPins } from './earlier.tsx';
 import { PlayButton } from './simulation.tsx';
-import type { Area } from './areas.tsx';
-import { AreaBoxes, useAreas } from './areas.tsx';
+
 import type { Versions } from './versions.tsx';
 
 export function Spec({ told, meta }: { told: Told; meta: Meta }) {
@@ -388,6 +387,9 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   );
 }
 
+/** An area of a surface, in fractions of it: its top left corner, its width and its height. */
+type Area = { x: number; y: number; w: number; h: number };
+
 /** Asks the prototype's helper what lies in an area (fractions of its frame): the elements wholly or mostly inside it. */
 function whatIsIn(frame: HTMLIFrameElement | null, area: Area): Promise<Spot[]> {
   const target = frame?.contentWindow;
@@ -472,6 +474,7 @@ export function PinsOn({
       number: one.number,
       x: one.x,
       y: one.y,
+      ...(one.w && one.h ? { w: one.w, h: one.h } : {}),
       resolved: one.resolved,
       thread: one.thread.map((said) => ({ who: said.who, text: said.text, at: said.at })),
       ...(note ? { note } : {}),
@@ -482,7 +485,6 @@ export function PinsOn({
   const [resolves, setResolves] = useState(0);
   const files = usePinFiles(told.session?.id ?? '', pins, resolves);
   const kept = useKeptOpen();
-  const areas = useAreas(commenting);
   useEffect(() => {
     if (!openPin) return;
     kept.open(openPin);
@@ -505,11 +507,11 @@ export function PinsOn({
       active={commenting}
       names={{ person: 'You', agent: told.agent?.name ?? 'Your agent' }}
       label="Comments pinned here"
-      onPlace={areas.placed}
-      onCreate={async ({ x, y }, sent) => {
+      onCreate={async ({ x, y, w, h }, sent) => {
         const seen = look ? await look(x, y) : { spot: null, view: '' };
-        // Drawn as a box, the comment is on that area, with what lies in it (argofab-46).
-        const area = areas.take(x, y);
+        // Drawn as a box (moon glass's Pins draws it, its 0.180), the comment is on that area, with what lies in it
+        // (argofab-46, argofab-59).
+        const area = w && h ? { x, y, w, h } : null;
         const inside = area && lookIn ? await lookIn(area) : [];
         const made = await post('/api/pin', { ...target, version: current, x, y, ...(area ? { w: area.w, h: area.h, inside } : {}), view: seen.view, spot: seen.spot, text: sent.text }, sent.files);
         if (!made) return false;
@@ -526,8 +528,6 @@ export function PinsOn({
     >
       {files}
       {kept.anchor}
-      {areas.drawn}
-      <AreaBoxes pins={pins} />
       {children}
     </Pins>
   );
@@ -563,6 +563,24 @@ function useKeptOpen(): { open: (id: string) => void; anchor: ComponentChildren 
       const there = document.activeElement;
       if (there instanceof HTMLIFrameElement && layer()?.contains(there)) shut();
     });
+    // Esc while a box is being dragged leaves it (argofab-46): moon glass's Pins lets the drag go, but the click the
+    // press ends with would then place a spot, which is not what was asked.
+    let leftDrag = false;
+    const escaped = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && layer()?.querySelector('.mg-pin-area.is-drawing')) leftDrag = true;
+    };
+    const swallow = (event: MouseEvent) => {
+      if (!leftDrag) return;
+      leftDrag = false;
+      if (!(event.target as Element | null)?.closest('.mg-pins-layer') || !layer()?.contains(event.target as Node)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    // A press begun after it is a new one, whose click is its own.
+    const pressed = () => void (leftDrag = false);
+    window.addEventListener('keydown', escaped, true);
+    document.addEventListener('click', swallow, true);
+    document.addEventListener('pointerdown', pressed, true);
     const gone = listenViews(() => {
       const held = layer();
       if (held && held.offsetParent === null) shut();
@@ -571,6 +589,9 @@ function useKeptOpen(): { open: (id: string) => void; anchor: ComponentChildren 
     window.addEventListener('blur', away);
     return () => {
       document.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('keydown', escaped, true);
+      document.removeEventListener('click', swallow, true);
+      document.removeEventListener('pointerdown', pressed, true);
       window.removeEventListener('blur', away);
       gone();
     };

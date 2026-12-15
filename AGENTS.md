@@ -92,10 +92,11 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   over a fresh copy of that version filling the panel, the page's side of the tour written in by the server
   (`/prototype/…?tour=1`): by itself the first time one is there beside the spec, again from ▶ Play simulation beside
   "Spec · version N" (P). Where it ends or is left goes to the agent as `played`, and the spec is shown.
-- A comment on an area (argofab-46): in Comment mode a drag, or the arrows with Enter and Enter, draws a box
-  (`ui/areas.tsx`); moon glass's Pins takes a point, so the panel draws the box over it and hands Pins its corner, and
-  the pin keeps `w` and `h` beside `x` and `y`, with what lies in it asked of the prototype's helper (`argofab:in` in
-  `server/framed.ts`). Each is drawn as its box, faint, lit while its marker is open or pointed at.
+- A comment on an area (argofab-46): in Comment mode a drag, or the arrows with Enter and Enter (the keyboard on the
+  surface), draws a box, as moon glass's Pins does since its 0.180 (argofab-59): the pin keeps `w` and `h` beside `x`
+  and `y`, with what lies in it asked of the prototype's helper (`argofab:in` in `server/framed.ts`), and Pins draws
+  each as its box, faint, lit while its marker is open or pointed at. Esc while dragging leaves it (the panel
+  swallows the click the press then ends with).
 - The prototype may start from one of moon glass's editor templates (decisions 0027, 0028; the agent chooses it early and
   shows the prototype first with the spec, 0038): `cli/templates.ts` runs moon
   glass's own `scripts/template.mjs` for `templates` and `prototype from`; the panel hears the template's layout from

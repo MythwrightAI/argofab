@@ -1,4 +1,5 @@
-// Comments on an area (argofab-46), called by browser.mjs after browser-pins with the prototype's version 1 shown: in
+// Comments on an area (argofab-46; drawn by moon glass's Pins since its 0.180, argofab-59), called by browser.mjs after
+// browser-pins with the prototype's version 1 shown: in
 // Comment mode a drag draws a box and the comment is on that area, drawn as its box with its number at the corner and
 // lit while open, and the agent is told the area and what lies in it; Esc while dragging leaves it; the keys draw one
 // (arrows, Enter, Enter); a figure of the spec takes one too; a click is still a spot.
@@ -28,33 +29,33 @@ export async function areasCommented({ page, said, shown, url, fetch, agent }) {
   await page.mouse.move(box.x + 200, box.y + 60);
   await page.mouse.down();
   await page.mouse.move(box.x + 350, box.y + 160, { steps: 6 });
-  const drawing = (await page.locator(`${shown} .pin-area.is-drawing`).count()) === 1;
+  const drawing = (await page.locator(`${shown} .mg-pin-area.is-drawing`).count()) === 1;
   await page.mouse.move(box.x + 500, box.y + 260, { steps: 6 });
   await page.mouse.up();
   const area = await comment('Make this area calmer');
   const near = (a, b) => Math.abs(a - b) < 0.01;
   const fits = near(area.x, 200 / box.width) && near(area.y, 60 / box.height) && near(area.w, 300 / box.width) && near(area.h, 200 / box.height);
   const drawn = await page.evaluate(([shown, id]) => {
-    const one = document.querySelector(`${shown} .pin-area[data-pin="${id}"]`)?.getBoundingClientRect();
+    const one = document.querySelector(`${shown} .mg-pin-area[data-pin="${id}"]`)?.getBoundingClientRect();
     const marker = document.querySelector(`${shown} .mg-pin[data-pin="${id}"]`)?.getBoundingClientRect();
-    return one && marker && { width: Math.round(one.width), height: Math.round(one.height), corner: Math.round(Math.hypot(marker.left + marker.width / 2 - one.left, marker.top + marker.height / 2 - one.top)), lit: document.querySelector(`${shown} .pin-area[data-pin="${id}"]`).classList.contains('is-lit') };
+    return one && marker && { width: Math.round(one.width), height: Math.round(one.height), corner: Math.round(Math.hypot(marker.left + marker.width / 2 - one.left, marker.top + marker.height / 2 - one.top)), lit: document.querySelector(`${shown} .mg-pin-area[data-pin="${id}"]`).classList.contains('is-lit') };
   }, [shown, area.id]);
   said(drawing && fits && area.inside?.length > 0 && drawn?.width === 300 && drawn?.height === 200 && drawn.corner <= 24 && drawn.lit, `a drag in Comment mode draws a box, and the comment is on that area: kept as its box with what lies in it, drawn as it with its number at the corner, lit while open (${JSON.stringify({ drawing, x: area.x, w: area.w, inside: area.inside?.map((one) => one.role), drawn })})`);
   const told = await waitFor(() => agent?.printed.includes(`commented at pin ${area.id} on the prototype (version 1; Level view; an area`) && /in it: /.test(agent.printed));
   said(told, "the agent's wait says the area, its box and what lies in it");
   await page.keyboard.press('Escape');
-  await page.waitForSelector(`${shown} .pin-area[data-pin="${area.id}"]:not(.is-lit)`);
+  await page.waitForSelector(`${shown} .mg-pin-area[data-pin="${area.id}"]:not(.is-lit)`);
 
   // Esc while dragging leaves it: no comment box opens.
   await commenting();
   await page.mouse.move(box.x + 120, box.y + 300);
   await page.mouse.down();
   await page.mouse.move(box.x + 260, box.y + 380, { steps: 6 });
-  const during = await page.evaluate(([shown, x, y]) => ({ under: `${document.elementFromPoint(x, y)?.tagName}.${document.elementFromPoint(x, y)?.className}`, active: document.querySelectorAll('.mg-pins.is-active').length, drawing: document.querySelectorAll(`${shown} .pin-area.is-drawing`).length, focus: `${document.activeElement?.tagName}.${document.activeElement?.className}`, dialogs: document.querySelectorAll(`${shown} .mg-pin-dialog`).length }), [shown, box.x + 200, box.y + 340]);
+  const during = await page.evaluate(([shown, x, y]) => ({ under: `${document.elementFromPoint(x, y)?.tagName}.${document.elementFromPoint(x, y)?.className}`, active: document.querySelectorAll('.mg-pins.is-active').length, drawing: document.querySelectorAll(`${shown} .mg-pin-area.is-drawing`).length, focus: `${document.activeElement?.tagName}.${document.activeElement?.className}`, dialogs: document.querySelectorAll(`${shown} .mg-pin-dialog`).length }), [shown, box.x + 200, box.y + 340]);
   await page.keyboard.press('Escape');
   await page.mouse.up();
   const left = await page.waitForSelector(`${shown} .mg-pin-dialog`, { timeout: 1_000 }).then(() => false, () => true);
-  const after = (await page.locator(`${shown} .pin-area.is-drawing`).count()) === 0;
+  const after = (await page.locator(`${shown} .mg-pin-area.is-drawing`).count()) === 0;
   said(left && after, `Esc while dragging leaves the box, and no comment opens (${JSON.stringify({ during, left, after })})`);
   if (!left) await page.keyboard.press('Escape');
 
@@ -63,8 +64,10 @@ export async function areasCommented({ page, said, shown, url, fetch, agent }) {
   await page.locator(`${shown} .spec-title`).click({ position: { x: 4, y: 6 } });
   if ((await page.locator(`${shown} .mg-pins.is-active`).count()) === 0) await page.keyboard.press('m');
   await page.waitForSelector(`${shown} .mg-pins.is-active`);
+  // The keyboard on the surface, as Tab brings it there in Comment mode.
+  await page.focus(`${layer}`);
   for (let at = 0; at < 3; at += 1) await page.keyboard.press('ArrowRight');
-  const cursor = (await page.locator(`${shown} .pin-cursor`).count()) === 1;
+  const cursor = (await page.locator(`${shown} .mg-pin-cursor`).count()) === 1;
   await page.keyboard.press('Enter');
   for (let at = 0; at < 5; at += 1) await page.keyboard.press('ArrowRight');
   for (let at = 0; at < 5; at += 1) await page.keyboard.press('ArrowDown');
