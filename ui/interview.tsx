@@ -106,7 +106,7 @@ export function useAnswer(question: Question, revising?: Revising) {
   const picked = useRef<string[]>([]);
   picked.current = chosen;
   /** Sends what is selected with the composer's words and files, through its send. */
-  const submit = () => field.current?.querySelector<HTMLButtonElement>('.mg-composer-send:not(:disabled)')?.click();
+  const submit = () => field.current?.querySelector<HTMLButtonElement>('.mg-composer-send:not(:disabled, [aria-disabled="true"])')?.click();
   const onKeyDown = (event: KeyboardEvent) => {
     const typing = ['TEXTAREA', 'INPUT'].includes((event.target as Element).tagName);
     if (event.altKey && event.shiftKey && event.code === 'KeyS') {

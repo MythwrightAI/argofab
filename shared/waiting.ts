@@ -132,10 +132,13 @@ export interface Settled {
   slide: string | null;
 }
 
-/** What has been settled so far, the newest first: what the person answered and what the agent noted, a line each. */
+/** What has been settled so far, the newest first: what the agent noted, and what the person answered where no note of it
+ *  came after, before the next answer: the two say one thing, and the note says what it came to. */
 export function settledIn(state: Pick<Folded, 'questions' | 'notes' | 'steps'>): Settled[] {
   const named = (id: string) => state.steps.find((one) => one.id === id)?.name ?? '';
-  const answers = state.questions.flatMap((one) => (one.answer && !one.answer.skipped ? [{ seq: one.answer.seq, step: named(one.step), words: [one.answer.chosen.join(', '), one.answer.text].filter(Boolean).join('; '), slide: `q-${one.id}` }] : []));
+  const given = state.questions.flatMap((one) => (one.answer ? [one.answer.seq] : []));
+  const noted = (seq: number, step: string) => state.notes.some((one) => one.step === step && one.seq > seq && !given.some((other) => other > seq && other < one.seq));
+  const answers = state.questions.flatMap((one) => (one.answer && !one.answer.skipped && !noted(one.answer.seq, one.step) ? [{ seq: one.answer.seq, step: named(one.step), words: [one.answer.chosen.join(', '), one.answer.text].filter(Boolean).join('; '), slide: `q-${one.id}` }] : []));
   const notes = state.notes.map((one) => ({ seq: one.seq, step: named(one.step), words: one.text, slide: state.steps.some((step) => step.id === one.step) ? one.step : null }));
   return [...answers, ...notes].map((one) => ({ ...one, words: one.words.replace(/\s+/g, ' ').trim() })).filter((one) => one.words).sort((a, b) => b.seq - a.seq);
 }

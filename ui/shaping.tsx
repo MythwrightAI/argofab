@@ -75,11 +75,17 @@ export function Shaping({ told, state, sent, gone, now }: { told: Told; state: F
       <div class="shape-body">
         <Window told={told} state={state} items={items} />
         <div class="shape-list">
-          <h2 class="wait-title">
-            The spec <span class="wait-of">{`${done} of ${sections.length}`}</span>
-          </h2>
-          <ul>{sections.map(line)}</ul>
-          <ul class="shape-rest">{rest.map(line)}</ul>
+          {done < sections.length && (
+            <h2 class="wait-title">
+              The spec <span class="wait-of">{`${done} of ${sections.length}`}</span>
+            </h2>
+          )}
+          {/* Done whole, it is one line, gone to as the rest are; what is being made is what is in sight. */}
+          {done < sections.length && <ul>{sections.map(line)}</ul>}
+          <ul class={done < sections.length ? 'shape-rest' : ''}>
+            {done === sections.length && line({ id: 'spec', name: 'The spec', kind: 'spec', stands: 'done', said: `${done} sections` })}
+            {rest.map(line)}
+          </ul>
         </div>
       </div>
     </div>

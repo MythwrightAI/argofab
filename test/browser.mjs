@@ -302,8 +302,8 @@ try {
   await discsClear('a question in a 938×543 window');
   await page.screenshot({ path: join(shots, '2-question-938.png') });
   await page.setViewportSize({ width: 1920, height: 1080 });
-  const send = await page.evaluate(() => { const button = document.querySelector('.pane:not([hidden]) .slides-foot .mg-composer-send'); const style = getComputedStyle(button); return { color: style.color, opacity: style.opacity, disabled: button.disabled, accent: getComputedStyle(document.documentElement).getPropertyValue('--w-accent').trim() }; });
-  said(send.disabled && send.opacity === '1' && send.color === 'rgb(138, 180, 248)', `Send is the accent colour while the field is empty, though it cannot send yet (${JSON.stringify(send)})`);
+  const send = await page.evaluate(() => { const button = document.querySelector('.pane:not([hidden]) .slides-foot .mg-composer-send'); const style = getComputedStyle(button); return { color: style.color, opacity: style.opacity, idle: button.disabled || button.getAttribute('aria-disabled') === 'true', accent: getComputedStyle(document.documentElement).getPropertyValue('--w-accent').trim() }; });
+  said(send.idle && send.opacity === '1' && send.color === 'rgb(138, 180, 248)', `Send is the accent colour while the field is empty, though it cannot send yet (${JSON.stringify(send)})`);
   const cardGlass = await glassOf(`${shown} .slides-foot .mg-composer-row`);
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot, ${shown} .slides-nav`).count()) === 0, 'the interview is slides side by side, the current question\'s (home) in view, and no dots: the steps bar says where');
@@ -704,7 +704,7 @@ try {
       // The must-haves: the person picks every one, and the next is the next question, not a question about scope.
       const many = asked === 2 ? await page.locator('.card button.option').count() : 2;
       for (let at = 0; at < many; at++) await page.click(`.card button.option >> nth=${at}`);
-      said(await page.locator('.card .mg-composer-send').isEnabled(), 'with choices selected and nothing written, send is enabled');
+      said((await page.locator('.card .mg-composer-send:not(:disabled, [aria-disabled="true"])').count()) === 1, 'with choices selected and nothing written, send is enabled');
       await page.click('.card .mg-composer-send');
       continue;
     }

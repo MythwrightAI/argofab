@@ -812,8 +812,9 @@
   color: var(--w-ink);
 }
 
-/* Send is the accent colour at all times in the glass field: still not pressable while there is nothing to send. */
-.glass .mg-composer-send:disabled {
+/* Send is the accent colour at all times in the glass field: with nothing to send, pressed, it gives the
+   field the keyboard. */
+.glass .mg-composer-send:is(:disabled, [aria-disabled='true']) {
   color: var(--mg-accent);
   opacity: 1;
   cursor: default;

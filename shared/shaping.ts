@@ -64,7 +64,7 @@ export type Stands = 'waiting' | 'doing' | 'done';
 export interface Item {
   id: string;
   name: string;
-  kind: 'section' | 'figures' | 'prototype' | 'plan';
+  kind: 'spec' | 'section' | 'figures' | 'prototype' | 'plan';
   stands: Stands;
   /** How far it is, where that is known: "2 of 3", "9 cards". */
   said?: string;

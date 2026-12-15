@@ -45,8 +45,9 @@ test('a while is said as a clock runs and as what is usual', () => {
 test('what has been settled is what was answered and noted, the newest first, each with its slide', () => {
   const state = {
     steps: [{ id: 'users', name: 'Who it is for', learn: '' }],
-    questions: [{ id: 'q1', step: 'users', answer: { chosen: ['Me'], text: 'and friends', skipped: false, seq: 4 } }, { id: 'q2', step: 'users', answer: { chosen: [], text: '', skipped: true, seq: 6 } }],
+    questions: [{ id: 'q1', step: 'users', answer: { chosen: ['Me'], text: 'and friends', skipped: false, seq: 4 } }, { id: 'q2', step: 'users', answer: { chosen: [], text: '', skipped: true, seq: 6 } }, { id: 'q3', step: 'users', answer: { chosen: ['Daily'], text: 'and at night', skipped: false, seq: 7 } }],
     notes: [{ id: 'n1', step: 'users', text: 'Learns  alone', seq: 5 }],
   } as any;
-  assert.deepEqual(settledIn(state), [{ seq: 5, step: 'Who it is for', words: 'Learns alone', slide: 'users' }, { seq: 4, step: 'Who it is for', words: 'Me; and friends', slide: 'q-q1' }]);
+  // The note of q1's answer says what it came to, and stands for it; q3's has none yet.
+  assert.deepEqual(settledIn(state), [{ seq: 7, step: 'Who it is for', words: 'Daily; and at night', slide: 'q-q3' }, { seq: 5, step: 'Who it is for', words: 'Learns alone', slide: 'users' }]);
 });

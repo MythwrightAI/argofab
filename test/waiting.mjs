@@ -176,12 +176,14 @@ export async function waitsShown(said, out) {
     const verdict = await page.locator('#pane-spec button:has-text("Approve")').count();
     said(/A draft: 4 sections so far/.test(draft) && verdict === 0 && (await page.locator('#pane-spec .doc [data-section="screens-and-panels"]').count()) === 1, `a section done is read at once, as a draft with nothing to approve (${draft.trim()})`);
     await page.click('#seg-interview');
+    // Off the tabs, so no tip of theirs is in the pictures.
+    await page.mouse.move(5, 600);
     await agent('spec', { text: `# GPU Playground\n\n${part(...Object.keys(SECTIONS))}`, figures: FIGURES });
     for (const name of FIGURES.slice(0, 2)) await agent(`figure?version=1&name=${name}`, null, Buffer.from(figure(name)));
     await agent('prototype', { html: PROTOTYPE });
     await doing(...list(5));
     const nearly = await moment('8-nearly-done', 215_000, '.shape-item.is-done:has-text("The prototype")', '.shaping');
-    said(nearly.there && /The spec 12 of 12/.test(nearly.words) && /The plan \/ Being made/.test(nearly.words) && (await page.locator('#seg-interview[aria-selected="true"]').count()) === 1, `with the spec written it goes on until the rest is made, and turns no page yet (${nearly.words.slice(-160)})`);
+    said(nearly.there && /The spec \/ 12 sections/.test(nearly.words) && !/Open questions/.test(nearly.words) && /The plan \/ Being made/.test(nearly.words) && (await page.locator('#seg-interview[aria-selected="true"]').count()) === 1, `with the spec written it goes on until the rest is made, and turns no page yet (${nearly.words.slice(-160)})`);
     await agent('figure?version=1&name=runs.svg', null, Buffer.from(figure('runs.svg')));
     await agent('plan', { cards: CARDS, project: { name: 'gpu-playground', title: 'GPU Playground' } });
     await page.evaluate(() => Object.defineProperty(document, 'hasFocus', { value: () => false, configurable: true }));
