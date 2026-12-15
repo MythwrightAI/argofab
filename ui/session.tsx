@@ -1,4 +1,4 @@
-// A session's views behind one segmented pill at the top centre, level with the header: Instructions (the interview's
+// A session's views behind one segmented pill at the top centre, level with the header: Chat (the interview's
 // slides), Design (the spec as it builds up) and Prototype, always there from the first message on, and, once the
 // spec is approved, the Plan, the Setup and the Team. Views of one session, not documents: chosen, never closed or
 // moved. One not ready yet is dim, says when it will come in its tooltip, and cannot be chosen; it comes alive the
@@ -23,7 +23,7 @@ const ICONS: Record<ViewId, string> = {
   team: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3 3-5 6-5s6 2 6 5M16 11a2.5 2.5 0 1 0 0-5M18 14c2 .5 3 2 3 5',
 };
 
-export const VIEW_NAMES: Record<ViewId, string> = { interview: 'Instructions', spec: 'Design', prototype: 'Prototype', plan: 'Plan', setup: 'Setup', team: 'Team' };
+export const VIEW_NAMES: Record<ViewId, string> = { interview: 'Chat', spec: 'Design', prototype: 'Prototype', plan: 'Plan', setup: 'Setup', team: 'Team' };
 
 /** What a view not ready yet waits for, said in its tooltip. */
 const NOT_YET: Partial<Record<ViewId, string>> = {
@@ -110,7 +110,7 @@ export function Pane({ view, children }: { view: ViewId; children: ComponentChil
  */
 export function SessionHead({ told, views }: { told: Told; views: ViewId[] }) {
   useFollowing(listenViews, chosenView);
-  // From the first message on: Instructions, Design and Prototype always (dim until there is one), and the Plan, the
+  // From the first message on: Chat, Design and Prototype always (dim until there is one), and the Plan, the
   // Setup and the Team once they are there.
   const state = told.session?.state;
   if (!state || state.brief === null) return null;

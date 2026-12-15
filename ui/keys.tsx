@@ -274,7 +274,7 @@ export function shortcutGroups(app: MoonGlass): [string, [string, string][]][] {
   const views: [string, [string, string][]][] = switching
     ? [
         [
-          'The views (Instructions, Design, Prototype)',
+          'The views (Chat, Design, Prototype)',
           [
             ['← →', 'Move along them'],
             ['Home End', 'The first or the last'],

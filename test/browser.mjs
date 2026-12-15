@@ -259,13 +259,13 @@ try {
   said((await page.locator(`${shown} .card .agent-line`).textContent()).includes('Stand-in 1.0'), 'the agent and its model sit over the answer\'s field too');
   said((await nameOf(`${shown} .steprail .mg-outline-line.is-now`)) === 'Users', 'the steps bar beside the interview marks Users');
   said((await page.locator('.mg-group, .known').count()) === 1, 'the session takes the whole width: no side panel');
-  // The views' pill at the top centre, from the first message on: Instructions, Design and Prototype, the two not ready
+  // The views' pill at the top centre, from the first message on: Chat, Design and Prototype, the two not ready
   // yet dim, unclickable, their tooltips saying when they come.
   const pill = await page.evaluate(() => {
     const box = document.querySelector('.session-head .segments').getBoundingClientRect();
     return { names: [...document.querySelectorAll('.session-head .segment')].map((one) => `${one.querySelector('.segment-name').textContent}${one.classList.contains('is-dim') ? ' (dim)' : ''}`), centre: Math.round(box.left + box.width / 2 - innerWidth / 2), bottom: Math.round(box.bottom), title: document.querySelectorAll('.session-head [title]').length };
   });
-  said(pill.names.join(', ') === 'Instructions, Design (dim), Prototype (dim)' && Math.abs(pill.centre) <= 2 && pill.bottom <= 49 && pill.title === 0, `a pill at the top centre, level with the header: ${pill.names.join(', ')}`);
+  said(pill.names.join(', ') === 'Chat, Design (dim), Prototype (dim)' && Math.abs(pill.centre) <= 2 && pill.bottom <= 49 && pill.title === 0, `a pill at the top centre, level with the header: ${pill.names.join(', ')}`);
   await page.hover('#seg-prototype');
   await page.waitForSelector('.mg-tip:has-text("The prototype appears once your agent starts one")', { timeout: 3_000 }).catch(() => {});
   said((await page.locator('.mg-tip').textContent().catch(() => '')).includes('The prototype appears once your agent starts one'), 'a dim one says in its tooltip when it comes');
