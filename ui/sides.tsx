@@ -69,9 +69,10 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
           <Markdown
             source={spec.text}
             resolve={(src) => {
-              // A figure the spec names, kept with its version; the page asks again as figures arrive after it.
+              // A figure the spec names, kept with its version; the page asks again as that figure arrives after it, and
+              // only then: never as anything else happens, which drew it again under the pointer (argofab-56).
               const name = src.split('/').pop() ?? '';
-              return (spec.figures ?? []).includes(name) ? addressed(`/api/figures/${session.id}/${spec.version}/${encodeURIComponent(name)}?at=${session.state.last}-${told.figured ?? 0}`) : null;
+              return (spec.figures ?? []).includes(name) ? addressed(`/api/figures/${session.id}/${spec.version}/${encodeURIComponent(name)}?at=${spec.seq}-${told.figured?.[`${spec.version}/${name}`] ?? 0}`) : null;
             }}
             wrap={(src, picture) => {
               const name = src.split('/').pop() ?? '';

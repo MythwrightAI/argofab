@@ -76,11 +76,10 @@ export async function areasCommented({ page, said, shown, url, fetch, agent }) {
   said(cursor && near(keyed.x, 0.56) && near(keyed.y, 0.5) && near(keyed.w, 0.1) && near(keyed.h, 0.1), `by the keys, the arrows move a cursor and Enter, Enter draws a box (${JSON.stringify({ cursor, x: keyed.x, y: keyed.y, w: keyed.w, h: keyed.h })})`);
   await page.keyboard.press('Escape');
 
-  // A figure of the spec takes an area too; and a click is still a spot. (First the agent's answer to the last, which
-  // redraws the spec's figures as it comes.)
-  await until(page, async (id) => (await window.panelState()).session.state.pins.find((one) => one.id === id)?.thread.length > 1, keyed.id, { timeout: 15_000 }).catch(() => undefined);
+  // A figure of the spec takes an area too; and a click is still a spot.
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
+  const before = await page.evaluate(() => [...document.querySelectorAll('#pane-spec .spec-page figure img')].map((one) => one.getAttribute('src')));
   await page.click('#pane-spec .spec-actions button:has-text("Comment")');
   const surface = page.locator('#pane-spec .mg-pins.is-active .mg-pins-layer').first();
   await surface.scrollIntoViewIfNeeded();
@@ -94,6 +93,11 @@ export async function areasCommented({ page, said, shown, url, fetch, agent }) {
   await page.fill('#pane-spec .mg-pin-dialog .mg-composer-field', 'This half of the level');
   await page.keyboard.press('Enter');
   const onFigure = await pinOf(page, 'This half of the level');
+  // As the session goes on (this comment, the agent's answers), the figure's address stays as it was: it is never
+  // fetched and drawn again under the pointer, only when the figure itself arrives again (argofab-56).
+  await until(page, async (id) => (await window.panelState()).session.state.pins.find((one) => one.id === id)?.thread.length > 1, onFigure.id, { timeout: 15_000 }).catch(() => undefined);
+  const sources = await page.evaluate(() => [...document.querySelectorAll('#pane-spec .spec-page figure img')].map((one) => one.getAttribute('src')));
+  said(sources.length > 0 && sources.join() === before.join(), `a figure's address stays as it was while the session goes on (${before.length} figures, ${before.join() === sources.join() ? 'unchanged' : `${before.join()} became ${sources.join()}`})`);
   const spot = await pinOf(page, 'Make the tiles bigger');
   said(onFigure.target === 'figure' && near(onFigure.w, 0.5) && !('w' in spot), `a figure of the spec takes an area as well, and a click is still a spot (${JSON.stringify({ figure: [onFigure.target, onFigure.x, onFigure.w], spot: 'w' in spot, figureBox: figure })})`);
   await page.keyboard.press('Escape');

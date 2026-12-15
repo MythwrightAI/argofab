@@ -75,9 +75,10 @@ export interface Told {
   /** In a channel, what the person said that the agent has its ⏳ on (argofab-31); null where its wait tells. */
   atWork: number[] | null;
   session: (Session & { brief: string }) | null;
-  /** How many figures have arrived since the server started: a figure's address changes with it, so one asked for
-   *  before it arrived (and missed) is asked again. */
-  figured: number;
+  /** How often each figure of the open session has arrived since the server started, by `<version>/<name>`: a figure's
+   *  address changes with its own arrivals alone, so one asked for before it arrived (and missed) is asked again, and
+   *  none is fetched again as anything else happens (argofab-56). */
+  figured: Record<string, number>;
   /** From the approved spec on: the Mythwright project and its board as Mythwright says it is. */
   making: BuildTold | null;
   /** Where a new interview is held (`interview` in the settings, decision 0030), and where the open one is: the
@@ -152,7 +153,9 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   const streams = new Set<ServerResponse>();
   const waiters = new Set<() => void>();
   let port = options.port;
-  let figured = 0;
+  // How often each figure has arrived, by `<session>/<version>/<name>` (argofab-56).
+  const arrived = new Map<string, number>();
+  const figuredOf = (session: string | undefined) => (session ? Object.fromEntries([...arrived].filter(([key]) => key.startsWith(`${session}/`)).map(([key, count]) => [key.slice(session.length + 1), count])) : {});
   // Whether the agent listens, works or has gone quiet: server/listening.ts (argofab-39).
   const agentState = new Listening({ graceMs: options.listenMs ?? 10_000, workingFor: () => settings(store.dir).workingForMs, stopped: (at) => void doors.setLastListening(at.toISOString()), changed: () => changed() });
   if (store.open()) agentState.resumed(store.cursorAt(store.open()!), doors.agent()?.lastListening ?? null);
@@ -212,9 +215,9 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
     const own = doors.agent();
-    return { agent: own && { ...own, lists: 'agent' }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
+    return { agent: own && { ...own, lists: 'agent' }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
   };
 
   const changed = () => {
@@ -487,7 +490,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         const folder = join(store.dir, 'sessions', session.id, 'spec', String(version));
         mkdirSync(folder, { recursive: true, mode: 0o700 });
         writeFileSync(join(folder, name), bytes, { mode: 0o600 });
-        figured += 1;
+        const key = `${session.id}/${version}/${name}`;
+        arrived.set(key, (arrived.get(key) ?? 0) + 1);
         changed();
         return send(response, 200, { figure: { version, name, size: bytes.length } });
       }
