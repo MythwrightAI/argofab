@@ -67,8 +67,8 @@ export interface Channelled {
    *  kept beside a question) they went with. */
   files: Record<string, Attached[]>;
   /** The agents of the interview (decision 0031): started by the factory, or the person's own invited into the
-   *  project; connected or away as the factory says it. */
-  agents: { name: string; how: 'started' | 'invited'; adapter?: string; since: string; connected: boolean; joined?: string; left?: string }[];
+   *  project; connected or away, and on which model where one is set, as the factory says it. */
+  agents: { name: string; how: 'started' | 'invited'; adapter?: string; model?: string; since: string; connected: boolean; joined?: string; left?: string }[];
   /** The project's page that is everything the agent is told, once made. */
   page: string | null;
   /** The person's first message, held until an agent is in the channel to hear it (decision 0031): their own words

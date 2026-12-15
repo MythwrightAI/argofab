@@ -14,6 +14,7 @@ import { settings } from '../server/uploads.ts';
 import { questionBody } from '../shared/fromchannel.ts';
 import { APPROVE_BLOCK } from '../server/projected.ts';
 import { HOLDS, templateText } from '../server/channelled.ts';
+import { keyFile } from '../server/mythwright.ts';
 import { mythwrightAgent } from '../cli/asagent.ts';
 
 /** The credential `mw agent join` kept for an agent, read as `argofab --as` reads it. */
@@ -180,6 +181,15 @@ export async function channelled(factory: string, scratch: string, program: stri
     await mwAs(['record', 'comment', pin.id, 'Made it bigger.']);
     await until('the reply on the pin', (one) => one.session.state.pins[0]?.thread.length === 2);
     said('a pin is a row the person puts in the project’s table pins, answered by the agent with mw record comment');
+    // The agent's ⏳ on the person's comment is told to the panel as it is put there and as it is taken off (argofab-31).
+    assert.equal((await post('/api/pin-reply', { pin: 'p1', text: 'Bigger still' })).status, 200);
+    const comment = (await until('the person’s comment', (one) => one.session.state.pins[0]?.thread.length === 3)).session.state.pins[0].thread[2].seq;
+    const line = (await as(person, 'GET', `/api/records/${pin.id}/history`)).body.history.filter((one: any) => one.topic === 'record.commented').at(-1);
+    await mwAs(['react', pin.id, String(line.seq), '⏳']);
+    await until('the agent at work on the comment', (one) => one.atWork?.join() === String(comment));
+    await mwAs(['unreact', pin.id, String(line.seq), '⏳']);
+    await until('the agent done with it', (one) => one.atWork === null);
+    said('the agent’s ⏳ on a pin’s comment, put with mw react, is told to the panel as it comes and as it goes');
     const refusedApprove = await as(agent, 'POST', `/api/pages/${specPage}/decide`, { block: 'approve', choice: 'Approve' });
     assert.equal(refusedApprove.status, 403, 'an agent never approves for the person');
     const approved = await post('/api/approve', { version: 3, prototype: 1 });
@@ -191,6 +201,8 @@ export async function channelled(factory: string, scratch: string, program: stri
     // channel, from the template, asked to begin by the press.
     assert.equal((await post('/api/begin', { text: 'A sound editor' })).status, 200);
     const second = (await until('the second channel', (one) => one.channel && one.channel.channel !== channel)).channel;
+    const marked: number[][] = [];
+    const watching = setInterval(() => void state().then((one) => one.atWork?.length && marked.push(one.atWork), () => undefined), 20);
     const started = await post('/api/agent-start', { adapter: 'builtin' });
     assert.equal(started.status, 200, JSON.stringify(started.body));
     const slot = (await as(person, 'GET', '/api/agents')).body.agents.find((one: any) => one.name === started.body.name);
@@ -203,6 +215,20 @@ export async function channelled(factory: string, scratch: string, program: stri
     const reply = (await as(person, 'GET', `/api/channels/${second.channel}/messages`)).body.messages.find((one: any) => one.author === `agent:${started.body.name}`);
     assert.ok(reply && reply.body.trim(), `the started agent said nothing as itself: ${JSON.stringify(replied.session.state.says)}`);
     said('the started agent takes the brief as its first turn and replies in the channel as itself');
+    await until('its turn over', (one) => one.atWork?.length === 0);
+    clearInterval(watching);
+    // std/agent-reactions, which Mythwright runs for it; a turn may be over between two looks, so this is only said.
+    said(`its own ⏳ is gone as its turn ends (seen on the person’s words meanwhile: ${marked.length ? 'yes' : 'no, the turn was too short'})`);
+    // The model menu's two requests (argofab-27), with the panel's own key: the models its program offers, and one set on
+    // it, the rest of the slot left as it was.
+    const key = readFileSync(keyFile(factory), 'utf8').trim();
+    const offers = await as(key, 'GET', '/api/providers/builtin/models');
+    assert.ok(offers.status === 200 && Array.isArray(offers.body.models), `the models a program offers: ${offers.status} ${JSON.stringify(offers.body)}`);
+    const changed = await as(key, 'POST', '/api/agents', { name: started.body.name, model: 'a-model' });
+    assert.equal(changed.status, 200, JSON.stringify(changed.body));
+    const now = (await as(person, 'GET', '/api/agents')).body.agents.find((one: any) => one.name === started.body.name);
+    assert.deepEqual([now.model, now.project, now.adapter], ['a-model', slot.project, slot.adapter], JSON.stringify(now));
+    said(`the panel's key reads the models a program offers (${JSON.stringify(offers.body.models).slice(0, 200)}) and sets one on the agent, its project and program kept`);
   } finally {
     await served.close();
   }

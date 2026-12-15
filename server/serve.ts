@@ -67,6 +67,8 @@ export interface Told {
   read: number;
   /** When `wait` last handed it what the person said (argofab-25: the panel says it is at work from then), or none. */
   readAt: string | null;
+  /** In a channel, what the person said that the agent has its ⏳ on (argofab-31); null where its wait tells. */
+  atWork: number[] | null;
   session: (Session & { brief: string }) | null;
   /** How many figures have arrived since the server started: a figure's address changes with it, so one asked for
    *  before it arrived (and missed) is asked again. */
@@ -219,8 +221,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.adapter ?? '', models: [], asked: null, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt: null, session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
-    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt: session ? store.cursorAt(session) : null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt: null, atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    return { agent: doors.agent(), build: buildOf(dist), waiting: waiters.size > 0, listening: waiters.size > 0 || Date.now() - lastWaited < listenMs, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt: session ? store.cursorAt(session) : null, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), figured, interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
   };
 
   const changed = () => {
@@ -578,11 +580,16 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     const body = await json(request);
     if (path === '/api/model') {
       // Another of the models the agent offers, chosen on its line: asked of it at wait, said on the line until it
-      // answers. The panel cannot change a running program's model (argofab-27).
-      const agent = doors.agent();
+      // answers. The panel cannot change a running program's model (argofab-27). One the factory started is set there.
+      const agent = told().agent;
       const model = String(body.model ?? '').trim();
       if (!agent) throw new Answer(409, 'No agent is connected to ask.');
       if (!agent.models.includes(model)) throw new Answer(409, agent.models.length ? `${agent.name} offers ${agent.models.join(', ')}; choose one of them.` : `${agent.name} has not said which models it offers.`);
+      const held = store.open();
+      if (held && store.channelOf(held)) {
+        if (model !== agent.model) await built(() => channelled.setModel(held, agent.name, model));
+        return send(response, 200, { agent: told().agent });
+      }
       if (model === agent.model) return send(response, 200, { agent: doors.setAsked(null) });
       const entry = add({ kind: 'model', model, was: agent.model });
       const now = doors.setAsked(model);

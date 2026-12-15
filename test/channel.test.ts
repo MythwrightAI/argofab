@@ -320,6 +320,28 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     now = await told();
     assert.deepEqual([now.agent.name, now.listening], [started.body.name, true]);
 
+    // Started by the factory, its ⏳ on the person's words says it is at work on them while its turn runs, and nothing
+    // else does (argofab-31): there as the panel reads the channel, and as it is put on and taken off.
+    const asked = now.session.entries.find((one: any) => one.kind === 'brief');
+    assert.deepEqual(now.atWork, [], 'no turn running');
+    const mark = (method: string) => globalThis.fetch(`${factory.url}/api/messages/${asked.message}/reactions`, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${factory.agentToken(started.body.name)}` }, body: JSON.stringify({ emoji: '⏳' }) });
+    assert.equal((await mark('POST')).status, 200);
+    for (const end = Date.now() + 5_000; Date.now() < end && !(await told()).atWork.length; ) await new Promise((done) => setTimeout(done, 20));
+    assert.deepEqual((await told()).atWork, [asked.seq], 'at work on what the person said');
+    await mark('DELETE');
+    for (const end = Date.now() + 5_000; Date.now() < end && (await told()).atWork.length; ) await new Promise((done) => setTimeout(done, 20));
+    assert.deepEqual((await told()).atWork, [], 'and not once its turn is over');
+
+    // The models its program offers, as the factory says them; one chosen is set there, for its next turn (argofab-27).
+    for (const end = Date.now() + 5_000; Date.now() < end && !(await told()).agent.models.length; ) await new Promise((done) => setTimeout(done, 50));
+    assert.deepEqual([(await told()).agent.models, (await told()).agent.model], [['small-1', 'large-2'], 'claude'], 'both offered; its program named while no model is set');
+    assert.equal((await post('/api/model', { model: 'huge-3' })).status, 409, 'only one it offers');
+    const chosen = await post('/api/model', { model: 'large-2' });
+    assert.deepEqual([chosen.status, chosen.body.agent.model, chosen.body.agent.asked], [200, 'large-2', null], JSON.stringify(chosen.body));
+    const set = mw().agents.find((one: any) => one.name === started.body.name);
+    assert.deepEqual([set.model, set.adapter, set.channel, set.template], ['large-2', 'claude', second.channel, 'argofab-interviewer'], 'set on its slot, and nothing else of it changed');
+    assert.ok(!(await told()).session.entries.some((one: any) => one.kind === 'model'), 'and nothing asked of the agent itself');
+
     // Run one for me chosen before the words: started with them in one request, an invitation made at the same moment
     // kept beside it (each agent brought in is read again as it is written down).
     const [both] = await Promise.all([post('/api/begin', { text: 'A drum editor', start: 'claude' }), new Promise((done) => setTimeout(done, 0)).then(() => post('/api/invitation'))]);

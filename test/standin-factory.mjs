@@ -272,7 +272,11 @@ export async function standinFactory({ file, token }) {
       state.agents.push({ name: body.name, project: idOf(body.project), adapter: 'external', role: '', active: true, template: body.template ?? null });
       return { agent: { name: body.name }, invitation: `enrol_standin_${body.name}` };
     }
+    if (method === 'GET' && path === '/api/providers/claude/models') return { models: ['small-1', 'large-2'] };
     if (method === 'POST' && path === '/api/agents') {
+      // One that is there is changed, and what is left unsaid stays as it was.
+      const there = state.agents.find((one) => one.name === body.name);
+      if (there) return Object.assign(there, body);
       // An agent the factory starts: nothing is started here, the slot is only written down.
       projectOf(body.project);
       if (!['builtin', 'claude'].includes(body.adapter)) throw new Refused(400, `there is no adapter \`${body.adapter}\``);

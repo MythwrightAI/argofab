@@ -23,6 +23,7 @@ import { admit, Refused } from '../shared/session.ts';
 import { BuildRefused } from './building.ts';
 import type { Factory } from './factory.ts';
 import { FactoryRefused } from './factory.ts';
+import { MARK_TOPICS, Marks } from './marks.ts';
 import type { Heard } from './mythwright.ts';
 import { grantSaid, MythwrightRefused } from './mythwright.ts';
 import type { Parts } from './projected.ts';
@@ -137,6 +138,10 @@ export class ChannelInterview {
   /** Work begun by the factory's events and not yet done, waited for as the panel stops (nothing runs after it). */
   private busy = new Set<Promise<unknown>>();
   private known = new Map<string, string>();
+  /** The models each agent program offers, as the factory says them; empty while it is asked. */
+  private offers = new Map<string, string[]>();
+  /** What each agent has its ⏳ on, in the channel and on the pins (argofab-31). */
+  private marks = new Marks();
   /** The spec, the prototype, the objectives and the pins, as the project's (A4). */
   readonly parts: ProjectParts;
 
@@ -150,7 +155,7 @@ export class ChannelInterview {
     this.store = store;
     this.factory = factory;
     this.changed = changed;
-    this.parts = new ProjectParts(factory.api);
+    this.parts = new ProjectParts(factory.api, this.marks);
   }
 
   /** What the project's parts came to, as last read. */
@@ -308,8 +313,9 @@ export class ChannelInterview {
       const now = this.store.get(id);
       if (now) this.track(this.refresh(now, part));
     };
-    const stop = this.factory.api.follow(`channel.message,channel.decided,agent.slot.connected,agent.slot.away,${PART_TOPICS}`, {
+    const stop = this.factory.api.follow(`channel.message,channel.decided,agent.slot.connected,agent.slot.away,${MARK_TOPICS},${PART_TOPICS}`, {
       heard: (event: Heard) => {
+        if (event.topic === 'channel.reaction' || event.topic === 'comment.reacted') return this.marks.heard(event) ? this.changed() : undefined;
         if (event.topic.startsWith('agent.slot.')) return this.presence(id, event);
         if (event.topic === 'project.file.changed' && event.data.project === where.project && event.data.path === LOOK_FILE) return this.track(this.readLook(where.project));
         if (event.topic.startsWith('channel.')) return event.data.channel === where.channel ? again() : undefined;
@@ -363,7 +369,7 @@ export class ChannelInterview {
     const agents = where.agents.map((one) => {
       const slot = slots.get(one.name);
       if (!slot) return { ...one, connected: false };
-      if (one.how === 'started') return { ...one, connected: slot.active !== false };
+      if (one.how === 'started') return { ...one, connected: slot.active !== false, model: slot.model ? String(slot.model) : undefined };
       const since = slot.external?.connected;
       const last = slot.external?.last_connected;
       return since ? { ...one, connected: true, joined: one.joined ?? new Date(Number(since)).toISOString() } : { ...one, connected: false, ...(one.connected && last ? { left: new Date(Number(last)).toISOString() } : {}) };
@@ -371,6 +377,49 @@ export class ChannelInterview {
     this.store.setChannel(session, { ...where, agents });
     this.changed();
     if (agents.some((one) => one.connected)) await this.release(session);
+  }
+
+  /**
+   * What the person said that the agent is at work on now, by each entry's number: what it has its ⏳ on in the channel
+   * or under a pin (argofab-31). The person's own agent puts one there only where it chooses to (the factory activates
+   * nothing for it): with none, null, and the panel says no more than it knows.
+   */
+  atWork(session: Session, agent: Channelled['agents'][number] | undefined): number[] | null {
+    if (!agent) return null;
+    const on = session.entries.filter((one) => one.from === 'person' && one.message && this.marks.has(one.message, agent.name)).map((one) => one.seq);
+    return agent.how === 'started' || on.length ? on : null;
+  }
+
+  /**
+   * The models an agent the factory started may run on (argofab-27): what its program offers, as the factory says
+   * them, which asks the program itself the first time. Asked once and told as it answers; a factory that could not
+   * say is asked again after a minute. None for the person's own agent, whose program the factory does not run.
+   */
+  modelsOf(agent: Channelled['agents'][number]): string[] {
+    const adapter = agent.how === 'started' ? agent.adapter : undefined;
+    if (!adapter) return [];
+    const known = this.offers.get(adapter);
+    if (known) return known;
+    this.offers.set(adapter, []);
+    this.factory.api.get(`/api/providers/${at(adapter)}/models`).then(
+      (said) => {
+        const models = ((said.models ?? []) as unknown[]).map((one) => (typeof one === 'string' ? one : String((one as { id?: unknown; name?: unknown } | null)?.id ?? (one as { name?: unknown } | null)?.name ?? '')).trim());
+        this.offers.set(adapter, [...new Set(models.filter(Boolean))]);
+        this.changed();
+      },
+      () => void setTimeout(() => this.offers.delete(adapter), 60_000).unref(),
+    );
+    return [];
+  }
+
+  /** The model an agent the factory started runs on from its next turn, set there with the panel's key. */
+  async setModel(session: Session, name: string, model: string): Promise<void> {
+    try {
+      await this.factory.api.post('/api/agents', { name, model });
+      await this.present(session.id);
+    } catch (error) {
+      refused(error);
+    }
   }
 
   /** An agent of the interview connected or away, as the factory says it. */
@@ -581,6 +630,7 @@ export class ChannelInterview {
   /** The channel's messages, oldest first, with the threads of the questions answered in them. */
   private async messages(where: Channelled): Promise<ChannelMessage[]> {
     const api = this.factory.api;
+    const asked = Date.now();
     const top: ChannelMessage[] = [];
     let before = '';
     for (;;) {
@@ -591,7 +641,9 @@ export class ChannelInterview {
     }
     const threads = top.filter((one) => one.author.startsWith('agent:') && Number((one as { replies?: number }).replies ?? 0) > 0 && askedIn(one.body)?.by === 'reply');
     const under = await Promise.all(threads.map(async (one) => (((await api.get(`/api/channels/${at(where.channel)}/messages?thread=${at(one.id)}`)).messages ?? []) as ChannelMessage[]).filter((reply) => reply.id !== one.id)));
-    return [...top, ...under.flat()];
+    const all = [...top, ...under.flat()];
+    for (const one of all) this.marks.read(one.id, one.reactions, asked);
+    return all;
   }
 
   /** A channel for the project, named after it (or after it with a number, where that name is taken). */
