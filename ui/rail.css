@@ -264,3 +264,66 @@
 .column-drawer .steprail .mg-outline-line + .mg-outline-line-section {
   margin-top: 13px;
 }
+
+/* The spec's index on Design (specindex.tsx, argofab-43): a heading a line, those under it stepped in, and one mark,
+   a fill with a straight accent bar, that glides to the line in view; the line itself is drawn under it with none. */
+.spec-index .mg-outline-tree {
+  position: relative;
+}
+
+.spec-index .mg-outline-line {
+  min-height: 30px;
+  padding-left: calc(var(--column-text) + 1px + var(--mg-outline-depth, 0) * 12px) !important;
+}
+
+/* A heading with headings under it has the kit's twist where its line starts; one with none has no room kept for it. */
+.spec-index .mg-outline-twist:not(.mg-outline-leaf) {
+  margin-left: -4px;
+}
+
+.spec-index .mg-outline-line,
+.spec-index .mg-outline-line.is-in-view,
+.spec-index .mg-outline[data-cursor] .mg-outline-line.is-in-view[aria-selected='true'] {
+  position: relative;
+  z-index: 1;
+  background: none;
+  box-shadow: none;
+}
+
+.spec-index .mg-outline-line.is-in-view {
+  color: var(--w-ink);
+}
+
+.spec-index .mg-outline-line:hover {
+  background: color-mix(in srgb, var(--w-raised) 80%, transparent);
+}
+
+.spec-index .mg-outline-line.is-in-view:focus-visible {
+  box-shadow: 0 0 0 1.5px var(--w-focus);
+}
+
+.spec-index-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  border-radius: var(--w-radius);
+  background: var(--w-raised);
+  box-shadow: inset 2px 0 0 var(--w-accent);
+  pointer-events: none;
+  transition:
+    transform 180ms cubic-bezier(0.2, 0, 0, 1),
+    height 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.spec-index-mark[data-still],
+:root[data-motion='calm'] .spec-index-mark,
+:root[data-tier='flat'] .spec-index-mark {
+  transition: none;
+}
+
+/* Under the project's name, back to the objectives on Chat: a quiet item, a little apart from the index. */
+.spec-index-back {
+  margin-bottom: 8px;
+}

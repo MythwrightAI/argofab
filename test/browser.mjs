@@ -37,6 +37,7 @@ import { pillHeld } from './browser-pill.mjs';
 import { attachTo, pinFiles } from './browser-pinfiles.mjs';
 import { dropdownStays } from './browser-dropdown.mjs';
 import { noFlash } from './browser-flash.mjs';
+import { markDrawn, specIndex } from './browser-index.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -772,10 +773,10 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForSelector('.lightbox', { state: 'detached' });
   said(true, 'a figure opens full size, and Esc closes it');
-  said(await page.evaluate(() => { const rail = document.querySelector('.pane:not([hidden]) .steprail'); const box = rail?.getBoundingClientRect(); return Boolean(box && box.left >= 0 && box.width > 150); }), 'the objectives bar beside the spec stands whole, not cut at the edge');
+  said(await page.evaluate(() => { const rail = document.querySelector('.pane:not([hidden]) .steprail'); const box = rail?.getBoundingClientRect(); return Boolean(box && box.left >= 0 && box.width > 150); }), 'the column beside the spec stands whole, not cut at the edge');
   said((await page.locator(`${shown} .spec-page h3`).count()) === 12 && /a dark and a light look, following the system/.test(await page.textContent(`${shown} .spec-page`)), 'with its twelve sections, Keys and gestures and Extensions among them, its look and feel dark and light, following the system (argofab-28)');
   said((await page.locator('.segment[aria-selected="true"]').textContent()).includes('Design') && (await page.locator('#seg-spec').textContent()).includes('v1') && !(await page.locator('#seg-spec').getAttribute('class')).includes('is-dim'), 'the Design segment comes alive, chosen, and says v1');
-  said((await nameOf(`${shown} .steprail .mg-outline-line.is-now`)) === 'Approve the spec', 'its objectives bar marks Approve the spec');
+  await specIndex({ page, said, shown });
   // With the spec out, the Interview reads the whole interview from the top: every objective with its questions and
   // answers; and an answer may be changed from there, reaching the agent as a changed answer.
   await page.keyboard.press('Control+1');
@@ -823,14 +824,16 @@ try {
   said(true, 'the prototype arrives as a segment marked new, the spec staying in front');
   await page.keyboard.press('Alt+s');
   await page.waitForFunction(() => document.activeElement?.closest('.pane:not([hidden]) .steprail .mg-outline-tree') !== null);
-  said(true, 'Alt+S goes to the steps bar');
-  await page.evaluate(() => document.querySelector('.pane:not([hidden]) .steprail .mg-outline-line[data-line="purpose"]').focus());
+  said(true, 'Alt+S goes to the column, on Design the spec\'s index');
+  await page.evaluate(() => document.querySelector('.pane:not([hidden]) .spec-index .mg-outline-line').focus());
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
-  said(await page.evaluate(() => document.activeElement?.dataset.line === 'must-haves'), 'the arrows move through its steps');
+  const third = await page.evaluate(() => document.activeElement?.textContent.trim());
+  said(third === 'Screens and panels', `the arrows move through its headings (${third})`);
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => document.querySelector('.pane:not([hidden]) .steprail .mg-outline-line.is-in-view')?.dataset.line === 'must-haves');
-  said(true, 'Enter jumps to the section the step fed, and the bar marks it as in view');
+  await page.waitForFunction(() => document.querySelector('.pane:not([hidden]) .spec-index .mg-outline-line.is-in-view')?.textContent.trim() === 'Screens and panels');
+  said(true, 'Enter goes to that section, and the index marks it as in view');
+  await markDrawn({ page, said, shown, where: 'Design shown again after Chat and the agent at work' });
   await page.screenshot({ path: join(shots, '3-spec.png') });
 
   // The prototype, chosen from the segmented control with the arrow keys, sandboxed, and working.
@@ -902,7 +905,7 @@ try {
   await page.waitForSelector('#pane-spec .approved', { state: 'attached' });
   said((await page.locator('#pane-spec .approved').textContent()).includes('the build is made with Mythwright'), 'Ctrl+Enter approves the three together, brings the Plan forward, and the spec says the build is made with Mythwright');
   await groupsAtApproval({ page, said, shown });
-  said((await page.locator('#pane-spec .steprail .mg-outline-line.is-done').count()) === (await page.locator('#pane-spec .steprail .mg-outline-line:not(.is-fixed):not([data-kind])').count()) && (await page.locator('#pane-spec .steprail .mg-outline-line.is-fixed.is-now[data-line="fleet"]').count()) === 1, 'the interview\'s own objectives are marked done, and the agent fleet, the first of those it ends with, is lit');
+  said((await page.locator('#pane-interview .steprail .mg-outline-line.is-done').count()) === (await page.locator('#pane-interview .steprail .mg-outline-line:not(.is-fixed):not([data-kind])').count()) && (await page.locator('#pane-interview .steprail .mg-outline-line.is-fixed.is-now[data-line="fleet"]').count()) === 1, 'the interview\'s own objectives are marked done, and the agent fleet, the first of those it ends with, is lit');
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
   await page.screenshot({ path: join(shots, '4-approved.png') });

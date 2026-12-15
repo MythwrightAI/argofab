@@ -48,15 +48,15 @@ export async function groupsFold({ page, said, shown }) {
 /** After approval: Initial setup folded itself once; unfolded, it stays as the person left it. */
 export async function groupsAtApproval({ page, said, shown }) {
   const setup = head(shown, 'setup');
-  await page.keyboard.press('Control+2');
-  await page.waitForSelector('#seg-spec[aria-selected="true"]');
+  await page.keyboard.press('Control+1');
+  await page.waitForSelector('#seg-interview[aria-selected="true"]');
   await page.waitForSelector(setup);
   said((await page.getAttribute(setup, 'aria-expanded')) === 'false' && (await page.getAttribute(head(shown, 'build'), 'aria-expanded')) === 'true', 'approved, Initial setup folds itself, Build setup open');
   await page.click(setup);
   await page.reload();
   await page.waitForSelector('#seg-spec');
-  await page.keyboard.press('Control+2');
-  await page.waitForSelector('#seg-spec[aria-selected="true"]');
+  await page.keyboard.press('Control+1');
+  await page.waitForSelector('#seg-interview[aria-selected="true"]');
   await page.waitForSelector(setup);
   await settled(page);
   said((await page.getAttribute(setup, 'aria-expanded')) === 'true', 'unfolded after, it stays open across a reload: it folded itself once');

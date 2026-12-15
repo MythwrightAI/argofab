@@ -1,21 +1,20 @@
 // The spec drawn as a document beside its steps bar, the prototype beside it, and the bar over both with Approve and
 // Ask for changes. Approving hands the build to Mythwright, where the plan is made (decision 0019).
 
-import { ColumnFoot, ProjectHead } from './column.tsx';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { About } from '../shared/session.ts';
 import { ABOUTS } from '../shared/session.ts';
 import type { PinFolded, Spot } from '../shared/session.ts';
 import type { ComponentChildren } from 'preact';
 import type { Pin } from '../../moonglass/src/core/pins.ts';
 import { Pins } from '../../moonglass/src/preact/index.ts';
-import { sectionOfStep, sectionSlug, stepOfSection } from '../shared/steps.ts';
 import type { Meta, Told } from './live.ts';
 import { send, shown as addressed, upload } from './live.ts';
 import { Markdown } from './markdown.tsx';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { useAsked } from './keys.tsx';
-import { StepRail } from './steprail.tsx';
+import { SpecIndex } from './specindex.tsx';
+import { indexOf, inView, linesOf } from './contents.ts';
 import { choose } from './views.ts';
 import { useLayoutHeard } from './layout.tsx';
 import { animationsOff } from './motion.ts';
@@ -32,31 +31,36 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const [commenting, setCommenting] = useState(false);
-  // The section in view: the last heading at or above the top of the page, under the sticky bar.
+  // The column is the spec's index (argofab-43), of the version shown.
+  const index = useMemo(() => indexOf(spec?.text ?? ''), [spec?.text]);
+  // A heading pressed stays marked, though a last section too short to reach the page's top leaves another in view,
+  // until the person scrolls the page themselves.
+  const held = useRef<string | null>(null);
+  // The heading in view: the last at or above the top of the page, under the sticky bar.
   const spy = () => {
     const at = scroller.current;
     if (!at || !at.clientHeight) return;
-    const top = at.getBoundingClientRect().top + 80;
-    let found: string | null = null;
-    for (const heading of at.querySelectorAll<HTMLElement>('.doc h3')) {
-      if (heading.getBoundingClientRect().top > top) break;
-      found = stepOfSection(heading.textContent ?? '', session?.state.steps) ?? found;
-    }
-    setViewing(found ?? session?.state.steps[0]?.id ?? null);
+    if (held.current) return setViewing(held.current);
+    const drawn = [...at.querySelectorAll<HTMLElement>('.doc [data-section]')];
+    setViewing(inView(index, drawn.map((one) => one.getBoundingClientRect().top), at.getBoundingClientRect().top + 80));
   };
-  useEffect(spy, [spec?.text]);
+  useEffect(spy, [index]);
+  const letGo = () => {
+    held.current = null;
+  };
   if (!session || !spec) return <div class="spec empty">No spec yet. Your agent writes one at the end of the interview.</div>;
-  const jump = (step: string) => {
-    const one = session.state.steps.find((each) => each.id === step);
-    const want = sectionSlug(one ? sectionOfStep(one) : '');
-    const heading = [...(scroller.current?.querySelectorAll<HTMLElement>('.doc [data-section]') ?? [])].find((one) => (one.dataset.section ?? '').startsWith(want));
+  const jump = (id: string) => {
+    const one = linesOf(index).find((each) => each.id === id);
+    if (!one) return;
+    const heading = scroller.current?.querySelectorAll<HTMLElement>('.doc [data-section]')[one.at];
+    held.current = id;
+    setViewing(id);
     heading?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: animationsOff() ? 'auto' : 'smooth' });
-    setViewing(step);
   };
   return (
     <div class="with-rail">
-      <StepRail state={session.state} session={session.id} viewing={viewing} jump={jump} label="Steps, and the sections of the spec they fed" head={<ProjectHead state={session.state} />} foot={<ColumnFoot />} />
-      <div class="spec" ref={scroller} onScroll={spy}>
+      <SpecIndex state={session.state} index={index} viewing={viewing} jump={jump} />
+      <div class="spec" ref={scroller} onScroll={spy} onWheel={letGo} onPointerDown={letGo} onTouchStart={letGo} onKeyDown={letGo}>
         <Verdict told={told} meta={meta} what="spec" commenting={commenting} setCommenting={(spec.figures ?? []).length ? setCommenting : undefined} />
         <div class="spec-page">
           <Markdown
