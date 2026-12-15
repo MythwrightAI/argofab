@@ -19,6 +19,7 @@ import { follow, isLost, isStale, listen, meta as readMeta, now, send, setHostWo
 import { SignIn } from './signin.tsx';
 import { ask, Sheet, wireKeys } from './keys.tsx';
 import { wireVersions } from './versions.tsx';
+import { wireEarlierPins } from './earlier.tsx';
 import { wireModels } from './models.tsx';
 import { Interviews, NewProject } from './sessions.tsx';
 import { FrontColumn } from './column.tsx';
@@ -209,6 +210,7 @@ heardConnect.add(() => {
 });
 wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect: disconnectAgent, reconnect });
 wireVersions(app);
+wireEarlierPins(app);
 wireModels(app);
 
 // The layout follows the stage; a new spec comes forward, as does a prototype made for changes the person asked for.

@@ -628,3 +628,9 @@
   height: 12px;
   fill: currentColor;
 }
+
+/* Comment where it cannot be pressed (an approved spec): there, faint, saying why in its tip (argofab-48). */
+.comment-off[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}

@@ -35,7 +35,7 @@ function where(pin: { target: string; figure: string; version: number; view: str
   if (pin.target === 'plan') return `card ${pin.figure} of the plan${pin.view ? ` (seen in its ${pin.view})` : ''}${pin.spot?.text ? `, "${pin.spot.text}"` : ''}`;
   if (pin.target === 'figure') return `the spec's figure ${pin.figure} (version ${pin.version}${state.spec && state.spec.version !== pin.version ? `; the spec is at version ${state.spec.version} now` : ''})`;
   const spot = pin.spot ? `; at: ${pin.spot.role}${pin.spot.label || pin.spot.text ? ` "${pin.spot.label || pin.spot.text}"` : ''}${pin.spot.path ? `, path ${pin.spot.path}` : ''}` : '';
-  return `the prototype (version ${pin.version}${state.prototype && state.prototype.version !== pin.version ? `, made before version ${state.prototype.version}` : ''}${pin.view ? `; ${pin.view} view` : ''}${spot})`;
+  return `the prototype (version ${pin.version}${state.prototype && state.prototype.version !== pin.version ? `, not the latest (${state.prototype.version})` : ''}${pin.view ? `; ${pin.view} view` : ''}${spot})`;
 }
 
 /** The open pins with their threads, as `pins` prints them. */

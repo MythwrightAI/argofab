@@ -246,7 +246,8 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   name it; never as a mark on the body, which every click is inside) and what is at the spot. What I attach to a comment is
   printed under it with its path, as an answer's is: look at it before you answer. Answer in its thread
   (`argofab reply p3 "…"`), say what you will change, revise the prototype or the spec, and say in the thread what
-  changed. A pin made on an earlier version stays, marked so; I resolve it when I am satisfied.
+  changed. I may comment on an earlier version too: `wait` then says "version 1, not the latest (2)", so say whether
+  the latest already answers it. A pin stays on the version it was made on; I resolve it when I am satisfied.
 - **Take a changed answer.** I can go back and change any answer I gave, what I began with included; `wait` prints
   it as "The person changed their answer to q2 …" (or "changed what they want to build"), with what it said before.
   Reconsider what depends on it:

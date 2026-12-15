@@ -23,6 +23,7 @@ import { useAtWork } from './atwork.ts';
 import { usePinFiles } from './pinfiles.tsx';
 import { usePalettes } from './palette.tsx';
 import { VersionButton } from './versions.tsx';
+import { EarlierPins } from './earlier.tsx';
 import type { Versions } from './versions.tsx';
 
 export function Spec({ told, meta }: { told: Told; meta: Meta }) {
@@ -106,6 +107,7 @@ export function Verdict({
   setCommenting,
   versions,
   onRun,
+  earlier,
 }: {
   told: Told;
   meta: Meta;
@@ -116,6 +118,8 @@ export function Verdict({
   versions?: Versions;
   /** ▶ Run: the version shown as an application of its own (argofab-44). */
   onRun?: () => void;
+  /** Comments made on earlier versions of the prototype, listed where the latest is shown (argofab-48). */
+  earlier?: ComponentChildren;
 }) {
   const session = told.session!;
   const state = session.state;
@@ -178,11 +182,18 @@ export function Verdict({
           )}
         </div>
         <div class="spec-actions">
-          {setCommenting && state.phase !== 'approved' && !older && (
-            <button class={`mg-button ${commenting ? 'primary' : 'quiet'}`} aria-pressed={commenting} onClick={() => setCommenting(!commenting)} title="Comment on a spot (M)">
-              {commenting ? 'Commenting: click a spot' : 'Comment'}
-            </button>
-          )}
+          {setCommenting &&
+            (state.phase === 'approved' ? (
+              // Never just absent (argofab-48): there, but saying why it cannot be pressed.
+              <button class="mg-button quiet comment-off" aria-disabled="true" data-tip="The spec is approved: comments now go on the plan's cards, in the Plan">
+                Comment
+              </button>
+            ) : (
+              <button class={`mg-button ${commenting ? 'primary' : 'quiet'}`} aria-pressed={commenting} onClick={() => setCommenting(!commenting)} title={older ? `Comment on a spot of version ${versions!.shown} (M)` : 'Comment on a spot (M)'}>
+                {commenting ? 'Commenting: click a spot' : 'Comment'}
+              </button>
+            ))}
+          {earlier}
           {what === 'prototype' && prototype && onRun && (
             <button class="mg-button quiet run-button" onClick={onRun} title="Run it as an application of its own (R)">
               <svg class="run-icon" viewBox="0 0 16 16" aria-hidden="true">
@@ -264,6 +275,8 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   // The version shown: the latest unless an earlier one is chosen (argofab-26); one chosen stays as later ones come.
   const [viewing, setViewing] = useState<number | null>(null);
   const [alone, setAlone] = useState(false);
+  // A comment of an earlier version, chosen from the list on the latest: opened once its version is shown.
+  const [openPin, setOpenPin] = useState<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const held = useRef<HTMLDivElement>(null);
   // The colours the person set beside a question, worn here too (decision 0040).
@@ -309,16 +322,26 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
     return () => removeEventListener('keydown', key);
   }, [alone]);
   if (!session || !prototype) return <div class="spec empty">No prototype yet. Your agent makes one beside the spec, for you to try before approving.</div>;
-  const pins = session.state.pins.filter((one) => one.target === 'prototype');
+  // Each version's comments are drawn on it alone (argofab-48); those of earlier versions still open are listed on the
+  // latest, a press going to the version and its thread.
+  const pins = session.state.pins.filter((one) => one.target === 'prototype' && one.version === version);
+  const before = version === latest ? session.state.pins.filter((one) => one.target === 'prototype' && one.version < latest && !one.resolved) : [];
+  const goTo = (pin: PinFolded) => {
+    setCommenting(false);
+    setViewing(pin.version);
+    setOpenPin(pin.id);
+  };
   const versions = session.entries.filter((one) => one.kind === 'prototype').map((one) => ({ version: (one as { version: number }).version, at: String((one as { at?: string }).at ?? '') }));
   return (
     <div class="prototype" ref={held}>
-      <Verdict told={told} meta={meta} what="prototype" commenting={commenting} setCommenting={setCommenting} versions={{ all: versions, shown: version, choose: (one) => (setCommenting(false), setViewing(one)) }} onRun={run} />
+      <Verdict told={told} meta={meta} what="prototype" commenting={commenting} setCommenting={setCommenting} versions={{ all: versions, shown: version, choose: (one) => (setCommenting(false), setViewing(one)) }} onRun={run} earlier={before.length ? <EarlierPins pins={before} go={goTo} /> : null} />
       <PinsOn
         told={told}
         pins={pins}
         current={version}
-        commenting={commenting && version === latest}
+        commenting={commenting}
+        openPin={openPin}
+        opened={() => setOpenPin(null)}
         done={() => setCommenting(false)}
         target={{ target: 'prototype' }}
         look={(x, y) => whatIsAt(frame.current, x, y)}
@@ -392,6 +415,8 @@ export function PinsOn({
   done,
   target,
   look,
+  openPin,
+  opened,
   children,
 }: {
   told: Told;
@@ -401,6 +426,9 @@ export function PinsOn({
   done: () => void;
   target: { target: 'prototype' | 'figure' | 'plan'; figure?: string };
   look?: (x: number, y: number) => Promise<{ spot: Spot | null; view: string }>;
+  /** A pin to open, once it is drawn; `opened` is told it was. */
+  openPin?: string | null;
+  opened?: () => void;
   children: ComponentChildren;
 }) {
   // Under each thread whose last word is the person's: sent, seen by the agent, or the agent at work on it (argofab-25).
@@ -426,6 +454,11 @@ export function PinsOn({
   const [resolves, setResolves] = useState(0);
   const files = usePinFiles(told.session?.id ?? '', pins, resolves);
   const kept = useKeptOpen();
+  useEffect(() => {
+    if (!openPin) return;
+    kept.open(openPin);
+    opened?.();
+  }, [openPin]);
   const post = async (path: string, body: Record<string, unknown>, attached: File[] = []) => {
     try {
       // Its files first: where one cannot be sent nothing is, and the words and files stay in the box.

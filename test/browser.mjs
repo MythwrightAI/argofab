@@ -880,6 +880,7 @@ try {
   await page.waitForSelector('#seg-plan[aria-selected="true"]');
   await page.waitForSelector('#pane-spec .approved', { state: 'attached' });
   said((await page.locator('#pane-spec .approved').textContent()).includes('the build is made with Mythwright'), 'Ctrl+Enter approves the three together, brings the Plan forward, and the spec says the build is made with Mythwright');
+  said((await page.locator('#pane-prototype .spec-actions .comment-off[aria-disabled="true"][data-tip*="approved"]').count()) === 1, 'approved, Comment stays on the prototype, faint, its tip saying why it cannot be pressed');
   await groupsAtApproval({ page, said, shown });
   said((await page.locator('#pane-interview .steprail .mg-outline-line.is-done').count()) === (await page.locator('#pane-interview .steprail .mg-outline-line:not(.is-fixed):not([data-kind])').count()) && (await page.locator('#pane-interview .steprail .mg-outline-line.is-fixed.is-now[data-line="fleet"]').count()) === 1, 'the interview\'s own objectives are marked done, and the agent fleet, the first of those it ends with, is lit');
   await page.keyboard.press('Control+2');

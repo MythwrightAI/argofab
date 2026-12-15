@@ -6,7 +6,7 @@
 
 import { chmodSync, copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { root, windowAt } from './rig.mjs';
+import { root, until, windowAt } from './rig.mjs';
 
 export async function versionsAndAlone({ page, said, shown, data }) {
   const pick = `${shown} .spec-title .version-pick`;
@@ -49,16 +49,50 @@ export async function versionsAndAlone({ page, said, shown, data }) {
   );
   await page.waitForSelector(`${shown} iframe.prototype-frame[data-version="1"]`);
   const older = await page.locator(`${shown} .spec-title .tag.older`).count();
-  const noComment = (await page.locator(`${shown} .spec-actions button:has-text("Comment")`).count()) === 0;
+  const comment = (await page.locator(`${shown} .spec-actions button:has-text("Comment"):not([aria-disabled])`).count()) === 1;
   const first = await page.frameLocator(`${shown} iframe.prototype-frame`).locator('#changed').count();
   await page.click(`${shown} .spec-title .tag.older button:has-text("Latest")`);
   await page.waitForSelector(`${shown} iframe.prototype-frame[data-version="2"]`);
   said(
-    listed.length === 2 && listed[0] === 'Version 2 latest' && /^Version 1 /.test(listed[1]) && older === 1 && noComment && first === 0 && (await page.locator(`${shown} .spec-title .tag.older`).count()) === 0,
-    `the head lists every version, an earlier one is shown as it was, marked and read only, and Latest returns (${JSON.stringify({ listed, older, noComment, first })})`,
+    listed.length === 2 && listed[0] === 'Version 2 latest' && /^Version 1 /.test(listed[1]) && older === 1 && comment && first === 0 && (await page.locator(`${shown} .spec-title .tag.older`).count()) === 0,
+    `the head lists every version, an earlier one is shown as it was, marked, with Comment still there, and Latest returns (${JSON.stringify({ listed, older, comment, first })})`,
   );
 
+  await commentOnEarlier({ page, said, shown });
   await runs({ page, said, shown, data });
+}
+
+/**
+ * A comment on an earlier version (argofab-48): made on version 1 with version 2 the latest, it keeps version 1, is
+ * drawn there alone, and is listed on the latest, a press there showing version 1 with its thread open.
+ */
+async function commentOnEarlier({ page, said, shown }) {
+  await page.click(`${shown} .spec-title .version-pick`);
+  await page.click('.mg-menu .mg-menu-item:has-text("Version 1")');
+  await page.waitForSelector(`${shown} iframe.prototype-frame[data-version="1"]`);
+  await page.click(`${shown} .spec-actions button:has-text("Comment")`);
+  await page.waitForSelector(`${shown} .mg-pins.is-active`);
+  const box = await page.locator(`${shown} .prototype .mg-pins-layer`).boundingBox();
+  await page.mouse.click(box.x + 120, box.y + 90);
+  await page.fill(`${shown} .mg-pin-dialog .mg-composer-field`, 'Keep the old toolbar');
+  await page.keyboard.press('Enter');
+  const id = await until(page, async () => (await window.panelState()).session.state.pins.find((one) => one.thread[0]?.text === 'Keep the old toolbar')?.id, null, { timeout: 10_000 });
+  const kept = await page.evaluate(async (id) => (await window.panelState()).session.state.pins.find((one) => one.id === id)?.version, id);
+  const onIt = await page.locator(`${shown} .mg-pin[data-pin="${id}"]`).count();
+  await page.keyboard.press('Escape');
+  await page.click(`${shown} .spec-title .tag.older button:has-text("Latest")`);
+  await page.waitForSelector(`${shown} iframe.prototype-frame[data-version="2"]`);
+  const offLatest = await page.locator(`${shown} .mg-pin[data-pin="${id}"]`).count();
+  const listed = (await page.locator(`${shown} .spec-actions .earlier-pins`).textContent().catch(() => '')).trim();
+  said(kept === 1 && onIt === 1 && offLatest === 0 && listed === '1 comment on earlier versions ▾', `Comment on version 1 with version 2 the latest: the pin keeps version 1, is drawn there alone, and the latest says it is there (${JSON.stringify({ kept, onIt, offLatest, listed })})`);
+  await page.click(`${shown} .spec-actions .earlier-pins`);
+  await page.click(`.mg-menu .mg-menu-item:has-text("Pin")`);
+  const back = await page.waitForSelector(`${shown} iframe.prototype-frame[data-version="1"]`, { timeout: 5_000 }).then(() => true, () => false);
+  const open = await page.waitForSelector(`${shown} .mg-pin.is-open[data-pin="${id}"]`, { timeout: 5_000 }).then(() => true, () => false);
+  said(back && open, `pressed there, it shows version 1 with the comment's thread open (${JSON.stringify({ back, open })})`);
+  await page.keyboard.press('Escape');
+  await page.click(`${shown} .spec-title .tag.older button:has-text("Latest")`);
+  await page.waitForSelector(`${shown} iframe.prototype-frame[data-version="2"]`);
 }
 
 /**

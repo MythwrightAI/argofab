@@ -494,8 +494,13 @@ export function admit(state: Folded, asked: Asked): Said {
       if (!target) throw new Refused('A comment is pinned to the prototype, to a figure of the spec or to a card of the plan.');
       // The plan comes after the spec is approved: comments on it are taken then, and only on it.
       if (target !== 'plan') stopped();
-      const current = target === 'prototype' ? state.prototype?.version : target === 'plan' ? state.plan?.version : state.spec?.version;
-      if (!current) throw new Refused(`There is no ${target === 'figure' ? 'spec' : target} yet to comment on.`);
+      const latest = target === 'prototype' ? state.prototype?.version : target === 'plan' ? state.plan?.version : state.spec?.version;
+      if (!latest) throw new Refused(`There is no ${target === 'figure' ? 'spec' : target} yet to comment on.`);
+      // A comment on the prototype keeps the version it was made on, an earlier one too (argofab-48); the spec's figures
+      // and the plan are commented on as they are now.
+      const said = Number(asked.version);
+      if (target === 'prototype' && asked.version !== undefined && !(Number.isInteger(said) && said >= 1 && said <= latest)) throw new Refused(`There is no version ${String(asked.version)} of the prototype to comment on: it has versions 1 to ${latest}.`);
+      const current = target === 'prototype' && asked.version !== undefined ? said : latest;
       const figure = target === 'prototype' ? '' : String(asked.figure ?? '');
       if (target === 'figure' && !(state.spec?.figures ?? []).includes(figure)) throw new Refused(`The spec has no figure "${figure}".`);
       if (target === 'plan' && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(figure)) throw new Refused('A comment on the plan is pinned to one of its cards, by its id.');

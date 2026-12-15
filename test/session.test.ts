@@ -373,3 +373,15 @@ test('every interview ends with the agent fleet, the plan, the workspace\'s setu
   assert.equal(fleetAsk.kind, 'ask');
   assert.throws(() => admit(state, { kind: 'step', step: 'users' }), /the objectives left are Agent fleet, Plan, Start building/);
 });
+
+test('a comment on an earlier version of the prototype keeps that version, and the agent is told it is not the latest', () => {
+  const entries = play({ kind: 'spec', text: '# One' }, { kind: 'prototype', html: '<p>one</p>' }, { kind: 'prototype', html: '<p>two</p>' }, { kind: 'pin', target: 'prototype', version: 1, x: 0.2, y: 0.3, text: 'This was better' });
+  const state = fold(entries);
+  assert.equal(state.prototype!.version, 2);
+  assert.equal(state.pins[0]!.version, 1, 'the version it was made on, not the latest');
+  assert.match(describe(entries.at(-1)!, state, 'argofab'), /pin p1 on the prototype \(version 1, not the latest \(2\)\)/);
+  assert.match(pinsTable(state, 'argofab'), /p1 on the prototype \(version 1, not the latest \(2\)\)/);
+  refused(entries, { kind: 'pin', target: 'prototype', version: 3, x: 0, y: 0, text: 'x' }, /no version 3 of the prototype to comment on: it has versions 1 to 2/);
+  refused(entries, { kind: 'pin', target: 'prototype', version: 0, x: 0, y: 0, text: 'x' }, /no version 0/);
+  assert.equal(fold(play({ kind: 'spec', text: '# One' }, { kind: 'prototype', html: '<p>one</p>' }, { kind: 'prototype', html: '<p>two</p>' }, { kind: 'pin', target: 'prototype', version: 2, x: 0, y: 0, text: 'Latest' })).pins[0]!.version, 2);
+});
