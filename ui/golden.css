@@ -1,0 +1,158 @@
+/* Layout: Golden ratio (decision 0039, an experiment; Help and settings, or ?layout=golden). Chosen, the root says
+   data-layout="golden" and these rules lay the interview out by φ = 1.618034, with CSS variables alone: the same parts,
+   other proportions. With Usual (no attribute) nothing here applies. golden.ts writes the same numbers for the fold and
+   the browser check (test/browser-golden.mjs), which holds each proportion to a pixel.
+
+   - The steps column and the stage share the window as 1 : φ², the column 1 / (1 + φ²) = 27.6% of it, within its
+     least (200 px, its usual width) and most (610 px). It stands beside the stage, not over its left edge.
+   - The stage's upper part (the slides) is 1/φ of its height, the field under it. The question block is centred
+     between 1/φ⁴ and 1/φ of the stage's height, so its centre stands at 1/φ² (38.2%) down the stage.
+   - The preview and its choices φ : 1 across the stage's content width; the preview a golden rectangle where there
+     is room for one.
+   - The field 1/φ of the content width, centred under it.
+   - Spacing on 8, 13, 21, 34 px, and the type one φ step apart: the question 21 px, its choices and what is said
+     round it 13 px. */
+
+:root[data-layout='golden'] {
+  --phi: 1.618034;
+  /* 1 + φ², and the column's width: its share of the window within its least and most. */
+  --golden-rail: clamp(200px, 100vw / 3.618034, 610px);
+}
+
+/* The column beside the stage, not over it: a flex item of its share. Its first item 34 px down, its sides on the
+   scale. */
+:root[data-layout='golden'] .interview-rail > .steprail,
+:root[data-layout='golden'] .with-rail > .steprail {
+  position: relative;
+  top: auto;
+  bottom: auto;
+  box-sizing: border-box;
+  flex: 0 0 var(--golden-rail);
+  width: var(--golden-rail);
+  padding-right: 13px;
+  padding-left: 13px;
+}
+
+:root[data-layout='golden'] {
+  --column-top: 34px;
+}
+
+:root[data-layout='golden'][data-desktop-chrome] {
+  --column-top: calc(var(--window-top-h) + 8px);
+}
+
+:root[data-layout='golden'] .interview-rail > .interview {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The stage's own measures, moon glass's layout tokens set here over the root's: the page's margin and the chevrons'
+   gap on the scale, the field 8 px under the slides, and the slides 1/φ of the stage's height. */
+:root[data-layout='golden'] .interview-rail {
+  --mg-stage-page-margin: 34px;
+  --mg-stage-nav-gap: 13px;
+  --mg-stage-field-gap: 8px;
+  --golden-upper: 61.8034%;
+}
+
+/* The stage is the whole height beside the column: nothing under the frame, so a share of it is a share of the stage. */
+:root[data-layout='golden'] .interview-rail .slides-body {
+  padding-bottom: 0;
+}
+
+/* The slides' first line at 1/φ⁴ of the stage: 1/φ³ (23.6068%) of the upper part, which is 1/φ of the stage. */
+:root[data-layout='golden'] .interview-rail .slides .mg-stage-upper {
+  --mg-stage-first-line: 23.6068cqh;
+}
+
+/* Every slide's content centred between the first line and the field: 1/φ⁴ and 1/φ of the stage, so its middle at
+   (1/φ⁴ + 1/φ) / 2 = 1/φ². */
+:root[data-layout='golden'] .interview-rail .slides-track > .mg-stage-slide > .slide,
+:root[data-layout='golden'] .interview-rail .slides-track > .mg-stage-slide > .slide.is-status {
+  box-sizing: border-box;
+  min-height: 100%;
+  align-items: center;
+  padding-top: 0;
+}
+
+:root[data-layout='golden'] .interview-rail .slides-track .slide > .stage-inner {
+  gap: 13px;
+  padding-right: 21px;
+  padding-left: 21px;
+}
+
+/* The question's block: its parts 13 px apart. */
+:root[data-layout='golden'] .interview-rail .card-choices {
+  gap: 13px;
+}
+
+/* The preview and its choices, φ : 1 across the content width, side by side from 480 px of it. */
+@container (min-width: 480px) {
+  :root[data-layout='golden'] .interview-rail .q-shows {
+    --shows-wide: 100cqw;
+    width: var(--shows-wide);
+    margin-left: calc((100% - var(--shows-wide)) / 2);
+    grid-template-columns: minmax(0, 1.618034fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+:root[data-layout='golden'] .interview-rail .q-shows {
+  gap: 13px;
+}
+
+/* The preview a golden rectangle, as tall as the room between the first line and the field allows (its question and
+   two gaps above it). */
+:root[data-layout='golden'] .interview-rail .q-visual {
+  height: auto;
+  aspect-ratio: 1.618034 / 1;
+  max-height: max(120px, 76.3932cqh - 89px);
+}
+
+:root[data-layout='golden'] .interview-rail .options {
+  gap: 8px;
+  margin-top: 0;
+}
+
+:root[data-layout='golden'] .interview-rail .option,
+:root[data-layout='golden'] .interview-rail .options.cols-2 .option,
+:root[data-layout='golden'] .interview-rail .options.cols-3 .option {
+  min-height: 34px;
+  padding: 8px 13px;
+  font-size: 13px;
+}
+
+/* The field 1/φ of the content width (moon glass's column: the content's width, within the room ‹ and › leave),
+   centred under it; the foot round it is the page's width less its margin. */
+:root[data-layout='golden'] .interview-rail .slides-foot {
+  width: calc(min(var(--mg-content-width, 1080px), 100% - 2 * var(--mg-stage-nav-room)) / 1.618034);
+  padding-bottom: 21px;
+}
+
+:root[data-layout='golden'] .interview-rail .slides-foot .remarks {
+  gap: 8px;
+  margin-top: 13px;
+}
+
+/* The type one φ step apart: the question (and the stage's headline where none is open) 21 px, everything round it 13 px. */
+:root[data-layout='golden'] .interview-rail .card-question,
+:root[data-layout='golden'] .interview-rail .stage-title {
+  font-size: 21px;
+}
+
+:root[data-layout='golden'] .interview-rail .card-why,
+:root[data-layout='golden'] .interview-rail .stage-sub,
+:root[data-layout='golden'] .interview-rail .card-hint,
+:root[data-layout='golden'] .interview-rail .card-reasked,
+:root[data-layout='golden'] .interview-rail .slides-foot .remark {
+  font-size: 13px;
+}
+
+/* The views' pill over the middle of the stage rather than of the window, while the column stands beside it (from
+   893 px, golden.ts's goldenFoldBelow; narrower, the column folds and the stage is the window's width). */
+@media (min-width: 893px) {
+  :root[data-layout='golden'] .session-head,
+  :root[data-layout='golden'] .session-head.beside-rail {
+    left: calc(var(--golden-rail) + (100vw - var(--golden-rail)) / 2);
+  }
+}

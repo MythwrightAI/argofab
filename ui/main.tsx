@@ -25,6 +25,7 @@ import { disconnectAgent, TookOver } from './agentline.tsx';
 import { background, Bubbles, listenBackground } from './bubbles.tsx';
 import { animationsOff, chosenTier, listenAnimations, motionChoice } from './motion.ts';
 import { followLook } from './look.ts';
+import { layoutFromAddress } from './golden.ts';
 import { StepsTable } from './stepstable.tsx';
 import { Pane, SessionHead } from './session.tsx';
 import { Plan } from './plan.tsx';
@@ -73,6 +74,9 @@ if (new URLSearchParams(location.search).has('look')) {
   url.searchParams.delete('look');
   history.replaceState(null, '', url);
 }
+
+// Layout, Usual or Golden ratio (decision 0039): as kept in this browser, or as `?layout=` says, on the root at once.
+layoutFromAddress();
 
 // A page not signed in here (decision 0036) is shown how to sign in and nothing else: no events followed, no keys
 // heard, nothing of the interview asked for, until a link opens it again.

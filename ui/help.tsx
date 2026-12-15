@@ -1,7 +1,7 @@
 // Help and settings (F1, Alt+,, the column's foot): moon glass's dialog (`app.dialogs`), its sections listed down the
 // left and registered by name, so an editor made later can take the same shell with sections of its own. The panel's are
-// Profile (the person's name and about them, profile.toml), Settings (Turn off animations, the nudge's wait, the data
-// folder), Keyboard shortcuts (the ? sheet's, inline),
+// Profile (the person's name and about them, profile.toml), Settings (Turn off animations, the background, the layout,
+// the nudge's wait, the data folder), Keyboard shortcuts (the ? sheet's, inline),
 // Guides (docs/guides, and everything the agent is told) and About (the commit, the moon glass checked with, the
 // repositories and licences, as text: nothing is fetched).
 
@@ -14,6 +14,7 @@ import { get, send, useFollowing, useTold } from './live.ts';
 import { Markdown } from './markdown.tsx';
 import { animationsOff, followSystem, followingSystem, listenAnimations, systemReduces, toggleAnimations } from './motion.ts';
 import { background, chooseBackground, listenBackground } from './bubbles.tsx';
+import { chooseLayout, layout, listenLayout } from './golden.ts';
 
 /** A duration as the settings write it, from milliseconds: "45s", "2m". */
 const durationOf = (ms: number) => (ms % 60_000 === 0 ? `${ms / 60_000}m` : `${Math.round(ms / 1000)}s`);
@@ -22,6 +23,7 @@ function Settings({ meta }: { meta: Meta }) {
   const told = useTold();
   useFollowing(listenAnimations, animationsOff);
   useFollowing(listenBackground, background);
+  useFollowing(listenLayout, layout);
   const [nudge, setNudge] = useState(durationOf(meta.nudgeAfter ?? 45_000));
   const [said, setSaid] = useState('');
   const [copied, setCopied] = useState(false);
@@ -51,6 +53,17 @@ function Settings({ meta }: { meta: Meta }) {
             </button>
           ))}
         </div>
+      </div>
+      <div class="help-field" role="radiogroup" aria-label="Layout">
+        <span>Layout</span>
+        <div class="help-choices">
+          {(['usual', 'golden'] as const).map((one) => (
+            <button key={one} type="button" role="radio" class="help-choice help-layout" data-layout-choice={one} aria-checked={layout() === one} onClick={() => chooseLayout(one)}>
+              {{ usual: 'Usual', golden: 'Golden ratio' }[one]}
+            </button>
+          ))}
+        </div>
+        <small class="dim">An experiment: the column, the stage, the question and the field in proportions of φ.</small>
       </div>
       <label class="help-field">
         <span>How long what you send may sit unread before the nudge to your agent</span>

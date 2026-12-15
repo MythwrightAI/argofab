@@ -86,3 +86,4 @@ that exists, and this index to every entry with its status and date.
 | [0036](0036-the-panel-signs-a-browser-in.md) | The panel signs a browser in, as `mw open` does | accepted | 2026-12-13 |
 | [0037](0037-the-person-hears-project-not-factory.md) | The person hears project, never factory | accepted | 2026-12-13 |
 | [0038](0038-no-prototype-before-the-spec.md) | No prototype before the spec; the template is still chosen early | accepted | 2026-12-14 |
+| [0039](0039-an-experiment-the-interview-laid-out-by-the-golden-ratio.md) | An experiment: the interview laid out by the golden ratio | proposed | 2026-12-14 |

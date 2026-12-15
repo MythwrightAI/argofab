@@ -23,8 +23,9 @@ import { holdClear, refreshClear } from './bubbles.tsx';
 import { SlideStage } from '../../moonglass/src/preact/index.ts';
 
 /** The upper part's height: from the slides' first line to a notch over the field, at the front screen's height, and
- *  never so short that a question has no room. Its size is the window's alone. */
-const UPPER = 'calc(max(50% - 12px + 1vh, var(--mg-stage-first-line) + var(--mg-stage-field-gap, 8px) + 196px) - var(--mg-stage-field-gap, 8px))';
+ *  never so short that a question has no room. Its size is the window's alone. Golden ratio (golden.css) sets its own,
+ *  `--golden-upper`, on an element round the stage. */
+const UPPER = 'var(--golden-upper, calc(max(50% - 12px + 1vh, var(--mg-stage-first-line) + var(--mg-stage-field-gap, 8px) + 196px) - var(--mg-stage-field-gap, 8px)))';
 
 /** How long the bubbles hold their places after an answer is sent, for the agent's next question to come in. */
 const ANSWERED_HOLD_MS = 1500;

@@ -44,7 +44,7 @@ many round trips under the views' pill, the stage holding still (`-template`, `-
 and its first item clear of the page's top and of the window's strip (`-column`), bubbles that go round new content without jitter (`-jitter`), the glass field's letters on its
 middle (`-field`), the pill's gliding pane (`-glide`) and animations and the background kept as the person chose them
 over a system that asks for reduced motion (`-motion`), and Help and settings' Profile, reached by the keyboard and kept
-in `profile.toml` (`-profile`), look.toml taken up by an open page with no reload (`-look`), the column's groups folding by click and keys, kept per session and folded once at approval (`-groups`), the lines to paste and the keyboard in them (`-lines`), and the three ways to bring an agent in with the interview held in a channel, on a server of its own (`-run`).
+in `profile.toml` (`-profile`), look.toml taken up by an open page with no reload (`-look`), the column's groups folding by click and keys, kept per session and folded once at approval (`-groups`), the lines to paste and the keyboard in them (`-lines`), the three ways to bring an agent in with the interview held in a channel, on a server of its own (`-run`), and Layout: Golden ratio, its proportions read from the boxes at 1920×1080, 1440×900 and 1280×800 and chosen in Settings (`-golden`, decision 0039). `node test/golden.mjs` shoots the usual and the golden layout at those sizes into `docs/shots/golden/` for comparing them.
 
 ## The wizard
 
@@ -74,7 +74,7 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   `session.tsx`; the objectives bar `steprail.tsx`, moon glass's Outline drawn as a step rail (its decision 0073) in groups that fold (`shared/groups.ts`: Initial setup, Build setup, and any an objective's `group` names), and the Objectives table
   `stepstable.tsx` (decision 0018; each session's `steps.toml` by `server/stepsfile.ts`); every key and the `?` sheet `keys.tsx` (decision 0016: every action
   has a key, and the browser check fails on a palette command with none). The slides are a fixed stage
-  (`carousel.tsx`, on moon glass's `SlideStage` framed: its column, ‹ and ›, fit and foot); `square.css` keeps the panel's own corners square. What any editor would want is moon glass's
+  (`carousel.tsx`, on moon glass's `SlideStage` framed: its column, ‹ and ›, fit and foot); `square.css` keeps the panel's own corners square. `golden.css` is Layout: Golden ratio, an experiment (decision 0039, `golden.ts` its setting and numbers): every rule under `:root[data-layout='golden']`, so Usual is untouched. What any editor would want is moon glass's
   (its docs/parts.md): the glass composer (`look="glass"`), the tooltip (`Tips`, `data-tip`), the pill's gliding pane
   (`Glide`), Help and settings and the projects' dialogs (`app.dialogs`, `Dialog`), the slow motion and the corners'
   tokens.

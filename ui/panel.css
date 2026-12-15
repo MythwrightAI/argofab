@@ -1,6 +1,6 @@
 /* The panel's stylesheet: the layout (wizard.css, which brings moon glass, the theme and the views), then what
    overrides it (last.css), the interview's slides (slides.css), the left column with the projects' dialogs
-   (column.css) and its lines (rail.css). */
+   (column.css) and its lines (rail.css); last, Layout: Golden ratio (golden.css, decision 0039). */
 @import './wizard.css';
 @import './plan.css';
 @import './levels.css';
@@ -9,3 +9,4 @@
 @import './column.css';
 @import './rail.css';
 @import './square.css';
+@import './golden.css';

@@ -30,6 +30,7 @@ import { rootLog, watchRoot } from './browser-root.mjs';
 import { connectLines } from './browser-lines.mjs';
 import { runOneForMe } from './browser-run.mjs';
 import { signInByLink } from './browser-signin.mjs';
+import { goldenHeld } from './browser-golden.mjs';
 
 const failed = [];
 const said = (ok, line) => {
@@ -164,7 +165,7 @@ try {
   await page.click('.help-guide:has-text("works")');
   said((await page.locator('.help-guide-text').textContent()).includes('The interview'), 'a guide opens in place');
   await page.click('.mg-dialog-section:has-text("Settings")');
-  said((await page.getAttribute('.help-choice[aria-checked="true"]', 'role')) === 'radio' && (await page.locator('.help-choice[aria-checked="true"]').textContent()) === 'Bubbles', 'Settings offers the background, bubbles to start');
+  said((await page.getAttribute('[aria-label="Background"] .help-choice[aria-checked="true"]', 'role')) === 'radio' && (await page.locator('[aria-label="Background"] .help-choice[aria-checked="true"]').textContent()) === 'Bubbles', 'Settings offers the background, bubbles to start');
   await page.click('.help-choice:has-text("None")');
   said(await page.waitForSelector('.mg-backdrop-layer', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'None takes the background away');
   await page.click('.help-choice:has-text("Bubbles")');
@@ -714,6 +715,9 @@ try {
       await settled(page);
       await page.screenshot({ path: join(shots, '2-visual.png') });
       await page.setViewportSize({ width: 1920, height: 1080 });
+      // Layout: Golden ratio, in pages of its own at three sizes, each proportion read from the boxes (decision 0039).
+      await goldenHeld(browser, url, said);
+      said(!(await page.evaluate(() => document.documentElement.dataset.layout)), 'this page stays in the usual layout meanwhile');
     }
     if (asked === 4) {
       // The visual's connection is reset twice, as WSL's forwarding once did (argofab-18): never the browser's error

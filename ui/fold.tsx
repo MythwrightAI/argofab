@@ -7,6 +7,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Drawer } from '../../moonglass/src/preact/index.ts';
+import { goldenFoldBelow, listenLayout } from './golden.ts';
 
 const heard = new Set<() => void>();
 const px = (name: string, fallback: number) => {
@@ -16,12 +17,18 @@ const px = (name: string, fallback: number) => {
 
 /** The window width below which the column folds: twice the column and its gap, and the centred content between. */
 export function foldBelow(content: 'interview' | 'front'): number {
+  // Golden ratio (decision 0039): the column stands beside the interview, not over its edge; it folds only where it and
+  // the stage's least content no longer fit side by side.
+  if (content === 'interview' && document.documentElement.dataset.layout === 'golden') return goldenFoldBelow();
   const rail = px('--rail-w', 200) + px('--rail-gap', 24);
   const middle = content === 'interview' ? px('--mg-content-width', 1080) + 2 * (px('--mg-stage-nav-gap', 14) + 36) : px('--front-w', 720);
   return 2 * rail + middle;
 }
 
-if (typeof window !== 'undefined') window.addEventListener('resize', () => heard.forEach((one) => one()));
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', () => heard.forEach((one) => one()));
+  listenLayout(() => heard.forEach((one) => one()));
+}
 
 /** Whether the column is folded for this content, followed as the window changes. */
 export function useFolded(content: 'interview' | 'front'): boolean {
