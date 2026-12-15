@@ -137,7 +137,9 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
     return (
       <div class="plan" ref={holder}>
         <div class="plan-empty">
-          {making.error ? (
+          {making.taken && !making.project ? (
+            <Taken taken={making.taken} said={making.error ?? ''} />
+          ) : making.error ? (
             <div class="plan-notice" role="alert">
               <strong>{making.project ? 'The board cannot be read.' : 'There is no Mythwright project to build in.'}</strong>
               <p>{making.error}</p>
@@ -410,6 +412,49 @@ function CardEditor({ board, card, close, act }: { board: Board; card: PlanCard 
         </div>
       </form>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The project's name taken already in Mythwright (argofab-55): what Mythwright said, whose it is, and the person's
+ * choice: open that project for this build, or call this one something else. It is never made as name-2 by itself.
+ */
+function Taken({ taken, said }: { taken: string; said: string }) {
+  const [called, setCalled] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const act = (body: Record<string, string>) => {
+    setBusy(true);
+    send('/api/project/use', body)
+      .then(
+        () => setError(''),
+        (failed: Error) => setError(failed.message),
+      )
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div class="plan-notice plan-taken" role="alert">
+      <strong>That name is taken in Mythwright.</strong>
+      <p>{said}</p>
+      <div class="card-actions">
+        <button class="mg-button" onClick={() => act({ project: taken })} disabled={busy}>
+          Open {taken}
+        </button>
+      </div>
+      <form
+        class="plan-taken-name"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (called.trim()) act({ called: called.trim() });
+        }}
+      >
+        <input class="field" value={called} placeholder="Call this one something else" aria-label="Call this project something else" onInput={(event) => setCalled((event.target as HTMLInputElement).value)} />
+        <button type="submit" class="mg-button primary" disabled={busy || !called.trim()}>
+          Make it
+        </button>
+      </form>
+      {error && <p class="error">{error}</p>}
     </div>
   );
 }

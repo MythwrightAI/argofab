@@ -698,3 +698,15 @@
   font-family: var(--w-mono);
   font-size: 13px;
 }
+
+/* A project's name taken in Mythwright (argofab-55): open that one, or name this one and make it. */
+.plan-taken-name {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.plan-taken-name .field {
+  flex: 1;
+  min-width: 0;
+}

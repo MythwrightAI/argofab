@@ -264,6 +264,18 @@ try {
   assert.equal(left.length, 0, `nothing runs for it: ${JSON.stringify(left)}`);
   await until('the panel letting it go', (one) => one.making?.gone === true);
   said('a draft forgotten: stopping what runs for it takes more than the key holds, so the person does it as themselves, and the panel lets it go');
+  // Another session named as a project there is (argofab-55): Mythwright refuses the name, saying whose it is; never
+  // tile-forge-2. The person calls this one something else, and it is made under that.
+  assert.equal((await call('/api/begin', { text: 'Another level editor' })).status, 200);
+  assert.equal((await call('/api/agent/spec', { text: '# Tile Forge\n' }, credential)).status, 200);
+  const takenPlan = await call('/api/agent/plan', { cards: [{ title: 'One' }] }, credential);
+  assert.equal(takenPlan.status, 409, JSON.stringify(takenPlan.body));
+  assert.match(String(takenPlan.body.error), /taken|already a project/, String(takenPlan.body.error));
+  assert.equal((await state()).making.taken, 'tile-forge');
+  assert.ok(!mw('project', 'list').projects.some((one: any) => /^tile-forge-\d$/.test(one.id)), 'never numbered');
+  assert.equal((await call('/api/project/use', { called: 'Tile Forge Two' })).status, 200);
+  assert.equal((await state()).session.state.project, 'tile-forge-two');
+  said(`a name taken is refused in Mythwright's words (${String(takenPlan.body.error).slice(0, 120)}), never numbered, and the person names this one`);
   await channelled(factory, scratch, program, said, person, grant, `key:${ours.id}`);
   // Revoked in Mythwright, the key stops at once, and the panel says how to grant another.
   assert.equal(spawnSync(program, ['key', 'revoke', String(ours.id), '--url', factory], { env }).status, 0);

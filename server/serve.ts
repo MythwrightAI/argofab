@@ -747,6 +747,12 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         throw error;
       }
     }
+    if (path === '/api/project/use') {
+      // A name taken (argofab-55): the person opens the project that has it, or names this one (`called`) and it is made.
+      const project = await built(() => (typeof body.called === 'string' && body.called.trim() ? building.project(openSession(), body.called) : building.use(openSession(), String(body.project ?? ''))));
+      changed();
+      return send(response, 200, { project });
+    }
     if (path === '/api/project/anew') {
       const project = await built(() => building.anew(openSession()));
       changed();

@@ -27,6 +27,15 @@ export class FactoryRefused extends Error {
   }
 }
 
+/** A project's name or id taken already (argofab-55): Mythwright's sentence, whose it is, and the id asked. */
+export class ProjectTaken extends FactoryRefused {
+  readonly taken: string;
+  constructor(message: string, taken: string) {
+    super(message, 409);
+    this.taken = taken;
+  }
+}
+
 export interface FactoryOptions {
   /** The `mw` program, for what the API has no door for. */
   program: string;
@@ -112,6 +121,12 @@ export class Factory {
   }
 
   /** Whether a factory answers, as whom; a sentence saying how to reach one where none does. */
+  /** A project's name where Mythwright has it under that id (or an alias of it); none where it has not. */
+  async exists(project: string): Promise<string | null> {
+    const there = await this.ask(() => this.api.get(`/api/projects/${at(project)}`).catch((error) => (error instanceof MythwrightRefused && error.status === 404 ? null : Promise.reject(error))));
+    return there ? String(there.name ?? there.id ?? project) : null;
+  }
+
   async answers(): Promise<string> {
     const me = await this.ask(() => this.api.get('/api/me'));
     return String(me.account?.name ?? me.name ?? 'someone');
@@ -119,45 +134,42 @@ export class Factory {
 
   /**
    * A new project for the build (or, in a channel's interview, for the interview from its first message): made under
-   * the id asked (or with a number after, where it is taken), then given its title; its id. A create that fails once
-   * the project is there (its setting up stopped, or its answer lost) is repaired in place, never made again as id-2.
+   * the id asked, then given its title; its id. A name taken already is refused by Mythwright with a sentence saying
+   * whose it is, and that is said to the person as `ProjectTaken`, who chooses: open that project, or call this one
+   * something else (argofab-55). It is never made again as id-2. A create that fails once the project is there (its
+   * setting up stopped, or its answer lost) is repaired in place.
    */
   async project(id: string, title: string, leave: readonly string[] = []): Promise<string> {
-    let last: unknown;
     // Set up as `mw project create` sets one up: with what the factory starts a project with (its board, fleet and
     // library, as its meta says which are on), but what is left out (an interview's project has no fleet until its
     // team is made, decision 0030).
-    const [starts, listed] = await this.ask(() => Promise.all([this.api.get('/api/meta'), this.api.get('/api/projects')]));
+    const starts = await this.ask(() => this.api.get('/api/meta'));
     const setUp: string[] = (starts.project_starts ?? []).filter((one: any) => one.on === true && !leave.includes(String(one.name))).map((one: any) => String(one.name));
-    // An id taken already, as far as the key sees, is not tried; one taken by a project it does not open is refused
-    // as taken, and the next is tried.
-    const taken = new Set((listed.projects ?? []).map((one: any) => String(one.id)));
-    for (const tried of [id, `${id}-2`, `${id}-3`].filter((one) => !taken.has(one))) {
-      const named = async (made: string) => {
-        if (title && title !== made) await this.api.patch(`/api/projects/${at(made)}`, { name: title });
-        return made;
-      };
-      try {
-        return await named(String((await this.api.post('/api/projects', { name: tried, set_up: setUp })).id));
-      } catch (error) {
-        last = error;
-        if (!(error instanceof MythwrightRefused) || error.status === 401) break;
-        if (error.status === 409 || error.kind === 'conflict') continue;
-        // Refused otherwise, or not answered: the project may be there all the same, made by this create (it was not
-        // there before it), and is set up again where it is.
-        const there = await this.api.get(`/api/projects/${at(tried)}`).catch(() => null);
-        if (there) {
-          try {
-            return await named(await this.repair(String(there.id ?? tried), setUp));
-          } catch (again) {
-            last = again;
-            break;
-          }
-        }
-        if (error.status === 0) break;
+    const named = async (made: string) => {
+      if (title && title !== made) await this.api.patch(`/api/projects/${at(made)}`, { name: title });
+      return made;
+    };
+    try {
+      return await named(String((await this.api.post('/api/projects', { name: id, set_up: setUp })).id));
+    } catch (error) {
+      if (!(error instanceof MythwrightRefused)) throw error;
+      if (error.status === 409 || error.kind === 'conflict') {
+        // The project that has it, as Mythwright names it (by its name, it may be under another id); else the id asked.
+        const said = error.message.replace(/^Mythwright said: /, '');
+        throw new ProjectTaken(said, said.match(/there is already a project .*?\(\x60([^\x60]+)\x60/)?.[1] ?? id);
       }
+      // Refused otherwise, or not answered: the project may be there all the same, made by this create (it was not
+      // there before it), and is set up again where it is.
+      const there = error.status === 401 ? null : await this.api.get(`/api/projects/${at(id)}`).catch(() => null);
+      if (there) {
+        try {
+          return await named(await this.repair(String(there.id ?? id), setUp));
+        } catch (again) {
+          throw again instanceof MythwrightRefused ? new FactoryRefused(again.message, again.status) : again;
+        }
+      }
+      throw new FactoryRefused(error.message, error.status);
     }
-    throw last instanceof MythwrightRefused ? new FactoryRefused(last.message, last.status) : last;
   }
 
   /**

@@ -111,7 +111,9 @@ export async function standinFactory({ file, token }) {
     if (method === 'GET' && path === '/api/projects') return { projects: Object.entries(state.projects).map(([id, one]) => ({ id, name: one.name })) };
     if (method === 'POST' && path === '/api/projects') {
       const id = slug(String(body.name ?? ''));
-      if (state.projects[id] || state.aliases[id]) throw new Refused(409, `there is a project ${id} already: give another name`, 'conflict');
+      // A name taken is refused saying whose it is, as Mythwright does since its card 1462; never made as id-2.
+      const holder = state.projects[id] ? id : state.aliases[id];
+      if (holder) throw new Refused(409, `\`${body.name}\` is taken: there is already a project ${state.projects[holder]?.name ?? holder} (\`${holder}\`, made by user:standin). Call this one something else, or open that one`, 'conflict');
       if (!(body.set_up ?? []).includes('board')) throw new Refused(400, 'the stand-in makes only projects set up with a board');
       state.made = [...(state.made ?? []), id];
       state.projects[id] = {

@@ -11,7 +11,7 @@ import { argv } from '../shared/setup.ts';
 import type { Entry } from '../shared/session.ts';
 import { drafting, planning, Refused, specTitle } from '../shared/session.ts';
 import type { Factory } from './factory.ts';
-import { FactoryRefused } from './factory.ts';
+import { FactoryRefused, ProjectTaken } from './factory.ts';
 import type { Session, Store } from './store.ts';
 
 /** What the page is told of the build. */
@@ -26,6 +26,8 @@ export interface BuildTold {
   gone: boolean;
   /** Why the board cannot be read or the project made, as a sentence with what to do; none when all is well. */
   error: string | null;
+  /** The name the project was to be made under, taken already (argofab-55): the person opens that one or names this one. */
+  taken: string | null;
 }
 
 /** A refusal for whoever asked, with the HTTP status it is answered with. */
@@ -48,6 +50,7 @@ export class Building {
   private changed: () => void;
   private board: Board | null = null;
   private error: string | null = null;
+  private taken: string | null = null;
   private gone = false;
   private following: { project: string; stop: () => void } | null = null;
   private reading: ReturnType<typeof setTimeout> | null = null;
@@ -67,7 +70,7 @@ export class Building {
     const project = session?.state.project ?? null;
     // Nothing to show before the spec (an interview held in a channel has its project from the first message).
     if (!session || !session.state.spec) return null;
-    return { project, factory: this.factory.where(), board: project && this.board?.project === project ? this.board : null, programs: this.programs, gone: Boolean(project) && this.gone, error: this.error };
+    return { project, factory: this.factory.where(), board: project && this.board?.project === project ? this.board : null, programs: this.programs, gone: Boolean(project) && this.gone, error: this.error, taken: project ? null : this.taken };
   }
 
   /** Follows the open session's project, if it has one; reads its board at once. */
@@ -138,29 +141,39 @@ export class Building {
   }
 
   /** The session's project, made in the factory where it has none yet (once, however often it is asked meanwhile). */
-  project(session: Session): Promise<string> {
+  project(session: Session, called?: string): Promise<string> {
     if (session.state.project) return Promise.resolve(session.state.project);
     if (!this.making) {
-      this.making = this.make(session).finally(() => (this.making = null));
+      this.making = this.make(session, called).finally(() => (this.making = null));
       this.track(this.making);
     }
     return this.making;
   }
 
-  private async make(session: Session): Promise<string> {
+  private async make(session: Session, called?: string): Promise<string> {
     try {
       drafting(session.state);
       await this.factory.answers();
-      // Named after the application: as the agent named it with the plan, else by the spec's title, else the brief.
-      const title = session.state.naming?.title || session.state.title?.text || specTitle(session.state) || 'A new application';
-      const id = session.state.naming?.name || slugOf(title);
+      // Named after the application: as the person calls it where its name was taken, else as the agent named it with
+      // the plan, else by the spec's title, else the brief.
+      const title = called?.trim() || session.state.naming?.title || session.state.title?.text || specTitle(session.state) || 'A new application';
+      const id = called?.trim() ? slugOf(called) : session.state.naming?.name || slugOf(title);
       const project = await this.factory.project(id, title);
       this.store.add(session, { kind: 'project', project, name: title });
       this.error = null;
+      this.taken = null;
       this.watch(session);
       return project;
     } catch (error) {
       if (error instanceof Refused) throw new BuildRefused(409, error.message);
+      // Taken already: said as Mythwright says it, for the person to open that one or call this one something else.
+      if (error instanceof ProjectTaken) {
+        this.taken = error.taken;
+        this.error = error.message;
+        this.changed();
+        throw new BuildRefused(409, error.message);
+      }
+      this.taken = null;
       this.error = said(error);
       this.changed();
       throw new BuildRefused(503, this.error);
@@ -389,6 +402,23 @@ export class Building {
     this.error = null;
     this.board = null;
     return this.project(session);
+  }
+
+  /**
+   * Opens the project whose name was taken for this session (argofab-55), at the person's word: the plan is written to
+   * its board. Only the one Mythwright named as taken, and only while the session has none.
+   */
+  async use(session: Session, project: string): Promise<string> {
+    if (session.state.project) throw new BuildRefused(409, `This interview builds in ${session.state.project} already.`);
+    if (!this.taken || this.taken !== project) throw new BuildRefused(409, `${project} is not the project whose name was taken; make the project again to choose.`);
+    const there = await this.mythwright(() => this.factory.exists(project));
+    if (!there) throw new BuildRefused(404, `There is no project ${project} in Mythwright now; make the project again.`);
+    this.store.add(session, { kind: 'project', project, name: there });
+    this.taken = null;
+    this.error = null;
+    this.watch(session);
+    this.changed();
+    return project;
   }
 
   /** The draft project taken out of the factory, into its Trash, with what runs for it stopped; the plan goes with it. */
