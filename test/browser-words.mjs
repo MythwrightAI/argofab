@@ -2,7 +2,10 @@
 // argofab-29): a request is done, shown and the question asked again, the step where it was; an answer in words is
 // taken as the answer, and the next question comes. Called by browser.mjs with the look question open.
 
-export async function wordsJudged({ page, said, shown }) {
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+export async function wordsJudged({ page, said, shown, data }) {
   // The page's own reading of the state, signed in as the person.
   const state = async () => (await page.evaluate(() => window.panelState())).session;
   // Asked for one answer, several may be taken (argofab-75): with Shift and a number, or by Pick more than one; the one
@@ -37,19 +40,22 @@ export async function wordsJudged({ page, said, shown }) {
   await page.evaluate(() => {
     window.__taken = [];
     const look = () => {
-      const now = document.querySelector('.pane:not([hidden]) .remark-taken')?.textContent ?? (window.__taken.length ? 'none' : '');
+      const now = document.querySelector('.pane:not([hidden]) .remark-taken')?.textContent.replace(/(a second|\d+ seconds)/, 'a while') ?? (window.__taken.length ? 'none' : '');
       if (now && now !== window.__taken.at(-1)) window.__taken.push(now);
     };
     window.__takenSeen = new MutationObserver(look);
     window.__takenSeen.observe(document.body, { childList: true, subtree: true, characterData: true });
   });
+  const look = readFileSync(join(data, 'look.toml'), 'utf8');
+  writeFileSync(join(data, 'look.toml'), 'slow_after = "1s"\n');
   await page.fill(`${shown} .card .mg-composer-field`, 'I specialise in Rust, so use it where you can');
   await page.keyboard.press('Enter');
   const noted = await page.waitForSelector(`${shown} .remark.agent:has-text("Noted: Rust wherever it fits")`, { timeout: 15_000 }).then(() => true, () => false);
   await page.waitForTimeout(200);
   const steps = await page.evaluate(() => (window.__takenSeen.disconnect(), window.__taken));
   const under = await page.evaluate((shown) => [...document.querySelectorAll(`${shown} .remarks > *`)].map((one) => one.textContent.slice(0, 40)), shown);
-  said(noted && ['Sent,Read,none', 'Read,none'].includes(steps.join()) && (await state()).state.open?.id === asked.id, `what is typed is said to be taken, then answered by one line under it, the question open still (${JSON.stringify({ steps, under })})`);
+  writeFileSync(join(data, 'look.toml'), look);
+  said(noted && /^(Sent,)?Read,Read\. Stand-in agent has been at it for a while\.,none$/.test(steps.join()) && (await state()).state.open?.id === asked.id, `what is typed is said to be taken, then for how long with no word, then answered by one line under it, the question open still (${JSON.stringify({ steps, under })})`);
   await page.fill(`${shown} .card .mg-composer-field`, 'build me an azure themed editor');
   await page.keyboard.press('Enter');
   const shownAzure = await page.waitForSelector(`${shown} .slide.stage .q-visual iframe[data-visual="visual:azure.html"]`, { timeout: 15_000 }).then(() => true, () => false);

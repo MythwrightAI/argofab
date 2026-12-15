@@ -170,6 +170,18 @@ With set, records the extensions the person chose at the Extensions objective, o
 "name | what it does in the app | what the person must supply to connect it". Each becomes an entry of the brief
 and a card for the building agent. Without a word, prints the spec's Extensions section for them, to put in the spec.`,
   },
+  doing: {
+    flags: {},
+    words: 'optional',
+    line: 'doing < lines: what you are doing now, as a short list the person follows; doing clear takes it away',
+    usage: `doing < list.txt
+doing clear
+
+Shows the person what you are doing, the whole list each time, a line each on standard input: "done | Read your answer",
+"doing | Choosing the stack", "waiting | Drawing the choices". Plain words, at most 12 lines. Say it where what you do
+next takes several steps or more than about half a minute, and again as a line is begun or done; never for a short
+answer. The next question or the spec ends it.`,
+  },
   step: {
     flags: {},
     words: 'needed',

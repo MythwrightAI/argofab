@@ -16,6 +16,7 @@ import { unanswered } from '../shared/taken.ts';
 import type { Fitting } from '../shared/fitted.ts';
 import { refitted, UNFITTED } from '../shared/fitted.ts';
 import { Taken } from './taken.tsx';
+import { Waiting } from './waiting.tsx';
 import { NudgeCopy, Unheard } from './unheard.tsx';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { StepRail } from './steprail.tsx';
@@ -864,6 +865,9 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   const unsaid = new Set(state.says.filter((one) => state.unsaid.includes(one.id)).map((one) => one.seq));
   const lately = sinceLast(session.entries).filter((one) => !unsaid.has(one.seq));
   const now = headline(told, state, name, session.entries, Date.now());
+  // While it is the agent's turn the stage itself says what was sent and what came back (waiting.tsx).
+  const sent = session.entries.findLast((one) => one.from === 'person' && SENDING.has(one.kind));
+  const onAgent = Boolean(!open && sent && state.brief !== null && pending && (now.busy || now.nudge));
   const stageKey = open ? open.id : `${state.phase}-${now.thinking}`;
   const said = lately.map((entry) =>
     entry.kind === 'say' ? <Remark key={entry.seq} who={told.agent?.name ?? 'Your agent'} text={entry.text} kind="agent" /> : entry.kind === 'message' ? <Remark key={entry.seq} who="You said" text={entry.text} kind="person" /> : null,
@@ -883,7 +887,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
       slide={(id) => <SlideOf told={told} id={id} />}
       heading={heading}
       foot={foot}
-      under={said.some(Boolean) ? <div class="remarks">{said}</div> : null}
+      under={said.some(Boolean) && !onAgent ? <div class="remarks">{said}</div> : null}
       home={
         <div class="stage-inner arrive" key={stageKey}>
           {heading(homeId) && <p class="slide-objective">{heading(homeId)}</p>}
@@ -892,7 +896,12 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
       }
     />
   );
-  const status = (
+  // Waiting on the agent: what it heard, what it is at and what is known so far, in the status' place (waiting.tsx).
+  const status = onAgent && !now.nudge ? (
+    <Waiting told={told} state={state} entries={session.entries} sent={sent!} gone={false} go={go} add={() => root.current?.querySelector<HTMLElement>('.slides-field-home .mg-composer-field')?.focus({ preventScroll: true })} />
+  ) : onAgent ? (
+    <Waiting told={told} state={state} entries={session.entries} sent={sent!} gone go={go} add={() => undefined} />
+  ) : (
     <div class="status">
       <h1 class={`stage-title ${now.thinking ? 'thinking' : ''} ${now.nudge ? 'unheard' : ''}`}>
         {now.title}

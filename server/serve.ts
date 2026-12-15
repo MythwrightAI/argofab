@@ -19,10 +19,11 @@ import { Doors } from './auth.ts';
 import { PROTOTYPE_POLICY, prototype, VISUAL_TYPES, withShown } from './framed.ts';
 import { guides, instructions, message } from './instructions.ts';
 import { Listening } from './listening.ts';
-import type { BuildTold } from './building.ts';
+import { Progress } from './progress.ts';
+import type { Told } from './told.ts';
+import { tasksOf, TasksRefused } from '../shared/waiting.ts';
 import { BuildRefused, Building } from './building.ts';
 import { ChannelInterview, interviewerPage, LOOK_FILE } from './channelled.ts';
-import type { EngineTold } from './engine.ts';
 import { Engine } from './engine.ts';
 import { Factory } from './factory.ts';
 import { connected, connectionTold, either } from './mythwright.ts';
@@ -33,7 +34,6 @@ import { spawnSync } from 'node:child_process';
 import type { Session } from './store.ts';
 import { Store } from './store.ts';
 import { Watched } from './watched.ts';
-import type { Profile } from '../shared/profile.ts';
 import { checkedProfile, NO_PROFILE, profileToml, readProfile, saysAnything } from '../shared/profile.ts';
 import { writeWhole } from './files.ts';
 import { opensRun, runPage, runTitle, writeRun } from './run.ts';
@@ -44,6 +44,8 @@ import type { Carried } from './signin.ts';
 import { BY, cookieName, cookieOf, PAGE_KEY, SignIns } from './signin.ts';
 import type { Look } from '../shared/look.ts';
 import { durationOf, lookSetsNothing, lookToml, readLook } from '../shared/look.ts';
+
+export type { ConnectedTold, Told } from './told.ts';
 
 export interface Options {
   port: number;
@@ -59,56 +61,6 @@ export interface Options {
   mw?: string;
   /** The grace between one `wait` and the next: how long after a `wait` ends the agent still counts as listening. */
   listenMs?: number;
-}
-
-/** A Mythwright the person connected, as Help and settings shows it. */
-export type ConnectedTold = NonNullable<Awaited<ReturnType<typeof connectionTold>>>;
-
-/** What the page is told, whole, each time anything changes. The agent's `lists`: who says the models it offers, and so
- *  can be asked (argofab-42); null for one whose model is chosen in its own program alone. `offered`: the models are
- *  Mythwright's list for its program and not the agent's own (argofab-60): whose program, what each is called, and which
- *  is the one it says it runs on; `asking` while its program is asked. `cannot`: why it could not switch to the one last asked, in its words. */
-export interface Told {
-  agent: { name: string; joined: string; model: string; models: string[]; asked: string | null; askedList: boolean; lastListening: string | null; tookOver: string | null; lists: 'agent' | 'mythwright' | null; offered: { by: string; labels: Record<string, string>; using: string | null } | null; asking: boolean; cannot: string | null } | null;
-  /** Which build of the page the server serves: a page built before reloads itself when it sees another. */
-  build: string;
-  /** The agent is waiting on the person (a `wait` is held open). */
-  waiting: boolean;
-  /** The agent is listening: a `wait` is held open under its credential, or one ended within the grace (its next is
-   *  on the way). Inactive otherwise: what the person sends sits unread until the agent runs `wait` again. */
-  listening: boolean;
-  /** The agent is at work: handed something, or heard from, since it last waited, and not silent for longer than
-   *  `working_for` (argofab-39); in a channel, its ⏳ is on something the person said. */
-  working: boolean;
-  /** How long what the person sent may sit unread before the panel offers a nudge (`nudge_after` in the settings). */
-  nudgeAfterMs: number;
-  /** The front screen's line and the examples its field types (`front_line`, `front_examples` in the settings). */
-  front: { line: string; examples: string[] };
-  /** How far the agent has read what the person said: the number of the last entry `wait` handed it; and when. */
-  read: number;
-  readAt: string | null;
-  /** In a channel, what the person said that the agent has its ⏳ on (argofab-31); null where its wait tells. */
-  atWork: number[] | null;
-  session: (Session & { brief: string }) | null;
-  /** How often each figure of the open session has arrived since the server started, by `<version>/<name>`: a figure's
-   *  address changes with its own arrivals alone, so one asked for before it arrived (and missed) is asked again, and
-   *  none is fetched again as anything else happens (argofab-56). */
-  figured: Record<string, number>;
-  /** The Mythwright inside this app (decision 0044): its version, and why it cannot run where it cannot; none where the
-   *  person connected one of theirs. */
-  engine: EngineTold | null;
-  /** From the approved spec on: the Mythwright project and its board as Mythwright says it is. */
-  making: BuildTold | null;
-  /** Where a new interview is held (`interview` in the settings, decision 0030), and where the open one is: the
-   *  Mythwright project and channel of one held in a channel, or none. */
-  interview: 'files' | 'channel';
-  /** `held`: the person's first message waits for an agent to be in the channel (decision 0031). */
-  channel: { project: string; channel: string; held: boolean } | null;
-  /** The person's profile (`<data>/profile.toml`, followed as it changes), and why the file is not what is in use. */
-  profile: Profile & { problem: string };
-  /** How the panel looks and feels: what look.toml sets (the rest are the defaults, shared/look.ts), which file that is
-   *  (the data folder's, or in a channel's interview the project's own), and why it is not what is in use. */
-  look: { set: Partial<Look>; file: string; problem: string };
 }
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.svg': 'image/svg+xml' };
@@ -212,11 +164,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null, offered: null, asking: false, cannot: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt, atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null, offered: null, asking: false, cannot: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt, progress: progress.told(), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
     const own = doors.agent();
     // Its own list stands; where it named none, what Mythwright lists for its program.
     const listed = own && !own.models.length ? offered.of(own) : null;
-    return { agent: own && { ...own, lists: 'agent', models: listed ? listed.models.map((one) => one.id) : own.models, offered: listed && { by: listed.by, labels: Object.fromEntries(listed.models.map((one) => [one.id, one.label])), using: inUse(own.model, listed.models) }, asking: offered.isAsking(own), cannot: own.asked ? null : cannotSwitch(session?.entries ?? [], own.model) }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt, atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
+    return { agent: own && { ...own, lists: 'agent', models: listed ? listed.models.map((one) => one.id) : own.models, offered: listed && { by: listed.by, labels: Object.fromEntries(listed.models.map((one) => [one.id, one.label])), using: inUse(own.model, listed.models) }, asking: offered.isAsking(own), cannot: own.asked ? null : cannotSwitch(session?.entries ?? [], own.model) }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt, progress: progress.told(), atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
   };
 
   const changed = () => {
@@ -255,6 +207,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
 
   /** When the agent last took something the person said, for how long it has been at it; none since the server began. */
   let readAt: string | null = null;
+  const progress = new Progress();
 
   /** Holds a `wait` until the person says something the agent has not read, or the time runs out. */
   const wait = (request: IncomingMessage, response: ServerResponse, seconds: number) => {
@@ -263,6 +216,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       if (entries.length) {
         store.setCursor(from, entries[entries.length - 1]!.seq);
         readAt = new Date().toISOString();
+        progress.took();
       }
       send(response, 200, { session: from.id, entries, state: from.state, ...how });
     };
@@ -455,6 +409,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const credential = doors.join(String(body.invitation ?? ''), String(body.name ?? ''), String(body.model ?? ''), Array.isArray(body.models) ? body.models : []);
       if (!credential) throw new Answer(401, 'That invitation lets nobody in: it is mistyped, used already or more than an hour old. Ask the person for a new one from the panel.');
       agentState.joined();
+      progress.clear();
       // Another agent taking over (Switch agent): the one before stays until now, its credential withdrawn by the
       // join; a wait it holds is answered that it was replaced, so it stops there.
       if (was) for (const early of [...ending]) early({ replaced: doors.agent()!.name });
@@ -472,6 +427,22 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const what = path.slice('/api/agent/'.length);
       commands.add(method, what + url.search);
       if (what !== 'wait' && what !== 'leave') agentState.heard();
+      if (what === 'doing') {
+        // What it is doing, said whole each time (argofab-73).
+        try {
+          progress.list(tasksOf((await json(request)).tasks));
+        } catch (error) {
+          throw error instanceof TasksRefused ? new Answer(409, error.message) : error;
+        }
+        changed();
+        return send(response, 200, { progress: progress.told() });
+      }
+      // Told once it is done, not as it is asked: a command refused did nothing.
+      response.once('finish', () => {
+        if (response.statusCode >= 300 || what === 'wait') return;
+        progress.command(what);
+        changed();
+      });
       if (what === 'instructions') return send(response, 200, instructions(`http://127.0.0.1:${port}`));
       if (what === 'session') {
         const held = store.channelOf(openSession());

@@ -2,6 +2,8 @@
 // person's `serve`. Its credential is kept in the person's settings (decision 0013), one file per address, readable
 // by them alone and never printed.
 
+import type { Task } from '../shared/waiting.ts';
+import { atHand, tasksIn, TasksRefused } from '../shared/waiting.ts';
 import { alike } from '../shared/several.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -327,6 +329,19 @@ async function run(argv: string[]): Promise<void> {
       if (words) throw new Said(`objectives takes set or clear, or nothing: ${NAME} objectives, ${NAME} objectives set < objectives.txt, ${NAME} objectives clear`);
       const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
       console.log(stepsTable(seen.session.state));
+      return;
+    }
+    case 'doing': {
+      if (words && words !== 'clear') throw new Said(`Hand the list on standard input, a line each: printf 'doing | Choosing the stack\\nwaiting | Drawing the choices' | ${NAME} doing; or ${NAME} doing clear`);
+      let tasks: Task[] = [];
+      try {
+        if (!words) tasks = tasksIn(await readAll());
+      } catch (error) {
+        throw error instanceof TasksRefused ? new Said(error.message) : error;
+      }
+      await call(url, 'POST', '/api/agent/doing', { tasks });
+      const now = atHand(tasks);
+      console.log(tasks.length ? `The person sees ${now ? `"${now.words}", ${now.nth} of ${now.of}` : `your list of ${tasks.length}`}. Say it again as a line is begun or done.` : 'The list is taken away.');
       return;
     }
     case 'session': {

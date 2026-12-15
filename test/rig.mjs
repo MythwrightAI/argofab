@@ -36,13 +36,18 @@ export function windowAt(scratch) {
 }
 
 /** Builds the panel, starts a server and a browser; `end()` stops everything it started. */
+/** `prepare`: given the data folder before the server starts, to write a session into it. */
 /** `interview`: where its interviews are held, written into its settings before it starts ("files" unless said). */
-export async function rig({ interview = 'files' } = {}) {
+export async function rig({ interview = 'files', prepare = null } = {}) {
   mkdirSync(join(root, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(root, 'target', 'browser-'));
   if (interview !== 'files') {
     mkdirSync(join(scratch, 'data'), { recursive: true });
     writeFileSync(join(scratch, 'data', 'settings.toml'), `interview = "${interview}"\n`);
+  }
+  if (prepare) {
+    mkdirSync(join(scratch, 'data'), { recursive: true });
+    await prepare(join(scratch, 'data'));
   }
   // The panel is built into the check's own folder and served from there: dist/ is the page a running server shows.
   // From approval on the build is made in the panel's own Mythwright (argofab-64): here the stand-in for its program

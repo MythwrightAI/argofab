@@ -111,6 +111,10 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   the project's title and the prototype's own options unless its options say otherwise, `pictureOf`, argofab-35); the panel hears the template's layout from
   its frame (`ui/layout.tsx`) and the person's changes go to the agent as the entry `layout`, said in words by
   `shared/layout.ts`. `test/standin-template.mjs` is the stand-in that does so, driven by `test/browser-template.mjs`.
+- While the agent works the stage says what it heard, what it is at, for how long and what is settled so far
+  (argofab-76): `ui/waiting.tsx`, its plain values `shared/waiting.ts`; `server/progress.ts` holds what the agent last
+  did at the panel's door and the list it says with `argofab doing`, in memory, in the shape of Mythwright's
+  `agent.planned`. Nothing there is guessed. `node test/waiting.mjs` shoots five moments of one wait.
 - The models a person's own agent may run on are its own to name; where it named none, Mythwright lists them for its
   program (argofab-60): `shared/offered.ts` matches the agent to a package by the name it gave, `server/offered.ts` asks
   `GET /api/providers/<name>/models`, as the agent connects where Mythwright has that package, and in the panel's own

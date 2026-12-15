@@ -523,7 +523,7 @@ try {
     const seen = [];
     window.__loader = seen;
     new MutationObserver(() => {
-      const title = document.querySelector('.pane:not([hidden]) .stage-title.thinking');
+      const title = document.querySelector('.pane:not([hidden]) .waiting .stage-title');
       if (title && !seen.includes(title.textContent)) seen.push(title.textContent);
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
@@ -534,7 +534,7 @@ try {
   said(jitter.frames >= 45 && jitter.followed > 3 && jitter.worst && jitter.worst.x <= 1 && jitter.worst.y <= 1, jitter.frames < 45 ? `the bubbles go round the question that comes in: too few frames to judge: ${jitter.frames} (load ${jitter.load})` : `the bubbles go round the question that comes in without jitter: over 1.5 s no bubble's axis turns back by more than 2 px more than once (${jitter.followed} followed; the worst ${JSON.stringify(jitter.worst)})`);
   await page.waitForSelector('.card[aria-labelledby="q-q2"]');
   const loader = await page.evaluate(() => window.__loader);
-  said(loader.some((one) => one.startsWith('Stand-in agent is thinking') || one.startsWith('Sent to Stand-in agent')), `between the answer and the next question, a loader with the agent's name (${loader.join(' / ')})`);
+  said(loader.some((one) => one.startsWith('Stand-in agent has what you sent') || one.startsWith('Sent to Stand-in agent')), `between the answer and the next question, what became of it with the agent's name (${loader.join(' / ')})`);
   said((await page.locator('.stage-title:has-text("Your turn")').count()) === 0, 'and never "Your turn" while the agent owes a reply');
   const first = (await (await fetch(`${url}/api/state`)).json()).session.state.questions[0].answer;
   said(first.text === 'and later my team' && first.chosen.length === 1, 'the answer went back with its choice and its words');
@@ -771,7 +771,7 @@ try {
       said(back, 'Try again loads it');
     }
     if (asked === 3) await focusGlows({ page, said, shots, where: 'the interview', shot: { option: '.option', objective: '.mg-outline-line:not(.mg-outline-line-section)', chevron: '.mg-stage-nav:not(:disabled)', segment: '.segment', agent: '.agent-line-models' } });
-    if (asked === 3) await wordsJudged({ page, said, shown }).then(() => modelChosen({ page, said, shown }));
+    if (asked === 3) await wordsJudged({ page, said, shown, data }).then(() => modelChosen({ page, said, shown }));
     else {
       await page.focus('.card button.option >> nth=0');
       await page.keyboard.press('1');
