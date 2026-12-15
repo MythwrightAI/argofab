@@ -20,6 +20,8 @@ moved (argofab-63), looking as if they had.
 
 - The composer under the stage is the same one on every slide: never hidden, moved or drawn twice, with its button, the
   agent's line and what is half written in it.
+- It has one place through the whole interview, whether a question shows a picture or not: a little lower than on the
+  front screen, by the room a picture takes (look.toml's `preview_room`).
 - What the person said is words on the stage, with a mark at their side and no field round them: under the question and
   its choices, or under "You asked for" on the first slide. Edit stands by them.
 - Edit makes the choices live on the stage and puts the words in the composer's place, with a line over it naming what

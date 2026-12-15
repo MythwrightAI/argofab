@@ -20,8 +20,8 @@
   gap: 0;
 }
 
-/* The slide in view and the field under it (carousel.tsx). The field is held where the front screen's field stands
-   (its top a little below the middle of the space under the header, the front screen's line centred with it); above
+/* The slide in view and the field under it (carousel.tsx). The field is held in one place
+   through the whole interview, lower than on the front screen by the room a picture beside a question takes; above
    it is the stage, a fixed box from the floor under the views' pill to a notch over the field, the same on every
    slide. A slide is laid out in it from its top; one too tall is made smaller, then clamped, then scrolls inside it. */
 .slides-body {
@@ -418,8 +418,8 @@
 
 /* What a question shows: beside its choices where the slide is wide enough (the visual left, the choices right),
    above them where it is not. Its height: above the choices, as it was; beside them, the room the stage leaves under
-   it, up to look.toml's preview_tallest (the stage is taller while a question shows one: carousel.tsx's UPPER_SHOWN), so
-   it is larger and the field moves down only a little (the owner, 2026-12-14, cards argofab-22 and -74). */
+   it, up to look.toml's preview_tallest (the stage leaves it that room on every slide: carousel.tsx's UPPER;
+   cards argofab-22 and -74). */
 .q-shows {
   --preview-h: max(120px, min(360px, 50vh - 140px));
   display: grid;

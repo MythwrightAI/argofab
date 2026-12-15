@@ -314,3 +314,27 @@ export async function statusCentred({ page, said, shown, what }) {
   }
   said(placed.every((one) => one.off <= 2), `${what}: its group centred between the first line and the field (${placed.map((one) => `${one.size} ${one.off} px off`).join(', ')})`);
 }
+
+/** The composer's box at one window size, question after question, one with a picture among them (argofab-74): it has one
+ *  place through the whole interview. `at` reads it with a question open, `end` says whether it ever moved. */
+export function composerHeld({ page, said, shown }) {
+  const boxes = {};
+  return {
+    at: async (asked) => {
+      const was = page.viewportSize();
+      await page.setViewportSize({ width: 1255, height: 870 });
+      await settled(page);
+      boxes[asked] = await page.evaluate((shown) => {
+        const box = document.querySelector(`${shown} .slides-field-home .mg-composer-row`).getBoundingClientRect();
+        return `${[box.left, box.top, box.width, box.height].map(Math.round).join()}${document.querySelector(`${shown} .slide.stage .q-visual`) ? ' picture' : ''}`;
+      }, shown);
+      await page.setViewportSize(was);
+      await settled(page);
+    },
+    end: () => {
+      const all = Object.values(boxes);
+      const places = new Set(all.map((one) => one.replace(' picture', '')));
+      said(all.length === 4 && places.size === 1 && all.some((one) => one.endsWith('picture')) && all.some((one) => !one.endsWith('picture')), `the composer stands in one place from question to question, with a picture and without (${JSON.stringify(boxes)})`);
+    },
+  };
+}

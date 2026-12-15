@@ -15,8 +15,8 @@
 // drift inside the stage alone, and nothing outside it is laid out again.
 //
 // The first line is the lower of look.toml's gap under the views' pill and its share of the window (the kit's
-// `firstLine`); the stage's height is held (`upper`), so the field stays at the front screen's height whatever stands
-// under it; ‹ and › stand midway between the first line and the field (`navAt`) only where the window has no room for
+// `firstLine`); the stage's height is held (`upper`), so the field stays in one place through the whole interview,
+// whatever a question shows and whatever stands under it; ‹ and › stand midway between the first line and the field (`navAt`) only where the window has no room for
 // them beside it; the foot is as wide as the page
 // (`footWidth`), the field in the front screen's column inside it. slides.css draws ‹ and › as round glass.
 
@@ -27,19 +27,17 @@ import type { Question } from '../shared/session.ts';
 import { holdClear, refreshClear } from './bubbles.tsx';
 import { SlideStage } from '../../moonglass/src/preact/index.ts';
 
-/** The upper part's height: from the slides' first line to a notch over the field, at the front screen's height, and
- *  never so short that a question has no room. Its size is the window's alone. Golden ratio (golden.css) sets its own,
- *  `--golden-upper`, on an element round the stage. */
-const USUAL = 'calc(max(50% - 12px + 1vh, var(--mg-stage-first-line) + var(--mg-stage-field-gap, 8px) + 196px) - var(--mg-stage-field-gap, 8px))';
-const UPPER = `var(--golden-upper, ${USUAL})`;
+/** Where the front screen's field stands, as the upper part's height: a little below the middle, and never so high that a
+ *  question has no room over it. Its size is the window's alone. */
+const FRONT = 'calc(max(50% - 12px + 1vh, var(--mg-stage-first-line) + var(--mg-stage-field-gap, 8px) + 196px) - var(--mg-stage-field-gap, 8px))';
 
 /**
- * The upper part while the open question shows a preview: taller by look.toml's `preview_room`, 16 hundredths of the
- * window (40 to 180 px; argofab-74), so the preview is larger and the field moves down a little with it (the owner, 2026-12-14, card argofab-22: "moving the
- * composer down but not too aggressively"). Every slide shares it while that question is open, so none jumps. The
- * usual layout's alone: Golden ratio keeps its own proportions.
+ * The upper part's height, the same through the whole interview whatever a question shows (the owner, 2026-12-15: the
+ * composer never moves), lower than the front screen's by look.toml's `preview_room`, the room a picture beside a
+ * question takes (argofab-74), as far as the field keeps its own under it. Golden ratio (golden.css) sets its own,
+ * `--golden-upper`, on an element round the stage.
  */
-const UPPER_SHOWN = `var(--golden-upper, calc(${USUAL} + clamp(0px, min(var(--look-preview-room, 16) * 1vh, 180px), 180px)))`;
+const UPPER = `var(--golden-upper, min(calc(${FRONT} + min(var(--look-preview-room, 16) * 1vh, 180px)), max(${FRONT}, 100% - 150px)))`;
 
 /** The answer being changed, for the slides: which, how one begins and is left, and where its field is drawn. */
 export const Editing = createContext<{ editing: string | null; edit: (slide: string) => void; leave: () => void; slot: { current: HTMLElement | null } }>({ editing: null, edit: () => undefined, leave: () => undefined, slot: { current: null } });
@@ -99,7 +97,7 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
           names={ids.map((id) => names[id] ?? id)}
           fit
           firstLine={{ from: '.session-head .segments' }}
-          upper={question && (question.show || question.shows?.some(Boolean)) ? UPPER_SHOWN : UPPER}
+          upper={UPPER}
           navAt="between"
           footWidth="page"
           foot={

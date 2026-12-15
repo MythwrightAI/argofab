@@ -23,7 +23,7 @@ import { clearOfTop, oneEdge } from './browser-column.mjs';
 import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
 import { motionKept } from './browser-motion.mjs';
-import { statusCentred } from './browser-slides.mjs';
+import { composerHeld, statusCentred } from './browser-slides.mjs';
 import { lookLive } from './browser-look.mjs';
 import { groupsAtApproval, groupsFold } from './browser-groups.mjs';
 import { profileKept } from './browser-profile.mjs';
@@ -304,7 +304,8 @@ try {
   const cardGlass = await glassOf(`${shown} .slides-foot .mg-composer-row`);
   said(JSON.stringify(cardGlass) === JSON.stringify(frontGlass) && frontGlass?.blur.includes('blur'), `a question's field is the front screen's, glass and all (${JSON.stringify(frontGlass)} / ${JSON.stringify(cardGlass)})`);
   said((await page.locator(`${shown} .slide`).count()) >= 3 && (await inView(`${shown} .slide.stage`)) && (await page.locator(`${shown} .slides-dot, ${shown} .slides-nav`).count()) === 0, 'the interview is slides side by side, the current question\'s (home) in view, and no dots: the steps bar says where');
-  // The field where it stood on the front screen, under the stage; ‹ (and › where there is a slide after) just outside
+  const lower = (height) => Math.min(0.16 * height, 180);
+  // The field under the stage, lower than on the front screen by one room on every slide; ‹ (and › where there is a slide after) just outside
   // its edge and a little over its top line (argofab-63).
   for (const [width, height] of [[1920, 1080], [1275, 800], [1144, 739]]) {
     await page.setViewportSize({ width, height });
@@ -314,8 +315,9 @@ try {
       const last = box('.slide.stage .option:last-child'), field = box('.slides-foot .mg-composer-row'), before = box('.mg-stage-nav.is-before:not(:disabled)');
       return { top: Math.round(field.top), rise: Math.round(field.top - (before.top + before.bottom) / 2), gap: Math.round(field.left - before.right), last: Math.round(last.bottom) };
     });
-    const moved = frontTop[`${width}x${height}`] === undefined ? 0 : Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`]));
-    said(moved <= 2 && placed.rise >= 22 && placed.rise <= 26 && placed.gap >= 24 && placed.gap <= 28, `at ${width}x${height}, the field stays where the front screen had it (${moved} px from it), and ‹ stands just outside its left edge, a little over its top line (${JSON.stringify(placed)})`);
+    // Lower than on the front screen by the room a picture takes, on every slide alike (argofab-74).
+    const moved = frontTop[`${width}x${height}`] === undefined ? 0 : Math.round(Math.abs(placed.top - frontTop[`${width}x${height}`] - lower(height)));
+    said(moved <= 2 && placed.rise >= 22 && placed.rise <= 26 && placed.gap >= 24 && placed.gap <= 28, `at ${width}x${height}, the field stands the room of a picture lower than on the front screen (${moved} px from that), and ‹ stands just outside its left edge, a little over its top line (${JSON.stringify(placed)})`);
   }
   await lookLive({ browser, url, data, said });
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -631,10 +633,12 @@ try {
   await page.fill(`${shown} .slides-field-home .mg-composer-field`, '');
 
   // The rest of the questions: the first two where several may be chosen; otherwise digits choose and Enter answers.
+  const composer = composerHeld({ page, said, shown });
   for (let asked = 2; asked <= 5; asked++) {
     await page.waitForSelector(`.card[aria-labelledby="q-q${asked}"]`);
+    await composer.at(asked);
     if (asked === 2) {
-      // Twelve choices: compact tiles in columns, wider than the column, the field still where the front screen had it.
+      // Twelve choices: compact tiles in columns, wider than the column, the field still in its place.
       for (const [width, height] of [[1110, 928], [1920, 1080]]) {
         await page.setViewportSize({ width, height });
         await settled(page);
@@ -651,8 +655,8 @@ try {
             keys: [...document.querySelectorAll('.pane:not([hidden]) .slide.stage .option')].map((one) => one.querySelector('.option-key')?.textContent ?? '').join(','),
           };
         });
-        const moved = Math.round(Math.abs(laid.top - frontTop[`${width}x${height}`]));
-        said(laid.columns > 1 && laid.wide > laid.column && moved <= 40 && !laid.scrolls, `at ${width}x${height}, twelve choices stand in ${laid.columns} columns ${laid.wide} px wide, the column's ${laid.column}, the field ${moved} px from the front screen's, nothing scrolling`);
+        const moved = Math.round(Math.abs(laid.top - frontTop[`${width}x${height}`] - lower(height)));
+        said(laid.columns > 1 && laid.wide > laid.column && moved <= 40 && !laid.scrolls, `at ${width}x${height}, twelve choices stand in ${laid.columns} columns ${laid.wide} px wide, the column's ${laid.column}, the field ${moved} px from its place, nothing scrolling`);
         said(laid.keys === '1,2,3,4,5,6,7,8,9,0,,', `their keys are 1 to 9 and 0, none past the tenth (${laid.keys})`);
       }
       // In a short window, with something said: what was said stands under the field as one line, opening on a click,
@@ -779,6 +783,8 @@ try {
       said(await inView(`${shown} .slide.stage`), 'after an answer, the next question is home, in view');
     }
   }
+
+  composer.end();
 
   // The spec, drawn as a document beside its steps bar.
   await page.waitForSelector(`${shown} .spec-page h2`);
