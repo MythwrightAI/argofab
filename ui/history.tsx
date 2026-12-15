@@ -1,18 +1,22 @@
-// The interview's slides beside the question open now (interview.tsx), each drawn as its screen looked when it was
-// asked: the initial instructions as the front screen had them, each past question as its question screen (the
-// question, its choices with the chosen ones selected, the person's own words in the glass field, its visual), and an
-// objective with no question yet as its name and what it is to learn. Read only, with one quiet Edit that makes it live
-// in place: the change goes to the agent as an entry of its own, and what it said before stays beneath it, struck
-// through ("changed", or the agent's reason where it asked again). The agent's notes are its own, not shown here.
+// The interview's slides beside the question open now (interview.tsx), each what was said there: "You asked for" over
+// the person's first words, each past question as it was asked (the question, its choices with the chosen ones
+// selected, its visual) with their own words under it, and an objective with no question yet as its name and what it is
+// to learn. What they said is words on the stage, never drawn in a field: the one composer stays under every slide
+// (carousel.tsx, decision 0045). One quiet Edit stands by the words; pressed, the choices are live again and the words
+// are in the composer's place. The change goes to the agent as an entry of its own, and what it said before stays
+// beneath it, struck through ("changed", or the agent's reason where it asked again). The agent's notes are its own,
+// not shown here.
 
-import { useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import type { Folded, Question } from '../shared/session.ts';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Told } from './live.ts';
 import { send, upload } from './live.ts';
-import { frontLine } from './look.ts';
-import { Card, useCutTips, Visuals } from './interview.tsx';
+import { AgentLine } from './agentline.tsx';
+import { Editing, InField } from './carousel.tsx';
+import { AnswerField, Choices, useAnswer, useCutTips, Visuals } from './interview.tsx';
 import { FitText } from '../../moonglass/src/preact/index.ts';
 
 /** Whether something asked under `id` (an id its objective may have had before) belongs to `objective`. */
@@ -54,34 +58,55 @@ const cancelling = (cancel: () => void) => (event: KeyboardEvent) => {
   cancel();
 };
 
-/** The person's words as the glass field showed them, read only. */
-function Field({ text, empty }: { text: string; empty: string }) {
+/** Longer than this, or of several lines, the person's words are set as a paragraph is, from the left. */
+const LONG_WORDS = 90;
+
+/** What the person said, as their words: no field round them, a mark at their side, Edit by them. */
+function Words({ text, slide, children }: { text: string; slide: string; children?: ComponentChildren }) {
+  const { edit, editing } = useContext(Editing);
   return (
-    <div class="glass past-field mg-composer" data-look="glass">
-      <div class="mg-composer-row">
-        <span class={`past-field-text ${text ? '' : 'is-empty'}`}>{text || empty}</span>
-      </div>
+    <div class="past-said">
+      {text && (
+        <blockquote class={`past-said-words ${text.length > LONG_WORDS || text.includes('\n') ? 'is-long' : ''}`} aria-label="What you said">
+          {text}
+        </blockquote>
+      )}
+      {children}
+      {editing !== slide && (
+        <button type="button" class="past-change" onClick={() => edit(slide)} data-tip="Edit this answer" data-tip-key="E">
+          Edit
+        </button>
+      )}
     </div>
   );
 }
 
-/** A past question, as its question screen looked, read only; Edit makes it live in place. */
+/** A past question being changed: its choices live on the stage, its words in the composer's place. */
+function Changing({ question }: { question: Question }) {
+  const { leave } = useContext(Editing);
+  const a = useAnswer(question, { chosen: question.answer?.chosen ?? [], text: question.answer?.text ?? '', done: leave });
+  const keys = cancelling(leave);
+  return (
+    <div class="card past-editing" role="group" aria-labelledby={`q-${question.id}`} onKeyDown={keys}>
+      <Choices a={a} />
+      <InField>
+        <div onKeyDown={keys}>
+          <AnswerField a={a} />
+        </div>
+      </InField>
+    </div>
+  );
+}
+
+/** A past question, as it was asked, read only; Edit makes it live. */
 function PastQuestion({ question }: { question: Question }) {
-  const [changing, setChanging] = useState(false);
+  const { editing } = useContext(Editing);
+  const changing = editing === `q-${question.id}`;
   const answer = question.answer;
   const shows = question.shows ?? [];
   const all = [...new Set([question.show, ...shows].filter((one): one is string => Boolean(one)))];
   const list = useCutTips(all.length > 0 && !changing, question.options);
-  if (changing && answer) {
-    return (
-      <div class="past-editing" onKeyDown={cancelling(() => setChanging(false))}>
-        <Card question={question} revising={{ chosen: answer.chosen, text: answer.text, done: () => setChanging(false) }} />
-        <button type="button" class="link past-cancel" onClick={() => setChanging(false)}>
-          Cancel
-        </button>
-      </div>
-    );
-  }
+  if (changing && answer) return <Changing question={question} />;
   const chosen = answer?.chosen ?? [];
   const showing = chosen.map((one) => shows[question.options.indexOf(one)]).filter(Boolean).at(-1) ?? question.show ?? null;
   // Beside a preview, one column, each choice on a line (interview.tsx's useCutTips).
@@ -113,64 +138,57 @@ function PastQuestion({ question }: { question: Question }) {
         options
       )}
       {answer ? (
-        // The person's own words, where they wrote any: no empty field where they only chose.
-        answer.skipped ? (
-          <p class="past-open">Skipped</p>
-        ) : (
-          answer.text && <Field text={answer.text} empty="" />
-        )
+        <Words text={answer.text} slide={`q-${question.id}`}>
+          {answer.skipped && <p class="past-open">Skipped</p>}
+        </Words>
       ) : question.dropped ? (
         <p class="past-open">Dropped: {question.dropped}</p>
       ) : (
         <p class="past-open">Asked again: {question.reasked}. It comes up in its turn.</p>
-      )}
-      {answer && (
-        <button type="button" class="past-change" onClick={() => setChanging(true)} data-tip="Edit this answer" data-tip-key="E">
-          Edit
-        </button>
       )}
       <Earlier before={question.before ?? []} />
     </div>
   );
 }
 
-/** The initial instructions, as the front screen had them: its line and the glass field with what was written. */
-function Began({ state, line }: { state: Folded; line: string }) {
-  const [changing, setChanging] = useState(false);
+/** The first words being changed, written in the composer's place; the words as they were stay on the stage. */
+function Rewriting({ was }: { was: string }) {
+  const { leave } = useContext(Editing);
   const [error, setError] = useState('');
-  if (state.brief === null) return null;
+  const field = useRef<HTMLDivElement>(null);
+  useEffect(() => field.current?.querySelector<HTMLElement>('textarea')?.focus({ preventScroll: true }), []);
   const change = async ({ text, files }: Sent): Promise<boolean> => {
     try {
       const ids = await Promise.all(files.map(upload));
       await send('/api/rebrief', { text, files: ids });
-      setError('');
-      setChanging(false);
+      leave();
       return true;
     } catch (failed) {
       setError((failed as Error).message);
       return false;
     }
   };
+  return (
+    <InField>
+      <div class="glass" ref={field} onKeyDown={cancelling(leave)}>
+        <AgentLine />
+        <Composer look="glass" label="What you want to build" initial={was} rows={10} onSend={change} />
+        {error && <p class="error">{error}</p>}
+      </div>
+    </InField>
+  );
+}
+
+/** What the person asked for, their first words. */
+function Began({ state }: { state: Folded }) {
+  const { editing } = useContext(Editing);
+  if (state.brief === null) return null;
   const before = state.briefBefore ?? [];
   return (
     <div class="card-choices past-card past-began" data-question="brief">
-      <h2 class="card-question">{line}</h2>
-      {changing ? (
-        <div class="past-editing glass" onKeyDown={cancelling(() => setChanging(false))}>
-          <Composer look="glass" label="What you want to build" initial={state.brief} rows={10} onSend={change} />
-          {error && <p class="error">{error}</p>}
-          <button type="button" class="link past-cancel" onClick={() => setChanging(false)}>
-            Cancel
-          </button>
-        </div>
-      ) : (
-        <>
-          <Field text={state.brief} empty="" />
-          <button type="button" class="past-change" onClick={() => setChanging(true)} data-tip="Edit this answer" data-tip-key="E">
-            Edit
-          </button>
-        </>
-      )}
+      <h2 class="card-question">You asked for</h2>
+      <Words text={state.brief} slide="start" />
+      {editing === 'start' && <Rewriting was={state.brief} />}
       {before.length > 0 && (
         <ul class="past-before" aria-label="What it said before">
           {before.map((one) => (
@@ -191,7 +209,7 @@ function Began({ state, line }: { state: Folded; line: string }) {
  */
 export function SlideOf({ told, id }: { told: Told; id: string }) {
   const state = told.session!.state;
-  if (id === 'start') return <Began state={state} line={frontLine()} />;
+  if (id === 'start') return <Began state={state} />;
   if (id.startsWith('q-')) {
     const question = state.questions.find((one) => one.id === id.slice(2));
     return question ? <PastQuestion question={question} /> : null;

@@ -29,8 +29,8 @@ type Revising = { chosen: string[]; text: string; done: () => void };
 
 /**
  * A question being answered: what is chosen, the send, and the keys. Its choices (`Choices`) and its field
- * (`AnswerField`) may stand apart, as on the interview's slides, where the field stays below them; `Card` puts the two
- * together. A click or a digit only selects; the answer goes when the person sends it (the composer's send or Enter,
+ * (`AnswerField`) stand apart on the interview's slides, where the field stays below them, for a question open now and for
+ * an answer being changed alike. A click or a digit only selects; the answer goes when the person sends it (the composer's send or Enter,
  * or Enter on a choice): the choices, with the words. Words with no choice pressed are words, not the answer: they go
  * to the agent as a message under the question, which it judges before the question moves on (card argofab-29).
  * Alt+Shift+S skips.
@@ -534,17 +534,6 @@ export function AnswerField({ a }: { a: Answering }) {
   );
 }
 
-/** A question with its field beneath it, as one: changing an earlier answer. */
-export function Card({ question, revising }: { question: Question; revising?: Revising }) {
-  const a = useAnswer(question, revising);
-  return (
-    <div class="card" role="group" aria-labelledby={`q-${question.id}`}>
-      <Choices a={a} />
-      <AnswerField a={a} />
-    </div>
-  );
-}
-
 /** What the agent said, and what the person asked it, since the person last answered or approved. */
 function sinceLast(entries: readonly Entry[]): Entry[] {
   const last = entries.findLastIndex((one) => one.kind === 'answer' || one.kind === 'taken' || one.kind === 'approved' || one.kind === 'changes' || one.kind === 'started' || one.kind === 'brief');
@@ -710,7 +699,8 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
       const at = document.activeElement;
       if (at?.closest('[role=dialog], .mg-scrim, .mg-palette, [role=tablist], .segments, select')) return;
       const typing = at instanceof HTMLTextAreaElement || at instanceof HTMLInputElement;
-      if (event.key === 'Escape' && !typing) moves.current.home();
+      // With the composer under every slide, an empty one is no reason to stay.
+      if (event.key === 'Escape' && !(typing && (at as HTMLInputElement).value !== '')) moves.current.home();
       else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !(typing && (at as HTMLInputElement).value !== '')) {
         event.preventDefault();
         moves.current.by(event.key === 'ArrowLeft' ? -1 : 1);
@@ -726,8 +716,8 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     const last = state.questions.filter((one) => one.answer).sort((x, y) => y.answer!.seq - x.answer!.seq)[0];
     const target = last ? `q-${last.id}` : state.brief !== null ? 'start' : null;
     if (target) setVisit({ slide: target, during });
-    // Edit stands in the box under the stage once the slide is in view (carousel.tsx).
-    requestAnimationFrame(() => requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('.slides-field-away.is-here .slides-edit')?.focus({ preventScroll: true })));
+    // Edit stands by the words, once the slide is in view.
+    requestAnimationFrame(() => requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('.slide.is-here .past-change')?.focus({ preventScroll: true })));
   });
   if (!session) return <div class="interview" ref={root} />;
   const state = session.state;
@@ -776,7 +766,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
       homeId={homeId}
       go={go}
       question={question}
-      back={question ? 'Back to the current question' : 'Back to where the interview stands'}
+      back={question ? 'Back to the question' : 'Back to where the interview stands'}
       slide={(id) => <SlideOf told={told} id={id} />}
       heading={heading}
       foot={foot}

@@ -8,6 +8,7 @@
 // `goldenHeld` is called by test/browser.mjs with the look question open; `node test/golden.mjs` calls it too, and shoots
 // both layouts at the three sizes into docs/shots/golden/.
 
+import { heldAcross } from './browser-slides.mjs';
 import { settled } from './rig.mjs';
 
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -96,6 +97,8 @@ export async function goldenHeld(browser, url, said) {
     const m = await measure(page);
     held(m, said);
     measured.push(m);
+    const across = await heldAcross({ page, shown: '.pane:not([hidden])' });
+    said(across.slides >= 4 && across.held, `at ${size.join('×')}, Golden ratio: back to the first slide and home, the one composer and both chevrons keep their places (${JSON.stringify(across)})`);
     if (size === SIZES.at(-1)) await chosenInSettings(page, said);
     await page.close();
   }

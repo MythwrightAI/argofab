@@ -6,8 +6,11 @@
 // slide leaves its room below; where the interview stands with no question open, its short group is centred between
 // the first line and the field. The ‹ and › stand just outside the field's edges, a little over its top line (argofab-63;
 // slides.css), under the stage, so no slide's content reaches them and they never move. In the foot
-// one box holds the field (on the slide of the question open now) or Back and Edit (on any other), crossfading in
-// place. A slide too tall for the stage has its question (moon glass's FitText) a type step smaller, then clamped with
+// stands the one composer (argofab-71, decision 0045): the same on every slide, where it is and as it is, with what is
+// half written in it, whichever slide is in view. On an earlier slide a small "Back to the question" stands over its
+// left end, on the agent's line. What was said is shown on the stage as words (history.tsx); changed, the change is
+// written in that same place, the composer's own words kept under it until it is sent or left, and the line over it
+// says what is being changed. A slide too tall for the stage has its question (moon glass's FitText) a type step smaller, then clamped with
 // "more"; past that it scrolls inside the stage, with fades at its edges. Going to a slide is a crossfade and a short
 // drift inside the stage alone, and nothing outside it is laid out again.
 //
@@ -18,7 +21,8 @@
 // (`footWidth`), the field in the front screen's column inside it. slides.css draws ‹ and › as round glass.
 
 import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { createContext, render } from 'preact';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Question } from '../shared/session.ts';
 import { holdClear, refreshClear } from './bubbles.tsx';
 import { SlideStage } from '../../moonglass/src/preact/index.ts';
@@ -37,25 +41,39 @@ const UPPER = `var(--golden-upper, ${USUAL})`;
  */
 const UPPER_SHOWN = `var(--golden-upper, calc(${USUAL} + clamp(40px, 10vh, 120px)))`;
 
+/** The answer being changed, for the slides: which, how one begins and is left, and where its field is drawn. */
+export const Editing = createContext<{ editing: string | null; edit: (slide: string) => void; leave: () => void; slot: { current: HTMLElement | null } }>({ editing: null, edit: () => undefined, leave: () => undefined, slot: { current: null } });
+
+/** Drawn in the composer's place in the foot, from the slide whose answer is being changed. */
+export function InField({ children }: { children: ComponentChildren }) {
+  const { slot } = useContext(Editing);
+  useLayoutEffect(() => {
+    if (slot.current) render(<>{children}</>, slot.current);
+  });
+  useLayoutEffect(() => {
+    const at = slot.current;
+    return () => {
+      if (at) render(null, at);
+    };
+  }, []);
+  return null;
+}
+
 /** How long the bubbles hold their places after an answer is sent, for the agent's next question to come in. */
 const ANSWERED_HOLD_MS = 1500;
 
 export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go, question, back, heading }: { ids: string[]; names: Record<string, string>; at: number; homeId: string; home: ComponentChildren; slide: (id: string) => ComponentChildren; foot: ComponentChildren; under?: ComponentChildren; go: (id: string) => void; question: Question | null; back: string; heading: (id: string) => string | null }) {
   const here = ids[at];
   const body = useRef<HTMLDivElement>(null);
-  // Edit in the box under the stage, where the slide in view has an answer to edit (its own Edit is the one pressed).
-  const [editable, setEditable] = useState(false);
-  const shownSlide = () => body.current?.querySelector<HTMLElement>(`.mg-stage-slide > [data-slide="${CSS.escape(here ?? '')}"]`) ?? null;
-  // Whether the one in view has an answer to edit: read as slides come and change.
-  useLayoutEffect(() => {
-    const all = body.current?.querySelector('.slides-track');
-    if (!all) return;
-    const read = () => setEditable(Boolean(shownSlide()?.querySelector('.past-change')));
-    read();
-    const watch = new MutationObserver(read);
-    watch.observe(all, { childList: true, subtree: true });
-    return () => watch.disconnect();
-  }, [here, ids.length]);
+  // The answer being changed, by its slide: its field is drawn in the composer's place (`InField`) while that slide is
+  // in view, and keeps what was written in it while another is.
+  const [editing, setEditing] = useState<string | null>(null);
+  const slot = useRef<HTMLDivElement>(null);
+  const changing = editing !== null && editing === here;
+  const leave = () => {
+    setEditing(null);
+    requestAnimationFrame(() => body.current?.querySelector<HTMLElement>('.slide.is-here .past-change')?.focus({ preventScroll: true }));
+  };
   // A slide gone to, or a new question come in, is content the bubbles flow round from now on: the bubbles hold through
   // the crossfade and go round it once it has come to rest (moon glass's holdClear), never frame by frame. A question
   // just answered gives way to the agent's loader for a moment: the bubbles hold longer then, and move once.
@@ -67,8 +85,8 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
     holdClear(answered ? ANSWERED_HOLD_MS : ms);
   }, [here, question?.id]);
   const away = here !== homeId;
-  const edit = () => shownSlide()?.querySelector<HTMLButtonElement>('.past-change')?.click();
   return (
+    <Editing.Provider value={{ editing, edit: setEditing, leave, slot }}>
     <div class={`slides ${question ? 'card' : ''}`} role={question ? 'group' : undefined} aria-labelledby={question ? `q-${question.id}` : undefined}>
       <div class="slides-body" ref={body} onTransitionEnd={(event) => event.propertyName === 'opacity' && (event.target as HTMLElement).classList.contains('mg-stage-slide') && refreshClear()}>
         <SlideStage
@@ -86,26 +104,35 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
           footWidth="page"
           foot={
             <div class="slides-foot">
-              {/* One box under the stage: the field on the slide of the question open now, Back and Edit on any other,
-                  crossfading in place. The field stays drawn while away, so what was half written is kept. */}
+              {/* The one composer, drawn on every slide. While an answer is changed its words are written in the same
+                  place, and what was half written is there again after. */}
               <div class="slides-field">
-                <div class={`slides-field-home ${away ? '' : 'is-here'}`} inert={away}>
+                <div class={`slides-field-home ${changing ? '' : 'is-here'}`} inert={changing}>
                   {foot}
                 </div>
-                <div class={`slides-field-away ${away ? 'is-here' : ''}`} inert={!away}>
-                  <button type="button" class="mg-button slides-back" onClick={() => go(homeId)}>
-                    {back}
-                  </button>
-                  {editable && (
-                    <button type="button" class="mg-button quiet slides-edit" onClick={edit} aria-keyshortcuts="E">
-                      Edit
+                <div class={`slides-field-edit ${changing ? 'is-here' : ''}`} inert={!changing} ref={slot} />
+                {changing ? (
+                  <div class="slides-over">
+                    <span class="slides-changing" role="status">
+                      Changing: {names[here] ?? ''}
+                    </span>
+                    <button type="button" class="slides-leave" onClick={leave} data-tip="Leave it as it was" data-tip-key="Esc">
+                      Cancel
                     </button>
-                  )}
-                </div>
+                  </div>
+                ) : (
+                  away && (
+                    <div class="slides-over">
+                      <button type="button" class="slides-back" onClick={() => go(homeId)} data-tip={back} data-tip-key="Esc">
+                        {back}
+                      </button>
+                    </div>
+                  )
+                )}
               </div>
               {/* What the agent said, and what the person asked it, under the field (the owner, 2026-12-13): the
                   question and the field keep their places, and a remark that comes as the person types moves nothing. */}
-              {!away && under}
+              {under}
             </div>
           }
         >
@@ -124,5 +151,6 @@ export function Carousel({ ids, names, at, homeId, home, slide, foot, under, go,
         </SlideStage>
       </div>
     </div>
+    </Editing.Provider>
   );
 }

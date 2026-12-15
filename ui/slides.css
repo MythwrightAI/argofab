@@ -135,10 +135,13 @@
   margin-top: 0;
 }
 
-/* One box under the stage: the field on the slide of the question open now, Back and Edit on any other, one over the
-   other, crossfading in place; the box is the field's size, so nothing under it moves. */
+/* The one composer under the stage, on every slide (decision 0045): its words or, while an answer is changed, that
+   answer's, one over the other in the same place, crossfading; the box is as tall as the taller, and both begin at its
+   top, so neither the composer nor anything over it moves. */
 .slides-field {
+  position: relative;
   display: grid;
+  align-items: start;
 }
 
 .slides-field > * {
@@ -159,23 +162,51 @@
     visibility 0s;
 }
 
-.slides-field-away {
+/* What stands over the composer's left end, on the agent's line: the way back from an earlier slide, or what is being
+   changed and the way to leave it. With no agent connected there is no such line, and it stands just over the field. */
+.slides-over {
+  position: absolute;
+  top: 0;
+  left: 6px;
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 8px;
-  /* Level with the composer's row (the agent's line stands over it). */
-  padding-bottom: 7px;
+  align-items: center;
+  gap: 10px;
+  max-width: 60%;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.slides-field:not(:has(> .is-here .agent-line)) .slides-over {
+  top: -21px;
+}
+
+.slides-changing {
+  overflow: hidden;
+  color: var(--w-dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.slides-back,
+.slides-leave {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--w-radius);
+  background: none;
+  color: var(--w-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.slides-back:hover,
+.slides-leave:hover {
+  color: var(--w-ink);
 }
 
 /* Animations off (the person's word, which follows the system's reduced motion until they choose). */
 :root[data-motion='calm'] .slides-field > * {
   transition: none;
-}
-
-/* A slide's own Edit is pressed from the box under the stage. */
-.slides-track .past-change {
-  display: none;
 }
 
 /* Changing an answer: its earlier answers struck through beneath it, quiet, with why. */
@@ -200,15 +231,6 @@
 
 .past-was-why {
   font-style: italic;
-}
-
-.past-editing {
-  margin: 12px 0;
-}
-
-.past-cancel {
-  margin-top: 6px;
-  font-size: 13px;
 }
 
 .past-where.is-reopened {
@@ -322,28 +344,33 @@
   box-shadow: none;
 }
 
-/* A past question, drawn as its question screen looked: its choices shown, the chosen ones selected, not pressable;
-   the person's words in the glass field, read only; one quiet Edit beneath. */
+/* A past question: its choices as they were, the chosen ones selected, not pressable; under them what the person said,
+   as words and never in a field, with a mark at their side as a quotation's, and one quiet Edit by them. */
 .options.is-past .option {
   cursor: default;
 }
 
-.past-field .mg-composer-row {
-  min-height: 52px;
-  align-items: center;
-  padding: 10px 16px;
+.past-said {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
 }
 
-.past-field-text {
-  position: relative;
-  font-size: 17px;
-  white-space: pre-wrap;
+.past-said-words {
+  margin: 0;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--w-accent);
   color: var(--w-ink);
+  font-size: 17px;
+  line-height: 1.5;
   text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.past-field-text.is-empty {
-  color: var(--w-faint);
+.past-said-words.is-long {
+  justify-self: stretch;
+  font-size: 15px;
 }
 
 .past-card .past-change {

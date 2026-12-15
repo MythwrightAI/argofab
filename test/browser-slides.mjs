@@ -44,7 +44,7 @@ function fixed(page, shown) {
     const row = pane.querySelector('.slides-foot .mg-composer-row')?.getBoundingClientRect();
     // What of the slide is drawn where, cut by the stage: none of it may be under a chevron.
     const stage = pane.querySelector('.slides-track').getBoundingClientRect();
-    const drawn = [...slide.querySelectorAll('.option, .q-visual, .card-question, .past-field, .card-why, img')].map((one) => one.getBoundingClientRect()).filter((box) => box.width && box.top < stage.bottom);
+    const drawn = [...slide.querySelectorAll('.option, .q-visual, .card-question, .past-said-words, .past-change, .card-why, img')].map((one) => one.getBoundingClientRect()).filter((box) => box.width && box.top < stage.bottom);
     const over = (chevron) => drawn.some((box) => box.left < chevron.right && box.right > chevron.left && box.top < chevron.bottom && Math.min(box.bottom, stage.bottom) > chevron.top);
     const before = pane.querySelector('.mg-stage-nav.is-before:not(:disabled)')?.getBoundingClientRect();
     const after = pane.querySelector('.mg-stage-nav.is-after:not(:disabled)')?.getBoundingClientRect();
@@ -61,9 +61,25 @@ function fixed(page, shown) {
       before: middle(pane.querySelector('.mg-stage-nav.is-before:not(:disabled)')),
       after: middle(pane.querySelector('.mg-stage-nav.is-after:not(:disabled)')),
       field: `${Math.round(field.top)},${Math.round(field.height)}`,
+      // The one composer (argofab-71): its box, and how many are drawn in the pane, on whichever slide.
+      composer: row ? [row.left, row.top, row.width, row.height].map(Math.round).join(',') : '',
+      composers: [...pane.querySelectorAll('.mg-composer-row')].filter((one) => one.getBoundingClientRect().width && getComputedStyle(one).visibility !== 'hidden').length,
       pill: Math.round(document.querySelector('.session-head .segments').getBoundingClientRect().bottom),
     };
   }, shown);
+}
+
+/** Walks back to the first slide and home again: the composer's box and both chevrons, the same on every one. */
+export async function heldAcross({ page, shown }) {
+  const all = [await fixed(page, shown)];
+  for (const side of ['before', 'after'])
+    while ((await page.locator(`${shown} .mg-stage-nav.is-${side}:not(:disabled)`).count()) > 0) {
+      await step(page, shown, side);
+      all.push(await fixed(page, shown));
+    }
+  const one = (side) => new Set(all.map((each) => each[side] && `${Math.round(each[side].x)},${Math.round(each[side].y)}`).filter(Boolean));
+  const boxes = new Set(all.map((each) => `${each.composer} ×${each.composers}`));
+  return { slides: new Set(all.map((each) => each.id)).size, held: boxes.size === 1 && all[0].composers === 1 && one('before').size === 1 && one('after').size <= 1, boxes: [...boxes], before: [...one('before')], after: [...one('after')] };
 }
 
 /**
@@ -97,11 +113,12 @@ async function stageHolds({ page, said, shown }) {
     const fields = new Set(all.map((one) => one.field));
     const sides = (side) => all.map((one) => one[side]).filter(Boolean);
     const still = (points) => points.every((one) => near(one.x, points[0].x) && near(one.y, points[0].y));
-    const same = firsts.every((one) => near(one, firsts[0])) && fields.size === 1 && still(sides('before')) && still(sides('after'));
+    const boxes = new Set(all.map((one) => `${one.composer} ×${one.composers}`));
+    const same = firsts.every((one) => near(one, firsts[0])) && fields.size === 1 && boxes.size === 1 && all[0].composers === 1 && still(sides('before')) && still(sides('after'));
     if (narrow) said(all.every((one) => !one.under), `at ${width}x${height}, with no room beside the field, the chevrons stand over neither it nor a slide's content (${all[0].gaps.join(', ')} px from the field's edges)`);
     const placed = all.every((one) => one.line - one.pill >= 64 && one.gaps.every((gap) => gap === null || (gap >= 12 && gap <= 16)) && one.rise.every((rise) => rise >= 6 && rise <= 14) && !one.under);
     if (!narrow) said(placed && all.some((one) => one.wide), `at ${width}x${height}, the first line stands at least 64 px under the pill (${all[0].line - all[0].pill}), and the chevrons 12 to 16 px outside the field (${[...new Set(all.flatMap((one) => one.gaps))].join(', ')}), their middles a little over the composer's top line (${[...new Set(all.flatMap((one) => one.rise))].join(', ')} px), with nothing of a slide under one, the ones wider than the field too (${all.filter((one) => one.under).map((one) => one.id).join(', ') || 'none'}; ${new Set(all.filter((one) => one.wide).map((one) => one.id)).size} wider)`);
-    said(all.length > 4 && same && !moved.length, `at ${width}x${height}, across ${new Set(all.map((one) => one.id)).size} slides the first line's top (${[...new Set(firsts)].join(', ')}), the chevrons' middles and the field's box (${[...fields].join(' | ')}) stay put, and midway through a move nothing outside the stage moves${moved.length ? `; ${moved.slice(0, 2).join('; ')}` : ''}`);
+    said(all.length > 4 && same && !moved.length, `at ${width}x${height}, across ${new Set(all.map((one) => one.id)).size} slides the first line's top (${[...new Set(firsts)].join(', ')}), the chevrons' middles, the field's box (${[...fields].join(' | ')}) and the one composer's (${[...boxes].join(' | ')}) stay put, back to the first slide too, and midway through a move nothing outside the stage moves${moved.length ? `; ${moved.slice(0, 2).join('; ')}` : ''}`);
   }
 }
 
@@ -177,9 +194,9 @@ export async function slidesHold({ page, said, shown }) {
     said(!over.length, `at ${width}x${height}, no slide's content rises above the views' pill and 24 px${over.length ? `; over it: ${over.slice(0, 3).join('; ')}` : ''}`);
   }
 
-  // A past question answered by a choice alone shows no field for words; one with words shows them.
-  const fields = await page.evaluate((shown) => ['q-q1', 'q-q2'].map((id) => document.querySelectorAll(`${shown} [data-slide="${id}"] .past-field`).length), shown);
-  said(fields[0] === 0 && fields[1] === 1, `a past question answered by a choice alone draws no field for words, one answered with words draws them (${fields.join(', ')})`);
+  // A past question answered by a choice alone shows no words; one with words shows them.
+  const fields = await page.evaluate((shown) => ['q-q1', 'q-q2'].map((id) => document.querySelectorAll(`${shown} [data-slide="${id}"] .past-said-words`).length), shown);
+  said(fields[0] === 0 && fields[1] === 1, `a past question answered by a choice alone shows no words, one answered with words shows them (${fields.join(', ')})`);
 
   // A window too short for the long question: it goes a type step smaller, then three lines with "more", never up
   // under the pill; "more" opens it whole.

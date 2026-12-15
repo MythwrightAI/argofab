@@ -537,17 +537,18 @@ try {
   said((await page.locator('.log, .log-rows, .row').count()) === 0, 'no history below the question: only the question, its choices and the composer');
 
   // A done objective in the steps bar slides to its first past question, drawn as its question screen looked: the
-  // question, its choices with the chosen one selected, the person's words in the glass field, and no agent's notes;
-  // the field gives way to Back to the current question. ← → (nothing focused) and ‹ › slide, the steps bar
+  // question, its choices with the chosen one selected, the person's words under them, and no agent's notes; the composer
+  // stays as it is, with what is half written in it, and Back to the question over it (argofab-71). ← → (nothing focused) and ‹ › slide, the steps bar
   // following; Esc comes home.
+  await page.fill(`${shown} .slides-field-home .mg-composer-field`, 'half of a thought');
   await page.click(`${shown} .steprail .mg-outline-line[data-line="users"]`);
   await slidTo(`${shown} [data-slide="q-q1"]`, 'an objective in the steps bar slides to its first past question');
   const past = await page.evaluate(() => {
     const slide = document.querySelector('.pane:not([hidden]) [data-slide="q-q1"]');
-    return { question: slide.querySelector('.card-question')?.textContent, chosen: [...slide.querySelectorAll('.option[aria-checked="true"]')].map((one) => one.textContent), options: slide.querySelectorAll('.option').length, words: slide.querySelector('.past-field .past-field-text')?.textContent, notes: slide.querySelectorAll('.past-notes, .past-talk').length };
+    return { question: slide.querySelector('.card-question')?.textContent, chosen: [...slide.querySelectorAll('.option[aria-checked="true"]')].map((one) => one.textContent), options: slide.querySelectorAll('.option').length, words: slide.querySelector('.past-said-words')?.textContent, fields: slide.querySelectorAll('.mg-composer').length, notes: slide.querySelectorAll('.past-notes, .past-talk').length };
   });
-  said(past.question === 'Who will use it?' && past.options === 5 && past.chosen.length === 1 && past.chosen[0].includes('Just me') && past.words === 'and later my team' && past.notes === 0, `a past question as its screen looked: the question, its choices with the chosen one selected, the words in the field, no notes (${JSON.stringify(past)})`);
-  said((await page.locator(`${shown} .slides-field-away.is-here .slides-back`).textContent()) === 'Back to the current question' && (await page.locator(`${shown} .slides-field-home[inert]`).count()) === 1, 'away from home, the field gives way to Back to the current question, in its place');
+  said(past.question === 'Who will use it?' && past.options === 5 && past.chosen.length === 1 && past.chosen[0].includes('Just me') && past.words === 'and later my team' && past.fields === 0 && past.notes === 0, `a past question as it was asked: the question, its choices with the chosen one selected, the person's words as words and in no field, no notes (${JSON.stringify(past)})`);
+  said((await page.locator(`${shown} .slides-over .slides-back`).textContent()) === 'Back to the question' && (await page.inputValue(`${shown} .slides-field-home.is-here .mg-composer-field`)) === 'half of a thought', 'away from home the composer stays, with what is half written in it, and a small Back to the question over it');
   said((await page.locator(`${shown} .steprail .mg-outline-line.is-in-view[data-line="users"]`).count()) === 1, 'and the steps bar marks the objective in view');
   await scrollsNowhere('a past objective\'s slide', `${shown} .interview`);
   await page.locator(`${shown} [data-slide="q-q1"] .card-question`).click();
@@ -584,17 +585,24 @@ try {
   await slidTo(`${shown} [data-slide="start"]`, 'and Initial instructions in the steps bar slides back to it');
   await page.keyboard.press('Escape');
   await slidTo(`${shown} .slide.stage`, 'Esc comes home, to the question open now');
-  said((await page.locator(`${shown} .slides-field-home.is-here .mg-composer`).count()) === 1, 'with the field below again');
+  said((await page.locator(`${shown} .slides-field-home.is-here .mg-composer`).count()) === 1 && (await page.locator(`${shown} .slides-back`).count()) === 0, 'with nothing over the composer again');
 
   // Changing an earlier answer: q1 from the steps bar, in the same glass composer, its choice and words in place.
   await page.click(`${shown} .steprail .mg-outline-line[data-line="users"]`);
   await slidTo(`${shown} [data-slide="q-q1"]`, 'to change an answer, its objective in the steps bar');
-  await page.click(`${shown} .slides-field-away.is-here .slides-edit`);
+  await page.click(`${shown} [data-slide="q-q1"] .past-change`);
   await page.waitForSelector(`${shown} [data-slide="q-q1"] .card button.option`);
-  said((await page.locator(`${shown} [data-slide="q-q1"] .card button.option[aria-checked="true"]`).textContent()).includes('Just me') && (await page.inputValue(`${shown} [data-slide="q-q1"] .card .mg-composer-field`)) === 'and later my team', 'Edit makes it live in place: its choices pressable and its words in the field, as they were');
-  said(JSON.stringify(await glassOf(`${shown} [data-slide="q-q1"] .card .mg-composer-row`)) === JSON.stringify(frontGlass), 'in the same glass composer');
+  said((await page.locator(`${shown} [data-slide="q-q1"] .card button.option[aria-checked="true"]`).textContent()).includes('Just me') && (await page.inputValue(`${shown} .slides-field-edit.is-here .mg-composer-field`)) === 'and later my team' && (await page.textContent(`${shown} .slides-changing`)) === 'Changing: Who will use it?', 'Edit makes it live: its choices pressable, its words in the composer\'s place as they were, and a line over them saying what is being changed');
+  // Esc leaves it: the answer as it was, what was half written there again, and Edit with the keyboard.
+  await page.focus(`${shown} .slides-field-edit .mg-composer-field`);
+  await page.keyboard.press('Escape');
+  const left = await page.waitForFunction((at) => document.activeElement?.matches(`${at} .past-change`) && !document.querySelector(`${at} .card`), `${shown} [data-slide="q-q1"]`, { timeout: 5_000 }).then(() => true, () => false);
+  said(left && (await page.inputValue(`${shown} .slides-field-home.is-here .mg-composer-field`)) === 'half of a thought', 'Esc leaves it as it was, with Edit under the keyboard and what was half written there again');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector(`${shown} [data-slide="q-q1"] .card button.option`);
+  said(JSON.stringify(await glassOf(`${shown} .slides-field-edit.is-here .mg-composer-row`)) === JSON.stringify(frontGlass), 'in the same glass composer');
   await page.click(`${shown} [data-slide="q-q1"] .card button.option >> nth=2`);
-  await page.click(`${shown} [data-slide="q-q1"] .card .mg-composer-send`);
+  await page.click(`${shown} .slides-field-edit.is-here .mg-composer-send`);
   await page.waitForSelector(`${shown} [data-slide="q-q1"] .past-card .option[aria-checked="true"]:has-text("Customers")`);
   const was = await page.locator(`${shown} [data-slide="q-q1"] .past-was`).textContent();
   said(was.includes('Just me') && was.includes('changed') && (await page.locator(`${shown} [data-slide="q-q1"] .past-was s`).count()) === 1, 'the new answer stands, the old one kept beneath it, struck through, changed');
@@ -604,20 +612,23 @@ try {
   await slidTo(`${shown} .slide.stage`, 'Esc home again');
   await page.locator(`${shown} .slide.stage .card-question`).click();
   await page.keyboard.press('e');
-  await page.waitForFunction(() => document.activeElement?.matches('.pane:not([hidden]) .slides-field-away.is-here .slides-edit') && document.querySelector('.pane:not([hidden]) .slide.is-here')?.dataset.slide === 'q-q1', null, { timeout: 5_000 }).catch(() => {});
-  said(await page.evaluate(() => document.activeElement?.matches('.pane:not([hidden]) .slides-field-away.is-here .slides-edit') && document.querySelector('.pane:not([hidden]) .slide.is-here')?.dataset.slide === 'q-q1'), 'E goes to the last answer given, its Edit (under the stage) with the keyboard');
+  await page.waitForFunction(() => document.activeElement?.matches('.pane:not([hidden]) .slide.is-here .past-change') && document.querySelector('.pane:not([hidden]) .slide.is-here')?.dataset.slide === 'q-q1', null, { timeout: 5_000 }).catch(() => {});
+  said(await page.evaluate(() => document.activeElement?.matches('.pane:not([hidden]) .slide.is-here .past-change') && document.querySelector('.pane:not([hidden]) .slide.is-here')?.dataset.slide === 'q-q1'), 'E goes to the last answer given, its Edit by the words with the keyboard');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await slidTo(`${shown} [data-slide="start"]`, 'and ← to Initial instructions');
-  await page.click(`${shown} .slides-field-away.is-here .slides-edit`);
-  await page.waitForFunction(() => document.querySelector('.pane:not([hidden]) [data-slide="start"] .mg-composer-field')?.value.startsWith('A level editor'));
-  await page.fill(`${shown} [data-slide="start"] .mg-composer-field`, 'A level editor for a 2D platformer, with a minimap');
+  said((await page.locator(`${shown} [data-slide="start"] .card-question`).textContent()) === 'You asked for' && (await page.locator(`${shown} [data-slide="start"] .mg-composer`).count()) === 0, 'Initial instructions says You asked for over the words, in no field');
+  await page.click(`${shown} [data-slide="start"] .past-change`);
+  await page.waitForFunction(() => document.querySelector('.pane:not([hidden]) .slides-field-edit.is-here .mg-composer-field')?.value.startsWith('A level editor'));
+  await page.fill(`${shown} .slides-field-edit .mg-composer-field`, 'A level editor for a 2D platformer, with a minimap');
   await page.keyboard.press('Enter');
-  await page.waitForSelector(`${shown} [data-slide="start"] .past-field-text:has-text("with a minimap")`);
+  await page.waitForSelector(`${shown} [data-slide="start"] .past-said-words:has-text("with a minimap")`);
   const began = await page.locator(`${shown} [data-slide="start"] .past-was`).textContent();
   said(began.includes('for a 2D platformer') && began.includes('changed') && (await (await fetch(`${url}/api/state`)).json()).session.state.briefBefore.length === 1, 'the first message changed: the new one stands, the old one kept beneath it, struck through');
   await page.keyboard.press('Escape');
   await slidTo(`${shown} .slide.stage`, 'and Esc comes home to the question still open');
+  said((await page.inputValue(`${shown} .slides-field-home.is-here .mg-composer-field`)) === 'half of a thought', 'what was half written all the while is still in the composer');
+  await page.fill(`${shown} .slides-field-home .mg-composer-field`, '');
 
   // The rest of the questions: the first two where several may be chosen; otherwise digits choose and Enter answers.
   for (let asked = 2; asked <= 5; asked++) {
@@ -797,10 +808,10 @@ try {
   said(pastCards === 5 && (await page.locator(`${shown} .past-notes`).count()) === 0, `with the spec out, a slide for each past question (${pastCards}), as its screen looked, and no notes`);
   await page.click(`${shown} .steprail .mg-outline-line[data-line="users"]`);
   await slidTo(`${shown} [data-slide="q-q1"]`, 'its objective in the steps bar');
-  await page.click(`${shown} .slides-field-away.is-here .slides-edit`);
+  await page.click(`${shown} [data-slide="q-q1"] .past-change`);
   await page.waitForSelector(`${shown} .slide .card button.option`);
   await page.click(`${shown} .slide .card button.option >> nth=1`);
-  await page.click(`${shown} .slide .card .mg-composer-send`);
+  await page.click(`${shown} .slides-field-edit.is-here .mg-composer-send`);
   await until(page, async () => (await window.panelState()).session.state.questions[0].answer.chosen[0] === 'My team');
   await page.waitForSelector(`${shown} [data-slide="q-q1"] .past-card .option[aria-checked="true"]:has-text("My team")`);
   said(true, 'Change this answer sends a changed answer, and the section shows it');
