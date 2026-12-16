@@ -4,7 +4,7 @@
 // called Stand-in, "Stand-in 2.0" is shown as "2.0" (shared/shortmodel.ts).
 
 import { join } from 'node:path';
-import { settled, until } from './rig.mjs';
+import { rig, settled, until } from './rig.mjs';
 
 export async function modelChosen({ page, said, shown }) {
   // A press that was lost twice in whole runs, and said nothing (argofab-110): what was pressed, what was sent and what the
@@ -114,4 +114,57 @@ export async function modelsListed({ page, said, url, fetch, shots }) {
   await page.setViewportSize(was);
   said(ends.every((one) => Math.abs(one.end - 6) <= 1 && one.pop), `on the front screen the agent's line ends at the field's right end, its popover within the window (${JSON.stringify(ends)})`);
   for (const [kind, hear] of Object.entries(heard)) page.off(kind, hear);
+}
+
+/** A press on a line of that menu holds whatever comes between the button going down and coming up (argofab-110), on a
+ *  server of its own: the agent's list anew with a line above the one pressed and one under it, and a question taken. */
+export async function pressHeld({ said }) {
+  const { url, browser, post, end, fetch } = await rig();
+  try {
+    await post('/api/begin', { text: 'An editor' });
+    const { code } = await post('/api/invitation');
+    const models = ['Stand-in 1.0', 'Stand-in 2.0'];
+    const { credential } = await post('/api/agent/join', { invitation: code, name: 'Stand-in agent', model: models[0], models });
+    const agent = async (what, body) => {
+      const response = await fetch(`${url}/api/agent/${what}`, { method: 'POST', headers: { authorization: `Bearer ${credential}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (!response.ok) throw new Error(`${what}: ${await response.text()}`);
+    };
+    await agent('objectives', { steps: [{ name: 'Purpose', learn: 'What it is for' }, { name: 'Approve the spec', learn: 'Play it back' }] });
+    await agent('ask', { question: 'Who is it for?', options: ['Me', 'A team'] });
+    const page = await browser.newPage({ viewport: { width: 1275, height: 800 } });
+    const sent = [];
+    page.on('request', (one) => one.url().endsWith('/api/model') && sent.push(JSON.parse(one.postData()).model));
+    await page.goto(url);
+    const button = page.locator('.pane:not([hidden]) .agent-line .agent-line-models >> visible=true').first();
+    const between = {
+      'one model more': () => agent('model', { model: models[0], models: [...models, 'Stand-in 3.0'] }),
+      'one above it': () => agent('model', { model: models[0], models: ['Stand-in 0.5', ...models] }),
+      'the next question': async () => {
+        await post('/api/answer', { question: 'q1', chosen: ['Me'] });
+        await agent('ask', { question: 'What does it open?', options: ['Pictures', 'Text'] });
+      },
+    };
+    const held = {};
+    for (const [what, act] of Object.entries(between)) {
+      sent.length = 0;
+      await button.click();
+      const line = page.locator('.mg-menu[aria-label="Models your agent offers"] .mg-menu-item:has-text("2.0")');
+      await line.waitFor();
+      await settled(page);
+      const box = await line.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await act();
+      await page.waitForTimeout(400);
+      await page.mouse.up();
+      await page.waitForTimeout(400);
+      held[what] = sent.join() || 'nothing';
+      await page.keyboard.press('Escape');
+      await agent('model', { model: models[0], models });
+      await page.waitForTimeout(300);
+    }
+    said(Object.values(held).every((one) => one === 'Stand-in 2.0'), `a press on a model is sent once, whatever comes while the button is down (${JSON.stringify(held)})`);
+  } finally {
+    await end();
+  }
 }

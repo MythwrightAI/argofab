@@ -34,6 +34,21 @@ export async function teamKept({ page, said, shown, shots, agentEnded }) {
   await page.keyboard.press('a');
   await page.waitForSelector('.view-drawer .member');
   await page.click('.view-drawer [role="radio"]:has-text("One of your own")');
+  // Its Name is a box to be seen, and with something new said Chat keeps clear of Build beside it (argofab-113).
+  const looks = await page.evaluate(() => {
+    const field = getComputedStyle(document.querySelector('.view-drawer input[aria-label="Name"]'));
+    const ground = getComputedStyle(document.querySelector('.view-drawer')).backgroundColor;
+    const chat = document.querySelector('.chat-button');
+    const there = chat.querySelector('.chat-dot');
+    const dot = there ?? chat.appendChild(Object.assign(document.createElement('span'), { className: 'chat-dot' }));
+    const build = [...document.querySelectorAll('.pane:not([hidden]) .plan-bar button')].findLast((one) => one.getClientRects().length).getBoundingClientRect();
+    const gap = Math.round(chat.getBoundingClientRect().left - build.right);
+    const seen = dot.getClientRects().length;
+    if (!there) dot.remove();
+    return { edge: parseFloat(field.borderTopWidth) >= 1 && field.borderTopStyle === 'solid' && field.borderTopColor !== ground, gap, dot: seen };
+  });
+  said(looks.edge && looks.gap >= 8 && looks.dot === 1, `the Name box has an edge to be seen, and Chat with its dot stands clear of Build (${JSON.stringify(looks)})`);
+  await page.screenshot({ path: join(shots, '23-team-own.png') });
   await page.fill('.view-drawer input[aria-label="Name"]', 'Gemini');
   await page.click('.view-drawer .card-actions .primary');
   const team = await until(page, async () => ((team) => (team?.members.length === 7 ? team : null))((await window.panelState()).session.state.team), null, { timeout: 10_000 });

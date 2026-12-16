@@ -55,6 +55,14 @@
   vertical-align: middle;
 }
 
+/* On the button it takes no room of its own: wider, the button came over the end of the view's bar (argofab-113). */
+.chat-button .chat-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  margin: 0;
+}
+
 /* What the drawer's head says is one line. */
 .view-drawer .mg-drawer-heading {
   display: flex;
