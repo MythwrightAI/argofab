@@ -181,6 +181,9 @@ function quiet(): void {
   const asked = () => void dispatchEvent(new Event('argofab:asked'));
   for (const own of [HTMLElement.prototype, SVGElement.prototype]) own.focus = asked;
   window.focus = asked;
+  // Selecting words takes it as well: a field's own, and any place in a text that can be written in.
+  HTMLInputElement.prototype.select = HTMLTextAreaElement.prototype.select = asked;
+  for (const name of ['collapse', 'setPosition', 'collapseToStart', 'collapseToEnd', 'extend', 'setBaseAndExtent', 'selectAllChildren', 'addRange'] as const) Selection.prototype[name] = asked;
   // A dialog takes the keyboard as it opens: here it only opens.
   HTMLDialogElement.prototype.showModal = HTMLDialogElement.prototype.show = function () {
     this.setAttribute('open', '');

@@ -142,9 +142,11 @@ async function runsItsEngine({ page, inside, agent, said, id, version }) {
 const WHOLE = PROTOTYPE(9).replace('</body>', '<button id="whole">Whole screen</button><button id="export">Export</button><script>document.getElementById("whole").onclick = () => document.documentElement.requestFullscreen().then(() => document.getElementById("whole").textContent = "whole", (error) => document.getElementById("whole").textContent = error.name);document.getElementById("export").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["run"])); a.download = "run.txt"; a.click(); };</script></body>');
 
 const WRITES = `<!doctype html><html><head><title>Writes</title></head><body><textarea id="words"></textarea><input id="name"><dialog id="ask"><input id="within"><button id="shut">Close</button></dialog>
-${Array.from({ length: 8 }, (_, n) => `<button class="go">Go ${n}</button>`).join('')}<button id="open">Ask</button>
+${Array.from({ length: 8 }, (_, n) => `<button class="go">Go ${n}</button>`).join('')}<button id="open">Ask</button><button id="select">Rename</button><button id="mark">Mark</button><p id="page" contenteditable>A page to write in</p>
 <script>
   for (const one of document.querySelectorAll('.go')) one.onclick = () => document.getElementById('name').focus();
+  document.getElementById('select').onclick = () => document.getElementById('name').select();
+  document.getElementById('mark').onclick = () => getSelection().selectAllChildren(document.getElementById('page'));
   document.getElementById('open').onclick = () => document.getElementById('ask').showModal();
   document.getElementById('shut').onclick = () => document.getElementById('ask').close();
   const late = document.createElement('input'); late.autofocus = true; setTimeout(() => document.body.append(late), 1500);
@@ -166,7 +168,7 @@ async function keyboardKept({ page, inside, agent, said, version }) {
     typed += 'abcdefghij';
   }
   const there = await field.inputValue();
-  said(Boolean(found) && found.pressed >= 9 && !found.dead.length && there === typed, `while a copy of it is pressed unseen, what is written in the prototype all arrives (${JSON.stringify({ pressed: found, typed: typed.length, there: there.length })})`);
+  said(Boolean(found) && found.pressed >= 11 && !found.dead.length && there === typed, `while a copy of it is pressed unseen, what is written in the prototype all arrives (${JSON.stringify({ pressed: found, typed: typed.length, there: there.length })})`);
 }
 
 /** Run's window is an application: it has the keyboard, keeps its work, saves a file, goes full screen, and its page
