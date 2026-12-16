@@ -63,6 +63,13 @@ export class Offered {
     if (listed) this.keep(this.key(agent), listed);
   }
 
+  /** The models of one of Mythwright's programs, picked by the person: its package is added to the panel's own engine then. */
+  async forProgram(program: string): Promise<Offer[]> {
+    if (!program || program === 'builtin') return [];
+    await this.factory.package(program);
+    return offersOf((await this.factory.api.get(`/api/providers/${at(program)}/models`)).models);
+  }
+
   private keep(key: string, listed: Listed): void {
     // An agent that has been taken over from meanwhile is nobody's to list for.
     if (!this.kept.has(key)) return;

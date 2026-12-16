@@ -16,7 +16,7 @@ import { choose, chosenView } from './views.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'chat' | 'connect' | 'edit' | 'approve' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'plan-kinds' | 'plan-start' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'tries' | 'preview';
+export type Asked = 'chat' | 'connect' | 'edit' | 'approve' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'plan-kinds' | 'plan-start' | 'team-add' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'tries' | 'preview';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -180,9 +180,10 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   const inTeam = () => teaming() && chosenView() === 'team';
   add('view.team', 'Show the team', view('team', teaming), teaming);
   // One key adds a row, and one saves, in whichever of the Setup and the Team is in front: a key has one command.
-  add('row.add', 'Add a row: a member of the team, or something for Mythwright to set up', () => (typing() ? false : inTeam() ? ask('team-add') : inSetup() ? ask('setup-add') : false), () => teaming() || setting());
-  add('view.save', 'Save the team or the setup', () => (inTeam() ? ask('team-save') : inSetup() ? ask('setup-save') : false), () => teaming() || setting());
-  add('team.start', 'Start building: make the team in Mythwright, then the first cards to Ready', () => (!inTeam() || !state()?.team || state()?.building ? false : ask('team-start')), () => teaming() && !state()?.building);
+  add('row.add', 'Add a member to the team, or something for Mythwright to set up', () => (typing() ? false : inTeam() ? ask('team-add') : inSetup() ? ask('setup-add') : false), () => teaming() || setting());
+  add('view.save', 'Save the setup', () => (inSetup() ? ask('setup-save') : false), setting);
+  const building = () => !actions.connecting() && state()?.phase === 'approved' && !state()?.building;
+  add('team.start', 'Build: your agents start working on the cards that can start now', () => (building() ? ask('team-start') : false), building);
   add('spec.approve', 'Approve the spec and its prototype', () => {
     if (typing() || state()?.phase !== 'spec') return false;
     ask('approve');

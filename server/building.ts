@@ -6,7 +6,9 @@
 import type { Board, PlanCard } from '../shared/plan.ts';
 import { checkKinds, checkPlan, planChange, PlanRefused, PRIORITIES, readyNow, wouldCircle } from '../shared/plan.ts';
 import type { Program } from '../shared/team.ts';
-import { agentName, missingFrom, mythwrightTeam, routing } from '../shared/team.ts';
+import type { Interviewing } from '../shared/members.ts';
+import { connected, lacking } from '../shared/members.ts';
+import { agentName, asRows, missingFrom, mythwrightTeam, resolved, routing, teamOf } from '../shared/team.ts';
 import { argv } from '../shared/setup.ts';
 import { brand } from '../shared/brand.ts';
 import type { Attached, Entry } from '../shared/session.ts';
@@ -318,12 +320,12 @@ export class Building {
   }
 
   /**
-   * Start building: the team made in Mythwright (its rows applied as one write, the work stage routing cards by
+   * Build: the team made in Mythwright (its rows applied as one write, the work stage routing cards by
    * workstream, the review stage's seats), agents the person brings invited, the team checked to be there, and only
    * then the cards that wait on nothing moved to where the fleet takes them. Every other card stays in Backlog. The
    * invitations are handed back once, for the person, and kept nowhere.
    */
-  async start(session: Session): Promise<{ entry: Entry; invitations: { name: string; invitation: string }[]; said: string[] }> {
+  async start(session: Session, agent: Interviewing | null): Promise<{ entry: Entry; invitations: { name: string; invitation: string }[]; said: string[] }> {
     const state = session.state;
     try {
       planning(state);
@@ -331,8 +333,12 @@ export class Building {
       throw new BuildRefused(409, (error as Error).message);
     }
     if (state.building) throw new BuildRefused(409, 'The build has started already.');
-    const team = state.team;
-    if (!team) throw new BuildRefused(409, 'There is no team yet: your agent proposes one (team propose), or add one in the Team.');
+    const programs = await this.mythwright(() => this.factory.programs());
+    const as = connected(agent, programs);
+    const [short] = lacking(teamOf(state.team), as, programs);
+    if (short) throw new BuildRefused(409, short.says);
+    // Each of what a member does is a row of its own in Mythwright, the agent of the interview by what it said it is.
+    const team = asRows(resolved(teamOf(state.team), as));
     const board = await this.current(session);
     if (!board.cards.length) throw new BuildRefused(409, 'The board has no cards yet: the plan comes first.');
     const project = board.project;

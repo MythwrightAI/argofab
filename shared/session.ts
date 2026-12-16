@@ -8,7 +8,7 @@ import { changesText, MOST_CHANGES, PARTS } from './changes.ts';
 import { apart } from './several.ts';
 import type { Step } from './steps.ts';
 import { DEFAULT_STEPS, FIXED_STEPS, isFixed, newStepId, stepName, stepOf, stepsChange, withFixed } from './steps.ts';
-import { checkTeam, teamChange, TeamRefused } from './team.ts';
+import { checkTeam, proposed, teamChange, TeamRefused, settled, teamOf } from './team.ts';
 import { checkSetup, setupChange, SetupRefused } from './setup.ts';
 import type { Layout } from './layout.ts';
 import { layoutChange, readLayout } from './layout.ts';
@@ -714,10 +714,16 @@ export function admit(state: Folded, asked: Asked): Said {
       if (!state.project) throw new Refused('There is no Mythwright project yet for the plan to be written to.');
       return { kind: 'plan', from: asked.by ?? 'person', version: (state.plan?.version ?? 0) + 1, change: words(asked.change, 'What changed', 2_000), cards: (asked.cards ?? []).map(String).slice(0, 300) };
     case 'team': {
-      planning(state);
+      // The person may shape it as soon as there is a plan to shape it for; the agent proposes once that is approved.
+      if (asked.by === 'agent') planning(state);
+      else drafting(state);
       if (state.building) throw new Refused('The build has started: the team is in Mythwright now, and is changed there (its project\'s Team settings).');
       try {
-        const team = checkTeam((Array.isArray(asked.members) ? asked.members : []) as Record<string, unknown>[], asked.review ?? {});
+        const rows = (Array.isArray(asked.members) ? asked.members : []) as Record<string, unknown>[];
+        const theirs = asked.by === 'agent';
+        if (theirs && !rows.length) throw new Refused('Name at least one member to propose. You and the person are on the team already.');
+        const was = teamOf(state.team);
+        const team = theirs ? settled(checkTeam(proposed(state.team, rows), asked.review ?? {}), was) : checkTeam(rows, asked.review ?? {});
         return { kind: 'team', from: asked.by ?? 'person', team, change: teamChange(state.team, team) };
       } catch (error) {
         if (error instanceof TeamRefused) throw new Refused(error.message);
@@ -740,7 +746,6 @@ export function admit(state: Folded, asked: Asked): Said {
     case 'building':
       planning(state);
       if (state.building) throw new Refused('The build has started already.');
-      if (!state.team) throw new Refused('There is no team yet to build with.');
       return { kind: 'building', from: 'person', agents: asked.agents.map(String), cards: asked.cards.map(String) };
     case 'approved':
     case 'changes': {

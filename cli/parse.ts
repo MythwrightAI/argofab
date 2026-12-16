@@ -309,12 +309,14 @@ machine (an agent on one that is not cannot start), and external agents already 
 team propose [<team.toml>]      (or: team propose < team.toml)
 team diagram [--out team.svg]
 
-The build team, after the plan. With propose, writes it for the person, who sees it as a table they edit: an
-[[agent]] each with name, does (lead, work, review or discuss), workstreams (the plan's labels it takes), program
-(a Mythwright package; programs lists them), model, count, may (read, edit or full) and told (more words for it); or
-brought = true for an agent the person brings themselves (it discusses in the channel, or works a workstream's
-cards; it is never a lead or a reviewer). An optional [review] says seats and needed. Without a word, prints the
-team as it is, with who takes each workstream and what is worth saying of it. diagram draws the team as it is now
+The build team, after the plan. You and the person are on it already: you plan, build and review. With propose, more
+are added to the person's list, each as proposed until they keep it: an [[agent]] each with name, does (lead, work,
+review or discuss), also (what else it does: lead, review), workstreams (the plan's labels it takes), program (a
+Mythwright package; programs lists them), model (which of its models: always said), count, may (read, edit or full) and
+told (more words for it); brought = true for an agent the person brings themselves (it discusses in the channel, or
+works a workstream's cards); or interviewer = true for yourself, where you should do something else than plan, build
+and review (does = "discuss": no part in the build). What the person kept stays. Without a word, prints the team as it
+is, with what is worth saying of it. diagram draws the team as it is now
 (team.svg) for a question about the fleet to show (ask … --show team.svg). The person starts the build.`,
   },
   offers: {

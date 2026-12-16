@@ -16,7 +16,7 @@ export type ConnectedTold = NonNullable<Awaited<ReturnType<typeof connectionTold
  *  Mythwright's list for its program and not the agent's own (argofab-60): whose program, what each is called, and which
  *  is the one it says it runs on; `asking` while its program is asked. `cannot`: why it could not switch to the one last asked, in its words. */
 export interface Told {
-  agent: { name: string; joined: string; model: string; models: string[]; asked: string | null; askedList: boolean; lastListening: string | null; tookOver: string | null; lists: 'agent' | 'mythwright' | null; offered: { by: string; labels: Record<string, string>; using: string | null } | null; asking: boolean; cannot: string | null } | null;
+  agent: { name: string; joined: string; model: string; models: string[]; asked: string | null; askedList: boolean; program: string | null; lastListening: string | null; tookOver: string | null; lists: 'agent' | 'mythwright' | null; offered: { by: string; labels: Record<string, string>; using: string | null } | null; asking: boolean; cannot: string | null } | null;
   /** Which build of the page the server serves: a page built before reloads itself when it sees another. */
   build: string;
   /** The agent is waiting on the person (a `wait` is held open). */

@@ -21,6 +21,7 @@ import { ask, Sheet, wireKeys } from './keys.tsx';
 import { wireVersions } from './versions.tsx';
 import { wireEarlierPins } from './earlier.tsx';
 import { Pressed } from './tries.tsx';
+import { BuildWindow } from './build.tsx';
 import { ChatButton, SideDrawer } from './chat.tsx';
 import { setWays } from './connecting.tsx';
 import { draftsOf } from './drafts.ts';
@@ -162,9 +163,10 @@ function SessionViews({ told }: { told: Told }) {
           <SetupView told={told} />
         </Pane>
         <Pane view="team">
-          <TeamView told={told} />
+          <TeamView told={told} connect={reconnect} />
         </Pane>
         {told.session && <ChatButton />}
+        {told.session && <BuildWindow told={told} />}
         {told.session && <SideDrawer told={told} />}
       </div>
     </div>

@@ -8,11 +8,11 @@ import { readToml } from '../shared/toml.ts';
 import { agentsOf, checkTeam, mythwrightTeam, readTeam, routing, teamChange, warnings, whoTakes, writeTeam } from '../shared/team.ts';
 
 const rows = [
-  { name: 'lead', does: 'lead', program: 'claude' },
-  { name: 'canvas', does: 'work', workstreams: ['canvas', 'masks'], program: 'claude' },
-  { name: 'panels', does: 'work', workstreams: 'ui', program: 'codex', count: 2 },
-  { name: 'review-a', does: 'review', program: 'codex' },
-  { name: 'review-b', does: 'review', program: 'claude' },
+  { name: 'lead', does: 'lead', program: 'claude', model: 'm1' },
+  { name: 'canvas', does: 'work', workstreams: ['canvas', 'masks'], program: 'claude', model: 'm1' },
+  { name: 'panels', does: 'work', workstreams: 'ui', program: 'codex', model: 'm2', count: 2 },
+  { name: 'review-a', does: 'review', program: 'codex', model: 'm2' },
+  { name: 'review-b', does: 'review', program: 'claude', model: 'm1' },
   { name: 'gemini', does: 'work', workstreams: ['extensions'], brought: true },
 ];
 const card = (id: string, labels: string[]): PlanCard => ({ id, title: id, kind: 'task', priority: 'normal', labels, after: [], milestone: '', done: '', status: 'backlog', partOf: '' });
@@ -22,12 +22,14 @@ test('a team is held to one lead, a worker the factory runs, programs for those 
   assert.equal(team.seats, 2, 'two programs review: two seats');
   assert.equal(team.needed, 2, 'both needed, so the other program always approves');
   assert.deepEqual(team.members.find((one) => one.name === 'review-a')!.may, 'read');
-  assert.throws(() => checkTeam([{ name: 'one', does: 'lead', program: 'claude' }, { name: 'two', does: 'lead', program: 'claude' }, { name: 'w', program: 'claude' }]), /one lead at most/);
+  assert.throws(() => checkTeam([{ name: 'one', does: 'lead', program: 'claude', model: 'm1' }, { name: 'two', does: 'lead', program: 'claude', model: 'm1' }, { name: 'w', program: 'claude', model: 'm1' }]), /one lead at most/);
   assert.throws(() => checkTeam([{ name: 'w', does: 'work', brought: true }]), /at least one worker Mythwright runs/);
   assert.throws(() => checkTeam([{ name: 'w', does: 'work' }]), /has no program/);
-  assert.throws(() => checkTeam([{ name: 'w', program: 'claude' }, { name: 'g', does: 'review', brought: true }]), /cannot seat an agent it does not start/);
-  assert.throws(() => checkTeam([{ name: 'w', program: 'claude' }, { name: 'r', does: 'review', program: 'codex' }], { seats: 2 }), /needs as many reviewers/);
-  assert.throws(() => checkTeam([{ name: 'Canvas Team', program: 'claude' }]), /not a member's name/);
+  assert.throws(() => checkTeam([{ name: 'w', program: 'claude', model: 'm1' }, { name: 'g', does: 'lead', brought: true }]), /the lead is an agent Mythwright starts/);
+  assert.throws(() => checkTeam([{ name: 'w', program: 'claude', model: 'm1' }, { name: 'r', does: 'review', program: 'codex', model: 'm2' }], { seats: 2 }), /needs as many reviewers/);
+  assert.throws(() => checkTeam([{ name: 'Canvas Team', program: 'claude', model: 'm1' }]), /not a member's name/);
+  assert.throws(() => checkTeam([{ name: 'w', program: 'claude' }]), /names no model: say which model of claude it runs on/);
+  assert.throws(() => checkTeam([{ name: 'w', program: 'claude', model: 'm1' }], { approves: 'another' }), /add a member that reviews first/);
 });
 
 test('cards go to the member that takes their workstream, a card of none to the first worker', () => {
@@ -69,6 +71,6 @@ test('a team written as team.toml reads back the same, and a change of it is sai
   const team = checkTeam(rows);
   const read = readTeam(writeTeam(team));
   assert.deepEqual(checkTeam(read.rows, read.review), team);
-  const changed = checkTeam([...rows.filter((one) => one.name !== 'gemini'), { name: 'docs', does: 'work', workstreams: ['docs'], program: 'claude' }]);
+  const changed = checkTeam([...rows.filter((one) => one.name !== 'gemini'), { name: 'docs', does: 'work', workstreams: ['docs'], program: 'claude', model: 'm1' }]);
   assert.equal(teamChange(team, changed), 'added docs (work); took away gemini');
 });

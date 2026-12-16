@@ -2,7 +2,7 @@
 // the plan (environments, pipelines that record what happens, feature flags, the project's pages, its design
 // library, channels, comparisons, how long recorded tables are kept, and anything else `mw help` lists that fits),
 // each a line on what it gives the application and the `mw` command that sets it up, which the person sees and keeps
-// or leaves. Start building runs those kept, as the person, before the team takes any card. What Mythwright offers is
+// or leaves. Build runs those kept, as the person, before the team takes any card. What Mythwright offers is
 // read from `mw help` when the agent asks, never listed here; what is held here is only which of `mw`'s commands a
 // setup may run (those that make or set something in the project) and the words that take something away. Pure.
 

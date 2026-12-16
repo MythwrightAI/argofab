@@ -113,12 +113,14 @@ try {
 
   // An environment takes `shell` and `secrets:use`, another id `admin`: each with a key made for it and revoked after.
   await panel.post('/api/agent/setup', { items: [{ name: 'Dev', kind: 'environment', run: 'project environment {project} dev add', why: 'A place to try it' }] }, credential);
-  await panel.post('/api/agent/team', { members: [{ name: 'builder', does: 'work', program: 'builtin', count: 1 }] }, credential);
+  await panel.post('/api/agent/team', { members: [{ name: 'me', interviewer: true, does: 'discuss' }, { name: 'builder', does: 'work', program: 'builtin', count: 1 }] }, credential);
+  const { session } = await panel.told();
+  await panel.post('/api/team', { members: session.state.team.members.map((one: any) => ({ ...one, proposed: false })), review: { approves: 'card' } });
   const building = await panel.post('/api/start').then(() => '', (error: Error) => error.message);
   assert.equal(building, '', building);
   const environments = await asKey('GET', '/api/projects/tile-forge/environments');
   assert.ok(JSON.stringify(environments.body).includes('"dev"'), JSON.stringify(environments.body).slice(0, 300));
-  said('Start building sets an environment up and starts the team, with no command handed to the person');
+  said('Build sets an environment up and starts the team, with no command handed to the person');
   const listed = await asKey('GET', '/api/credentials');
   const once = (listed.body.credentials ?? []).filter((one: any) => String(one.name).endsWith('-once'));
   assert.ok(once.length > 0 && once.every((one: any) => one.revoked), `every key made for one act is revoked: ${JSON.stringify(once).slice(0, 300)}`);

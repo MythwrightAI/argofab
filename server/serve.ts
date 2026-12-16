@@ -168,11 +168,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null, offered: null, asking: false, cannot: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt, progress: makingTold(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), program: theirs.adapter ?? null, asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null, offered: null, asking: false, cannot: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt, progress: makingTold(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
     const own = doors.agent();
     // Its own list stands; where it named none, what Mythwright lists for its program.
     const listed = own && !own.models.length ? offered.of(own) : null;
-    return { agent: own && { ...own, lists: 'agent', models: listed ? listed.models.map((one) => one.id) : own.models, offered: listed && { by: listed.by, labels: Object.fromEntries(listed.models.map((one) => [one.id, one.label])), using: inUse(own.model, listed.models) }, asking: offered.isAsking(own), cannot: own.asked ? null : cannotSwitch(session?.entries ?? [], own.model) }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt, progress: makingTold(session), atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
+    return { agent: own && { ...own, program: null, lists: 'agent', models: listed ? listed.models.map((one) => one.id) : own.models, offered: listed && { by: listed.by, labels: Object.fromEntries(listed.models.map((one) => [one.id, one.label])), using: inUse(own.model, listed.models) }, asking: offered.isAsking(own), cannot: own.asked ? null : cannotSwitch(session?.entries ?? [], own.model) }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt, progress: makingTold(session), atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
   };
 
   const changed = () => {
@@ -183,6 +183,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     for (const wake of [...waiters]) wake();
   };
 
+  /** The agent of the interview as the team has it: what it said it is, and its program where Mythwright started it. */
+  const buildsAs = () => {
+    const agent = told().agent;
+    return agent && { name: agent.name, model: agent.model, program: agent.program ?? null, using: agent.offered?.using ?? null };
+  };
   const openSession = (): Session => store.open() ?? store.create('system');
 
   const add = (asked: Asked): Entry => {
@@ -625,6 +630,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const opened = openWindow(`http://localhost:${port}/run/${session.id}/${version}/${written.secret}`, { id: written.id, title: written.title });
       return send(response, 200, { folder: written.folder, ...('ran' in opened ? { ran: true } : { missing: `No window to run it in was found (${WINDOW_WHERE}). It is saved in ${written.folder}; it opens here meanwhile.` }) });
     }
+    if (path === '/api/models') {
+      // What a program of Mythwright's may run on, as the person picks it for somebody on the team (argofab-96).
+      const listed = await built(() => offered.forProgram(String(body.program ?? '')).catch((error: Error) => Promise.reject(new BuildRefused(502, error.message))));
+      return send(response, 200, { models: listed });
+    }
     if (path === '/api/model') {
       // Another of the models the agent offers, chosen on its line: asked of it at wait, said on the line until it
       // answers. The panel cannot change a running program's model (argofab-27). One the factory started is set there.
@@ -752,7 +762,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       return send(response, 200, {});
     }
     if (path === '/api/start') {
-      const started = await built(() => building.start(openSession()));
+      const started = await built(() => building.start(openSession(), buildsAs()));
       changed();
       return send(response, 200, started);
     }

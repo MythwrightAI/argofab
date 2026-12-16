@@ -12,6 +12,7 @@ import type { Board, PlanCard } from '../shared/plan.ts';
 import { CHECKPOINT, criticalPath, doneColumn, isCheckpoint, partsOf, PRIORITIES, readyNow } from '../shared/plan.ts';
 import { inSight } from '../shared/kinds.ts';
 import { BoardView } from './board.tsx';
+import { BuildButton } from './build.tsx';
 import { GraphView } from './graph.tsx';
 import { KindsButton, useKinds } from './kinds.tsx';
 import { LevelsView } from './levels.tsx';
@@ -209,6 +210,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
           <button class="mg-button" onClick={() => editCard('new')} title="Add a card (N)">
             Add card
           </button>
+          <BuildButton told={told} />
           {renamable && (
             <button class="mg-button quiet" onClick={rename} title="Rename the project after the application (Alt+R)">
               Rename to {naming!.name}

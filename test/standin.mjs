@@ -366,9 +366,10 @@ function team() {
   const teamToml = (reviewers) =>
     [
       `[review]\nseats = ${reviewers}\nneeded = 1\n`,
-      '[[agent]]\nname = "lead"\ndoes = "lead"\nprogram = "claude"\n',
-      '[[agent]]\nname = "canvas"\ndoes = "work"\nworkstreams = ["canvas"]\nprogram = "claude"\nmay = "edit"\n',
-      '[[agent]]\nname = "panels"\ndoes = "work"\nworkstreams = ["panels", "core"]\nprogram = "claude"\ncount = 2\n',
+      '[[agent]]\nname = "me"\ninterviewer = true\ndoes = "discuss"\n',
+      '[[agent]]\nname = "lead"\ndoes = "lead"\nprogram = "claude"\nmodel = "m1"\n',
+      '[[agent]]\nname = "canvas"\ndoes = "work"\nworkstreams = ["canvas"]\nprogram = "claude"\nmodel = "m1"\nmay = "edit"\n',
+      '[[agent]]\nname = "panels"\ndoes = "work"\nworkstreams = ["panels", "core"]\nprogram = "claude"\nmodel = "m1"\ncount = 2\n',
       '[[agent]]\nname = "files"\ndoes = "work"\nworkstreams = ["files", "extensions"]\nprogram = "builtin"\n',
       `[[agent]]\nname = "review"\ndoes = "review"\nprogram = "builtin"\nmay = "read"\ncount = ${reviewers}\n`,
     ].join('\n');
@@ -397,7 +398,7 @@ function team() {
     ].join('\n'),
   );
   run(['step', 'workspace setup']);
-  run(['step', 'start building']);
+  run(['step', 'build']);
   for (let tries = 0; tries < 200; tries++) {
     const said = run(['wait', '--timeout', '30']);
     const pin = said.match(/said (?:more )?about card .*\(pin (p\d+)\)/);

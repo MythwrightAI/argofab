@@ -1,7 +1,7 @@
 // The Setup: what Mythwright rigs up for the application being built, as the person's agent proposed it after the
 // plan (environments, pipelines that record what happens, flags, the project's pages, its design library, channels,
 // comparisons, how long recorded tables are kept). A row each: kept or left, its kind, its name, what it gives the
-// application in a line, and the `mw` command that sets it up, which the person may change. Start building runs those
+// application in a line, and the `mw` command that sets it up, which the person may change. Build runs those
 // kept, as them, before the team takes a card; one set up is marked so.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -89,7 +89,7 @@ export function SetupView({ told }: { told: Told }) {
         {!setup && !rows.length ? (
           <p class="dim">Once you approve, your agent proposes what Mythwright sets up for this application: environments, pipelines that record its builds and tests, flags, pages, its design library and more, each with what it gives. You keep or leave each.</p>
         ) : (
-          <p class="dim">{started ? 'Set up as the build started; changed in Mythwright from now on.' : 'Start building sets up those kept, as you, before the team takes a card.'}</p>
+          <p class="dim">{started ? 'Set up as the build started; changed in Mythwright from now on.' : 'Build sets up those kept, as you, before the team takes a card.'}</p>
         )}
         <ul class="setup-list">
           {rows.map((one, at) => {

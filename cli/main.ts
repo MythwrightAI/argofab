@@ -22,7 +22,7 @@ import { help, Misread, optionsOf, parse, secondsOf } from './parse.ts';
 import type { Seen } from './print.ts';
 import { describe, extensionsSection, filesTable, next, pinsTable, planTable, programsTable, prototypeWarnings, remarkWarnings, setupTable, standing, stepsTable, teamTable } from './print.ts';
 import type { Program } from '../shared/team.ts';
-import { readTeam } from '../shared/team.ts';
+import { readTeam, teamOf } from '../shared/team.ts';
 import { readSetup } from '../shared/setup.ts';
 import type { Board } from '../shared/plan.ts';
 import { readPlan } from '../shared/plan.ts';
@@ -625,14 +625,13 @@ async function run(argv: string[]): Promise<void> {
       if (!verb) {
         const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
         const board = seen.session.state.project ? ((await call(url, 'GET', '/api/agent/plan').catch(() => ({ board: null }))).board as Board | null) : null;
-        console.log(teamTable(seen.session.state, board, NAME));
+        console.log(teamTable(seen.session.state, board));
         return;
       }
       if (verb === 'diagram') {
         // The team as a picture, for a question about it to show: ask … --show team.svg.
         const seen = (await call(url, 'GET', '/api/agent/session')) as Seen;
-        const team = seen.session.state.team;
-        if (!team) throw new Said(`There is no team yet to draw: propose one first (${NAME} team propose < team.toml).`);
+        const team = teamOf(seen.session.state.team);
         const out = typeof flags.out === 'string' ? flags.out : 'team.svg';
         writeFileSync(out, teamSvg(team));
         console.log(`The team is drawn in ${out}. Show it beside a question about the fleet: ${NAME} ask "<question>" --options "…" --show ${out}.`);
@@ -653,7 +652,7 @@ async function run(argv: string[]): Promise<void> {
         throw new Said(error instanceof Error ? error.message : String(error));
       }
       const answer = await call(url, 'POST', '/api/agent/team', { members: read.rows, review: read.review });
-      console.log(`The team is shown to the person as a table they may change: ${answer.entry.change}. Say in one line why it is shaped so (${NAME} say "..."), then ${NAME} wait.`);
+      console.log(`The person sees who is on the team, and these as proposed until they keep them: ${answer.entry.change}. Say in one line why it is shaped so (${NAME} say "..."), then ${NAME} wait.`);
       return;
     }
     case 'offers': {
@@ -684,7 +683,7 @@ async function run(argv: string[]): Promise<void> {
         throw new Said(error instanceof Error ? error.message : String(error));
       }
       const answer = await call(url, 'POST', '/api/agent/setup', { items });
-      console.log(`The setup is shown to the person as a list they keep, leave or change: ${answer.entry.change}. Start building runs those they keep. Then ${NAME} wait.`);
+      console.log(`The setup is shown to the person as a list they keep, leave or change: ${answer.entry.change}. Build runs those they keep. Then ${NAME} wait.`);
       return;
     }
     case 'leave': {

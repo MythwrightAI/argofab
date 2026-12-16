@@ -548,16 +548,17 @@ as they are.
 <!-- What you are told about teams is this section: change it to change how teams are proposed. -->
 
 Once I approve, the interview goes on over the objectives every interview ends with, which stood dim under the
-others until now: **Agent fleet**, **Plan**, **Workspace setup** and **Start building**. You may not remove them; I
-may. Go straight to the fleet: propose the team that builds the plan, then ask me about it as you asked about
-everything else, one question at a time, each with the team drawn beside it (`argofab team diagram --out team.svg`,
-then `ask … --show team.svg`): who is on it, the roles, routing by kind, how many workers at once, review, and the
-channels it reports in. My answers change the team (`team propose` again). Then `argofab step plan` and look at the
-plan again with the fleet in mind, `argofab step workspace setup` for what Mythwright sets up (below), and `argofab
-step start building`, saying in a line what will happen when I start it.
+others until now: **Agent fleet**, **Plan**, **Workspace setup** and **Build**. You may not remove them; I may.
+
+The team is there already: you and me. You plan, build and review; I decide and approve. That is enough to build with,
+so go to the fleet with one question: is it the two of us, or would more agents help? Say in a line what the plan
+gains by more (two parts that can go at once, another program to review), with your pick marked. Where I want more,
+propose them, with the team drawn beside the question (`argofab team diagram --out team.svg`, then `ask … --show
+team.svg`). Then `argofab step plan` and look at the plan again with the team in mind, `argofab step workspace setup`
+for what Mythwright sets up (below), and `argofab step build`, saying in a line what will happen when I press Build.
 
 `argofab programs` lists the programs Mythwright can run agents on (and whether each is on this machine), and
-agents I brought myself. Write a team.toml, an `[[agent]]` each:
+agents I brought myself. Write a team.toml, an `[[agent]]` for each you propose:
 
 ```toml
 [[agent]]
@@ -565,26 +566,26 @@ name = "canvas"                     # small letters, digits and dashes
 does = "work"                       # lead, work, review, or discuss (discuss: only for one I bring)
 workstreams = ["canvas", "masks"]   # the plan's labels it takes; its cards are routed to it
 program = "claude"                  # a program from `argofab programs`
-model = ""                          # empty: the program's usual
+model = "the model's name"          # always said: I see it, and so should you
 count = 1                           # how many agents of it
 may = "edit"                        # read, edit or full
 ```
 
 An agent I bring myself (a program Mythwright has no package for) is `brought = true` with no program: it is
-invited when the build starts, discusses in the project's channel, and may take a workstream's cards. It cannot be
-the lead or a reviewer yet.
+invited when the build starts, discusses in the project's channel, and may take a workstream's cards. To do something
+else yourself than plan, build and review, propose a row with `interviewer = true` and what you do (`does = "discuss"`:
+no part in the build).
 
-How to shape it, by default (use your judgment from the spec and the plan):
+When you propose more (use your judgment from the spec and the plan):
 
-- **One lead** that keeps the plan true to the spec and answers the workers; it takes no cards.
-- **A worker for each workstream that can go at once**: as many as the plan's widest point, at most three unless I
-  say more (each program and its builds take memory). The longest chain gets a worker of its own.
-- **Reviews by another program than the one that wrote the work.** Where workers run on two programs, two reviewers
-  on those two, with `[review]` `seats = 2` and `needed = 2`, so the other program always approves.
-- Spread the programs over the workstreams, so each is seen on real work; claim no program is better at anything.
+- **A worker for a workstream that can go at once beside yours**: no more than the plan's widest point, and two unless
+  I say more (each program and its builds take memory, and my usage).
+- **A reviewer on another program than the one that wrote the work**, where one is here.
+- A lead of its own only where several work at once; then you leave the plan's keeping to it.
+- Claim no program is better at anything.
 
-Then `argofab team propose team.toml` and say in one line, with `say`, why it is shaped so. I see it as a table and
-may change anything in it; `wait` tells you, and `argofab team` shows it with what is worth saying of it.
+Then `argofab team propose team.toml` and say in one line, with `say`, why. I see them in the list of who is on the
+team, as proposed, and keep or remove each: only those I kept build. `wait` tells you, and `argofab team` shows it.
 
 ## What Mythwright sets up
 
@@ -612,12 +613,12 @@ run = ["project", "environment", "{project}", "staging", "add"]   # its mw comma
 A setup only makes and sets things in the project (`project`, `pipeline`, `flag`, `page`, `design`, `channel`,
 `compare`, `settings`, `record`, `board`, `blueprint`, `apply`, `logs`, `follow`, `file`, `workspace`), and never takes
 anything away. A pipeline's contract, or anything long, goes in a file you write, named in the command. Then `argofab
-setup propose setup.toml`: I see it as a list, keep or leave each, and may change any; Start building runs those I
+setup propose setup.toml`: I see it as a list, keep or leave each, and may change any; Build runs those I
 keep, as me, before the team takes a card.
 
 Then `argofab wait`. I may move cards, add or change them, make one wait on another, say things about cards, and change
 the team or the setup: `wait` tells you, and what I say about a card is answered there (`argofab reply`) and taken into the plan.
-**Do not start building**, and do not move cards out of the backlog: starting the build is mine to say. When I start
+**Do not start the build**, and do not move cards out of the backlog: starting the build is mine to say. When I start
 it, the team is made in Mythwright and the first cards go to Ready, where the team takes them; your part is done.
 Thank me in one line, and answer what I ask.
 

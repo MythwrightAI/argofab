@@ -1,0 +1,271 @@
+/* The team (team.tsx, argofab-96): a plain list, each line with Details in the drawer (member.tsx); and Build's window
+   (build.tsx). */
+.team {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.team-body {
+  flex: 1;
+  overflow: auto;
+  padding: 28px clamp(14px, 2vw, 24px) 24px;
+}
+
+.team-body > * {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto 14px;
+}
+
+.team-list {
+  padding: 0;
+  list-style: none;
+}
+
+.team-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 15px 14px;
+  border-bottom: 1px solid var(--w-rule-strong);
+}
+
+.team-row.is-new {
+  background: var(--w-panel);
+}
+
+.team-row.is-open {
+  box-shadow: inset 3px 0 0 var(--w-accent);
+}
+
+.team-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: var(--w-raised);
+  color: var(--w-dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.team-who {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.team-who p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Its name whole; what it runs on on the same line, as far as it fits. */
+.team-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.team-name > strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.team-name > .dim {
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.team-state {
+  width: 96px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.team-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--w-faint);
+}
+
+.team-dot.is-lit {
+  background: var(--w-accent);
+}
+
+.build-now {
+  align-self: center;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.team-invites pre {
+  white-space: pre-wrap;
+  word-break: break-all;
+  padding: 8px 10px;
+  background: var(--w-page);
+}
+
+/* Details of one of them. */
+.member {
+  gap: 14px;
+  line-height: 1.5;
+}
+
+.member p {
+  margin: 0;
+}
+
+.member h4 {
+  margin: 0 0 6px;
+  color: var(--w-dim);
+  font-size: 12px;
+}
+
+.member-options {
+  display: grid;
+  gap: 5px;
+}
+
+.member-options .option {
+  width: 100%;
+  padding: 9px 12px;
+  text-align: left;
+}
+
+.member-options small {
+  display: block;
+  color: var(--w-dim);
+  font-size: 12.5px;
+}
+
+.member-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.member-chips.is-inner {
+  margin-top: 8px;
+}
+
+.member-chip {
+  padding: 5px 11px;
+  border: 1px solid transparent;
+  background: var(--w-raised);
+  color: var(--w-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.member-chip[aria-checked='true'] {
+  border-color: var(--w-accent);
+  background: var(--w-select);
+}
+
+.member-chip:disabled,
+.member-options .option:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.member-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 4px 4px 12px;
+  background: var(--w-raised);
+}
+
+.member-runs {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.member-step {
+  display: flex;
+}
+
+.member-pick {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.member-waits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.member-waits li,
+.build-window section li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--w-rule-strong);
+}
+
+/* Build's window. */
+.build-window {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(760px, calc(100vh - 48px));
+  line-height: 1.5;
+}
+
+.build-body {
+  display: grid;
+  gap: 14px;
+  min-height: 0;
+  padding: 4px 18px 12px;
+  overflow: auto;
+}
+
+.build-body p,
+.build-body h3,
+.build-body ul {
+  margin: 0;
+  padding: 0;
+}
+
+.build-body h3 {
+  margin-bottom: 4px;
+  color: var(--w-dim);
+  font-size: 12px;
+}
+
+.build-body ul {
+  list-style: none;
+}
+
+.build-body li > .dim {
+  flex: none;
+}
+
+.build-short {
+  display: grid;
+  gap: 6px;
+  color: #f3c26b;
+}
+
+.build-window > .card-actions {
+  flex: none;
+  justify-content: flex-end;
+  padding: 12px 18px 18px;
+}

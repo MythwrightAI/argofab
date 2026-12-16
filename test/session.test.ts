@@ -243,7 +243,7 @@ test('a revision of the objectives keeps those it names, by name or id, with the
   const eight = [...four, ...['Look', 'Budget', 'Deadline', 'Confirm'].map((name) => ({ name }))];
   const revised = fold([...entries, { ...admit(before, { kind: 'steps', steps: eight, by: 'agent' }), seq: 99, at: 't' } as Entry]);
   assert.deepEqual(revised.steps.filter((one) => !one.fixed).map((one) => one.id), ['kind-of-editing', 'who-and-where', 'first-version', 'files', 'look', 'budget', 'deadline', 'confirm'], 'no -2 ids');
-  assert.deepEqual(revised.steps.filter((one) => one.fixed).map((one) => one.id), ['fleet', 'plan-review', 'workspace-setup', 'start-building'], 'and those every interview ends with, after them');
+  assert.deepEqual(revised.steps.filter((one) => one.fixed).map((one) => one.id), ['fleet', 'plan-review', 'workspace-setup', 'build'], 'and those every interview ends with, after them');
   assert.equal(revised.step, 'files', 'the current one stays current');
   assert.deepEqual(revised.done, ['kind-of-editing', 'who-and-where', 'first-version'], 'what was done stays done');
   const moved = [eight[4]!, ...eight.slice(0, 4), ...eight.slice(5)].map((one) => ({ ...one }));
@@ -310,7 +310,7 @@ test('the plan is drafted with the spec, in the project made for it, and comment
   refused(spec, { kind: 'plan', change: 'added 3 cards', cards: [] }, /no Mythwright project yet/);
   const drafted = play({ kind: 'spec', text: '# Tile Forge' }, { kind: 'project', project: 'tile-forge', name: 'Tile Forge' }, { kind: 'plan', by: 'agent', change: 'added 1 card', cards: ['tile-forge-1'] });
   assert.equal(fold(drafted).plan!.version, 1);
-  refused(drafted, { kind: 'team', members: [{ name: 'w', program: 'claude' }] }, /once the person approves the spec, the prototype and the plan/);
+  refused(drafted, { kind: 'team', by: 'agent', members: [{ name: 'w', program: 'claude', model: 'm1' }] }, /once the person approves the spec, the prototype and the plan/);
   const approved = play({ kind: 'spec', text: '# Tile Forge' }, { kind: 'approved', version: 1, prototype: null });
   refused(approved, { kind: 'plan', change: 'added 3 cards', cards: [] }, /no Mythwright project yet/);
   const made = play({ kind: 'spec', text: '# Tile Forge' }, { kind: 'approved', version: 1, prototype: null }, { kind: 'project', project: 'tile-forge', name: 'Tile Forge' });
@@ -352,10 +352,10 @@ test('every interview ends with the agent fleet, the plan, the workspace\'s setu
   const own = ['Purpose', 'Users'].map((name) => ({ name }));
   let entries = play({ kind: 'steps', steps: own, by: 'agent' });
   let state = fold(entries);
-  assert.deepEqual(state.steps.map((one) => one.name), ['Purpose', 'Users', 'Agent fleet', 'Plan', 'Workspace setup', 'Start building']);
+  assert.deepEqual(state.steps.map((one) => one.name), ['Purpose', 'Users', 'Agent fleet', 'Plan', 'Workspace setup', 'Build']);
   // The agent's list without them, or naming one among its own, keeps them after its own, once each.
   const again = admit(state, { kind: 'steps', steps: [{ name: 'Purpose' }, { name: 'Agent fleet' }, { name: 'Users' }], by: 'agent' });
-  assert.deepEqual((again as { steps: Step[] }).steps.map((one) => one.name), ['Purpose', 'Users', 'Agent fleet', 'Plan', 'Workspace setup', 'Start building']);
+  assert.deepEqual((again as { steps: Step[] }).steps.map((one) => one.name), ['Purpose', 'Users', 'Agent fleet', 'Plan', 'Workspace setup', 'Build']);
   // Before approval no question is asked under them, and the agent may not go to one.
   assert.throws(() => admit(state, { kind: 'step', step: 'agent fleet' }), /comes once the person approves/);
   // The person takes "Workspace setup" away: it stays away when the agent writes its own again.
@@ -371,7 +371,7 @@ test('every interview ends with the agent fleet, the plan, the workspace\'s setu
   assert.equal(state.step, 'fleet', 'approval lights the agent fleet');
   const fleetAsk = admit(state, { kind: 'ask', question: 'Who reviews the work?', options: ['A reviewer on another program', 'A council of two'] });
   assert.equal(fleetAsk.kind, 'ask');
-  assert.throws(() => admit(state, { kind: 'step', step: 'users' }), /the objectives left are Agent fleet, Plan, Start building/);
+  assert.throws(() => admit(state, { kind: 'step', step: 'users' }), /the objectives left are Agent fleet, Plan, Build/);
 });
 
 test('a comment on an earlier version of the prototype keeps that version, and the agent is told it is not the latest', () => {

@@ -24,7 +24,7 @@ export const FIXED_STEPS: readonly Step[] = [
   { id: 'fleet', name: 'Agent fleet', learn: 'Which agents build it and how: who is on the team, their roles, routing by kind, how many workers at once, review, the channels.', fixed: true },
   { id: 'plan-review', name: 'Plan', learn: 'The plan drafted with the spec, reviewed with the fleet in mind: who takes which kind of card, what may go at once.', fixed: true },
   { id: 'workspace-setup', name: 'Workspace setup', learn: 'What Mythwright sets up for it: environments, pipelines, the knowledge base.', fixed: true },
-  { id: 'start-building', name: 'Start building', learn: 'What happens when the build starts, in a few lines, and the start.', fixed: true },
+  { id: 'build', name: 'Build', learn: 'What happens when the build starts, in a few lines, and the start.', fixed: true },
 ];
 
 /** Whether an objective is one every interview ends with. */

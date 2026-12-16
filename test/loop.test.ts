@@ -127,8 +127,8 @@ test('a stand-in agent connects, interviews the person, answers their question a
           started = true;
           // The person leaves the design library out of the setup.
           await post('/api/setup', { items: state.setup.map((one) => (one.name === 'Design library' ? { ...one, keep: false } : one)) });
-          const members = [...state.team.members, { name: 'gemini', does: 'discuss', workstreams: [], brought: true }];
-          await post('/api/team', { members, review: { seats: state.team.seats, needed: state.team.needed } });
+          const members = [...state.team.members.map((one) => ({ ...one, proposed: false })), { name: 'gemini', does: 'discuss', workstreams: [], brought: true }];
+          await post('/api/team', { members, review: { approves: 'another' } });
           startedWith = await post('/api/start');
         }
         if (state.building && told.session!.entries.some((one) => one.kind === 'say' && one.text.startsWith('Thank you. The build'))) resolve(told);
@@ -276,7 +276,7 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.equal(by('Editing levels').more.kind, `tile-forge-kinds-5`);
     assert.deepEqual(by('Save levels').more.after, [by('Place and move').id, by('Layers panel').id]);
     assert.equal(by('Minimap').more.priority, 'normal');
-    // Start building: the team made first, then only the card that waits on nothing moved to Ready.
+    // Build: the team made first, then only the card that waits on nothing moved to Ready.
     assert.equal(by('Tile canvas').status, 'ready');
     assert.deepEqual(state.building!.cards, [by('Tile canvas').id]);
     assert.equal(mw.items.filter((one: { status: string }) => one.status === 'ready').length, 1, 'every other card stays in Backlog');
@@ -287,8 +287,8 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.equal(mw.applied.find((one: { title: string }) => one.title === 'lead').role, 'architect');
     assert.deepEqual(startedWith.invitations, [{ name: `${p}-gemini`, invitation: `enrol_standin_${p}-gemini` }]);
     assert.ok(!readFileSync(join(folder, 'transcript.jsonl'), 'utf8').includes('enrol_standin'), 'an invitation is kept nowhere');
-    assert.match(printed, /argofab team → The team is shown to the person as a table they may change: proposed lead \(lead\)/);
-    assert.match(printed, /The person changed the team: added gemini \(discuss, brought\)/);
+    assert.match(printed, /argofab team → The person sees who is on the team, and these as proposed until they keep them: the agent of the interview now takes no part in the build; proposed lead \(lead\)/);
+    assert.match(printed, /The person changed the team: kept lead; kept canvas; kept panels; kept files; kept review; added gemini \(discuss, brought\)/);
     // What Mythwright set up, as the person kept it, before any card moved: through the API where the request is known
     // (an environment, a page), and only the rest by mw (a pipeline set from its contract).
     const ran = JSON.parse(readFileSync(join(scratch, 'mw-ran.json'), 'utf8')).ran as string[];

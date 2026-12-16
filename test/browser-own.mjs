@@ -8,6 +8,7 @@ import { nothingLeaves } from './browser-leaks.mjs';
 import { agentAway } from './browser-away.mjs';
 import { kitsColours } from './browser-kit.mjs';
 import { chatBeside } from './browser-side.mjs';
+import { teamOfTwo } from './browser-team.mjs';
 import { waitsShown } from './waiting.mjs';
 
 export async function onTheirOwn({ said, shots }) {
@@ -18,5 +19,6 @@ export async function onTheirOwn({ said, shots }) {
   await kitsColours({ said, shots });
   await chatBeside({ said, shots });
   await agentAway({ said, shots });
+  await teamOfTwo({ said, shots });
   await waitsShown(said, join(shots, 'waiting'));
 }

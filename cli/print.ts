@@ -7,7 +7,7 @@ import { stepIndex, stepName } from '../shared/steps.ts';
 import type { Board } from '../shared/plan.ts';
 import { criticalPath, doneColumn, readyNow } from '../shared/plan.ts';
 import type { Program } from '../shared/team.ts';
-import { warnings } from '../shared/team.ts';
+import { asRows, teamOf, warnings } from '../shared/team.ts';
 import { line } from '../shared/setup.ts';
 import { profileSaid } from '../shared/profile.ts';
 import { paletteSaid, themeSaid } from '../shared/palette.ts';
@@ -216,8 +216,7 @@ export function standing(seen: Seen, name: string): string {
 function nextFor(state: Folded, unread: number, name: string): string {
   if (state.phase === 'approved' && !state.plan) return `Next: the spec is approved; write the build plan to the Mythwright board (${name} plan write < plan.toml; ${name} help plan), then ${name} wait.`;
   if (state.phase === 'approved' && state.building) return `Next: nothing. The build has started in Mythwright project ${state.project}; answer what the person asks.`;
-  if (state.phase === 'approved' && state.team && !state.setup) return `Next: propose what Mythwright sets up for the application (${name} offers, then ${name} setup propose < setup.toml), then ${name} wait.`;
-  if (state.phase === 'approved' && !state.team) return `Next: the plan is on the board (${name} plan). Propose the team that builds it (${name} programs, then ${name} team propose < team.toml), then ${name} wait.`;
+  if (state.phase === 'approved' && !state.setup) return `Next: the plan is on the board (${name} plan), and you and the person are its team already (${name} team): you plan, build and review. Propose others only where more of the plan can go at once, or another program should review (${name} programs, then ${name} team propose < team.toml). Then propose what Mythwright sets up for the application (${name} offers, then ${name} setup propose < setup.toml), then ${name} wait.`;
   if (state.phase === 'approved') return `Next: ${name} wait for the person to change the plan or the team, comment on a card, or start the build.`;
   if (unread) return `Next: ${name} wait.`;
   if (state.open) return `Next: ${name} wait for the answer to ${state.open.id}.`;
@@ -289,14 +288,13 @@ export function programsTable(programs: readonly Program[], external: readonly {
 }
 
 /** The team as it stands, as `team` prints it. */
-export function teamTable(state: Folded, board: Board | null, name: string): string {
-  const team = state.team;
-  if (!team) return `No team yet. Propose one: ${name} programs, then ${name} team propose < team.toml (${name} help team).`;
+export function teamTable(state: Folded, board: Board | null): string {
+  const team = teamOf(state.team);
   const lines = [state.building ? `The team (the build started; it is in Mythwright project ${state.project} now):` : 'The team (the person may change it; the build starts when they say):'];
   for (const one of team.members)
-    lines.push(`  ${one.name.padEnd(12)} ${one.does.padEnd(8)} ${one.brought ? 'brought by the person' : `${one.program}${one.model ? ` ${one.model}` : ''} x${one.count}, may ${one.may}`}${one.workstreams.length ? `, takes ${one.workstreams.join(', ')}` : ''}`);
-  lines.push(`  reviews: ${team.needed} of ${team.seats} seat${team.seats === 1 ? '' : 's'} must approve`);
-  const worth = warnings(team, board, null);
+    lines.push(`  ${(one.interviewer ? 'you' : one.name).padEnd(12)} ${[one.does === 'discuss' && one.interviewer ? 'no part in the build' : one.does, ...one.also].join('+').padEnd(8)} ${one.proposed ? '(proposed: the person has not kept it yet) ' : ''}${one.interviewer && !one.program ? 'as you said you are' : one.brought ? 'brought by the person' : `${one.program}${one.model ? ` ${one.model}` : ''} x${one.count}, may ${one.may}`}${one.workstreams.length ? `, takes ${one.workstreams.join(', ')}` : ''}`);
+  lines.push(`  approved by: ${{ milestone: 'the agents that review, and the person at each milestone', card: 'the person, each card', another: 'the agents that only review, and the person at each milestone' }[team.approves]}`);
+  const worth = warnings(asRows(team), board, null);
   if (worth.length) lines.push('Worth saying:', ...worth.map((one) => `  ${one}`));
   return lines.join('\n');
 }

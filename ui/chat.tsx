@@ -2,8 +2,8 @@
 // view in sight and in use beside it. It holds the conversation with the agent, the same one as the Chat view: what was
 // said, the newest just over the box at its foot, the question open now with its choices, the agent's line and a composer
 // whose half-written words go along. Enter sends at once, what should change as anything else; a spot or an area pointed
-// at is said with a small picture of where (pointed.tsx). A card of the plan takes the drawer while it is open
-// (details.tsx); "‹ Chat" at the top goes back. With what is said from here the agent is told what is in front, and the
+// at is said with a small picture of where (pointed.tsx). A card of the plan (details.tsx) or somebody on the team
+// (member.tsx) takes the drawer while it is open; "‹ Chat" at the top goes back. With what is said from here the agent is told what is in front, and the
 // person sees nothing of that.
 
 import type { ComponentChildren } from 'preact';
@@ -22,9 +22,11 @@ import { AnswerField, useAnswer } from './interview.tsx';
 import { useAsked } from './keys.tsx';
 import type { Told } from './live.ts';
 import { send, upload, useTold } from './live.ts';
+import { MemberDetails, memberTitle } from './member.tsx';
 import { change, Chips, marksOf } from './plan.tsx';
 import { goToPin, Place, pointAt, useAside, useUnderBar } from './pointed.tsx';
-import { BESIDE, chatShown, editCard, LEAST, openCard, openedCard, placeNow, setSide, setSideWidth, side, sideWidth, useSide } from './side.ts';
+import { BESIDE, chatShown, editCard, LEAST, openCard, openedCard, openedMember, openMember, placeNow, setSide, setSideWidth, side, sideWidth, useSide } from './side.ts';
+import { useTeam } from './teamstate.ts';
 import type { ViewId } from './views.ts';
 import { choose, chosenView, isNew, sawBeside } from './views.ts';
 
@@ -49,14 +51,17 @@ const Dot = () => <span class="chat-dot" role="img" aria-label="something new" /
 
 /** Shut, whatever it holds: one way for all of it. What is half written is kept. */
 function shut(): void {
-  openCard(null);
+  away();
   setSide('shut');
 }
+
+/** The card or the member that has the drawer lets it go. */
+const away = () => (openCard(null), openMember(null));
 
 /** The conversation beside the view, or shut where it is what is shown. */
 function toggle(): void {
   if (chatShown()) return shut();
-  openCard(null);
+  away();
   setSide('chat');
 }
 
@@ -66,7 +71,9 @@ export function SideDrawer({ told }: { told: Told }) {
   const view = chosenView();
   const board = told.making?.board ?? null;
   const card = (view === 'plan' && board?.cards.find((one) => one.id === openedCard())) || null;
-  const open = BESIDE.includes(view) && (Boolean(card) || side() === 'chat');
+  const member = view === 'team' ? openedMember() : null;
+  const team = useTeam(told);
+  const open = BESIDE.includes(view) && (Boolean(card || member) || side() === 'chat');
   useAsked('chat', () => (BESIDE.includes(chosenView()) ? toggle() : undefined));
   const { under } = useUnderBar(open, view);
   useAside();
@@ -83,8 +90,16 @@ export function SideDrawer({ told }: { told: Told }) {
   const last = useRef<ComponentChildren[]>([]);
   if (open) {
     const marks = card && board ? marksOf(board) : null;
-    last.current =
-      card && marks && board
+    last.current = member
+      ? [
+          <>
+            <Back />
+            <h2>{memberTitle(told, team, member)}</h2>
+          </>,
+          <MemberDetails key={member} told={told} id={member} />,
+          null,
+        ]
+      : card && marks && board
         ? [
             <>
               <Back />
@@ -105,7 +120,7 @@ export function SideDrawer({ told }: { told: Told }) {
           ];
   }
   const [header, body, footer] = last.current;
-  const kind = card ? 'plan-details' : 'chat-drawer';
+  const kind = card || member ? 'plan-details' : 'chat-drawer';
   const kept = useRef(kind);
   if (open) kept.current = kind;
   return (
@@ -122,7 +137,7 @@ export function SideDrawer({ told }: { told: Told }) {
         shut();
       }}
     >
-      <Drawer open={open} onClose={shut} label={card ? "card's details" : 'chat'} side="right" modal={false} closes="collapse" closeKey="Alt+C" size="100%" class={`view-drawer ${kept.current}`} header={header} footer={footer}>
+      <Drawer open={open} onClose={shut} label={member ? 'details' : card ? "card's details" : 'chat'} side="right" modal={false} closes="collapse" closeKey="Alt+C" size="100%" class={`view-drawer ${kept.current}`} header={header} footer={footer}>
         <Edge />
         {body}
       </Drawer>
@@ -130,10 +145,10 @@ export function SideDrawer({ told }: { told: Told }) {
   );
 }
 
-/** ‹ Chat: from a card to the conversation, at the top, where the eye begins. */
+/** ‹ Chat: from a card or a member of the team to the conversation, at the top, where the eye begins. */
 function Back() {
   return (
-    <button type="button" class="mg-button quiet side-back" onClick={() => (openCard(null), setSide('chat'))} data-tip="Back to the chat" data-tip-key="Alt+C">
+    <button type="button" class="mg-button quiet side-back" onClick={() => (away(), setSide('chat'))} data-tip="Back to the chat" data-tip-key="Alt+C">
       ‹ Chat{isNew('interview') && <Dot />}
     </button>
   );

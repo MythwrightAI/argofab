@@ -1,6 +1,6 @@
 // The one drawer beside a view (argofab-88): what it holds and whether it is open. Shut; the conversation; or aside,
-// while one points at the view (pointed.tsx). A card of the plan takes it while the card is open, and gives it back as it
-// was. Kept open from view to view, and in this browser, with its width.
+// while one points at the view (pointed.tsx). A card of the plan, or somebody on the team, takes it while it is open, and
+// gives it back as it was. Kept open from view to view, and in this browser, with its width.
 
 import { useEffect, useState } from 'preact/hooks';
 import type { ViewId } from './views.ts';
@@ -39,6 +39,13 @@ export function openCard(id: string | null): void {
   card = id;
   tellSide();
 }
+/** Who of the team has their details open: `you`, a member's name, or `new` for one being added. */
+let member: string | null = null;
+export const openedMember = () => member;
+export function openMember(id: string | null): void {
+  member = id;
+  tellSide();
+}
 /** The card being edited whole, or `new`. */
 export const editedCard = () => editing;
 export function editCard(id: string | null): void {
@@ -54,7 +61,7 @@ export function setSideWidth(px: number): void {
 }
 
 /** Whether the conversation itself is on the screen beside the view in front. */
-export const chatShown = () => stands === 'chat' && !(card && chosenView() === 'plan') && BESIDE.includes(chosenView());
+export const chatShown = () => stands === 'chat' && !(card && chosenView() === 'plan') && !(member && chosenView() === 'team') && BESIDE.includes(chosenView());
 alsoInFront(() => (chatShown() ? 'interview' : null));
 
 export function useSide(): void {

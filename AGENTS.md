@@ -39,7 +39,7 @@ server of its own on a free port with data under `target/`, runs the stand-in ag
 as the person (screenshots in `target/shots/`). Run it after changing the panel or the command line. `node
 test/shots.mjs` shoots the front screen and an interview at 1920×1080, 1275×800 and a phone's width into `docs/shots/`: run it after
 changing how the panel looks, look at the shots, and commit them. Both share `test/rig.mjs`. `test/browser.mjs` calls its parts in
-`test/browser-*.mjs`: the plan, its map and the team (`-plan`; `test/plan-shots.mjs` takes the map's pictures on thirty cards), the drawer of changes (`-changes`), what can be tried (`-tries`), the services' cards (`-services`), a prototype from a template, its colours set over a question's preview (`-palette`), that preview larger beside one narrow column of choices at three widths (`-preview`), a question's picture taller than its box scaled whole into it with no scrollbar at three widths, the picture last looked at staying as the pointer goes into it, and the picture seen large and back (`-scaled`), and the slides held in place through
+`test/browser-*.mjs`: the plan, its map and the team (`-plan`; `test/plan-shots.mjs` takes the map's pictures on thirty cards), the chat beside a view (`-side`, what should change said there `-asked`), the team and Build (`-team`), what can be tried (`-tries`), the services' cards (`-services`), a prototype from a template, its colours set over a question's preview (`-palette`), that preview larger beside one narrow column of choices at three widths (`-preview`), a question's picture taller than its box scaled whole into it with no scrollbar at three widths, the picture last looked at staying as the pointer goes into it, and the picture seen large and back (`-scaled`), and the slides held in place through
 many round trips under the views' pill, the stage holding still (`-template`, `-slides`), the column's one left edge
 and its first item clear of the page's top and of the window's strip (`-column`), bubbles that go round new content without jitter (`-jitter`), the glass field's letters on its
 middle (`-field`), the pill's gliding pane (`-glide`) and its place at the window's middle in every view (`-pill`, decision 0042), a dropdown in the prototype staying open (`-dropdown`), every frame drawn as Prototype opens, none white (`-flash`), a comment pinned on the prototype, its thread kept open after Send until a press outside it, Esc, a press in the prototype or leaving the view (`-pins`, files in it `-pinfiles`), a comment on an area, a box dragged or drawn by the keys on the prototype and a figure (`-areas`), a comment on an earlier version kept on it and listed on the latest (`-versions`), the agent's simulation played by itself, left mid-way and played again from its button (`-simulation`), Developer tools switched on in Profile and off again, its lines filtered and opened (`-devtools`), the column on Design the spec's index, its mark following the page and a press going to a section (`-index`) and animations and the background kept as the person chose them
@@ -170,9 +170,13 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   lays it out; `ui/plan.tsx` with `board.tsx`, `graph.tsx` (the flat graph) and `levels.tsx` (the plan in levels,
   argofab-89: the big items, then each opened into a frame of its parts; the map itself, `shared/frames.ts` and
   `ui/framemap.tsx`, knows nothing of plans and is to be moon glass's, moonglass-151) draws the board as Mythwright says it is, and `details.tsx` a card's details (its comments
-  are Mythwright's own; a checkpoint is the card's label `checkpoint`). The team is
-  `shared/team.ts` (its checks, its routing and Mythwright's settings file) and `ui/team.tsx`; Start building
-  (`Building.start`) makes it in Mythwright, checks it is there, and only then moves the cards that wait on nothing
+  are Mythwright's own; a checkpoint is the card's label `checkpoint`). The team
+  (argofab-96) is a plain list, the person and the agent of the interview first (`ui/team.tsx`), each with Details in the
+  one drawer (`ui/member.tsx`, kept as it is pressed by `ui/teamstate.ts`); what the agent proposes joins as the person
+  keeps it. `shared/team.ts` has its checks, its routing and Mythwright's settings file, where each thing a member does is
+  a row (`asRows`); `shared/members.ts` the words a person reads, in which none of Mythwright's show. Build
+  (`ui/build.tsx`, on Team and Plan) opens a window drawn from a list of steps (`buildSteps`), and `Building.start`
+  makes it in Mythwright, checks it is there, and only then moves the cards that wait on nothing
   to Ready, where the fleet takes them at once. What Mythwright sets up for the app is `shared/setup.ts` and
   `ui/setup.tsx`: each item an `mw` command the person keeps or leaves, held to the commands that make or set
   something of the project (`MAY_RUN`) and never a word that takes something away; what Mythwright offers is read

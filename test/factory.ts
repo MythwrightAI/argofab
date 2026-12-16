@@ -186,18 +186,22 @@ try {
   assert.deepEqual(drawn.making.board.cards.find((one: any) => one.id === ids.save).after, [ids.tiles]);
   assert.ok(!drawn.making.board.cards.some((one: any) => one.id === ids.zoom));
   said('a card the plan takes away goes to Mythwright\'s Trash; what still names it there is drawn as waiting on nothing');
-  // The team, and Start building: made in Mythwright and checked, then only the card that waits on nothing to Ready.
+  // The team, and Build: made in Mythwright and checked, then only the card that waits on nothing to Ready.
   // Every member the factory runs is on the built-in program, so no agent's real program is started.
   const keys = await call('/api/agent/plan', { cards: [{ id: 'keys', title: 'Keys and the ? sheet', kind: 'task', labels: ['ui'] }] }, credential);
   assert.equal(keys.status, 200, JSON.stringify(keys.body));
   const members = [
+    { name: 'me', interviewer: true, does: 'discuss' },
     { name: 'lead', does: 'lead', program: 'builtin' },
     { name: 'canvas', does: 'work', workstreams: ['canvas'], program: 'builtin' },
     { name: 'shell', does: 'work', workstreams: ['ui', 'files'], program: 'builtin', count: 2 },
     { name: 'review', does: 'review', program: 'builtin', may: 'read' },
     { name: 'guest', does: 'discuss', brought: true },
   ];
-  assert.equal((await call('/api/agent/team', { members }, credential)).status, 200);
+  const proposed = await call('/api/agent/team', { members }, credential);
+  assert.equal(proposed.status, 200, JSON.stringify(proposed.body));
+  // The person keeps them all, and the one that only reviews is who approves.
+  assert.equal((await call('/api/team', { members: proposed.body.entry.team.members.map((one: any) => ({ ...one, proposed: false })), review: { approves: 'another' } })).status, 200);
   const items = [
     { name: 'staging', kind: 'environment', gives: 'Where it is tried before it goes out', run: ['project', 'environment', '{project}', 'staging', 'add'] },
     { name: 'Builds', kind: 'channel', gives: 'Where builds are said', run: ['channel', 'create', '{project}-builds', '--project', '{project}'] },
@@ -234,8 +238,8 @@ try {
   assert.ok(channels.includes('tile-forge-builds') && !channels.includes('tile-forge-left'), 'what the person kept is set up, and only that');
   assert.ok(JSON.stringify(mw('page', 'list')).includes('Tile Forge: how it is built'));
   assert.deepEqual((await state()).session.state.setUp, ['Builds', 'How it is built']);
-  said('Start building sets up what the person kept (a channel, a page) before the team and the cards; an environment, which takes more than the key holds, is the person\'s to run as themselves');
-  said('Start building makes the team in Mythwright (rows, routing by workstream, a brought agent invited), checks it, then moves only the card that waits on nothing');
+  said('Build sets up what the person kept (a channel, a page) before the team and the cards; an environment, which takes more than the key holds, is the person\'s to run as themselves');
+  said('Build makes the team in Mythwright (rows, routing by workstream, a brought agent invited), checks it, then moves only the card that waits on nothing');
   // Another session's draft: named by its spec's title, renamed from the panel to the name its plan then gives (the
   // factory starts again to carry the new id; the old answers as an alias), then forgotten from the panel.
   // A new interview, begun from the front screen (a spec comes after what the person wants made).
