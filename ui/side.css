@@ -117,6 +117,12 @@
   min-height: 96px;
 }
 
+.side-doing {
+  flex: none;
+  padding: 6px 16px;
+  border-top: 1px solid var(--w-rule);
+}
+
 .side-question {
   flex: 0 1 auto;
   min-height: 0;

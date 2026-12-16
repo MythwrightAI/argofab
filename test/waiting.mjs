@@ -133,6 +133,14 @@ export async function waitsShown(said, out) {
     await agent('note', { text: 'Both looks warm: paper and amber by day, brown-black and amber by night.' });
     await doing('done | Reading your answer', 'done | Warming the light look', 'doing | Warming the dark look', 'waiting | Asking where it should run');
     await moment('3-after-45s', 45_000, '.wait-hand:has-text("Warming the dark look")');
+    // The line opens to the agent's whole list, each line said to be waiting, being done or done (argofab-73).
+    await page.click('.wait-hand .mg-doing-line');
+    await page.clock.runFor(800);
+    const opened = await page.locator('.wait-hand .mg-doing-step').evaluateAll((all) => all.map((one) => `${one.dataset.state}: ${one.querySelector('.mg-doing-text').textContent}`));
+    await page.screenshot({ path: join(out, '3-the-list.png') });
+    await page.keyboard.press('Escape');
+    await page.clock.runFor(800);
+    said(opened.join(' / ') === 'done: Reading your answer / done: Warming the light look / doing: Warming the dark look / waiting: Asking where it should run' && (await page.locator('.wait-hand .mg-doing-step').count()) === 0, `the line opens to the list in the agent's words, each waiting, doing or done, and Esc closes it (${opened.join(' / ')})`);
     const long = await moment('4-after-3min', 180_000, '.wait-choices');
     said(long.there && /longer than is usual/.test(long.words), `past what is usual here it says so, and what the person can do (${long.words.slice(0, 260)})`);
     // Gone quiet: no list any more, and silent for longer than it may be.

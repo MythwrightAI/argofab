@@ -9,7 +9,8 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { agentWith } from '../shared/atwork.ts';
 import type { Entry, Folded } from '../shared/session.ts';
-import { aboutSaid, atHand, clockSaid, didSaid, isLong, settledIn, usual, waits } from '../shared/waiting.ts';
+import { Doing } from '../../moonglass/src/preact/index.ts';
+import { aboutSaid, atHand, clockSaid, didSaid, isLong, settledIn, stepsOf, usual, waits } from '../shared/waiting.ts';
 import type { Told } from './live.ts';
 import { readingOf } from './atwork.ts';
 import { refreshClear } from './bubbles.tsx';
@@ -89,10 +90,14 @@ export function Waiting({ told, state, entries, sent, gone, go, add }: { told: T
       ) : (
         been >= DOING_MS && (
           <Part name="doing">
-            <p class="wait-hand">
-              {hand ? hand.words : (last ?? (told.working || told.atWork?.length ? `${agent} is at it` : 'It reads it the moment it next listens'))}
-              {hand && <span class="wait-of">{`${hand.nth} of ${hand.of}`}</span>}
-            </p>
+            {/* Its own list where it says one, opened by a press to every line (argofab-73). */}
+            {hand ? (
+              <div class="wait-hand">
+                <Doing steps={stepsOf(tasks, tasksAt)} label={`What ${agent} is doing`} />
+              </div>
+            ) : (
+              <p class="wait-hand">{last ?? (told.working || told.atWork?.length ? `${agent} is at it` : 'It reads it the moment it next listens')}</p>
+            )}
             <p class="wait-time">
               <span class="wait-clock">{clockSaid(been)}</span>
               {usually !== null && !long ? `; it usually takes ${aboutSaid(usually)} here.` : long && usually !== null ? `, longer than is usual here: ${aboutSaid(usually)}.` : '.'}

@@ -7,9 +7,10 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Message, MessageSource } from '../../moonglass/src/core/messages.ts';
-import { Composer, Drawer, MessageList } from '../../moonglass/src/preact/index.ts';
+import { Composer, Doing, Drawer, MessageList } from '../../moonglass/src/preact/index.ts';
 import { askings } from '../shared/changes.ts';
 import { conversation } from '../shared/conversation.ts';
+import { stepsOf } from '../shared/waiting.ts';
 import type { Question } from '../shared/session.ts';
 import { AgentLine } from './agentline.tsx';
 import { Became, Changes, Foot, useAside, useUnderBar } from './changes.tsx';
@@ -161,9 +162,15 @@ function Edge() {
 /** The conversation, and under it what one answers with: the question open now, or words to the agent, or the changes. */
 function Beside({ told, view, listing }: { told: Told; view: ViewId; listing: boolean }) {
   const open = told.session!.state.open;
+  const { tasks, tasksAt } = told.progress;
   return (
     <div class="side-chat">
       <Conversation told={told} />
+      {told.working && tasks.length > 0 && (
+        <div class="side-doing">
+          <Doing steps={stepsOf(tasks, tasksAt)} label={`What ${told.agent?.name ?? 'your agent'} is doing`} sinceAfter={60_000} />
+        </div>
+      )}
       {listing ? <Changes told={told} view={view} /> : open ? <QuestionHere key={open.id} question={open} /> : <TalkHere name={told.agent?.name ?? 'your agent'} />}
     </div>
   );

@@ -57,6 +57,26 @@
   line-height: 1.3;
 }
 
+/* With a list, moon glass's line of it in the same type; pressed, the list under it in the stage's own. */
+.wait-hand .mg-doing-line {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.wait-hand .mg-doing-count {
+  margin-left: 8px;
+  color: var(--w-faint);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.wait-hand .mg-doing-open {
+  font-size: 14px;
+  font-weight: 400;
+}
+
 .wait-of {
   margin-left: 12px;
   color: var(--w-faint);

@@ -51,6 +51,9 @@ export function tasksOf(rows: unknown): Task[] {
   });
 }
 
+/** The list as moon glass's Doing draws it (argofab-73): each line by its words, the one being done since the list changed. */
+export const stepsOf = (tasks: readonly Task[], tasksAt: string | null) => tasks.map((one, at) => ({ id: `${at} ${one.words}`, text: one.words, state: one.state === 'pending' ? ('waiting' as const) : one.state, since: one.state === 'doing' && tasksAt ? Date.parse(tasksAt) : null }));
+
 /** The line at hand and how far along it is ("2 of 4"); none where nothing is being done. */
 export function atHand(tasks: readonly Task[]): { words: string; nth: number; of: number } | null {
   const at = tasks.findIndex((one) => one.state === 'doing');
