@@ -142,8 +142,14 @@ export async function wordsCommented({ said, shots }) {
     await line.click();
     const opened = await page.waitForSelector(`${pane} .mg-commented-gone .mg-thread-chosen`, { timeout: 3_000 }).then(() => true, () => false);
     said(/coloured by/.test(listed) && /Screens and panels/.test(listed) && opened, `the conversation has it with the words it was on, and goes to its thread (${JSON.stringify({ listed, opened })})`);
+    // Esc shuts the drawer, and the keyboard goes back to whatever had it before, which is not always the spec (argofab-119:
+    // a second Esc left the thread open now and then, and the line pressed below closed it). Esc in the spec lets it go.
     await page.keyboard.press('Escape');
+    await until(page, () => !document.activeElement?.closest('.view-drawer'));
+    await page.focus(`${pane} .mg-commented-page`);
     await page.keyboard.press('Escape');
+    const letGo = await page.waitForSelector(`${pane} .mg-thread-chosen`, { state: 'detached', timeout: 3_000 }).then(() => true, () => false);
+    said(letGo, 'Esc in the spec lets go of the thread the conversation opened');
 
     // A picture: its Comment at its corner as it is pointed at; the whole of it, then an area of it.
     const button = page.locator(`${pane} .picture-comment`);
