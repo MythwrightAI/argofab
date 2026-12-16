@@ -13,14 +13,15 @@ import { serve } from '../server/serve.ts';
 import { signIn } from './signed.ts';
 
 /** The page's script run as a page would: its window, what it posts, and its timers run by hand. */
-function opened(script: string) {
-  const posted: { type: string; kept: string; mark?: string }[] = [];
+function opened(script: string, name = '') {
+  const posted: { type: string; kept: string; mark?: string; carried?: boolean }[] = [];
   const timers: (() => void)[] = [];
   const going: (() => void)[] = [];
   const context: Record<string, any> = vm.createContext({ TextEncoder, DOMException, document: { currentScript: { remove: () => undefined } }, parent: { postMessage: (said: any) => posted.push(said) }, setTimeout: (run: () => void) => timers.push(run), clearTimeout: () => undefined, addEventListener: (_: string, run: () => void) => going.push(run) });
   context.window = context;
+  context.name = name;
   vm.runInContext(script.match(/^<script>([\s\S]*)<\/script>$/)![1]!, context);
-  return { localStorage: context.localStorage, sessionStorage: context.sessionStorage, posted, tick: () => timers.splice(0).forEach((one) => one()), leave: () => going.forEach((one) => one()) };
+  return { localStorage: context.localStorage, sessionStorage: context.sessionStorage, posted, tick: () => timers.splice(0).forEach((one) => one()), leave: () => going.forEach((one) => one()), name: () => String(context.name) };
 }
 const entries = (said: { kept: string } | undefined) => JSON.parse(said!.kept) as [string, string][];
 
@@ -42,6 +43,34 @@ test('a page is served storage of ours filled with what was kept, and its change
   sessionStorage.setItem('a', '1');
   page.tick();
   assert.deepEqual([sessionStorage.getItem('a'), page.posted.length], ['1', 2], 'what lasts only while it is open is told to nobody');
+});
+
+test('what a page writes as it opens itself again is carried by its frame to the next page there, and told by it', () => {
+  // The page writes and goes in one breath: what it says as it goes is heard by nobody, as when its frame has moved on.
+  const one = opened(keptStorage('[["count","2"]]', 'm2'), 'the page’s own');
+  one.localStorage.setItem('count', '40');
+  one.leave();
+  one.leave();
+  // The next page in the same frame, served what was kept before (or older still, the server being behind): it opens
+  // with the words, tells them, and says so.
+  for (const served of ['[["count","2"]]', '[["count","1"]]']) {
+    const two = opened(keptStorage(served, 'm'), one.name());
+    assert.equal(two.localStorage.getItem('count'), '40');
+    assert.deepEqual(two.posted.map((said) => [said.type, said.type === 'argofab:keep' ? entries(said) : said.mark, said.carried]), [['argofab:keep', [['count', '40']], undefined], ['argofab:kept', 'm', true]]);
+    assert.equal(two.name(), 'the page’s own', 'the frame’s name is given back as the page had it');
+  }
+  // Served the very words (they were heard after all), there is nothing to tell.
+  const three = opened(keptStorage('[["count","40"]]', 'm40'), one.name());
+  assert.deepEqual([three.localStorage.getItem('count'), three.posted.map((said) => [said.type, said.carried])], ['40', [['argofab:kept', undefined]]]);
+  assert.equal(three.name(), 'the page’s own');
+  // A page that wrote nothing carries nothing, and a copy neither carries nor takes anything up.
+  const quiet = opened(keptStorage('[]', 'm0'), 'plain');
+  quiet.leave();
+  assert.equal(quiet.name(), 'plain');
+  const copy = opened(EMPTY_STORAGE, one.name());
+  copy.localStorage.setItem('a', '1');
+  copy.leave();
+  assert.deepEqual([copy.localStorage.getItem('count'), copy.posted.length, copy.name()], [null, 0, 'the page’s own']);
 });
 
 test('no name a page chooses reaches what an object inherits', () => {

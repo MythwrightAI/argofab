@@ -39,6 +39,7 @@ export function keep(frame: () => Window | null | undefined, write: Write, heard
   let opened = 0;
   let loads = 0;
   let busy: Promise<unknown> = Promise.resolve();
+  let queued = 0;
   const send = (going = false): Promise<unknown> => {
     window.clearTimeout(timer);
     timer = 0;
@@ -46,8 +47,10 @@ export function keep(frame: () => Window | null | undefined, write: Write, heard
     const words = now;
     now = null;
     last = Date.now();
+    const mine = ++queued;
     busy = busy.then(async () => {
-      for (let tries = 0; tries < 5; tries++) {
+      // Only the latest words are written: older ones still waiting for the server's pace would overwrite them later.
+      for (let tries = 0; tries < 5 && mine === queued; tries++) {
         try {
           const held = await write(words, going);
           ours = held.mark;
@@ -64,12 +67,13 @@ export function keep(frame: () => Window | null | undefined, write: Write, heard
   };
   const hears = (event: MessageEvent) => {
     if (ended || !event.source || event.source !== frame()) return;
-    const said = event.data as { type?: unknown; kept?: unknown; mark?: unknown } | null;
+    const said = event.data as { type?: unknown; kept?: unknown; mark?: unknown; carried?: unknown } | null;
     if (said?.type === 'argofab:blank') heard({ blank: true });
-    // The page has opened again by itself, perhaps with what was kept before its last words were: it is drawn once more.
+    // The page has opened again by itself, perhaps with what was kept before its last words were: it is drawn once more,
+    // unless it carried its last words itself (given.ts) and has just told them.
     if (said?.type === 'argofab:kept') {
       opened += 1;
-      void send().then(() => ours !== null && !ended && ours !== said.mark && heard({ again: true }));
+      void send().then(() => ours !== null && !ended && said.carried !== true && ours !== said.mark && heard({ again: true }));
     }
     if (said?.type !== 'argofab:keep' || typeof said.kept !== 'string' || !said.kept) return;
     now = said.kept;

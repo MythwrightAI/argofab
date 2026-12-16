@@ -12,10 +12,30 @@ export const MOST_KEPT = 2 * 1024 * 1024;
  * Storage of ours where a page of no origin has none: `localStorage` filled with what was kept, each change told to the
  * page around at most once a second and as the page goes; `sessionStorage` for as long as it is open. With `keeps` false
  * (a copy) it begins empty and tells nobody. What was kept and cannot be read is as if nothing was.
+ *
+ * What a page says as it goes is heard by nobody where it has gone first (argofab-118): a page that writes and opens
+ * itself again in one breath would lose its last words. So they are also left in the frame's own name, which outlives
+ * its page. The page opened next in the same frame takes them up over what it was served, which may be older (the server
+ * keeps one write a second), and tells them at once, while it is there to be heard, saying that it carried them. They are
+ * the latest of that frame whatever the server has: a write is last of all, and Start over or a frame drawn anew is a
+ * frame of its own, with no name. The frame's name is given back as the page had it.
  */
 function storage(words: string, mark: string, keeps: boolean, most: number): void {
   const tell = parent.postMessage.bind(parent);
   const { stringify, parse } = JSON;
+  const CARRIED = '\u0001argofab-kept\u0001';
+  let carried: { words?: unknown; name?: unknown } | null = null;
+  if (String(window.name).startsWith(CARRIED)) {
+    try {
+      carried = parse(String(window.name).slice(CARRIED.length));
+    } catch {
+      // As if nothing was carried.
+    }
+    window.name = typeof carried?.name === 'string' ? carried.name : '';
+  }
+  let named = String(window.name);
+  const carries = keeps && carried !== null && typeof carried.words === 'string' && carried.words !== words;
+  if (carries) words = carried!.words as string;
   const encoder = new TextEncoder();
   const sized = (key: string, value: string) => encoder.encode(stringify([key, value])).length + 1;
   const made = (first: [string, string][], changed: () => void) => {
@@ -74,6 +94,7 @@ function storage(words: string, mark: string, keeps: boolean, most: number): voi
   let timer = 0;
   let last = 0;
   let due = false;
+  let changed = carries;
   const send = () => {
     clearTimeout(timer);
     timer = 0;
@@ -84,13 +105,27 @@ function storage(words: string, mark: string, keeps: boolean, most: number): voi
   };
   const local = made(first, () => {
     if (!keeps) return;
+    changed = true;
     due = true;
     if (!timer) timer = setTimeout(send, Math.max(0, 1000 - (Date.now() - last))) as unknown as number;
   });
-  // As it goes, and before: what a page says once it has gone has no sender, and is heard by nobody.
-  for (const going of ['beforeunload', 'pagehide']) addEventListener(going, send);
+  // As it goes, and before: what a page says once it has gone has no sender, and is heard by nobody; what it wrote is
+  // carried in the frame's name all the same, for the page opened next there.
+  const carry = () => {
+    if (!keeps || !changed) return;
+    const own = String(window.name);
+    if (!own.startsWith(CARRIED)) named = own;
+    window.name = CARRIED + stringify({ words: local.words(), name: named });
+  };
+  for (const going of ['beforeunload', 'pagehide']) addEventListener(going, () => (send(), carry()));
   for (const [name, value] of [['localStorage', local.seen], ['sessionStorage', made([], () => undefined).seen]] as const) Object.defineProperty(window, name, { value, configurable: true });
-  if (keeps) tell({ type: 'argofab:kept', mark }, '*');
+  if (!keeps) return;
+  // Carried words are told before the page says what it opened with, so that what it opened with is them.
+  if (carries) {
+    due = true;
+    send();
+  }
+  tell({ type: 'argofab:kept', mark, ...(carries ? { carried: true } : {}) }, '*');
 }
 
 /** The storage of the prototype on show, with what was kept and its mark. */
