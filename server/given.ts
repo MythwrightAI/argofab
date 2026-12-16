@@ -172,6 +172,27 @@ function along(): void {
 }
 export const ALONG = script(along);
 
+/**
+ * In the copy whose controls are pressed unseen: a press there may ask for the keyboard, and a browser takes it from the
+ * frame the person is writing in, whatever is said of the frame that asks. So nothing there takes it, and that something
+ * asked is told as the press having done something (`argofab:asked`, framed.ts).
+ */
+function quiet(): void {
+  const asked = () => void dispatchEvent(new Event('argofab:asked'));
+  for (const own of [HTMLElement.prototype, SVGElement.prototype]) own.focus = asked;
+  window.focus = asked;
+  // A dialog takes the keyboard as it opens: here it only opens.
+  HTMLDialogElement.prototype.showModal = HTMLDialogElement.prototype.show = function () {
+    this.setAttribute('open', '');
+    asked();
+  };
+  // And a field that asks for it as the page comes.
+  new MutationObserver((all) => {
+    for (const one of all) for (const node of one.addedNodes) if (node instanceof Element) for (const each of [node, ...node.querySelectorAll('[autofocus]')]) each.removeAttribute('autofocus');
+  }).observe(document, { childList: true, subtree: true });
+}
+export const QUIET = script(quiet);
+
 /** Workers alive at once, and the WebAssembly memory held in all, in pages of 64 KB (1 GB). */
 const MOST_WORKERS = 4;
 const MOST_PAGES = 16_384;

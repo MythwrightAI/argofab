@@ -141,6 +141,34 @@ async function runsItsEngine({ page, inside, agent, said, id, version }) {
 
 const WHOLE = PROTOTYPE(9).replace('</body>', '<button id="whole">Whole screen</button><button id="export">Export</button><script>document.getElementById("whole").onclick = () => document.documentElement.requestFullscreen().then(() => document.getElementById("whole").textContent = "whole", (error) => document.getElementById("whole").textContent = error.name);document.getElementById("export").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["run"])); a.download = "run.txt"; a.click(); };</script></body>');
 
+const WRITES = `<!doctype html><html><head><title>Writes</title></head><body><textarea id="words"></textarea><input id="name"><dialog id="ask"><input id="within"><button id="shut">Close</button></dialog>
+${Array.from({ length: 8 }, (_, n) => `<button class="go">Go ${n}</button>`).join('')}<button id="open">Ask</button>
+<script>
+  for (const one of document.querySelectorAll('.go')) one.onclick = () => document.getElementById('name').focus();
+  document.getElementById('open').onclick = () => document.getElementById('ask').showModal();
+  document.getElementById('shut').onclick = () => document.getElementById('ask').close();
+  const late = document.createElement('input'); late.autofocus = true; setTimeout(() => document.body.append(late), 1500);
+</script></body></html>`;
+
+/** The copy whose controls are pressed unseen asks for the keyboard at every press: whoever writes in the prototype on show
+ *  keeps it (argofab-112). */
+async function keyboardKept({ page, inside, agent, said, version }) {
+  await agent('prototype', { html: WRITES });
+  const field = inside.locator('#words');
+  await field.waitFor({ timeout: 10_000 });
+  await page.waitForTimeout(1_700);
+  await field.click();
+  let typed = '';
+  const pressed = async () => page.evaluate(async (version) => (await window.panelState()).session.state.pressed?.[version], String(version));
+  let found = null;
+  for (const end = Date.now() + 20_000; Date.now() < end && !found; found = await pressed()) {
+    await page.keyboard.type('abcdefghij', { delay: 30 });
+    typed += 'abcdefghij';
+  }
+  const there = await field.inputValue();
+  said(Boolean(found) && found.pressed >= 9 && !found.dead.length && there === typed, `while a copy of it is pressed unseen, what is written in the prototype all arrives (${JSON.stringify({ pressed: found, typed: typed.length, there: there.length })})`);
+}
+
 /** Run's window is an application: it has the keyboard, keeps its work, saves a file, goes full screen, and its page
  *  around has Start over. */
 async function runsByItself({ page, inside, agent, post, unsigned, said, shots, url, id, version }) {
@@ -298,6 +326,7 @@ export async function prototypeKeeps({ said, shots }) {
     await offersFiles({ page, inside, agent, said, shots });
     await runsItsEngine({ page, inside, agent, said, id: session.id, version: 5 });
     await runsByItself({ page, inside, agent, post, unsigned, said, shots, url, id: session.id, version: 6 });
+    await keyboardKept({ page, inside, agent, said, version: 7 });
     const own = errors.filter((one) => !/old work/.test(one));
     said(!own.length, `no error on the page (${own.join(' | ')})`);
   } finally {
