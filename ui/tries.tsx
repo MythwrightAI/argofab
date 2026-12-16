@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Drawer } from '../../moonglass/src/preact/index.ts';
 import type { Try } from '../shared/tries.ts';
 import { leftOut } from '../shared/tries.ts';
-import { useUnderBar } from './changes.tsx';
+import { useUnderBar } from './pointed.tsx';
 import type { Told } from './live.ts';
 import { send, shown as addressed } from './live.ts';
 

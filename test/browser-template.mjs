@@ -14,7 +14,7 @@ import { until } from './rig.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 export async function fromTemplate({ page, said, shown, url, shots, standin, fetch }) {
-  await page.click('.away button:has-text("New project")');
+  await page.keyboard.press('Alt+n');
   await page.click('.projects-modal.confirm button:has-text("Start new project")');
   await page.waitForSelector('.front-line');
   await modelsListed({ page, said, url, fetch, shots });

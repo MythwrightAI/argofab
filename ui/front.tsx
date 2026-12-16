@@ -2,19 +2,19 @@
 // it (+ to attach mockups and references, an inline send). Nothing
 // else is drawn; a layer behind the line is kept for a visual later. What is sent becomes the answer to the purpose
 // question of a new interview; the panel then shows the next screen (Connect your agent, or the interview). Until an
-// agent is connected, Connect agent stands where Send is, and Enter opens the same lines rather than moving on, with
+// agent is connected, Connect agent stands where Send is (connecting.tsx, the same in an interview whose agent has gone), and Enter opens the same lines rather than moving on, with
 // nothing typed too (the owner, 2026-12-13); pressed, it shows below the composer the lines that are pasted to the agent
 // (a fresh invitation each time it opens), with Copy and the whole of what the agent is told. Once open they hold the
 // keyboard: ↑ ↓ and Tab move between their options, Enter or Space acts, Esc gives the field back with what was typed.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Composer, usePresence } from '../../moonglass/src/preact/index.ts';
+import { Composer } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
 import type { Sent } from '../../moonglass/src/preact/index.ts';
 import { send, upload, useTold } from './live.ts';
 import { frontExamples, frontLine } from './look.ts';
 import { animationsOff } from './motion.ts';
-import { ConnectLines } from './lines.tsx';
+import { useConnecting } from './connecting.tsx';
 import type { Program } from './lines.tsx';
 
 
@@ -94,36 +94,6 @@ function useHeadline(line: string): string {
 
 export function Front({ connected, connect: _connect }: { connected: boolean; connect: () => void }) {
   const [error, setError] = useState('');
-  const [asking, setAsking] = useState(false);
-  // The lines pop from Connect agent at the field's top right and leave the same way, however they are dismissed (Esc,
-  // a click outside, Connect agent again, the agent connecting); moon glass's presence decides whether they move.
-  const lines = usePresence(asking && !connected, { kind: 'pop', origin: 'top right' });
-  // Each opening (Enter, Connect agent) puts the keyboard on the lines' first option, again if they are open already.
-  const [opened, setOpened] = useState(0);
-  const open = () => {
-    setAsking(true);
-    setOpened((times) => times + 1);
-  };
-  // Put away: the keyboard, if it was in them, goes back to the field, whose words were never touched.
-  const putAway = () => {
-    setAsking(false);
-    if (document.activeElement?.closest('.front-lines')) holder.current?.querySelector<HTMLElement>('textarea')?.focus();
-  };
-  useEffect(() => {
-    if (connected) putAway();
-  }, [connected]);
-  // Enter in the field with no agent connected opens the lines, whether or not anything is written (Shift+Enter is still
-  // a new line); heard before the composer, which would send nothing from an empty field.
-  // Held in a channel (decision 0031), words sent make the project first, with the agent to come after: Enter with
-  // words goes on as Send does, and only an empty field opens the ways.
-  const enterOpens = (event: KeyboardEvent) => {
-    if (channel && !empty) return;
-    if (connected || event.key !== 'Enter' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
-    if (!(event.target as Element | null)?.matches?.('.mg-composer-field')) return;
-    event.preventDefault();
-    event.stopPropagation();
-    open();
-  };
   // While the field is empty, focused or not, its placeholder types kinds of editor, so the line does not read as
   // drawing alone; it stops the moment the person types. A screen reader hears the field's steady label instead.
   const [empty, setEmpty] = useState(true);
@@ -132,24 +102,29 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
   const channel = told?.interview === 'channel';
   // Run one for me, pressed: the program the factory starts once the person has said what they want made.
   const [chosen, setChosen] = useState<Program | null>(null);
-  const runOne = (program: Program) => {
-    setChosen(program);
-    putAway();
-    holder.current?.querySelector<HTMLElement>('textarea')?.focus();
-  };
+  const holder = useRef<HTMLDivElement>(null);
+  // Held in a channel (decision 0031), words sent make the project first, with the agent to come after: Enter with words
+  // goes on as Send does. With the interview in files it opens the ways whatever is written, which stays in the field.
+  const { end, lines, onKeyDownCapture, putAway } = useConnecting({
+    holder,
+    on: !connected,
+    under: true,
+    sends: () => channel && !empty,
+    channel,
+    runOne: (program) => {
+      setChosen(program);
+      putAway();
+      holder.current?.querySelector<HTMLElement>('textarea')?.focus();
+    },
+  });
   const line = frontLine();
   const [focused, setFocused] = useState(true);
   const placeholder = useTypewriter(empty, focused, frontExamples() as string[]);
   const typed = useHeadline(line);
-  const holder = useRef<HTMLDivElement>(null);
   useEffect(() => holder.current?.querySelector<HTMLElement>('textarea')?.focus(), []);
   const begin = async ({ text, files }: Sent): Promise<boolean> => {
-    // With no agent connected, sending goes nowhere yet: the lines to connect one open below the field, and what was
-    // written stays in it, to be sent once the agent has connected.
-    if (!connected && !channel) {
-      open();
-      return false;
-    }
+    // With no agent connected there is no Send here, and Enter opens the lines.
+    if (!connected && !channel) return false;
     try {
       const ids = await Promise.all(files.map(upload));
       // The program chosen, started by the factory in the project made with it: the words sent are its first turn.
@@ -167,8 +142,8 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
         <h1 class="front-line" id="front-line" aria-label={line}>
           <span aria-hidden="true">{typed}</span>
         </h1>
-        <div class="front-composer glass" onKeyDownCapture={enterOpens} onFocusIn={() => setFocused(true)} onFocusOut={() => setFocused(false)}>
-          <AgentLine />
+        <div class="front-composer glass" onKeyDownCapture={onKeyDownCapture} onFocusIn={() => setFocused(true)} onFocusOut={() => setFocused(false)}>
+          <AgentLine front />
           <Composer
             look="glass"
             label={`${line}. Enter to start, Shift and Enter for a new line`}
@@ -176,15 +151,9 @@ export function Front({ connected, connect: _connect }: { connected: boolean; co
             rows={10}
             onText={(text) => setEmpty(!text)}
             onSend={begin}
-            end={
-              connected ? undefined : (
-                <button type="button" class="front-connect" onMouseDown={(event) => event.preventDefault()} onClick={() => (asking ? putAway() : open())} aria-expanded={asking}>
-                  Connect agent
-                </button>
-              )
-            }
+            end={end}
           />
-          {lines.rendered && <ConnectLines shown={lines} opened={opened} close={putAway} channel={channel} runOne={runOne} />}
+          {lines}
         </div>
         {chosen && !connected && (
           <p class="front-chosen" role="status">

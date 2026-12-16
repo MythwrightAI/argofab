@@ -134,14 +134,14 @@ export async function wordsCommented({ said, shots }) {
     const gone = await page.waitForFunction(() => /coloured by/.test(document.querySelector('#pane-spec .mg-commented-gone')?.textContent ?? ''), null, { timeout: 5_000 }).then(() => true, () => false);
     said(gone, 'and one without them has it under the rest, with the words it was on');
 
-    // The drawer of changes lists it, and goes to it.
+    // The conversation beside it has it, and goes to it.
     await page.keyboard.press('c');
-    const line = page.locator('.changes-comments button', { hasText: 'Say what each colour means' });
+    const line = page.locator('.view-drawer .mg-message', { hasText: 'Say what each colour means' }).locator('.side-on').first();
     await line.waitFor();
     const listed = await line.textContent();
     await line.click();
     const opened = await page.waitForSelector(`${pane} .mg-commented-gone .mg-thread-chosen`, { timeout: 3_000 }).then(() => true, () => false);
-    said(/coloured by/.test(listed) && /Screens and panels/.test(listed) && opened, `the drawer of changes lists it by its words, and goes to its thread (${JSON.stringify({ listed, opened })})`);
+    said(/coloured by/.test(listed) && /Screens and panels/.test(listed) && opened, `the conversation has it with the words it was on, and goes to its thread (${JSON.stringify({ listed, opened })})`);
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
 

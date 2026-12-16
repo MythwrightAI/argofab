@@ -30,7 +30,8 @@ let making = false;
 export function readyNow(told: Told | null): boolean {
   const was = making;
   making = Boolean(told && stillMaking(told));
-  return was && !making && told?.session?.state.phase === 'spec';
+  // An agent that left made nothing ready by leaving: the person stays where they are.
+  return was && !making && Boolean(told?.agent) && told?.session?.state.phase === 'spec';
 }
 
 /** Says so outside the page, where the person is not looking at it; `usual` is the title it goes back to. */

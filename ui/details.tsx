@@ -8,6 +8,8 @@ import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Board } from '../shared/plan.ts';
 import { CHECKPOINT, isCheckpoint } from '../shared/plan.ts';
 import type { Attached, PinFolded } from '../shared/session.ts';
+import { AgentLine } from './agentline.tsx';
+import { useNobody } from './connecting.tsx';
 import { useAtWork } from './atwork.ts';
 import { keepWords, useWordsKept, wordsOf } from './drafts.ts';
 import { FilesOf } from './filesof.tsx';
@@ -201,9 +203,10 @@ export function CardFoot({ told, id }: { told: Told; id: string }) {
   const holder = useRef<HTMLDivElement>(null);
   const key = `card:${id}`;
   useWordsKept(holder, key, true);
+  const { end, lines, onKeyDownCapture } = useNobody(holder, told);
   return (
-    <div class="side-box is-foot" ref={holder}>
-      {!told.agent && <p class="dim">No agent is connected: it is said on the card, and your agent reads it when one is.</p>}
+    <div class="side-box is-foot connects" ref={holder} onKeyDownCapture={onKeyDownCapture}>
+      <AgentLine />
       <Composer
         label="Say something about this card"
         placeholder="Say something about this card"
@@ -211,6 +214,7 @@ export function CardFoot({ told, id }: { told: Told; id: string }) {
         initial={wordsOf(key)}
         onText={(text) => keepWords(key, text)}
         clearAtOnce
+        end={end}
         onSend={async ({ text, files }) => {
           setSending(id, text || files.map((one) => one.name).join(', '));
           try {
@@ -223,6 +227,7 @@ export function CardFoot({ told, id }: { told: Told; id: string }) {
           }
         }}
       />
+      {lines}
     </div>
   );
 }

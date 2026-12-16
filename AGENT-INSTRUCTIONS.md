@@ -80,7 +80,7 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   wrote to you under q4", and the question stays open until you judge them (*Judge what I write*, below).
 - `argofab take q4`: takes what I wrote under the open question as its answer, once you judge that it answers it;
   `--chose "Yes"` where my words name a choice (`a|b` where several may be chosen).
-- `argofab wait`: waits until I answer, write to you, approve the spec or ask for changes, and prints what I said.
+- `argofab wait`: waits until I answer, write to you, approve the spec, and prints what I said.
   It gives up after 110 seconds and says so; then just run it again. While a question is open or the spec is waiting
   on me, keep waiting: I may be thinking or away. `--forever` never gives up: it ends only when I say something.
   Rule one, above: what I send while no wait is open sits unread, and the panel shows me you are inactive.
@@ -110,7 +110,7 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   on; go back if we do.
 - `argofab spec draft < part.md`: shows me a part of the spec as you write it, one or more of its sections, to read
   while you go on; only the whole can be approved.
-- `argofab spec write < spec.md`: shows me the spec, with Approve and Ask for changes. Each write is a new version.
+- `argofab spec write < spec.md`: shows me the spec, with Approve. Each write is a new version.
 - `argofab templates --find "<what I wrote>"`: the editor templates that fit, the best first (`argofab templates`
   lists them all, with their panels and options).
 - `argofab prototype from video-editor --title "Trailer cut" --options '{"tracks":{"video":3}}'`: writes the
@@ -158,7 +158,7 @@ refuse. `mw read <channel>` reads it (`--thread <message>` a thread), and `mw po
   `name:` is the question's id (q1, q2, … in order); `many: yes` when several may be chosen. Posting the same name again changes its words, or asks it once more where I answered it.
 - Anything else you post there is a remark I read in the panel. Keep it as short as *How you speak to me* says.
 - Notes, objectives, steps, the spec, the prototype, pins, the plan and the team still go through `argofab`, and
-  `argofab wait` still tells you when I approve or ask for changes. There `argofab` knows you by your Mythwright
+  `argofab wait` still tells you when I approve. There `argofab` knows you by your Mythwright
   sign-in (`--as <your agent's name>`, or `MW_AGENT`; an agent Mythwright started is known without either), so
   you never run `argofab connect`. The project's page "Interviewer instructions" says the rest.
 
@@ -457,8 +457,9 @@ above); a template's prototype says them already, and keeps those I set when mad
 visible label on it saying it is a prototype, not the application, and show nothing it pretends to do that the spec
 does not say. Then `argofab prototype write prototype.html`, then the plan (below), and `argofab wait`.
 
-I approve the spec, the prototype and the plan together. If I ask for changes, `wait` says whether they are to the
-spec, the prototype or both: make them and write again what they were about. What I say about a card
+I approve the spec, the prototype and the plan together. What should change I write to you beside them, a thing at a
+time or pointed at on the prototype, and `wait` says what I was looking at: make it and write again what it is about.
+Several that come close together make one new version, not one each. What I say about a card
 of the plan (`wait` says "The person said about card …") I say to you: answer me there with `argofab reply`, and change
 the plan first where I ask for it. The prototype is for us to agree on by using it; it is not the application's beginning, and none
 of its code is kept.

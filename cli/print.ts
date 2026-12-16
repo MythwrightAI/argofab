@@ -120,7 +120,11 @@ export function describe(entry: Entry, state: Folded, name: string): string {
       return `The person changed the objectives: ${entry.change}.\nRun ${name} objectives to see them. Go on over them in their order; one they added is to be worked through like yours.`;
     case 'message': {
       const under = entry.during ? state.questions.find((one) => one.id === entry.during) : undefined;
-      if (!under || under.answer) return `The person wrote to you${entry.where ? `, looking at ${entry.where}` : ''}:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer them with ${name} say "..." before anything else, then go on: ${ACKNOWLEDGE}`;
+      if (!under || under.answer) {
+        const said = `The person wrote to you${entry.where ? `, looking at ${entry.where}` : ', in the Chat view'}:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer them with ${name} say "..." before anything else, then go on: ${ACKNOWLEDGE}`;
+        // With the spec before them, most of what they write is something to change.
+        return state.phase === 'spec' ? `${said}\nWhere it asks for a change, make it now and write again what it is about: the spec (${name} spec write < spec.md), the prototype (${name} prototype write <file.html>), the plan (${name} plan write < plan.toml), or more than one. Where it only asks, the answer is enough. Ask if anything is unclear.` : said;
+      }
       return [
         `The person wrote to you under ${under.id} (${under.question}), with no choice pressed${entry.where ? `, looking at ${entry.where}` : ''}:`,
         `${quoted(entry.text)}${attachedOf(entry.files)}`,
@@ -219,7 +223,7 @@ function nextFor(state: Folded, unread: number, name: string): string {
   if (state.open) return `Next: ${name} wait for the answer to ${state.open.id}.`;
   if (state.phase === 'spec' && !state.prototype) return `Next: ${name} prototype write <file.html>, a prototype in which each must-have works, then ${name} wait.`;
   if (state.phase === 'spec' && !state.plan) return `Next: draft the build plan on the Mythwright board (${name} plan write < plan.toml; ${name} help plan), for the person to review beside the spec, then ${name} wait.`;
-  if (state.phase === 'spec') return `Next: ${name} wait for the person to approve the spec, the prototype and the plan, or ask for changes.`;
+  if (state.phase === 'spec') return `Next: ${name} wait for the person to approve the spec, the prototype and the plan, or say what should change.`;
   if (state.phase === 'changes') return `Next: make the changes the person asked for, write again what they were about, and ${name} wait.`;
   if (!state.steps.length && state.brief) return `Next: ${name} note what they want to build, then propose a few objectives fitted to it (${name} objectives set < lines), and begin.`;
   if (!state.questions.length && state.brief) return `Next: ask about the first objective that is not yet settled.`;

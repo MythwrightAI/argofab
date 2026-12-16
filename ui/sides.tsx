@@ -1,8 +1,8 @@
-// The spec drawn as a document beside its steps bar, the prototype beside it, and the bar over both with Approve and
-// Ask for changes. Approving hands the build to Mythwright, where the plan is made (decision 0019).
+// The spec drawn as a document beside its steps bar, the prototype beside it, and the bar over both with Approve: what
+// should change is said in Chat, beside them (chat.tsx). Approving hands the build to Mythwright, where the plan is made (decision 0019).
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { askFirst, ChangesButton, pointing, setPlacing, usePinAsked } from './changes.tsx';
+import { pointing, setPlacing, usePinAsked } from './pointed.tsx';
 import type { PinFolded, Spot } from '../shared/session.ts';
 import type { ComponentChildren } from 'preact';
 import type { Pin } from '../../moonglass/src/core/pins.ts';
@@ -59,7 +59,7 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
     held.current = null;
   };
   const heading = linesOf(index).find((one) => one.id === viewing)?.text ?? '';
-  usePlace('spec', heading ? `On Design, at ${heading}` : 'On Design', () => `the spec${spec ? `, version ${spec.version}` : ''}${heading ? `, at "${heading}"` : ''}`);
+  usePlace('spec', () => `the spec${spec ? `, version ${spec.version}` : ''}${heading ? `, at "${heading}"` : ''}`);
   if (session && !spec && told.progress.draft.sections.length) return <DraftSpec told={told} />;
   if (!session || !spec) return <div class="spec empty">No spec yet. Your agent writes one at the end of the interview.</div>;
   const jump = (id: string) => {
@@ -100,7 +100,7 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
 
 /**
  * The bar over the spec and over the prototype: which version is shown, and the person's answer to both together:
- * Approve (the spec and the prototype beside it), or Ask for changes, which opens its drawer over the view (changes.tsx).
+ * Approve (the spec and the prototype beside it). What should change is said in Chat, which opens beside the view.
  */
 export function Verdict({
   told,
@@ -149,10 +149,8 @@ export function Verdict({
   useEffect(() => {
     if (commenting !== undefined && inFront()) setPlacing(commenting);
   }, [commenting]);
-  // Approve with changes written and not sent asks first whether to send them (changes.tsx).
-  const press = () => spec && !askFirst(session.id) && approve();
   const approve = () => spec && act('/api/approve', { version: spec.version, prototype: prototype?.version ?? null });
-  useAsked('approve', () => inFront() && state.phase === 'spec' && press());
+  useAsked('approve', () => inFront() && state.phase === 'spec' && approve());
   useAsked('comment', () => setCommenting && inFront() && setCommenting(!commenting));
   const folder = `${meta.data}/sessions/${session.id}`;
   return (
@@ -207,10 +205,9 @@ export function Verdict({
               Run
             </button>
           )}
-          {spec && state.phase !== 'approved' && <ChangesButton session={session.id} />}
           {state.phase === 'spec' && spec && (
             <>
-              <button class={`mg-button ${what === 'prototype' ? '' : 'primary'}`} onClick={press} title={`Approve (${mac ? '⌘' : 'Ctrl'}+Enter)`}>
+              <button class={`mg-button ${what === 'prototype' ? '' : 'primary'}`} onClick={() => void approve()} title={`Approve (${mac ? '⌘' : 'Ctrl'}+Enter)`}>
                 {state.plan ? (prototype ? 'Approve spec, prototype and plan' : 'Approve spec and plan') : prototype ? 'Approve spec and prototype' : 'Approve'}
               </button>
             </>
@@ -251,7 +248,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   usePalettes(held, false);
   const latest = prototype?.version ?? 0;
   const version = viewing !== null && viewing < latest ? viewing : latest;
-  usePlace('prototype', 'On the prototype', async () => {
+  usePlace('prototype', async () => {
     const { view } = await whatIsAt(frame.current, 0.5, 0.5);
     return `the prototype, version ${version}${view ? `, its ${view} view` : ''}`;
   });
@@ -305,7 +302,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
     setViewing(pin.version);
     setOpenPin(pin.id);
   };
-  // A comment on another version, pressed in the list of changes: that version, with its thread open.
+  // A comment on another version, pressed in the conversation: that version, with its thread open.
   asked.current = (pin) => pin.target === 'prototype' && pin.version !== version && goTo(pin);
   const versions = session.entries.filter((one) => one.kind === 'prototype').map((one) => ({ version: (one as { version: number }).version, at: String((one as { at?: string }).at ?? '') }));
   return (
@@ -493,8 +490,8 @@ export function PinsOn({
         const inside = area && lookIn ? await lookIn(area) : [];
         const made = await post('/api/pin', { ...target, version: current, x, y, ...(area ? { w: area.w, h: area.h, inside } : {}), view: seen.view, spot: seen.spot, text: sent.text }, sent.files);
         if (!made) return false;
-        // Its thread opens where the box was, with the words just sent in it (argofab-47); pointed at from the drawer of
-        // changes, it is listed there, where the keyboard goes back.
+        // Its thread opens where the box was, with the words just sent in it (argofab-47); pointed at from the drawer
+        // beside the view, it is in the conversation there, where the keyboard goes back.
         const listed = pointing();
         done();
         if (made.entry?.id && !listed) kept.open(made.entry.id);

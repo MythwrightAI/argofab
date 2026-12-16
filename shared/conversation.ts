@@ -9,8 +9,10 @@ export interface Line {
   who: 'person' | 'agent';
   text: string;
   files?: Attached[];
-  /** Changes asked for, whose line says what became of them. */
-  changes?: true;
+  /** The comment it is of, pinned somewhere: the conversation shows where, and goes there. */
+  pin?: string;
+  /** The version that came, to go to. */
+  part?: 'spec' | 'prototype';
 }
 
 const bullets = (items: readonly string[]) => items.map((one) => `- ${one}`).join('\n');
@@ -37,11 +39,15 @@ export function conversation(entries: readonly Entry[], state: Pick<Folded, 'que
       case 'say':
         return one.id && state.unsaid.includes(one.id) ? [] : line('agent', one.text);
       case 'changes':
-        return line('person', `Changes to ask for:\n\n${bullets(one.items?.length ? one.items : [one.text])}`, { changes: true });
+        return line('person', one.items && one.items.length > 1 ? bullets(one.items) : one.text);
       case 'spec':
-        return line('agent', `The spec is written, version ${one.version}.`);
+        return line('agent', `The spec is written, version ${one.version}.`, { part: 'spec' });
       case 'prototype':
-        return line('agent', `The prototype is made, version ${one.version}.`);
+        return line('agent', `The prototype is made, version ${one.version}.`, { part: 'prototype' });
+      case 'pin':
+        return line('person', one.text || 'See what is attached.', { pin: one.id });
+      case 'pin-reply':
+        return line(one.from, one.text || 'See what is attached.', { pin: one.pin });
       case 'approved':
         return line('person', 'Approved.');
       default:

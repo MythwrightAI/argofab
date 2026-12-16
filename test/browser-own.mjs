@@ -5,6 +5,7 @@ import { runOneForMe } from './browser-run.mjs';
 import { wordsCommented } from './browser-comments.mjs';
 import { servicesAsked } from './browser-services.mjs';
 import { nothingLeaves } from './browser-leaks.mjs';
+import { agentAway } from './browser-away.mjs';
 import { chatBeside } from './browser-side.mjs';
 import { waitsShown } from './waiting.mjs';
 
@@ -14,5 +15,6 @@ export async function onTheirOwn({ said, shots }) {
   await nothingLeaves({ said });
   await wordsCommented({ said, shots });
   await chatBeside({ said, shots });
+  await agentAway({ said, shots });
   await waitsShown(said, join(shots, 'waiting'));
 }

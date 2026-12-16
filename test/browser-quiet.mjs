@@ -41,9 +41,9 @@ export async function quietAgent({ page, said, shown, data, hold, shots }) {
   said(seen.every((one) => one.ends.every((off) => off !== null && Math.abs(off) <= 1)), `the word stands alone at the line's left end and the name and model at its right (${JSON.stringify(seen.at(-1).ends)} px off)`);
   await page.screenshot({ path: join(shots, '17-working.png') });
 
-  await page.waitForSelector(`${line}:has-text("(inactive)")`, { timeout: 20_000 });
-  const inactive = await page.getAttribute(`${line} .dot`, 'data-tip');
-  said(inactive.startsWith('Inactive, last listening') && !/working/.test((await at()).text), `silent for longer than working_for, the line says (inactive), its dot grey, and when it last listened (${inactive})`);
+  await page.waitForSelector(`${line}.is-gone`, { timeout: 20_000 });
+  const gone = await page.textContent(line);
+  said(/^No agent connected; Stand-in agent was last here (just now|\d+ min ago)$/.test(gone) && (await page.locator(`${shown} .front-connect`).count()) === 1, `silent for longer than working_for, the line says no agent is connected and when this one was last there, Connect agent in Send's place (${gone})`);
   await page.waitForSelector(`${shown} .stage-title.unheard:has-text("Stand-in agent isn't listening.")`, { timeout: 8_000 });
   said((await page.locator(`${shown} .stage-sub`).count()) === 0 && (await page.locator(`${shown} .slides-foot .unheard`).count()) === 0, 'one voice: the status says it isn\'t listening, nothing says it may still be working, and nothing under the field');
   await page.waitForFunction(() => (document.querySelector('.pane:not([hidden]) .unheard-copy')?.getAttribute('title') ?? '') !== '', null, { timeout: 5_000 }).catch(() => {});
@@ -53,5 +53,6 @@ export async function quietAgent({ page, said, shown, data, hold, shots }) {
   rmSync(hold, { force: true });
   await page.waitForSelector(`${shown} .unheard`, { state: 'detached', timeout: 20_000 });
   writeFileSync(join(data, 'settings.toml'), '');
-  said(!/inactive/.test((await at()).text), 'the agent waits again and picks it up: the line goes, and the agent is there');
+  await page.waitForSelector(`${line}:not(.is-gone)`, { timeout: 10_000 });
+  said((await page.locator(`${shown} .front-connect`).count()) === 0, 'the agent waits again and picks it up: the line goes, and the agent is there');
 }

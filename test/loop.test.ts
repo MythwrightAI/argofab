@@ -240,7 +240,7 @@ test('a stand-in agent connects, interviews the person, answers their question a
     // The spec's figures: two handed with it and kept with its version, a third it names reported missing.
     assert.deepEqual(state.spec!.figures, ['level.svg', 'tiles.png']);
     assert.ok(existsSync(join(folder, 'spec', '2', 'level.svg')) && existsSync(join(folder, 'spec', '2', 'tiles.png')));
-    assert.match(printed, /Spec version 1 is shown to the person, with Approve and Ask for changes, and 2 figures\./);
+    assert.match(printed, /Spec version 1 is shown to the person, with Approve, and 2 figures\./);
     assert.match(printed, /Missing figures \(the spec shows a marked gap for each\): layers\.png \(not in /);
     const figure = await fetch(`${url}/api/figures/${session.id}/2/level.svg`);
     assert.equal(figure.headers.get('content-type'), 'image/svg+xml');

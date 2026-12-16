@@ -17,8 +17,26 @@ const words = new Map<string, string>();
 const picks = new Map<string, string[]>();
 const heard = new Set<() => void>();
 
+/** What was written in the list of changes the drawer had once and never sent: said to nobody, it is in the box. */
+function listed(): void {
+  const key = `panel.changes:${session}`;
+  const kept = localStorage.getItem(key);
+  if (!kept) return;
+  localStorage.removeItem(key);
+  try {
+    const { items = [], text = '' } = JSON.parse(kept) as { items?: { text: string; files?: { name: string }[] }[]; text?: string };
+    const lines = [...items.map((one) => [one.text, one.files?.length ? `(${one.files.map((file) => file.name).join(', ')})` : ''].filter(Boolean).join(' ')), text.trim()];
+    keepWords(TALK, [words.get(own(TALK)) ?? '', ...lines].filter(Boolean).join('\n'));
+  } catch {
+    // Not a list: nothing was written in it.
+  }
+}
+
 /** The words half written under a question, or to the agent with none open (`talk`). */
-export const wordsOf = (key: string) => words.get(own(key)) ?? '';
+export const wordsOf = (key: string) => {
+  if (key === TALK && session) listed();
+  return words.get(own(key)) ?? '';
+};
 export const keepWords = (key: string, text: string) => void (text ? words.set(own(key), text) : words.delete(own(key)));
 
 /** The choices pressed on a question and not sent. */

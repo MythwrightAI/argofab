@@ -11,7 +11,7 @@ import type { Boxed } from '../../moonglass/src/core/writing.ts';
 import { CommentedProse, FormatBar } from '../../moonglass/src/preact/index.ts';
 import type { PinFolded } from '../shared/session.ts';
 import { useAtWork } from './atwork.ts';
-import { usePinAsked } from './changes.tsx';
+import { usePinAsked } from './pointed.tsx';
 import { useAsked } from './keys.tsx';
 import type { Told } from './live.ts';
 import { send } from './live.ts';

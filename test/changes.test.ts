@@ -1,8 +1,8 @@
-// What a person asks to have changed (argofab-85): the parts it is about, a list as one text, and what became of each.
+// What a person asks to have changed (argofab-85): the parts it is about, a list as one text.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { aboutParts, askings, changesText, partsSaid } from '../shared/changes.ts';
+import { aboutParts, changesText, partsSaid } from '../shared/changes.ts';
 import type { Asked, Entry } from '../shared/session.ts';
 import { admit, fold, Refused } from '../shared/session.ts';
 
@@ -27,18 +27,7 @@ test('a list of changes is one entry: its items, numbered in its words, and the 
   assert.throws(() => admit(spec, { kind: 'changes', version: 1, items: [], parts: ['spec'] }), Refused, 'nothing to change');
 });
 
-test('each asking says what became of it: the first version of each part after it, and what the agent said of it last', () => {
-  assert.deepEqual(aboutParts({ about: 'both' }), ['spec', 'prototype'], 'one from before the drawer');
+test('an entry from before its parts were said is about the one word it has', () => {
+  assert.deepEqual(aboutParts({ about: 'both' }), ['spec', 'prototype']);
   assert.deepEqual(aboutParts({}), ['spec']);
-  const entries = play(
-    { kind: 'spec', text: '# One' },
-    { kind: 'prototype', html: '<p>one</p>' },
-    { kind: 'changes', version: 1, items: ['Larger tiles'], parts: ['spec', 'prototype'] },
-    { kind: 'say', text: 'Both, then.' },
-    { kind: 'spec', text: '# Two' },
-    { kind: 'changes', version: 2, items: ['Darker'], parts: ['prototype'] },
-  );
-  const [second, first] = askings(entries);
-  assert.deepEqual([first!.done, first!.said], [[{ part: 'spec', version: 2 }], 'Both, then.']);
-  assert.deepEqual([second!.items, second!.done, second!.said], [['Darker'], [], null]);
 });

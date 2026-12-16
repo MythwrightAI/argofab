@@ -21,7 +21,7 @@ const blank = (brought: boolean): Member => ({ name: '', does: brought ? 'discus
 
 export function TeamView({ told }: { told: Told }) {
   const session = told.session;
-  usePlace('team', 'On the team', () => 'the team');
+  usePlace('team', () => 'the team');
   const state = session?.state;
   const board = told.making?.board ?? null;
   const programs = told.making?.programs ?? null;

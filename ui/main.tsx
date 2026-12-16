@@ -22,6 +22,7 @@ import { wireVersions } from './versions.tsx';
 import { wireEarlierPins } from './earlier.tsx';
 import { Pressed } from './tries.tsx';
 import { ChatButton, SideDrawer } from './chat.tsx';
+import { setWays } from './connecting.tsx';
 import { draftsOf } from './drafts.ts';
 import { wireKinds } from './kinds.tsx';
 import { SimulationPlayer } from './simulation.tsx';
@@ -136,19 +137,6 @@ function SessionViews({ told }: { told: Told }) {
   const views: ViewId[] = ['interview', 'spec', 'prototype', ...(told.profile?.developer ? (['devtools'] as const) : []), 'plan', 'setup', 'team'];
   return (
     <div class="session">
-      {!told.agent && (
-        <div class="away" role="status">
-          <span>
-            <strong>Your agent disconnected.</strong> The interview is kept as it was; read it, or go on.
-          </span>
-          <button class="mg-button primary" onClick={reconnect}>
-            Reconnect
-          </button>
-          <button class="mg-button quiet" onClick={fresh}>
-            New project
-          </button>
-        </div>
-      )}
       <SessionHead told={told} views={views} />
       <SimulationPlayer told={told} meta={meta} />
       <Pressed told={told} />
@@ -177,7 +165,7 @@ function SessionViews({ told }: { told: Told }) {
           <TeamView told={told} />
         </Pane>
         {told.session && <ChatButton />}
-        {told.session && <SideDrawer told={told} approve={() => void send('/api/approve', { version: told.session!.state.spec?.version, prototype: told.session!.state.prototype?.version ?? null }).catch((failed: Error) => alert(failed.message))} />}
+        {told.session && <SideDrawer told={told} />}
       </div>
     </div>
   );
@@ -218,7 +206,15 @@ const fresh = () => {
   if (told?.session?.entries.some((one) => one.from === 'person')) ask('new');
   else void startNew();
 };
-const reconnect = () => askConnect(true);
+/** Connect agent, from the keys or another view: over the composer in front, or the Chat view's where none is; a page of
+ *  its own where nothing is drawn to open it over, or the interview is held in a channel. */
+const reconnect = () => {
+  if (stage !== 'session' || now()?.channel) return askConnect(true);
+  const there = () => [...document.querySelectorAll<HTMLElement>('.connects')].some((one) => one.offsetParent);
+  if (!there()) choose('interview');
+  requestAnimationFrame(() => requestAnimationFrame(() => (there() ? ask('connect') : askConnect(true))));
+};
+setWays(() => askConnect(true));
 // The stage follows the person's asking too, not only the server.
 heardConnect.add(() => {
   const next = stageOf(now());

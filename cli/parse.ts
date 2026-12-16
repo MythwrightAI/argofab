@@ -200,7 +200,7 @@ answer. The next question or the spec ends it.`,
     usage: `spec write [--figures <folder>] < spec.md
 spec draft [--figures <folder>] < part.md
 
-Shows the spec in the panel, with Approve and Ask for changes; each write is a new version. A picture on a line of
+Shows the spec in the panel, with Approve; each write is a new version. A picture on a line of
 its own, ![caption](develop.png), is a figure: --figures names the folder its files are in (where the command runs,
 if left out); PNG, JPEG, WebP or SVG. Each is kept with this version and drawn in the spec with its caption. Says
 which figures are missing (the spec still shows, with a gap marked) and which sections have no heading.

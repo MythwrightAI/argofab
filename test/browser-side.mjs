@@ -1,7 +1,7 @@
 // The one drawer beside a view (argofab-88), on a server of its own, the agent played through its own door: Chat in one
 // place over Design, Prototype and Plan, the conversation with the question open now answered from there, half-written
-// words and a choice pressed the same in both places, what is said from a view saying where, a dot for what is new, the
-// list of changes and a card of the plan taking its place and giving it back, its width kept, and a narrow window.
+// words and a choice pressed the same in both places, what is said from a view saying where, a dot for what is new, a
+// card of the plan taking its place and giving it back, its width kept, and a narrow window.
 
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -63,21 +63,47 @@ export async function chatBeside({ said, shots }) {
       const drawer = document.querySelector(chat).getBoundingClientRect();
       const body = document.querySelector('#pane-plan .plan-body').getBoundingClientRect();
       const bar = document.querySelector('#pane-plan .plan-bar').getBoundingClientRect();
-      return { ends: Math.round(drawer.left - body.right), under: Math.round(drawer.top - bar.bottom), right: Math.round(innerWidth - drawer.right), keyboard: Boolean(document.activeElement?.matches('.side-box .mg-composer-field')), said: [...document.querySelectorAll(`${chat} .mg-message`)].map((one) => one.textContent).join(' / '), where: document.querySelector('.side-where')?.textContent };
+      return { ends: Math.round(drawer.left - body.right), under: Math.round(drawer.top - bar.bottom), right: Math.round(innerWidth - drawer.right), keyboard: Boolean(document.activeElement?.matches('.side-box .mg-composer-field')), said: [...document.querySelectorAll(`${chat} .mg-message`)].map((one) => one.textContent).join(' / '), shown: /looking at|On the plan's/i.test(document.querySelector(chat).textContent) };
     }, CHAT);
-    said(Math.abs(beside.ends) <= 1 && Math.abs(beside.under) <= 1 && beside.right === 0 && beside.keyboard && /learn how GPUs work/.test(beside.said) && /The plan is on the board/.test(beside.said) && /On the plan's board/.test(beside.where), `Alt+C opens the conversation beside the plan, under its bar, the plan ending where it begins and the keyboard in its box (${JSON.stringify(beside)})`);
+    said(Math.abs(beside.ends) <= 1 && Math.abs(beside.under) <= 1 && beside.right === 0 && beside.keyboard && /learn how GPUs work/.test(beside.said) && /The plan is on the board/.test(beside.said) && !beside.shown, `Alt+C opens the conversation beside the plan, under its bar, the plan ending where it begins and the keyboard in its box (${JSON.stringify(beside)})`);
+
+    // The agent's line over the box is Chat's: its name, its model with the menu, and whether it listens or works.
+    const line = async (at) => page.evaluate((at) => {
+      const one = document.querySelector(`${at} .side-box .agent-line`);
+      const name = one?.querySelector('.agent-line-name');
+      const was = name?.textContent;
+      const read = () => { const box = one.getBoundingClientRect(); const model = one.querySelector('.agent-line-models').getBoundingClientRect(); return { high: Math.round(box.height), inside: model.right <= box.right + 1 && one.scrollWidth <= one.clientWidth + 1, model: model.width > 10 }; };
+      if (!name) return null;
+      const usual = read();
+      name.textContent = 'An agent whose name is a good deal longer than the drawer is wide, as some are';
+      const long = read();
+      name.textContent = was;
+      return { name: was, state: one.className.replace('agent-line', '').trim(), usual, long };
+    }, at);
+    const over = await line(CHAT);
+    said(over?.name === 'Claude' && over.usual.high === 17 && over.usual.inside && over.long.high === 17 && over.long.inside && over.long.model, `over the box is the agent's line as in Chat, its name and model on one line, a long name giving way before the model (${JSON.stringify(over)})`);
+    void agent('wait?timeout=2').catch(() => undefined);
+    await page.waitForSelector(`${CHAT} .agent-line.is-listening`, { timeout: 5_000 }).catch(() => undefined);
+    await page.screenshot({ path: join(shots, '22-chat-listening.png') });
+    await page.waitForTimeout(2_200);
 
     // Said from there: in the conversation at once, and the agent told where the person was.
     await page.keyboard.type('Can the lanes come first?');
     await page.keyboard.press('Enter');
     await page.waitForSelector(`${CHAT} .mg-message:has-text("Can the lanes come first?")`);
     const heard = JSON.stringify(await agent('wait?timeout=5'));
-    said(/Can the lanes come first/.test(heard) && /the plan, its board/.test(heard), 'what is said there is in the conversation, and the agent is told where the person was');
-    await page.click('.side-where button');
-    await page.fill(FIELD, 'And quietly');
+    await agent('doing', { tasks: [{ state: 'done', words: 'Reading what you said' }, { state: 'doing', words: 'Moving the lanes first' }, { state: 'waiting', words: 'Writing the plan again' }] });
+    await page.waitForSelector(`${CHAT} .agent-line.is-working`, { timeout: 5_000 }).catch(() => undefined);
+    await settled(page);
+    await page.screenshot({ path: join(shots, '22-chat-working.png') });
+    said(/Can the lanes come first/.test(heard) && /the plan, version 1, its board/.test(heard), 'what is said there is in the conversation, and the agent is told where the person was');
+    await page.keyboard.type('One line');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type('and another');
+    const two = await page.inputValue(FIELD);
     await page.keyboard.press('Enter');
-    const quiet = await until(page, async () => (await window.panelState()).session.entries.findLast((one) => one.text === 'And quietly'));
-    said(!quiet.where, 'and is not, once the chip is taken off');
+    const both = await until(page, async () => (await window.panelState()).session.entries.findLast((one) => one.kind === 'message' && one.text.startsWith('One line')));
+    said(two === 'One line\nand another' && both.text === two, 'Shift+Enter is a new line there, and Enter sends');
 
     // A question comes: answered from the plan; a choice and words half written are the same ones in the Chat view.
     await agent('ask', { question: 'Which kernel should the first lesson open with?', options: ['Vector add', 'Matrix multiply', 'A blur'] });
@@ -112,26 +138,6 @@ export async function chatBeside({ said, shots }) {
     const off = await page.waitForSelector('.chat-button .chat-dot', { state: 'detached', timeout: 3_000 }).then(() => true, () => false);
     said(dot && off, 'a dot on Chat says the agent said something while it was shut, and goes as it is read');
 
-    // Ask for changes: the same drawer, the list between the conversation and the box, its button a plus.
-    await page.click('#pane-plan .changes-button');
-    await page.waitForSelector('.view-drawer.changes-drawer .changes');
-    for (const words of ['Split the lesson runner', 'Lanes before lessons']) {
-      await page.fill('.changes .mg-composer-field', words);
-      await page.keyboard.press('Enter');
-      await page.waitForSelector(`.changes-list li:has-text("${words}")`);
-    }
-    await settled(page);
-    await page.screenshot({ path: join(shots, '22-chat-changes.png') });
-    const listed = await page.evaluate(() => {
-      const box = (at) => document.querySelector(`.changes-drawer ${at}`).getBoundingClientRect();
-      return { drawers: document.querySelectorAll('.view-drawer').length, order: box('.side-said').bottom <= box('.changes-list').top + 1 && box('.changes-list').bottom <= box('.mg-composer-field').top, adds: document.querySelector('.changes .mg-composer-send').getAttribute('aria-label'), send: document.querySelector('.changes-send').textContent, asks: document.querySelector('.changes .mg-composer-field').placeholder, back: box('.side-back').top < box('.side-said').top, sent: false };
-    });
-    const none = await page.evaluate(async () => (await window.panelState()).session.entries.some((one) => one.kind === 'changes'));
-    said(listed.drawers === 1 && listed.order && listed.adds === 'Add it to the list' && listed.send === 'Send 2 to Claude' && listed.asks === 'Add another change' && listed.back && !none, `Ask for changes is in the same drawer: the list between the conversation and the box, Enter adding a line and sending nothing (${JSON.stringify(listed)})`);
-    await page.click('.side-back');
-    await page.waitForSelector(CHAT);
-    said((await page.locator('#pane-plan .changes-button').textContent()) === 'Ask for changes, 2', '‹ Chat at its top goes back, the list kept and counted on the button');
-
     // A card takes the drawer and gives it back; what is refused keeps the words; nothing written sends nothing.
     await page.click('#pane-plan .plan-card:has-text("Memory lanes")');
     await page.waitForSelector('.view-drawer.plan-details .plan-details-title:has-text("Memory lanes")');
@@ -148,11 +154,25 @@ export async function chatBeside({ said, shots }) {
     const told = JSON.stringify(await agent('wait?timeout=5'));
     await agent('reply', { pin: pin.id, text: 'Yes, as a fourth lane.' });
     await page.waitForSelector('.plan-details-comments li:has-text("Yes, as a fourth lane.")');
+    const onCard = await line('.plan-details');
+    said(onCard?.name === 'Claude' && onCard.long.inside, `and over a card's box, naming who will read it (${JSON.stringify(onCard)})`);
     await page.screenshot({ path: join(shots, '22-chat-card.png') });
     said(before === 0 && kept === 'Show texture memory too?' && /Show texture memory too/.test(told), `a card's box: nothing written sends nothing, a refusal is said beside it with the words kept, and then the agent hears it and answers (${JSON.stringify({ before, kept })})`);
-    await page.click('.plan-details .mg-drawer-close');
+    await page.click('.plan-details .side-back');
     const back = await page.waitForSelector(CHAT, { timeout: 3_000 }).then(() => true, () => false);
-    said(back && (await page.locator('.view-drawer').count()) === 1, 'the card closed gives the drawer back to the chat');
+    said(back && (await page.locator('.view-drawer').count()) === 1, '‹ Chat gives the drawer back to the chat');
+
+    // One way to shut it, whatever it holds: collapsed to the right, and opened again by Chat with what was half written.
+    await page.fill(FIELD, 'half a thought');
+    await page.click('#pane-plan .plan-card:has-text("Memory lanes")');
+    await page.waitForSelector('.view-drawer.plan-details');
+    const collapses = await page.locator('.plan-details .mg-drawer-close').getAttribute('aria-label');
+    await page.click('.plan-details .mg-drawer-close');
+    const away = await page.waitForSelector('.view-drawer', { state: 'detached', timeout: 3_000 }).then(() => true, () => false);
+    await page.click('.chat-button');
+    const half = await until(page, (at) => document.querySelector(at)?.value || null, FIELD, { timeout: 5_000 }).catch(() => '');
+    said(/^(Collapse|Close) the/.test(collapses) && away && half === 'half a thought', `a card's drawer collapses as the chat's does, and Chat opens it again with what was half written (${JSON.stringify({ collapses, away, half })})`);
+    await page.fill(FIELD, '');
 
     // Its width, by the keys, kept as the page is opened again; open from view to view.
     const width = () => page.locator(CHAT).evaluate((one) => Math.round(one.getBoundingClientRect().width));

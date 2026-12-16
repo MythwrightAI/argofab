@@ -39,7 +39,7 @@ test('words under the open question leave it open, kept for the agent to judge, 
   const plain = play(look, { kind: 'message', text: 'Can it run offline?' }, { kind: 'message', text: 'and this', during: 'q9' });
   assert.equal(fold(plain).open?.words ?? null, null);
   assert.ok(!('during' in plain.at(-1)!), 'a question that is not open is not named');
-  assert.match(describe(plain.at(-1)!, fold(plain), 'argofab'), /^The person wrote to you:/);
+  assert.match(describe(plain.at(-1)!, fold(plain), 'argofab'), /^The person wrote to you, in the Chat view:/);
 });
 
 test('the agent takes the words as the answer, with a choice they name: the question is answered and the next comes', () => {

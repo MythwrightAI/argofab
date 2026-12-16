@@ -15,7 +15,6 @@ import { BoardView } from './board.tsx';
 import { GraphView } from './graph.tsx';
 import { KindsButton, useKinds } from './kinds.tsx';
 import { LevelsView } from './levels.tsx';
-import { ChangesButton } from './changes.tsx';
 import { useAsked } from './keys.tsx';
 import type { Told } from './live.ts';
 import { send } from './live.ts';
@@ -85,7 +84,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
   useAsked('plan-add', () => inFront() && making?.board && editCard('new'));
   useAsked('plan-kinds', () => inFront() && openKinds.current());
   useAsked('plan-filter', () => inFront() && holder.current?.querySelector<HTMLInputElement>('.plan-filter')?.focus());
-  usePlace('plan', `On the plan's ${mode === 'board' ? 'board' : mode === 'graph' ? 'graph' : 'levels'}`, () => `the plan, its ${mode}`);
+  usePlace('plan', () => `the plan${session?.state.plan ? `, version ${session.state.plan.version}` : ''}, its ${mode}`);
   const naming = session?.state.naming ?? null;
   const renamable = Boolean(making?.project && naming && naming.name !== making.project);
   const forgettable = Boolean(making?.project && !session?.state.building);
@@ -188,7 +187,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
     <div class={`plan ${opened && board.cards.some((one) => one.id === opened) ? 'has-details' : ''}`} ref={holder}>
       <div class="plan-bar">
         <div class="spec-title">
-          Plan <span class="dim">· Mythwright project {board.project} · {board.cards.length} cards · {ready} can start now</span>
+          Plan <span class="dim">· Mythwright project {board.project} · {board.cards.length} {board.cards.length === 1 ? 'card' : 'cards'} · {ready} can start now</span>
         </div>
         <div class="plan-tools">
           <Segmented label="Show the plan as" options={['board', 'graph', 'levels'] as const} value={mode} onChange={setMode} names={{ board: 'Board', graph: 'Graph', levels: 'Levels' }} />
@@ -207,7 +206,6 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
             }}
           />
           <KindsButton board={board} picked={kinds} pick={pickKinds} ink={marks.ink} asked={(open) => (openKinds.current = open)} />
-          {session.state.spec && session.state.phase !== 'approved' && <ChangesButton session={session.id} />}
           <button class="mg-button" onClick={() => editCard('new')} title="Add a card (N)">
             Add card
           </button>

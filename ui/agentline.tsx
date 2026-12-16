@@ -3,13 +3,15 @@
 // listens (a `wait` held open, or within the grace after one); it breathes, and the line says working, while the agent is
 // at work on what it was handed; grey and "(inactive)" only once it has been silent for longer than `working_for`, with
 // when it last listened in its title (argofab-39). The name opens a small popover with Disconnect. Nothing while no agent is connected
-// (Connect agent stands in Send's place then).
+// on the front screen; in an interview the line says that none is, and when the one that went silent was last there
+// (argofab-104), Connect agent in Send's place (connecting.tsx).
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { mac, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
 import { send, useTold } from './live.ts';
 import { useDots } from './atwork.ts';
 import { useAsked } from './keys.tsx';
+import { nobodyThere } from './connecting.tsx';
 import { ModelButton } from './models.tsx';
 
 /** How long ago, as a person says it: "just now", "12 min ago", "3 h ago", "2 days ago". */
@@ -72,7 +74,7 @@ export function TookOver() {
   );
 }
 
-export function AgentLine() {
+export function AgentLine({ front = false }: { front?: boolean }) {
   const told = useTold();
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -106,9 +108,26 @@ export function AgentLine() {
     };
   }, [open]);
   const agent = told?.agent;
+  const nobody = !front && nobodyThere(told);
+  // How long ago it was last there is said anew each minute.
+  const [, again] = useState(0);
+  useEffect(() => {
+    if (!nobody || !agent) return;
+    const minute = window.setInterval(() => again((n) => n + 1), 60_000);
+    return () => window.clearInterval(minute);
+  }, [nobody, Boolean(agent)]);
   // At work before listening: a wait that just brought it something is over, and its grace says nothing.
   const working = Boolean(told?.working);
   const dots = useDots(Boolean(agent) && working);
+  if (nobody)
+    return (
+      <div class="agent-line is-gone" ref={holder}>
+        <span class="dot" aria-hidden="true" />
+        <span class="agent-line-none" role="status">
+          No agent connected{agent ? `; ${agent.name} was last here ${ago(agent.lastListening ?? agent.joined, Date.now())}` : ''}
+        </span>
+      </div>
+    );
   if (!agent) return null;
   const listening = !working && Boolean(told?.listening);
   const said = working ? 'Your agent is working; it reads what you send when it next listens' : listening ? 'Your agent is listening' : agent.lastListening ? `Inactive, last listening ${ago(agent.lastListening, Date.now())}` : 'Inactive: not listening yet';

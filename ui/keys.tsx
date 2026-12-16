@@ -1,6 +1,6 @@
 // Every action in the panel has a key (decision 0016), registered here as moon glass commands so the palette lists
 // them with their keys, and the shortcuts sheet on `?` shows them all, with the keys that act within one place (a
-// question, the steps, the views, the changes form). A command that does nothing where it is pressed says so, and
+// question, the steps, the views). A command that does nothing where it is pressed says so, and
 // the next binding of its keys is tried.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -16,7 +16,7 @@ import { choose, chosenView } from './views.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'chat' | 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'plan-kinds' | 'plan-start' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'tries' | 'preview';
+export type Asked = 'chat' | 'connect' | 'edit' | 'approve' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'plan-kinds' | 'plan-start' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'tries' | 'preview';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -100,10 +100,12 @@ const IN_PLACE: [string, [string, string][]][] = [
     ],
   ],
   [
-    'Asking for changes',
+    'Chat beside a view',
     [
-      [mac ? '⌘+Enter' : 'Ctrl+Enter', 'Send them to your agent'],
-      ['Esc', 'Cancel'],
+      ['Enter', 'Send it to your agent, with what is in front'],
+      ['Shift+Enter', 'A new line'],
+      [mac ? '⌥+M' : 'Alt+M', 'Point at a spot or an area of the prototype'],
+      ['Esc', 'Shut it'],
     ],
   ],
 ];
@@ -184,10 +186,6 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   add('spec.approve', 'Approve the spec and its prototype', () => {
     if (typing() || state()?.phase !== 'spec') return false;
     ask('approve');
-  });
-  add('spec.changes', 'Ask for changes to the spec or prototype', () => {
-    if (state()?.phase !== 'spec') return false;
-    ask('changes');
   });
   add(
     'chat.beside',
@@ -284,7 +282,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         'alt+k': 'plan.checkpoint',
         'alt+shift+f': 'plan.forget',
         'mod+enter': 'spec.approve',
-        c: 'spec.changes',
+        c: 'chat.beside',
         'alt+c': 'chat.beside',
         r: 'prototype.run',
         p: 'simulation.play',

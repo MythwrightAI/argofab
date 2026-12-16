@@ -13,6 +13,7 @@ import { keepWords, TALK, usePicks, useWordsKept, wordsOf } from './drafts.ts';
 import { nudgeAfterMs, previewAfterMs, previewTallest } from './look.ts';
 import { Composer, FitText } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
+import { useNobody } from './connecting.tsx';
 import { pressed } from '../shared/several.ts';
 import { unanswered } from '../shared/taken.ts';
 import type { Fitting } from '../shared/fitted.ts';
@@ -24,7 +25,7 @@ import { isApproval } from '../shared/steps.ts';
 import { ServiceCards } from './services.tsx';
 import { Waiting } from './waiting.tsx';
 import { NudgeCopy, Unheard } from './unheard.tsx';
-import type { Sent } from '../../moonglass/src/preact/index.ts';
+import type { ComposerProps, Sent } from '../../moonglass/src/preact/index.ts';
 import { StepRail } from './steprail.tsx';
 import { SlideOf, under } from './history.tsx';
 import { useAsked } from './keys.tsx';
@@ -642,13 +643,14 @@ export function Choices({ a }: { a: Answering }) {
 }
 
 /** The answer's field: moon glass's composer in the front screen's glass, with the agent over its right end. */
-export function AnswerField({ a, beside = false }: { a: Answering; /** In the drawer beside another view (chat.tsx). */ beside?: boolean }) {
+export function AnswerField({ a, beside = false, actions }: { a: Answering; /** In the drawer beside another view (chat.tsx). */ beside?: boolean; /** What its + offers besides files. */ actions?: ComposerProps['actions'] }) {
   const { question, chosen } = a;
   useFollowing(listenViews, chosenView);
   useWordsKept(a.field, question.id, !a.revising && (chosenView() === 'interview') !== beside);
+  const { end, lines, onKeyDownCapture } = useNobody(a.field, useTold(), chosen.length > 0 || Boolean(question.services));
   return (
     <>
-      <div class={beside ? undefined : 'glass'} ref={a.field} onKeyDown={a.onKeyDown}>
+      <div class={`connects ${beside ? '' : 'glass'}`} ref={a.field} onKeyDown={a.onKeyDown} onKeyDownCapture={onKeyDownCapture}>
         <AgentLine />
         <Composer
           look={beside ? 'plain' : 'glass'}
@@ -656,11 +658,14 @@ export function AnswerField({ a, beside = false }: { a: Answering; /** In the dr
           initial={a.revising?.text ?? wordsOf(question.id)}
           onText={a.revising ? undefined : (text) => keepWords(question.id, text)}
           label="Your answer, in your own words"
+          actions={actions}
+          end={end}
           placeholder={question.options.length ? (chosen.length ? 'Add your own words, or send' : 'Or answer in your own words') : 'Your answer'}
           disabled={a.sending}
           mayBeEmpty={chosen.length > 0 || Boolean(question.services)}
           onSend={({ text, files }: Sent) => a.answer(a.picked.current, text, files)}
         />
+        {lines}
       </div>
       {a.error && <p class="error">{a.error}</p>}
     </>
@@ -702,9 +707,9 @@ function owed(told: Told, entries: readonly Entry[]) {
 function headline(told: Told, state: Folded, name: string, entries: readonly Entry[], now: number): { title: string; sub: string; busy: boolean; thinking: boolean; nudge?: boolean } {
   const agent = told.agent?.name ?? 'Your agent';
   const plain = (title: string, sub = '', busy = false) => ({ title, sub, busy, thinking: false });
-  if (!told.agent) return plain('Your agent is not connected.', 'Connect it again to carry on where you left off.');
   if (state.phase === 'approved') return plain('Approved.', `${name} stops here in this version: nothing is built yet.`);
   const pending = owed(told, entries);
+  if (pending && !told.agent) return plain('Sent. It waits for your agent.', 'Whichever agent you connect reads it first.');
   if (pending) {
     if (!pending.read && !told.listening && !told.working && now >= pending.late) return { title: `${agent} isn't listening.`, sub: '', busy: false, thinking: false, nudge: true };
     // In a channel the agent's own ⏳ says whether it is at work (argofab-31); else it read it, or it listens.
@@ -713,9 +718,9 @@ function headline(told: Told, state: Folded, name: string, entries: readonly Ent
     if (state.phase === 'changes') return { title: `${agent} is making your changes`, sub, busy: true, thinking: true };
     return { title: `Sent to ${agent}`, sub, busy: true, thinking: true };
   }
-  if (state.phase === 'spec' && state.prototype) return plain('The spec and a prototype are ready.', 'Read the spec, try the prototype, then approve them or ask for changes.');
-  if (state.phase === 'spec') return plain('The spec is ready.', 'Read it, then approve it or ask for changes. Your agent may add a prototype to try.');
-  if (!state.questions.length && !told.waiting) return { title: `${agent} is thinking`, sub: '', busy: true, thinking: true };
+  if (state.phase === 'spec' && state.prototype) return plain('The spec and a prototype are ready.', 'Read the spec, try the prototype, then approve them, or say what should change.');
+  if (state.phase === 'spec') return plain('The spec is ready.', 'Read it, then approve it, or say what should change. Your agent may add a prototype to try.');
+  if (!state.questions.length && !told.waiting && told.agent) return { title: `${agent} is thinking`, sub: '', busy: true, thinking: true };
   return plain('Your turn.');
 }
 
@@ -728,6 +733,8 @@ function Talk({ name }: { name: string }) {
   const holder = useRef<HTMLDivElement>(null);
   useFollowing(listenViews, chosenView);
   useWordsKept(holder, TALK, chosenView() === 'interview');
+  const told = useTold();
+  const { end, lines, onKeyDownCapture } = useNobody(holder, told);
   const say = async ({ text, files }: Sent): Promise<boolean> => {
     try {
       const ids = await Promise.all(files.map(upload));
@@ -740,9 +747,10 @@ function Talk({ name }: { name: string }) {
     }
   };
   return (
-    <div class="talk glass" ref={holder}>
+    <div class="talk glass connects" ref={holder} onKeyDownCapture={onKeyDownCapture}>
       <AgentLine />
-      <Composer look="glass" label={`Write to ${name}`} placeholder={`Write to ${name}: a question, a thought, a change of mind`} initial={wordsOf(TALK)} onText={(text) => keepWords(TALK, text)} onSend={say} />
+      <Composer look="glass" end={end} label={`Write to ${name}`} placeholder={`Write to ${name}: a question, a thought, a change of mind`} initial={wordsOf(TALK)} onText={(text) => keepWords(TALK, text)} onSend={say} />
+      {lines}
       {error && <p class="error">{error}</p>}
     </div>
   );
@@ -947,7 +955,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
         rail()
       )}
       <div class="interview is-slides" ref={root}>
-        {open ? <Asking key={open.id} question={open} frame={frame} /> : frame(status, state.phase !== 'approved' && told.agent ? <Talk name={told.agent.name} /> : null, null)}
+        {open ? <Asking key={open.id} question={open} frame={frame} /> : frame(status, state.phase !== 'approved' ? <Talk name={told.agent?.name ?? 'your agent'} /> : null, null)}
       </div>
     </div>
   );

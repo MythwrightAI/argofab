@@ -178,6 +178,8 @@ const PROTOTYPE = (version, changes) => `<!doctype html>
 </script></body></html>
 `;
 
+/** Once the spec is there to review. */
+let reviewing = false;
 /** Waits until the person says something that answers, replying to what they ask meanwhile. */
 function waitForAnswer() {
   for (let round = 0; round < 200; round++) {
@@ -223,8 +225,8 @@ function waitForAnswer() {
     }
     if (open) run(['reword', open[1], open[2], '--show', join(visuals, 'look.html')]);
     // One thing it takes and says nothing of, for the check of what is said meanwhile (browser-quiet.mjs).
-    else if (said.includes('The person wrote to you') && !/> One more thing\n/.test(said)) run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
-    if (said.includes('The person answered') || said.includes('The person skipped') || said.includes('approved') || said.includes('asks for changes')) return said;
+    else if (said.includes('The person wrote to you') && !(reviewing && said.includes('looking at')) && !/> One more thing\n/.test(said)) run(['say', 'Good question: yes, it works with no network at all; nothing in it needs one.']);
+    if (said.includes('The person answered') || said.includes('The person skipped') || said.includes('approved') || said.includes('asks for changes') || (reviewing && /wrote to you, looking at the (spec|prototype), version/.test(said))) return said;
   }
   throw new Error('the person said nothing in 200 waits');
 }
@@ -282,6 +284,8 @@ run(['extensions', 'set'], ['Google Drive | open and save levels in their own Dr
 run(['step', 'approve the spec']);
 run(['say', 'I have what I need. Here is the spec: approve it, or ask for changes.']);
 let version = 1;
+// From here what the person writes beside the spec or the prototype is a change to both.
+reviewing = true;
 let prototypeVersion = 1;
 // Two figures for the spec, made beforehand; a third it names is not there, and is reported.
 const figures = mkdtempSync(join(tmpdir(), 'standin-figures-'));
@@ -299,13 +303,14 @@ for (;;) {
     team();
     break;
   }
-  if (said.includes('asks for changes')) {
+  const beside = said.includes('wrote to you, looking at');
+  if (beside || said.includes('asks for changes')) {
     const asked = said.match(/> (.*)/)?.[1] ?? '';
-    if (/changes to (version \d+ of )?the spec|changes to the spec/.test(said) || said.includes('and the prototype')) {
+    if (beside || /changes to (version \d+ of )?the spec|changes to the spec/.test(said) || said.includes('and the prototype')) {
       version += 1;
       run(['spec', 'write', '--figures', figures], SPEC(version, `Changed as asked: ${asked}`));
     }
-    if (said.includes('the prototype')) {
+    if (beside || said.includes('the prototype')) {
       prototypeVersion += 1;
       const file = join(scratch, 'prototype.html');
       writeFileSync(file, PROTOTYPE(prototypeVersion, `Changed as asked: ${asked}`));

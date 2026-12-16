@@ -23,7 +23,7 @@ import { clearOfTop, oneEdge } from './browser-column.mjs';
 import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
 import { motionKept } from './browser-motion.mjs';
-import { changesAsked } from './browser-changes.mjs';
+import { changesAsked } from './browser-asked.mjs';
 import { triesShown } from './browser-tries.mjs';
 import { composerHeld, offPlaceIn, statusLow } from './browser-slides.mjs';
 import { lookLive } from './browser-look.mjs';
@@ -438,7 +438,7 @@ try {
   await page.keyboard.press('?');
   await page.waitForSelector('.sheet');
   const sheet = await page.locator('.sheet').textContent();
-  said(['Approve the spec', 'Ask for changes', 'New project', 'Load project', 'Write to your agent', 'Skip the question', 'Select a choice', 'Turn off animations'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
+  said(['Approve the spec', 'Chat with your agent beside the view', 'New project', 'Load project', 'Write to your agent', 'Skip the question', 'Select a choice', 'Turn off animations'].every((one) => sheet.includes(one)), 'the ? sheet lists every action with its keys');
   const sheetHolds = await page.waitForFunction(() => document.activeElement?.matches('.sheet'), null, { timeout: 5_000 }).then(() => '', async () => ` (${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))} has it)`);
   said(sheetHolds === '', `the sheet has the keyboard${sheetHolds}`);
   await page.keyboard.press('Escape');
@@ -893,7 +893,7 @@ try {
   await changesAsked({ page, said, shown, url, fetch });
   await page.waitForSelector('iframe.prototype-frame[data-version="2"]');
   said((await page.locator('#seg-prototype').textContent()).trim() === 'Prototype', 'its segment still says Prototype alone, the version said where it is chosen');
-  said((await page.frameLocator('iframe.prototype-frame').locator('#changed').textContent()) === 'Changed as asked: Add a minimap', 'C asks for changes and Ctrl+Enter sends them: the prototype came back as version 2');
+  said((await page.frameLocator('iframe.prototype-frame').locator('#changed').textContent()) === 'Changed as asked: Add a minimap', 'C opens the chat and Enter sends what should change: the prototype came back as version 2');
   await versionsAndAlone({ page, said, shown, data });
   await triesShown({ page, said, shown, cli, shots });
   await simulationPlayed({ page, said, shown, cli, data, agent, shots });
@@ -929,18 +929,16 @@ try {
   await fetch(`${url}/api/agent/join`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invitation: invited.code, name: 'Second agent' }) });
   said(await page.waitForSelector('.agent-took:has-text("Second agent took over from Stand-in agent")', { timeout: 10_000 }).then(() => true, () => false), 'a new agent taking over is said as a quiet line: Second agent took over from Stand-in agent');
 
-  // The agent disconnects: the project stays as it was, with the ways on; Load project and New project are always there.
+  // The agent disconnects: the project stays as it was and the person where they were (browser-away.mjs); New project is
+  // in the column, and by its key.
   page.on('dialog', (dialog) => void dialog.accept());
+  const at = await page.locator('.segment[aria-selected="true"]').textContent();
   await fetch(`${url}/api/disconnect`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-  await page.waitForSelector('.away:has-text("Your agent disconnected")');
-  said((await page.locator('.segment').count()) >= 4 && (await page.locator('.away button:has-text("New project")').count()) === 1, 'an agent that disconnects leaves the project readable, with Reconnect and New project');
+  await until(page, async () => (await window.panelState()).agent === null);
+  await settled(page);
+  said((await page.locator('.segment').count()) >= 4 && (await page.locator('.segment[aria-selected="true"]').textContent()) === at, 'an agent that disconnects leaves the project readable and the person where they were');
   await page.screenshot({ path: join(shots, '11-disconnected.png') });
-  await page.click('.away button:has-text("Reconnect")');
-  await page.waitForSelector('.connect h1');
-  await page.click('.connect button:has-text("Back to the interview")');
-  await page.waitForSelector('.away');
-  said(true, 'Reconnect shows the connect instructions, and Back to the interview comes back');
-  await page.click('.away button:has-text("New project")');
+  await page.keyboard.press('Alt+n');
   await page.click('.projects-modal.confirm button:has-text("Start new project")');
   await page.waitForSelector('.front-line');
   await page.waitForFunction(() => document.querySelector('.front-line')?.textContent === 'Describe your next workspace', null, { timeout: 5_000 }).catch(() => {});
@@ -959,7 +957,7 @@ try {
   await page.waitForSelector('.projects-modal .interviews-one');
   said((await page.locator('.projects-modal .interviews-one:has-text("Tile Forge")').textContent()).includes('building'), 'Load project lists the earlier one by its name, building');
   await page.locator('.projects-modal .interviews-one:has-text("Tile Forge")').first().click();
-  await page.waitForSelector('.away');
+  await page.waitForSelector('.segment');
   said(true, 'and opens it again');
 
   // Every command in the palette has a key.

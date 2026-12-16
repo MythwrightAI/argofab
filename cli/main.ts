@@ -514,11 +514,11 @@ async function run(argv: string[]): Promise<void> {
       const answer = await call(url, 'POST', '/api/agent/spec', { text, figures: found.map((one) => one.name) });
       const version = answer.entry.version as number;
       await send(version);
-      console.log(`Spec version ${version} is shown to the person, with Approve and Ask for changes${found.length ? `, and ${found.length - missing.filter((one) => found.some((f) => one.startsWith(f.name))).length} figure${found.length === 1 ? '' : 's'}` : ''}.`);
+      console.log(`Spec version ${version} is shown to the person, with Approve${found.length ? `, and ${found.length - missing.filter((one) => found.some((f) => one.startsWith(f.name))).length} figure${found.length === 1 ? '' : 's'}` : ''}.`);
       if (missing.length) console.log(`Missing figures (the spec shows a marked gap for each): ${missing.join('; ')}.`);
       const headless = missingSections(text, (answer.state as Folded).steps);
       if (headless.length) console.log(`It has no heading for: ${headless.join('; ')}. Add them unless leaving them out is on purpose.`);
-      console.log(`Next: ${NAME} wait for the person to approve it or ask for changes.`);
+      console.log(`Next: ${NAME} wait for the person to approve it, or say what should change.`);
       return;
     }
     case 'templates':

@@ -536,6 +536,16 @@
   text-align: left;
 }
 
+/* Over a composer at the foot of what holds it, they open upward, over its line. */
+.connects {
+  position: relative;
+}
+
+.connects > .front-lines {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
 .front-lines-head {
   display: flex;
   align-items: center;

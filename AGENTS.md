@@ -104,10 +104,12 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   say), on Design, Prototype, Plan and Team, opened by the Chat button or Alt+C. It holds the conversation
   (`shared/conversation.ts`, drawn by moon glass's `MessageList`) with the question open now, and is the Chat view's own:
   words half written and choices pressed are kept once for both (`ui/drafts.ts`), and what is said from a view goes with
-  where the person was (`where` on a `message`). Two things take its place and give it back: the list of changes and a card.
-- Ask for changes (argofab-85, `ui/changes.tsx`) stands in that drawer between the conversation and the box: a
-  list kept in the browser until it is sent as one `changes` entry with its `items` and `parts` (`shared/changes.ts`);
-  what became of each asking is under it in the conversation. A comment's thread stays where it is pinned; the list goes to it.
+  what is in front (`where` on a `message`: each view's `usePlace`), which the person is not shown. A card takes its place
+  and gives it back; collapsed, it is shut whatever it holds.
+- What should change is said there too, and Enter sends it at once (the owner, 2026-12-15: no list waiting to be sent). In
+  its + menu, Point at it (Alt+M, `ui/pointed.tsx`) puts the drawer aside for a spot or an area of the prototype; what is
+  said of it is a line of the conversation with a small picture of where, its thread staying where it is pinned. The
+  entry `changes` (`shared/changes.ts`) is read in interviews that have it, and the panel sends none.
 - A card's details (`ui/details.tsx`) have one box (argofab-87): `/api/comment` puts what is said on the card in
   Mythwright and keeps it as the session's thread on that card (a pin of target `plan`), which the agent hears and
   answers. Its answer is never written to Mythwright, where the panel speaks as the person.

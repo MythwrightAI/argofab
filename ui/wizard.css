@@ -731,28 +731,6 @@ a.mg-button {
   text-decoration: none;
 }
 
-.about {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.about-choice {
-  min-height: 30px;
-  padding: 0 12px;
-  border: 1px solid var(--w-rule-strong);
-  border-radius: var(--w-radius);
-  background: var(--w-raised);
-  color: var(--w-ink);
-  font: inherit;
-  cursor: pointer;
-}
-
-.about-choice[aria-checked='true'] {
-  border-color: var(--w-accent);
-  background: var(--w-select);
-}
-
 /* A phone: one column, the bar's extras folded away, the question still the headline. */
 @media (max-width: 760px) {
   .bar {

@@ -1,13 +1,12 @@
-// The one drawer beside a view (argofab-88): what it holds and whether it is open. Shut; the conversation; the list of
-// changes to ask for (changes.tsx); that list with Approve waiting on it; or aside, while one points at the view. A card
-// of the plan takes it while the card is open, and gives it back as it was. Kept open from view to view, and in this
-// browser, with its width.
+// The one drawer beside a view (argofab-88): what it holds and whether it is open. Shut; the conversation; or aside,
+// while one points at the view (pointed.tsx). A card of the plan takes it while the card is open, and gives it back as it
+// was. Kept open from view to view, and in this browser, with its width.
 
 import { useEffect, useState } from 'preact/hooks';
 import type { ViewId } from './views.ts';
 import { alsoInFront, chosenView, listenViews } from './views.ts';
 
-export type Side = 'shut' | 'chat' | 'changes' | 'approving' | 'aside';
+export type Side = 'shut' | 'chat' | 'aside';
 
 /** The views it stands beside. */
 export const BESIDE: readonly ViewId[] = ['spec', 'prototype', 'plan', 'team'];
@@ -28,7 +27,7 @@ export const tellSide = () => heard.forEach((one) => one());
 export const side = () => stands;
 export function setSide(next: Side): void {
   stands = next;
-  // The conversation left open is open when the panel is opened again; the list of changes is not.
+  // Left open, it is open when the panel is opened again.
   if (next === 'chat') localStorage.setItem(OPEN, 'chat');
   else if (next === 'shut') localStorage.removeItem(OPEN);
   tellSide();
@@ -68,19 +67,11 @@ export function useSide(): void {
   }, []);
 }
 
-// Where the person is in a view, for what they say from beside it: each view says its own, short for the chip over the
-// box, and whole for the agent, asked as it is sent.
-interface Place {
-  label: string;
-  says: () => string | Promise<string>;
+// Where the person is in a view, for what they say from beside it: each view says its own, for the agent alone, asked as
+// it is sent. Nothing of it is shown.
+type Says = () => string | Promise<string>;
+const places = new Map<ViewId, Says>();
+export function usePlace(view: ViewId, says: Says): void {
+  useEffect(() => void places.set(view, says));
 }
-const places = new Map<ViewId, Place>();
-export function usePlace(view: ViewId, label: string, says: Place['says']): void {
-  useEffect(() => {
-    const was = places.get(view)?.label;
-    places.set(view, { label, says });
-    if (was !== label) tellSide();
-  });
-}
-export const placeLabel = (view: ViewId) => places.get(view)?.label ?? '';
-export const placeNow = async (view: ViewId) => (await places.get(view)?.says()) ?? '';
+export const placeNow = async (view: ViewId) => (await places.get(view)?.()) ?? '';
