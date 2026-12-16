@@ -1,7 +1,9 @@
 // What a prototype may do besides run (argofab-81, decision 0046), on a server of its own: it keeps its work through a
 // reload, its own and the panel's, and into its next version; Start over takes it away, beside the version and over one
-// that shows nothing; and what another frame says is not heard.
+// that shows nothing; and what another frame says is not heard. A download it makes is offered, and is a file at the
+// person's press and never before.
 
+import { readFileSync } from 'node:fs';
 import { rig, until } from './rig.mjs';
 
 const PROTOTYPE = (version) => `<!doctype html><html><head><title>Counter</title></head><body>
@@ -13,6 +15,82 @@ const PROTOTYPE = (version) => `<!doctype html><html><head><title>Counter</title
   document.getElementById('add').onclick = () => { localStorage.setItem('count', Number(localStorage.getItem('count') ?? 0) + 1); show(); };
   document.getElementById('reset').onclick = () => { localStorage.setItem('count', '40'); location.reload(); };
 </script></body></html>`;
+
+const EXPORTS = `<!doctype html><html><head><title>Exports</title></head><body>
+<button id="export">Export</button> <button id="twice">Twice</button> <button id="worse">Export worse</button> <button id="large">Export large</button> <a id="link" download="notes.txt" href="data:text/plain,hello%20there">Notes</a> <button id="post">Post</button>
+<script>
+  const save = (name, parts) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts)); a.download = name; a.click(); URL.revokeObjectURL(a.href); };
+  document.getElementById('export').onclick = () => save('επίπεδα.json', ['{"count":3}']);
+  document.getElementById('twice').onclick = () => { save('first.json', ['first']); save('second.json', ['second']); setTimeout(() => save('third.json', ['third']), 300); };
+  document.getElementById('worse').onclick = () => save('count.html', ['<script>1<' + '/script>']);
+  document.getElementById('large').onclick = () => save('large.png', [new Uint8Array(21 * 1024 * 1024)]);
+  document.getElementById('post').onclick = () => { const bytes = new TextEncoder().encode('as offered').buffer; parent.postMessage({ type: 'argofab:save', name: 'kept.txt', size: 3, bytes }, '*'); new Uint8Array(bytes).fill(88); };
+</script></body></html>`;
+
+/** A file it offers: nothing before the press, the bytes as they were offered after, and one offer at a time. */
+async function offersFiles({ page, inside, agent, said, shots }) {
+  await agent('prototype', { html: EXPORTS });
+  await inside.locator('#export').waitFor({ timeout: 10_000 });
+  const card = '#pane-prototype .prototype-saves';
+  let downloads = 0;
+  page.on('download', () => downloads++);
+  const words = () => page.waitForSelector(card, { timeout: 5_000 }).then(async (one) => (await one.innerText()).replace(/\s+/g, ' '), () => '');
+  const saved = async (press) => {
+    const [file] = await Promise.all([page.waitForEvent('download', { timeout: 10_000 }), press()]);
+    return [file.suggestedFilename(), readFileSync(await file.path(), 'utf8')].join(': ');
+  };
+  const away = async () => {
+    await page.click(`${card} button:has-text("Not now"), ${card} button:has-text("Close")`);
+    await page.waitForTimeout(2_100);
+  };
+  await inside.locator('#export').click();
+  const asks = await words();
+  await page.waitForTimeout(400);
+  const before = downloads;
+  const at = await page.evaluate(() => document.activeElement?.className ?? '');
+  if (shots) await page.screenshot({ path: `${shots}/keeps-offer.png` });
+  const file = await saved(() => page.keyboard.press('Alt+e'));
+  said(/^Counter offers a file export\.json: a JSON file, 11 bytes/.test(asks) && before === 0 && /prototype-saves/.test(at) && file === 'export.json: {"count":3}', `a download it makes is asked of the person by a plain name, the keyboard on the card and not on Save, and Alt+E makes the file (${JSON.stringify({ asks, before, at, file })})`);
+
+  await inside.locator('#worse').click();
+  const worse = await words();
+  await away();
+  await inside.locator('#large').click();
+  const large = await words();
+  await away();
+  await inside.locator('#link').click();
+  const notes = await words();
+  await page.keyboard.press('Alt+Shift+e');
+  await inside.locator('#export').click();
+  await page.waitForTimeout(500);
+  const soon = await page.locator(card).count();
+  await page.waitForTimeout(1_800);
+  said(/count\.html.*not a kind/.test(worse) && /large\.png.*21 MB.*at most 20 MB/.test(large) && /notes\.txt: a text file, 11 bytes/.test(notes) && soon === 0 && downloads === 1, `a page is no kind to save, too much is refused, a link's own file is asked of, and after Not now nothing is offered for a while (${JSON.stringify({ worse, large, notes, soon, downloads })})`);
+
+  // One stands at a time, as it was made: what comes after it is not taken, nor what the page does to its bytes since.
+  await inside.locator('#twice').click();
+  await page.waitForTimeout(700);
+  const one = await words();
+  const first = await saved(() => page.click(`${card} button:has-text("Save")`));
+  await inside.locator('#post').click();
+  await words();
+  const kept = await saved(() => page.click(`${card} button:has-text("Save")`));
+  await page.evaluate(() => Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => document.body }));
+  await inside.locator('#export').click();
+  await page.waitForTimeout(600);
+  const full = await page.locator(card).count();
+  await page.evaluate(() => {
+    delete document.fullscreenElement;
+    const other = document.createElement('iframe');
+    other.sandbox = 'allow-scripts';
+    other.srcdoc = `<script>parent.postMessage({type:'argofab:save',name:'x.json',bytes:new ArrayBuffer(3)},'*')<${'/'}script>`;
+    document.body.append(other);
+    window.postMessage({ type: 'argofab:save', name: 'x.json', bytes: new ArrayBuffer(3) }, '*');
+  });
+  await page.waitForTimeout(600);
+  const others = await page.locator(card).count();
+  said(/first\.json/.test(one) && first === 'first.json: first' && kept === 'kept.txt: as offered' && full === 0 && others === 0, `an offer stands as it was made and alone; none is taken in full screen or from another frame (${JSON.stringify({ one, first, kept, full, others })})`);
+}
 
 export async function prototypeKeeps({ said, shots }) {
   const { url, browser, post, end, fetch } = await rig();
@@ -99,6 +177,7 @@ export async function prototypeKeeps({ said, shots }) {
     await page.click(blank);
     const left = await until(page, async () => !document.querySelector('.prototype-blank'), null, { timeout: 5_000 }).then(() => true, () => false);
     said(offered && left && !(await keeps()), 'a version that shows nothing, where something was kept, has Start over offered in its place');
+    await offersFiles({ page, inside, agent, said, shots });
     const own = errors.filter((one) => !/old work/.test(one));
     said(!own.length, `no error on the page (${own.join(' | ')})`);
   } finally {

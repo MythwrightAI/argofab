@@ -126,7 +126,9 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   given before anything of its own, as a function sent as its own text. **It keeps its work** in a `localStorage` of ours,
   filled as it is served and told to the page around it (`ui/keeping.ts`), which the server writes to the session's
   `kept.json` (`server/kept.ts`: 2 MiB, one write a second) and nobody is told of. Only the frame asked for with `open=1`,
-  the Prototype view's own, is given it. `test/browser-keeps.mjs`.
+  the Prototype view's own, is given it. **It saves a file** by the person's press: a download it makes is turned into an
+  offer, which `ui/saves.tsx` asks of them and makes the file of; the kinds and what a name may be are
+  `shared/saves.ts`. `test/browser-keeps.mjs`.
 - The services the person named (argofab-77) are one question of several choices with a card each
   (`ask --services`, `shared/services.ts`, `ui/services.tsx`); what is said on a card goes with the answer's words.
 - A comment on an area (argofab-46): in Comment mode a drag, or the arrows with Enter and Enter (the keyboard on the

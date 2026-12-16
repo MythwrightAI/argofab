@@ -2,6 +2,8 @@
 // everything of the page's: written here as functions, sent as their own text, and closed over nothing but what they are
 // handed. Each keeps the browser's own functions before the page can put others in their place.
 
+import { MOST_SAVED } from '../shared/saves.ts';
+
 /** A value in a script of a page, in plain letters: no tag can end it, and no separator breaks its line. */
 export const inScript = (value: unknown) => JSON.stringify(value).replace(/[<>&]|[^\x20-\x7e]/g, (one) => `\\u${one.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
@@ -101,3 +103,62 @@ export const keptStorage = (words: string, mark: string) => script(storage, word
 
 /** The storage of a copy no work is kept from (the one pressed unseen, the tour's): empty as it opens, told to nobody. */
 export const EMPTY_STORAGE = script(storage, '', '', false, MOST_KEPT);
+
+/**
+ * A download the page makes as any page does (a link with `download`, pressed or clicked by its script, to a blob or a
+ * `data:` address) turned into an offer to the page around: in the sandbox it would come to nothing. The bytes are
+ * handed over whole, so what the page does after changes nothing of them; more than may be saved is told by its size alone.
+ * A page that looks for the browser's own file dialogs, which a page of no origin is refused, finds none.
+ */
+function offers(most: number): void {
+  const tell = parent.postMessage.bind(parent);
+  const blobs = new Map<string, Blob>();
+  const { createObjectURL, revokeObjectURL } = URL;
+  URL.createObjectURL = (one) => {
+    const at = createObjectURL.call(URL, one);
+    if (one instanceof Blob) blobs.set(at, one);
+    return at;
+  };
+  URL.revokeObjectURL = (at) => {
+    blobs.delete(`${at}`);
+    revokeObjectURL.call(URL, at);
+  };
+  const blobOf = (at: string): Blob | undefined => {
+    const said = at.match(/^data:([^,]*),([\s\S]*)$/);
+    if (!said) return blobs.get(at);
+    const words = decodeURIComponent(said[2]!);
+    return new Blob([/;base64$/i.test(said[1]!) ? Uint8Array.from(atob(words), (one) => one.charCodeAt(0)) : words]);
+  };
+  const offer = async (link: HTMLAnchorElement) => {
+    dispatchEvent(new Event('argofab:offered'));
+    try {
+      const file = blobOf(link.href);
+      if (!file) return;
+      const bytes = file.size > most ? null : await file.arrayBuffer();
+      tell({ type: 'argofab:save', name: link.getAttribute('download') ?? '', size: file.size, bytes }, '*', bytes ? [bytes] : []);
+    } catch {
+      // An address that cannot be read is no file.
+    }
+  };
+  const is = (link: HTMLAnchorElement) => link.hasAttribute('download') && /^(blob|data):/.test(link.href);
+  const own = HTMLAnchorElement.prototype;
+  const { click, dispatchEvent: hear } = own;
+  own.click = function () {
+    if (is(this)) void offer(this);
+    else click.call(this);
+  };
+  own.dispatchEvent = function (event) {
+    if (event.type !== 'click' || this.isConnected || !is(this)) return hear.call(this, event);
+    void offer(this);
+    return true;
+  };
+  addEventListener('click', (event) => {
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[download]') : null;
+    if (!link || event.defaultPrevented || !is(link)) return;
+    event.preventDefault();
+    void offer(link);
+  });
+  for (const name of ['showSaveFilePicker', 'showOpenFilePicker', 'showDirectoryPicker']) Reflect.deleteProperty(window, name);
+}
+
+export const OFFERS = script(offers, MOST_SAVED);

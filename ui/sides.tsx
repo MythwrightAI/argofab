@@ -30,6 +30,7 @@ import { EarlierPins } from './earlier.tsx';
 import { DraftSpec } from './shaping.tsx';
 import { PlayButton } from './simulation.tsx';
 
+import { Saves, useSaves } from './saves.tsx';
 import { TriesButton, TriesDrawer } from './tries.tsx';
 import type { Versions } from './versions.tsx';
 
@@ -263,6 +264,9 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   const address = bare && `${bare}&open=1`;
   const write = useMemo(() => writesTo(`/api/prototype-kept/${session?.id}`, pageKey), [session?.id]);
   const keeping = useKeeping(frame, address, write);
+  const saves = useSaves(frame);
+  useAsked('save-file', saves.save);
+  useAsked('leave-file', saves.leave);
   const startOver = () => confirm('Start the prototype over? What you made in it is taken away.') && keeping.startOver();
   useAsked('start-over', () => keeping.kept && startOver());
   // Where no window to run it in is found: a new tab in a browser; in the panel's own window, which opens no tab, the
@@ -367,6 +371,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
           </button>
         </div>
       )}
+      <Saves saves={saves} title={session.state.title?.text ?? 'The prototype'} />
       <TriesDrawer told={told} version={version} open={trying} close={() => setTrying(false)} frame={frame} />
       <p class="run-told" role="status" aria-live="polite" hidden={ran?.version !== version}>
         {ran?.version === version && ran.said}
