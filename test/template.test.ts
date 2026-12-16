@@ -38,7 +38,7 @@ test('what changed in a layout is said in a short line: moved, shown, hidden, pu
   assert.throws(() => readLayout({ template: 'Video Editor!', dock: { root: group('a', ['x']) } }), /by its id/);
 });
 
-test('prototype from writes a template as the prototype in under a second; the layout the person leaves reaches wait and is kept', { timeout: 60_000 }, async () => {
+test('prototype from writes a template as the prototype; the layout the person leaves reaches wait and is kept', { timeout: 60_000 }, async () => {
   mkdirSync(join(ROOT, 'target'), { recursive: true });
   const scratch = mkdtempSync(join(ROOT, 'target', 'template-'));
   const served = await serve({ port: 0, data: join(scratch, 'data') });
