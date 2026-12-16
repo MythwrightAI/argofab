@@ -3,6 +3,7 @@
  * theme.css. This file is the layout; theme.css holds the colours, the type and the one motion.
  */
 @import '../../moonglass/src/styles/moonglass.css';
+@import '../../moonglass/src/styles/looks/system.css';
 @import '../../moonglass/src/styles/tiers.css';
 @import './theme.css';
 @import './views.css';

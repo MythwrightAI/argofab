@@ -6,6 +6,7 @@ import { wordsCommented } from './browser-comments.mjs';
 import { servicesAsked } from './browser-services.mjs';
 import { nothingLeaves } from './browser-leaks.mjs';
 import { agentAway } from './browser-away.mjs';
+import { kitsColours } from './browser-kit.mjs';
 import { chatBeside } from './browser-side.mjs';
 import { waitsShown } from './waiting.mjs';
 
@@ -14,6 +15,7 @@ export async function onTheirOwn({ said, shots }) {
   await servicesAsked({ said, shots });
   await nothingLeaves({ said });
   await wordsCommented({ said, shots });
+  await kitsColours({ said, shots });
   await chatBeside({ said, shots });
   await agentAway({ said, shots });
   await waitsShown(said, join(shots, 'waiting'));

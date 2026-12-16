@@ -1,14 +1,15 @@
 /*
  * The panel's theme: a standard dark desktop app. Neutral greys (a near-black ground, panels a step lighter, quiet
- * 1 px borders), one calm blue for the primary button, focus and small marks, and the system's own UI font. moon
- * glass's tokens are read from these, and its own look (glass, glow, the drifting backdrop, coloured tab underlines)
- * is set aside on every tier. No gradients, textures or glows.
+ * 1 px borders), one calm blue for the primary button, focus and small marks, and the system's own UI font. It stands
+ * on moon glass's System look (index.html's data-theme) and says over it only what is the panel's own, so a part of the
+ * kit that is new comes in its greys and never in the kit's first look, navy with a cyan light (test/browser-kit.mjs
+ * holds that, at every tier). No gradients, textures or glows.
  *
  * Contrast, every text pair WCAG AA: text 13.4:1, dim 7.1, faint 5.3 on a panel (faint 4.7 on a raised control);
  * the blue as text or focus 8.1:1 on a panel; white on the blue button 5.0.
  */
 
-:root {
+:root[data-theme='system'] {
   color-scheme: dark;
   --w-page: #131416;
   --w-panel: #1b1c1f;
@@ -44,6 +45,7 @@
   --mg-line: var(--w-rule);
   --mg-line-strong: var(--w-rule-strong);
   --mg-accent: var(--w-accent);
+  --mg-accent-2: var(--w-accent);
   --mg-font: var(--w-font);
   --mg-mono: var(--w-mono);
   /* No glow of moon glass's own look, which is cyan: what a button pointed at, a slider's thumb, a mark and a heading
@@ -56,6 +58,12 @@
   --look-drawer: rgba(27, 28, 31, 0.62);
   --look-drawer-filter: blur(18px) saturate(1.5);
   --look-drawer-reduced: rgba(27, 28, 31, 0.92);
+  /* What floats (the palette, the backdrop's panel) and a tip. */
+  --look-palette: rgba(27, 28, 31, 0.82);
+  --look-palette-filter: blur(18px) saturate(1.3);
+  --look-palette-reduced: rgba(27, 28, 31, 0.94);
+  --look-palette-depth: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --look-tip: rgba(38, 39, 43, 0.94);
   background: var(--w-page);
   color: var(--w-ink);
   font-family: var(--w-font);
