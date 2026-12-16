@@ -7,6 +7,9 @@
 import { join } from 'node:path';
 import { settled } from './rig.mjs';
 
+/** A little under how long the pointer rests before another picture is shown (look.toml's preview_after, 120 ms). */
+const RESTED_MS = 100;
+
 export async function scaledWhole({ page, said, shown }) {
   const stage = `${shown} .slide.stage`;
   const read = () =>
@@ -65,10 +68,28 @@ export async function previewStays({ page, said, shown, visible }) {
     const from = { x: second.x + second.width - 8, y: second.y + 4 };
     const to = { x: preview.x + preview.width - 60, y: first.y + first.height / 2 - 6 };
     const crossed = new Set();
-    for (let nth = 0; nth <= 30; nth += 1) {
-      await page.mouse.move(from.x + ((to.x - from.x) * nth) / 30, from.y + ((to.y - from.y) * nth) / 30);
-      crossed.add(await page.evaluate(() => document.querySelector('.option:hover .option-text')?.textContent ?? ''));
-      await page.waitForTimeout(20);
+    // At a hand's pace: a pointer still for as long as look.toml's preview_after has rested, and rightly shows where it is.
+    // So where this machine held a move back that long, the way is gone again from its beginning.
+    let held = Infinity;
+    for (let tries = 0; tries < 6 && held >= RESTED_MS; tries += 1) {
+      if (tries) {
+        await page.mouse.move(5, 5);
+        await page.hover(`${stage} button.option >> nth=1`);
+        await page.waitForFunction((stage) => document.querySelector(`${stage} .q-visual iframe:not([hidden])`)?.dataset.visual.endsWith('other.html'), stage, { timeout: 5_000 }).catch(() => undefined);
+      }
+      await page.evaluate(() => {
+        window.moves = [];
+        window.onmousemove = () => window.moves.push(performance.now());
+      });
+      for (let nth = 0; nth <= 30; nth += 1) {
+        await page.mouse.move(from.x + ((to.x - from.x) * nth) / 30, from.y + ((to.y - from.y) * nth) / 30);
+        crossed.add(await page.evaluate(() => document.querySelector('.option:hover .option-text')?.textContent ?? ''));
+        await page.waitForTimeout(20);
+      }
+      held = await page.evaluate(() => {
+        window.onmousemove = null;
+        return Math.max(...window.moves.slice(1).map((at, nth) => at - window.moves[nth]));
+      });
     }
     await page.waitForTimeout(300);
     const there = await page.evaluate((stage) => ({ said: document.querySelector(`${stage} .q-visual-said`)?.textContent, marked: [...document.querySelectorAll(`${stage} .option[data-shown] .option-text`)].map((one) => one.textContent), chosen: document.querySelectorAll(`${stage} .option[aria-checked="true"]`).length }), stage);
@@ -77,7 +98,7 @@ export async function previewStays({ page, said, shown, visible }) {
     const pressed = await inside.textContent().catch(() => '');
     said(
       pointed && crossed.has('Keep both as they are') && (await visible()).endsWith('other.html') && there.said === 'Change the light look' && JSON.stringify(there.marked) === JSON.stringify(['Change the light look']) && there.chosen === 0 && pressed === 'Pressed',
-      `at ${width}x${height}, the second choice's picture stays as the pointer goes to it over the first choice and the gap, its name and mark with it and none chosen, and a control in it is pressed (${JSON.stringify({ pointed, crossed: [...crossed], there, pressed })})`,
+      `at ${width}x${height}, the second choice's picture stays as the pointer goes to it over the first choice and the gap, its name and mark with it and none chosen, and a control in it is pressed (${JSON.stringify({ pointed, crossed: [...crossed], held: Math.round(held), there, pressed })})`,
     );
   }
   // Chosen while another is looked at, a choice does not pull its picture back.

@@ -40,6 +40,7 @@ export async function modelChosen({ page, said, shown }) {
     asked?.model === 'Stand-in 2.0' && asked.was === 'Stand-in 1.0' && told.agent?.model === 'Stand-in 2.0' && told.agent.asked === null && shownNow && (await page.locator(`${shown} .agent-line-asked`).count()) === 0,
     `choosing the other reaches the agent at wait, and the line shows it once the agent says it runs on it (${JSON.stringify({ asked, agent: told.agent && { model: told.agent.model, asked: told.agent.asked }, ...(asked ? {} : { trail, presses: await page.evaluate(() => window.presses) }) })})`,
   );
+  for (const [kind, hear] of Object.entries(heard)) page.off(kind, hear);
 }
 
 /** An agent that named no models (argofab-42): its model is a button all the same, whose menu says so and asks for them;
@@ -113,7 +114,6 @@ export async function modelsListed({ page, said, url, fetch, shots }) {
   }
   await page.setViewportSize(was);
   said(ends.every((one) => Math.abs(one.end - 6) <= 1 && one.pop), `on the front screen the agent's line ends at the field's right end, its popover within the window (${JSON.stringify(ends)})`);
-  for (const [kind, hear] of Object.entries(heard)) page.off(kind, hear);
 }
 
 /** A press on a line of that menu holds whatever comes between the button going down and coming up (argofab-110), on a
