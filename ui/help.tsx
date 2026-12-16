@@ -289,7 +289,8 @@ function About({ meta }: { meta: Meta }) {
       {engine && (
         <>
           <dt>Powered by Mythwright</dt>
-          <dd class="help-engine">{engine.trouble ?? (engine.version ? `Version ${engine.version}, inside this app.` : 'Starting.')}</dd>
+          <dd class="help-engine">{engine.trouble ?? (engine.running ? `The open-source engine ${meta.name} builds with, version ${engine.version}, inside this app.` : 'Starting.')}</dd>
+          {engine.differs && <dd class="help-engine-differs">{engine.differs}</dd>}
         </>
       )}
       <dt>Repository</dt>

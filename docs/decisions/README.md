@@ -95,3 +95,4 @@ that exists, and this index to every entry with its status and date.
 | [0045](0045-one-composer-under-every-slide.md) | One composer under every slide, and what was said shown as words | accepted | 2026-12-15 |
 | [0046](0046-what-a-prototype-may-do-besides-run.md) | What a prototype may do besides run: keep its work, save a file, run its own engine, be a window | accepted | 2026-12-15 |
 | [0047](0047-what-runs-is-always-framed-by-a-page-of-ours.md) | What runs is always framed by a page of ours | accepted | 2026-12-15 |
+| [0048](0048-the-engine-a-release-carries-and-the-version-it-was-tested-with.md) | The engine a release carries, and the Mythwright version it was tested with | accepted | 2026-12-16 |

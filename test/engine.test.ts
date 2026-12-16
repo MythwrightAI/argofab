@@ -10,7 +10,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { Engine, engineEnv } from '../server/engine.ts';
+import { checkedWith, MYTHWRIGHT } from '../server/about.ts';
+import { differsSaid, Engine, engineEnv, OWN_PROGRAM, programOf } from '../server/engine.ts';
 import { Factory, TAKES } from '../server/factory.ts';
 import { KEY_SCOPES } from '../server/mythwright.ts';
 import { serve } from '../server/serve.ts';
@@ -76,7 +77,7 @@ test('an interview goes to its plan with nothing granted, and no other Mythwrigh
     assert.equal(planned.status, 200, JSON.stringify(planned.body));
     const now = await told();
     assert.equal(now.session.state.project, 'lumen');
-    assert.deepEqual(now.engine, { version: '0.0.0-standin', trouble: null });
+    assert.deepEqual(now.engine, { version: MYTHWRIGHT, running: true, tested: MYTHWRIGHT, differs: null, trouble: null }, 'the version it was tested with, said by the program');
     const [engine] = started();
     assert.deepEqual([engine!.mw, engine!.settings], [[], join(data, 'engine', 'settings')], 'it is started with nothing that points at another, and settings of its own');
     // Its folder and its key are the person's alone; its owner's sign-in is left nowhere.
@@ -216,7 +217,70 @@ test('one that cannot run is said in one sentence, and tried again at the person
     await engine.stop();
   }
   const none = new Engine(join(scratch, 'five'), () => undefined, null);
+  // One that cannot start is still said by its version.
+  process.env.STANDIN_ENGINE_ENDS = '1';
+  process.env.STANDIN_ENGINE_VERSION = '0.4.1';
+  const ends = new Engine(join(scratch, 'six'), () => undefined, { file: program, from: 'named' });
+  try {
+    await ends.start();
+    assert.ok(ends.told().trouble);
+    assert.equal(ends.told().version, '0.4.1');
+    assert.match(ends.told().differs ?? '', /tested with Mythwright .* and runs Mythwright 0\.4\.1, from /);
+  } finally {
+    delete process.env.STANDIN_ENGINE_ENDS;
+    delete process.env.STANDIN_ENGINE_VERSION;
+    await ends.stop();
+  }
   await none.start();
   assert.match(none.told().trouble ?? '', /is missing from it: install .* again/);
   assert.deepEqual(Object.keys(engineEnv('/s', { MW_TOKEN: 'x', FACTORY_URL: 'y', PATH: '/bin' })), ['PATH', 'XDG_CONFIG_HOME']);
+});
+
+test('the Mythwright it was tested with is written once, in checked-with.toml, as a version', () => {
+  assert.match(MYTHWRIGHT, /^\d+\.\d+\.\d+(-[\w.]+)?(\+\w+)?$/);
+  assert.equal(checkedWith('mythwright', 'moonglass = "1.0.0"\nmythwright = "0.5.2"\n'), '0.5.2');
+  assert.equal(checkedWith('mythwright', 'moonglass = "1.0.0"\n'), '');
+  for (const folder of ['server', 'ui', 'shared'])
+    for (const name of readdirSync(join(ROOT, folder)).filter((one) => /\.tsx?$/.test(one)))
+      assert.ok(!readFileSync(join(ROOT, folder, name), 'utf8').includes(`'${MYTHWRIGHT}'`), `${folder}/${name} writes no version of Mythwright's but checked-with.toml's`);
+});
+
+test('another version of Mythwright than the one tested with is said plainly and run all the same', { timeout: 60_000 }, async () => {
+  process.env.STANDIN_ENGINE_VERSION = '0.9.0-nightly.20270101+abc1234';
+  const data = join(scratch, 'seven');
+  const engine = new Engine(data, () => undefined, { file: program, from: 'installed' });
+  try {
+    const reached = await engine.reach();
+    assert.ok(reached.token, 'it runs');
+    const told = engine.told();
+    assert.equal(told.trouble, null);
+    assert.equal(told.version, '0.9.0-nightly.20270101+abc1234');
+    assert.equal(told.differs, `This ${brand.name} was tested with Mythwright ${MYTHWRIGHT} and runs Mythwright 0.9.0-nightly.20270101+abc1234, the one installed on this machine. It runs all the same; if a build goes wrong, that difference may be why.`);
+  } finally {
+    delete process.env.STANDIN_ENGINE_VERSION;
+    await engine.stop();
+  }
+});
+
+test('a program that says no version is asked through what answers, and said where that says none either', { timeout: 60_000 }, async () => {
+  process.env.STANDIN_ENGINE_VERSION = 'none';
+  const engine = new Engine(join(scratch, 'eight'), () => undefined, { file: program, from: 'named' });
+  try {
+    await engine.reach();
+    assert.deepEqual([engine.told().version, engine.told().differs], [MYTHWRIGHT, null], 'its meta says the version tested with');
+  } finally {
+    delete process.env.STANDIN_ENGINE_VERSION;
+    await engine.stop();
+  }
+  assert.equal(differsSaid('0.5.2', null, 'named'), `This ${brand.name} was tested with Mythwright 0.5.2 and runs a Mythwright that does not say its version. It runs all the same; if a build goes wrong, that difference may be why.`);
+});
+
+test('the copy a release carries is said as its own, and is named after this app', () => {
+  assert.equal(differsSaid('0.5.2', '0.5.2', 'own'), null);
+  assert.equal(differsSaid('', '0.6.0', 'own'), null, 'nothing to compare where nothing says what it was tested with');
+  assert.equal(differsSaid('0.5.2', '0.6.0', 'own'), `This ${brand.name} was tested with Mythwright 0.5.2 and carries Mythwright 0.6.0. It runs all the same; if a build goes wrong, installing ${brand.name} again may mend it.`);
+  assert.equal(differsSaid('0.5.2', '0.6.0', 'named', '/opt/mw'), `This ${brand.name} was tested with Mythwright 0.5.2 and runs Mythwright 0.6.0, from /opt/mw. It runs all the same; if a build goes wrong, that difference may be why.`);
+  // Its own copy is named after this app, so it is seen under that name where processes are listed.
+  assert.match(OWN_PROGRAM, new RegExp(`[/\\\\]engine[/\\\\]${brand.id}-engine(\\.exe)?$`));
+  assert.deepEqual(programOf(), { file: program, from: 'named' }, 'a program named for a check comes first');
 });

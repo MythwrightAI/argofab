@@ -145,7 +145,7 @@ export async function standinFactory({ file, token, port = 0, engine = null }) {
     const said = channels(method, path, query, body, who) ?? parts(method, path, query, body, who);
     if (said !== undefined) return said;
     if (method === 'GET' && path === '/api/me') return { actor: who, account: { id: who.split(':')[1], name: 'Stand-in', role: 'owner' } };
-    if (method === 'GET' && path === '/api/meta') return { version: '0.0.0-standin', project_starts: [{ name: 'board', on: true }, { name: 'fleet', on: true }, { name: 'docs', on: true }, { name: 'ab', on: false }] };
+    if (method === 'GET' && path === '/api/meta') return { version: engine?.version ?? '0.0.0-standin', project_starts: [{ name: 'board', on: true }, { name: 'fleet', on: true }, { name: 'docs', on: true }, { name: 'ab', on: false }] };
     if (method === 'GET' && path === '/api/projects') return { projects: Object.entries(state.projects).map(([id, one]) => ({ id, name: one.name })) };
     if (method === 'POST' && path === '/api/projects') {
       const id = slug(String(body.name ?? ''));

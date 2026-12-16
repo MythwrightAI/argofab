@@ -11,7 +11,7 @@
 import './hermetic.ts';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { delimiter, join } from 'node:path';
 import { engineEnv, engineProgram } from '../server/engine.ts';
@@ -84,7 +84,7 @@ try {
     return { post, told, until };
   };
   let panel = await connect();
-  const up = await panel.until('the engine', (now) => Boolean(now.engine?.version || now.engine?.trouble));
+  const up = await panel.until('the engine', (now) => Boolean(now.engine?.running || now.engine?.trouble));
   const engineAfter = performance.now() - began;
   assert.equal(up.engine.trouble, null);
   said(`the panel answers after ${Math.round(panelAfter)} ms and its engine, Mythwright ${up.engine.version}, after ${Math.round(engineAfter)} ms, its first start, with its key made`);
@@ -102,6 +102,8 @@ try {
         // gone meanwhile
       }
     assert.ok(pid, 'the engine is a process of its own');
+    // Where processes are listed it is seen by its file's name: `<id>-engine` as a release carries it (decision 0048).
+    said(`it is listed as ${readFileSync(`/proc/${pid}/comm`, 'utf8').trim()}; ${up.engine.differs ?? `the version it was tested with, ${up.engine.tested}`}`);
   }
 
   const { code } = await panel.post('/api/invitation');
@@ -143,6 +145,18 @@ try {
   said(`an agent it starts has an mw that goes to this engine, as itself (${answered})`);
 
   if (pid) {
+    // It listens on this machine's loopback alone, with an agent at work: nothing another machine could reach.
+    const socketOf = (fd: string) => {
+      try {
+        return readlinkSync(`/proc/${pid}/fd/${fd}`).match(/^socket:\[(\d+)\]$/)?.[1];
+      } catch {
+        return undefined;
+      }
+    };
+    const sockets = new Set(readdirSync(`/proc/${pid}/fd`).map(socketOf).filter(Boolean));
+    const listening = ['tcp', 'tcp6'].flatMap((kind) => readFileSync(`/proc/net/${kind}`, 'utf8').trim().split('\n').slice(1).map((line) => line.trim().split(/\s+/)).filter((one) => one[3] === '0A' && sockets.has(one[9]!)).map((one) => one[1]!));
+    assert.ok(listening.length > 0 && listening.every((at) => /^(0100007F|0{24}01000000):/.test(at)), `it listens on loopback alone: ${listening.join(', ')}`);
+    said(`it listens on loopback alone (${listening.length} socket${listening.length === 1 ? '' : 's'})`);
     await new Promise((done) => setTimeout(done, 15_000));
     const status = readFileSync(`/proc/${pid}/status`, 'utf8');
     said(`at rest with that project it takes ${Math.round(Number(status.match(/VmRSS:\s+(\d+)/)![1]) / 1024)} MB of memory, ${Math.round(Number(status.match(/RssAnon:\s+(\d+)/)![1]) / 1024)} MB its own`);

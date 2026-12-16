@@ -312,6 +312,9 @@ ArgoFab. It keeps no rule of its own about who may do what in a factory.
   `server/factory.ts`) is done through `Factory.allowed` with a key of just those scopes, in memory, revoked as the act
   ends; call it only for what answers a press of the person's, never from a route under `/api/agent/`. Nothing of the
   environment's `MW_*` is read or handed on. `<data>/engine/mw` is the `mw` an agent of the person's own runs to reach it.
+  Its program is a release's own copy, `engine/argofab-engine`, or from a checkout the installed Mythwright's (decision
+  0048), asked its version before it starts: where that is not `mythwright` in `checked-with.toml`, the panel says so in
+  About and runs it all the same. It listens on loopback alone, is listed under its file's name, and installs nothing.
 - **The key of a Mythwright the person connected** (decision 0035), `<config>/mythwright/<address>.key`, refused where
   others may read it. The person grants it in a terminal, `./argofab grant --factory <address>`: their own `mw`, signed in as them, makes the key
   `argofab` with only `KEY_SCOPES` (no `admin`, `shell`, secrets or every blueprint), and Mythwright names what the

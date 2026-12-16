@@ -147,6 +147,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
             <div class="plan-notice" role="alert">
               <strong>{making.project ? 'The board cannot be read.' : 'There is no Mythwright project to build in.'}</strong>
               <p>{making.error}</p>
+              {told.engine?.differs && <p class="plan-differs">{told.engine.differs}</p>}
               <button class="mg-button primary" onClick={retry} disabled={trying}>
                 {trying ? 'Trying…' : 'Try again'}
               </button>

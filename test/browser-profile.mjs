@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { connectorsBare } from './browser-connectors.mjs';
-import { settled } from './rig.mjs';
+import { root, settled } from './rig.mjs';
 
 export async function profileKept({ browser, url, data, said, shots }) {
   const page = await browser.newPage({ viewport: { width: 1275, height: 800 } });
@@ -40,9 +40,12 @@ export async function profileKept({ browser, url, data, said, shots }) {
     writeFileSync(file, written);
     // The Mythwright inside is said in About alone (argofab-64), by its version, with nothing asked of the person.
     await page.click('.mg-dialog-section:has-text("About")');
-    const about = await page.waitForSelector('.help-engine:has-text("Version")', { timeout: 15_000 }).then((one) => one.textContent(), () => '');
+    const about = await page.waitForSelector('.help-engine:has-text("version")', { timeout: 15_000 }).then((one) => one.textContent(), () => '');
     const asks = await page.evaluate(() => /grant|terminal/i.test(document.body.innerText));
-    said(about === 'Version 0.0.0-standin, inside this app.' && !asks, `About says it is powered by Mythwright, with its version, and nothing asks for a key (${about})`);
+    const tested = readFileSync(join(root, 'checked-with.toml'), 'utf8').match(/^mythwright\s*=\s*"([^"]+)"/m)?.[1];
+    const name = readFileSync(join(root, 'brand.toml'), 'utf8').match(/^name\s*=\s*"([^"]+)"/m)?.[1];
+    const differs = await page.$('.help-engine-differs');
+    said(about === `The open-source engine ${name} builds with, version ${tested}, inside this app.` && !differs && !asks, `About says it is powered by Mythwright, the version it was tested with, nothing differing, and nothing asks for a key (${about})`);
     await page.keyboard.press('Escape');
     await page.waitForSelector('.mg-dialog', { state: 'detached', timeout: 5_000 });
     await connectorsBare({ page, said, data, shots });

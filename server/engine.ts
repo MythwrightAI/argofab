@@ -4,7 +4,11 @@
 //
 // The program is this the panel's own copy beside it, else, from a checkout, the file an installed Mythwright keeps: the
 // program alone, never its running instance, its data or its settings. It is started with none of the person's MW_*
-// variables, and with XDG_CONFIG_HOME set to the engine's own settings folder until Mythwright has a flag for it.
+// variables, and with XDG_CONFIG_HOME set to the engine's own settings folder until Mythwright has a flag for it. Its own
+// copy is Mythwright's package for the system unpacked as `engine/`, its program named `<id>-engine`, so it is seen under
+// this app's name wherever processes are listed (decision 0048). Either way the program is asked its version before it
+// is started, and where that is not the one checked-with.toml says this was tested with, the panel says so in a sentence
+// and runs it all the same.
 //
 // Two credentials, both made by the engine's owner, which whoever can read its data folder may sign in as (`mw login
 // --here`): the kept key, with the named scopes the panel needs every day (KEY_SCOPES), in a file the person alone may
@@ -23,17 +27,58 @@ import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { brand, env, ROOT } from '../shared/brand.ts';
+import { MYTHWRIGHT } from './about.ts';
 import type { Reached, Way } from './mythwright.ts';
 import { KEY_SCOPES, MythwrightRefused } from './mythwright.ts';
 
 const EXE = process.platform === 'win32' ? '.exe' : '';
 
-/** The engine's program: the one named for a check, the panel's own copy beside it, else an installed Mythwright's file. */
-export function engineProgram(): string | null {
+/** Where the engine's program comes from: the copy a release carries, the file an installed Mythwright keeps (from a
+ *  checkout), or the one named for a check or by a developer. */
+export type From = 'own' | 'installed' | 'named';
+
+/** The program a release carries, in Mythwright's package unpacked as `engine/`, named after this app. */
+export const OWN_PROGRAM = join(ROOT, 'engine', `${brand.id}-engine${EXE}`);
+
+/** The engine's program and where it comes from: the one named, the panel's own copy beside it, else an installed
+ *  Mythwright's file; none where there is none of them. */
+export function programOf(): { file: string; from: From } | null {
   const named = env('ENGINE');
-  if (named) return named;
+  if (named) return { file: named, from: 'named' };
+  if (existsSync(OWN_PROGRAM)) return { file: OWN_PROGRAM, from: 'own' };
   const installed = process.platform === 'win32' ? join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'Programs', 'mythwright') : join(homedir(), '.local', 'lib', 'mythwright');
-  return [join(ROOT, 'engine', `factory${EXE}`), join(installed, `factory${EXE}`)].find(existsSync) ?? null;
+  const file = join(installed, `factory${EXE}`);
+  return existsSync(file) ? { file, from: 'installed' } : null;
+}
+
+/** The engine's program alone. */
+export const engineProgram = (): string | null => programOf()?.file ?? null;
+
+/**
+ * What the panel says where the Mythwright it runs is not the version it was tested with: one plain sentence, never a
+ * refusal; none where they are the same, or where nothing says which it was tested with.
+ */
+export function differsSaid(tested: string, version: string | null, from: From, file = ''): string | null {
+  if (!tested || version === tested) return null;
+  const runs = version === null ? 'runs a Mythwright that does not say its version' : from === 'own' ? `carries Mythwright ${version}` : from === 'installed' ? `runs Mythwright ${version}, the one installed on this machine` : `runs Mythwright ${version}, from ${file}`;
+  const then = from === 'own' ? `if a build goes wrong, installing ${brand.name} again may mend it` : 'if a build goes wrong, that difference may be why';
+  return `This ${brand.name} was tested with Mythwright ${tested} and ${runs}. It runs all the same; ${then}.`;
+}
+
+/** The version a Mythwright program says it is, asked of the file before it is started (`version --json`, which every
+ *  version of it answers and which starts nothing); null where it says none. */
+export function programVersion(file: string, environment: NodeJS.ProcessEnv): Promise<string | null> {
+  return new Promise((done) => {
+    execFile(file, ['version', '--json'], { env: environment, timeout: 10_000, windowsHide: true }, (error, out) => {
+      if (error) return done(null);
+      try {
+        const said = (JSON.parse(out) as { version?: unknown }).version;
+        done(typeof said === 'string' && said ? said : null);
+      } catch {
+        done(null);
+      }
+    });
+  });
 }
 
 /** What the engine and its command line are started with: this process's environment, with nothing in it that points
@@ -70,8 +115,14 @@ const STOPS_MS = 10_000;
 const QUICK = 5;
 
 export interface EngineTold {
-  /** The Mythwright it is, as it says its version; empty until it answers. */
+  /** The Mythwright it is, as its program says its version before it starts; empty until it is asked. */
   version: string;
+  /** Whether it answers now, its key made. */
+  running: boolean;
+  /** The version it was tested with (checked-with.toml); empty where nothing says. */
+  tested: string;
+  /** One sentence where the two differ (decision 0048); it runs all the same. */
+  differs: string | null;
   /** Why it cannot run, as one sentence with what to do; none while it runs or is starting. */
   trouble: string | null;
 }
@@ -80,6 +131,8 @@ export class Engine implements Way {
   readonly own = true;
   readonly folder: string;
   private program: string | null;
+  private from: From;
+  private tested: string;
   private changed: () => void;
   private child: ChildProcess | null = null;
   private token = '';
@@ -88,11 +141,14 @@ export class Engine implements Way {
   private stopping = false;
   private quick = 0;
   private raising: Promise<unknown> = Promise.resolve();
-  private said: EngineTold = { version: '', trouble: null };
+  private said: EngineTold;
 
-  constructor(data: string, changed: () => void = () => undefined, program: string | null = engineProgram()) {
+  constructor(data: string, changed: () => void = () => undefined, program: { file: string; from: From } | null = programOf(), tested = MYTHWRIGHT) {
     this.folder = join(data, 'engine');
-    this.program = program;
+    this.program = program?.file ?? null;
+    this.from = program?.from ?? 'installed';
+    this.tested = tested;
+    this.said = { version: '', running: false, tested, differs: null, trouble: null };
     this.changed = changed;
     this.port = Number(this.read('port')) || 0;
   }
@@ -154,12 +210,14 @@ export class Engine implements Way {
   private logSaid = () => `What it said is in ${this.at('engine.log')}.`;
 
   private trouble(said: string): void {
-    this.said = { ...this.said, trouble: said };
+    this.said = { ...this.said, running: false, trouble: said };
     this.changed();
   }
 
   private async run(): Promise<void> {
     if (!this.program || !existsSync(this.program)) return this.trouble(this.missing());
+    // Asked of the file before it is started, so that one that cannot start is still said by its version.
+    this.versioned(await programVersion(this.program, this.env()));
     for (const each of [this.folder, this.at('data'), this.at('settings')]) {
       mkdirSync(each, { recursive: true, mode: 0o700 });
       if (process.platform !== 'win32') chmodSync(each, 0o700);
@@ -187,8 +245,14 @@ export class Engine implements Way {
     this.launcher();
     this.keep('keeper', String(process.pid));
     await this.keyed();
+    // What answers says it too: the same program's word, and the one there is where the file said none.
     const meta = (await (await fetch(`${this.where()}/api/meta`, { signal: AbortSignal.timeout(10_000) })).json()) as { version?: unknown };
-    this.said = { version: String(meta.version ?? ''), trouble: null };
+    this.said = { ...this.said, running: true, trouble: null };
+    this.versioned(typeof meta.version === 'string' && meta.version ? meta.version : this.said.version || null);
+  }
+
+  private versioned(version: string | null): void {
+    this.said = { ...this.said, version: version ?? '', differs: differsSaid(this.tested, version, this.from, this.program ?? '') };
     this.changed();
   }
 
@@ -240,6 +304,8 @@ export class Engine implements Way {
 
   /** It ended unasked: started again, at once where it asked to be (a project's new id), else after a growing wait. */
   private ended(code: number | null, ran: number): void {
+    this.said = { ...this.said, running: false };
+    this.changed();
     this.quick = code === AGAIN || ran > 60_000 ? 0 : this.quick + 1;
     if (this.quick >= QUICK) {
       this.trouble(`The part of ${brand.name} that runs your builds stopped ${QUICK} times as it started: close ${brand.name} and open it again. ${this.logSaid()}`);
@@ -364,6 +430,7 @@ export class Engine implements Way {
     const late = setTimeout(() => child.kill('SIGKILL'), STOPS_MS);
     await over;
     clearTimeout(late);
+    this.said = { ...this.said, running: false };
     rmSync(this.at('keeper'), { force: true });
   }
 }
