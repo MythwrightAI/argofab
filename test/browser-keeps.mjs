@@ -26,7 +26,7 @@ const EXPORTS = `<!doctype html><html><head><title>Exports</title></head><body>
   document.getElementById('twice').onclick = () => { save('first.json', ['first']); save('second.json', ['second']); setTimeout(() => save('third.json', ['third']), 300); };
   document.getElementById('worse').onclick = () => save('count.html', ['<script>1<' + '/script>']);
   document.getElementById('large').onclick = () => save('large.png', [new Uint8Array(21 * 1024 * 1024)]);
-  document.getElementById('post').onclick = () => { const bytes = new TextEncoder().encode('as offered').buffer; parent.postMessage({ type: 'argofab:save', name: 'kept.txt', size: 3, bytes }, '*'); new Uint8Array(bytes).fill(88); };
+  document.getElementById('post').onclick = () => { const bytes = new TextEncoder().encode('as offered').buffer; parent.postMessage({ type: 'argofab:save', name: 'kept.kernel.txt', size: 3, bytes }, '*'); new Uint8Array(bytes).fill(88); };
 </script></body></html>`;
 
 /** A file it offers: nothing before the press, the bytes as they were offered after, and one offer at a time. */
@@ -75,7 +75,7 @@ async function offersFiles({ page, inside, agent, said, shots }) {
   const one = await words();
   const first = await saved(() => page.click(`${card} button:has-text("Save")`));
   await inside.locator('#post').click();
-  await words();
+  const plainly = await words();
   const kept = await saved(() => page.click(`${card} button:has-text("Save")`));
   await page.evaluate(() => Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => document.body }));
   await inside.locator('#export').click();
@@ -91,7 +91,7 @@ async function offersFiles({ page, inside, agent, said, shots }) {
   });
   await page.waitForTimeout(600);
   const others = await page.locator(card).count();
-  said(/first\.json/.test(one) && first === 'first.json: first' && kept === 'kept.txt: as offered' && full === 0 && others === 0, `an offer stands as it was made and alone; none is taken in full screen or from another frame (${JSON.stringify({ one, first, kept, full, others })})`);
+  said(/first\.json/.test(one) && first === 'first.json: first' && /kept-kernel\.txt: a text file/.test(plainly) && kept === 'kept-kernel.txt: as offered' && full === 0 && others === 0, `an offer stands as it was made and alone, its name with one ending as it is shown; none is taken in full screen or from another frame (${JSON.stringify({ one, first, kept, full, others })})`);
 }
 
 // The smallest module that answers 42.

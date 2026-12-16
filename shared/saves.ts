@@ -42,8 +42,9 @@ export const sizeSaid = (bytes: number) => (bytes < 1024 ? `${bytes} bytes` : by
 
 /**
  * A name in plain letters, as the person is shown it: an accent let go, any other letter or sign written as "-", several
- * together as one, none at either end, and `export` where nothing is left. What makes a path, and what is not seen, is
- * left as it is, for the checks to refuse.
+ * together as one, none at either end, and `export` where nothing is left. One ending is left: a dot before it is
+ * written as "-" too ("my-kernel.kernel.txt" is "my-kernel-kernel.txt", and "x.exe.txt" is "x-exe.txt", a text), but in a
+ * number ("run-1.2.csv"). What makes a path, and what is not seen, is left as it is, for the checks to refuse.
  */
 function plain(given: string): string {
   const name = given
@@ -53,7 +54,11 @@ function plain(given: string): string {
     .replace(/-{2,}/g, '-');
   const dot = name.lastIndexOf('.');
   if (dot <= 0) return name;
-  return `${name.slice(0, dot).replace(/^[- ]+|[- ]+$/g, '') || 'export'}${name.slice(dot)}`;
+  const [first, ...rest] = name.slice(0, dot).split('.');
+  // A dot at its start, or two together, is no ending: left for the checks.
+  if (!first || rest.includes('')) return name;
+  const stem = rest.reduce((said, part) => `${said}${/^[0-9]+$/.test(part) ? '.' : '-'}${part}`, first);
+  return `${stem.replace(/-{2,}/g, '-').replace(/^[- ]+|[- ]+$/g, '') || 'export'}${name.slice(dot)}`;
 }
 
 /** An offer of a file as the panel asks of it, or why it is refused: the name made plain, then every check on that. */
@@ -63,8 +68,6 @@ export function offerOf(given: unknown, bytes: number): Offer {
   const [stem, ...parts] = name.split('.');
   const ending = (parts.pop() ?? '').toLowerCase();
   if (!Object.hasOwn(SAVES, ending)) return { refused: `It offered "${name}", which is not a kind a prototype may save.` };
-  // "report.exe.txt": one of two endings is there to mislead. A number is none ("run-1.2.csv").
-  if (parts.some((one) => !/^[0-9]+$/.test(one))) return { refused: `It offered "${name}", whose name has two endings, so it is not saved.` };
   if (KEPT_BY_WINDOWS.test(stem!.trim())) return { refused: `It offered "${name}", a name some systems keep for themselves, so it is not saved.` };
   if (bytes > MOST_SAVED) return { refused: `It offered "${name}", which is ${sizeSaid(bytes)}; a prototype saves at most ${sizeSaid(MOST_SAVED)}.` };
   return { name, kind: SAVES[ending]!, size: sizeSaid(bytes) };

@@ -61,6 +61,9 @@ where the panel asks for the frame the Prototype view shows, and Run for the one
      one, those at either end of the name go, and a name with nothing left is `export`. Then every check is made on what
      results, and that is what the person is shown. Refused: a path, a second ending, a space or dot at the end, two spaces
      together, and the names Windows keeps (`CON`, `NUL`, `COM1` and their like).
+     *Cleared up 2026-12-15 (argofab-114):* "cleaned first" holds for a dot before the ending too. It is written as `-`, but in
+     a number (`run-1.2.csv`), so `my-kernel.kernel.txt` is offered as `my-kernel-kernel.txt`. The rule is as it was: one
+     ending is left, the last, and it alone says the kind.
    - **An offer is fixed once made**: its name and a copy of its bytes are the panel's from then, and no other is taken
      while it stands. After Not now there are two seconds before the next. None is taken in full screen, and the keyboard
      is never put on Save.
@@ -145,7 +148,8 @@ Each is its own commit, with a test that it does what it says and that it opens 
   prototype does not see it; a message from any other frame, or with no frame there, is not taken; the unseen copy
   and the tour's begin empty; 2 MiB in bytes and the pace hold on the server; `</script>`, `__proto__` and the
   line separators in it are text; two writes at once leave one of the two whole; the agent's wait is not woken.
-- Save: with no press nothing is written; a path, a dot-file, a kind not on the list, a second ending, each reserved name, a
+- Save: with no press nothing is written; `x.exe.txt` is saved as the text `x-exe.txt` and `x.txt.exe` is refused; a path, a
+  dot-file, a kind not on the list, each reserved name, a
   trailing dot or space is refused; an offer changed or made again while one stands, in full screen or within two seconds
   of Not now is not taken; what is saved has the bytes offered and not what the page did to them since.
 - Engine: WebAssembly and a blob worker run in the prototype on show and in no other frame; `eval` and `new Function` do
