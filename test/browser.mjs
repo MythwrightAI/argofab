@@ -19,6 +19,7 @@ import { versionsAndAlone } from './browser-versions.mjs';
 import { wordsJudged } from './browser-words.mjs';
 import { quietAgent } from './browser-quiet.mjs';
 import { modelChosen } from './browser-model.mjs';
+import { projectsListed } from './browser-projects.mjs';
 import { clearOfTop, oneEdge } from './browser-column.mjs';
 import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
@@ -361,8 +362,7 @@ try {
   await page.keyboard.press('Escape');
   said(await page.waitForSelector('.projects-modal', { state: 'detached', timeout: 5_000 }).then(() => true, () => false), 'Alt+N asks the same, and Esc keeps the project too');
   await page.click(`${shown} .column-load`);
-  await page.waitForSelector('.projects-modal .interviews-one');
-  said((await page.locator('.projects-modal .interviews-one.is-open').textContent()).includes('open now'), 'Load project lists the projects, this one marked open now');
+  await projectsListed({ page, said, shots });
   await page.keyboard.press('Escape');
   await page.waitForSelector('.projects-modal', { state: 'detached' });
   await page.locator(`${shown} .column-name`).focus();
