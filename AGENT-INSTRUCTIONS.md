@@ -434,7 +434,10 @@ what an older one kept, and with kept work that is missing or broken: say in it 
 carefully, and begin afresh where it cannot be read, never with an empty page. I have Start over beside the version.
 **What I export is a file**: make a download as any page does (a link with `download` to a blob), and the panel asks me
 whether to save it: data, text, pictures, sound, film and models, at most 20 MB, never a program, an archive or a page. I open my own
-files with a file input. The first version may
+files with a file input. **A real engine runs in it**: WebAssembly you carry in the page (its bytes as base64, started with
+`WebAssembly.instantiate`) and workers made from a blob, at most four at once, each ended with `terminate()` when it is done, and 1 GB of
+memory in all. So what can be computed is computed, not played. The simulation plays on a copy where neither runs: let
+the page say so in a line there and show what it can, never fail. The first version may
 come fast with my main journey working from end to end, and say in one line what does not work yet; the next
 version fills in the rest, without my asking. Go down the must-haves before you show it, do each one yourself
 as I would, and mend what does not hold. Then hand that over: `argofab prototype try < list.txt`, a line each, `works | Run

@@ -8,6 +8,7 @@
 //   is ours, runs one line to give the frame the keyboard, and refuses its frame any other address, as the panel does.
 
 import { randomBytes } from 'node:crypto';
+import { script } from './inpage.ts';
 
 /** What no page here needs of the machine. */
 const NEVER = ['camera', 'microphone', 'geolocation', 'display-capture', 'usb', 'serial', 'hid', 'bluetooth', 'midi', 'payment', 'clipboard-read'];
@@ -51,11 +52,19 @@ export const PROTOTYPE_POLICY = [
   'img-src data: blob:',
   'font-src data:',
   'media-src data: blob:',
+  "frame-src 'none'",
+  "object-src 'none'",
   "frame-ancestors 'self'",
   "form-action 'none'",
   "base-uri 'none'",
   'sandbox allow-scripts',
 ].join('; ');
+
+/**
+ * What the prototype on show may do besides, and Run's (decision 0046): compile the WebAssembly it carries, and start
+ * workers from its own blobs, which have this same policy and no origin either. `eval` stays refused.
+ */
+export const ENGINE_POLICY = PROTOTYPE_POLICY.replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'").replace("; frame-src", '; worker-src blob:; frame-src');
 
 export const FRAMED_HEADERS: Record<string, string> = {
   ...EVERY,
@@ -92,9 +101,43 @@ export function around(src: string, title: string): { headers: Record<string, st
  * First in a framed page, before anything of its own: the one way out no policy names. A peer connection looks up and
  * calls an address of the page's choosing, whatever `connect-src` says, so its constructors are taken out; and a frame
  * inside the page, which would have them again, is taken out as it comes (no framed page has a use for one:
- * `default-src 'none'`), in a shadow tree too.
+ * `default-src 'none'`), in a shadow tree too. The browser's own functions are kept first, so no page can put others in
+ * their place. This holds an accident and a simple try, not a script set on it: one that knows these lines may use a
+ * frame in the moment before it is taken out (decision 0046, Consequences).
  */
-const LOCKS = `<script>(()=>{for(const n of ['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel','RTCIceTransport','RTCDtlsTransport','RTCSctpTransport'])try{Object.defineProperty(window,n,{value:undefined,writable:false,configurable:false})}catch{}const no='iframe,frame,object,embed,fencedframe';const clear=(root)=>{for(const e of root.querySelectorAll(no))e.remove()};const watch=(root)=>{clear(root);new MutationObserver(()=>clear(root)).observe(root,{childList:true,subtree:true})};watch(document);const attach=Element.prototype.attachShadow;Element.prototype.attachShadow=function(how){const root=attach.call(this,how);watch(root);return root};for(const on of [Element.prototype,ShadowRoot.prototype])try{delete on.setHTMLUnsafe}catch{}for(const n of ['write','writeln']){const was=Document.prototype[n];Document.prototype[n]=function(...words){was.call(this,words.join('').replace(/shadowroot/gi,'data-shadow'));if(this===document)watch(document)}}document.currentScript.remove()})()</script>`;
+function locks(): void {
+  for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel', 'RTCIceTransport', 'RTCDtlsTransport', 'RTCSctpTransport']) Object.defineProperty(window, name, { value: undefined, writable: false, configurable: false });
+  const { apply } = Reflect;
+  const { querySelectorAll: inDocument } = Document.prototype;
+  const { querySelectorAll: inTree } = DocumentFragment.prototype;
+  const { remove, attachShadow } = Element.prototype;
+  const { observe } = MutationObserver.prototype;
+  const Observer = MutationObserver;
+  const own = document;
+  const clear = (root: Document | ShadowRoot) => {
+    const found = apply(root === own ? inDocument : inTree, root, ['iframe,frame,object,embed,fencedframe']) as NodeListOf<Element>;
+    for (let at = 0; at < found.length; at++) apply(remove, found[at]!, []);
+  };
+  const watch = (root: Document | ShadowRoot) => {
+    clear(root);
+    apply(observe, new Observer(() => clear(root)), [root, { childList: true, subtree: true }]);
+  };
+  watch(own);
+  Element.prototype.attachShadow = function (how) {
+    const root = apply(attachShadow, this, [how]) as ShadowRoot;
+    watch(root);
+    return root;
+  };
+  for (const on of [Element.prototype, ShadowRoot.prototype]) Reflect.deleteProperty(on, 'setHTMLUnsafe');
+  for (const name of ['write', 'writeln'] as const) {
+    const was = Document.prototype[name];
+    Document.prototype[name] = function (...words: string[]) {
+      apply(was, this, [words.join('').replace(/shadowroot/gi, 'data-shadow')]);
+      if (this === own) watch(own);
+    };
+  }
+}
+const LOCKS = script(locks);
 
 /**
  * A framed page with the locks before all of it: never after a tag looked for in it, which a comment could hold. A page

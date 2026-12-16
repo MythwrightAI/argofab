@@ -1,7 +1,7 @@
 // What a prototype may do besides run (argofab-81, decision 0046), on a server of its own: it keeps its work through a
 // reload, its own and the panel's, and into its next version; Start over takes it away, beside the version and over one
 // that shows nothing; and what another frame says is not heard. A download it makes is offered, and is a file at the
-// person's press and never before.
+// person's press and never before. It runs an engine of its own, held to what a machine can spare.
 
 import { readFileSync } from 'node:fs';
 import { rig, until } from './rig.mjs';
@@ -92,6 +92,51 @@ async function offersFiles({ page, inside, agent, said, shots }) {
   said(/first\.json/.test(one) && first === 'first.json: first' && kept === 'kept.txt: as offered' && full === 0 && others === 0, `an offer stands as it was made and alone; none is taken in full screen or from another frame (${JSON.stringify({ one, first, kept, full, others })})`);
 }
 
+// The smallest module that answers 42.
+const WASM = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 127, 3, 2, 1, 0, 7, 5, 1, 1, 102, 0, 0, 10, 6, 1, 4, 0, 65, 42, 11];
+const ENGINE = `<!doctype html><html><head><title>Engine</title></head><body><p id="engine"></p><script>
+  (async () => {
+    const said = {};
+    const tried = async (work) => { try { return await work(); } catch (error) { return error.name; } };
+    said.wasm = await tried(async () => (await WebAssembly.instantiate(new Uint8Array(${JSON.stringify(WASM)}))).instance.exports.f());
+    said.eval = await tried(() => eval('1'));
+    said.made = await tried(() => new Function('return 1')());
+    const start = () => new Worker(URL.createObjectURL(new Blob(['postMessage(self.origin)'])));
+    const answers = (one) => new Promise((done) => { one.onmessage = (event) => done(event.data); one.onerror = () => done('refused'); });
+    const four = [];
+    said.workers = [];
+    for (let n = 0; n < 4; n++) said.workers.push(await tried(() => { const one = start(); four.push(one); return answers(one); }));
+    said.fifth = await tried(() => answers(start()));
+    if (four[0]) { four[0].terminate(); four[0].terminate(); }
+    said.after = await tried(() => answers(start()));
+    said.sixth = await tried(() => answers(start()));
+    const memory = await tried(() => new WebAssembly.Memory({ initial: 8000 }));
+    said.own = memory instanceof WebAssembly.Memory;
+    said.more = await tried(() => memory.grow(8000));
+    said.over = [await tried(() => memory.grow(400)), await tried(() => String(new WebAssembly.Memory({ initial: 400 })))];
+    document.getElementById('engine').textContent = JSON.stringify(said);
+  })();
+</script></body></html>`;
+
+/** Its own engine in the prototype on show, held to what it may; and in no other frame that shows it. */
+async function runsItsEngine({ page, inside, agent, said, id, version }) {
+  await agent('prototype', { html: ENGINE });
+  const shown = JSON.parse(await inside.locator('#engine:not(:empty)').textContent({ timeout: 20_000 }));
+  const want = { wasm: 42, eval: 'EvalError', made: 'EvalError', workers: ['null', 'null', 'null', 'null'], fifth: 'QuotaExceededError', after: 'null', sixth: 'QuotaExceededError', own: true, more: 8000, over: ['RangeError', 'RangeError'] };
+  said(JSON.stringify(shown) === JSON.stringify(want), `the prototype on show runs WebAssembly and four workers at once, with 1 GB of memory in all, and no eval (${JSON.stringify(shown)})`);
+  const copies = [];
+  for (const how of ['tour', 'press']) {
+    await page.evaluate(([how, id, version]) => {
+      const one = Object.assign(document.createElement('iframe'), { name: `copy-${how}`, src: `/prototype/${id}/${version}?${how}=1&by=${encodeURIComponent(localStorage.getItem('page-frames'))}` });
+      one.setAttribute('sandbox', 'allow-scripts');
+      document.body.append(one);
+    }, [how, id, version]);
+    const words = await page.frameLocator(`iframe[name="copy-${how}"]`).locator('#engine:not(:empty)').textContent({ timeout: 20_000 }).catch((error) => String(error.message));
+    copies.push(words);
+  }
+  said(copies.every((one) => /"wasm":"CompileError"/.test(one) && /"workers":\["(refused|SecurityError)"/.test(one)), `a copy of it, the tour's or the one pressed unseen, runs neither (${copies.join(' ')})`);
+}
+
 export async function prototypeKeeps({ said, shots }) {
   const { url, browser, post, end, fetch } = await rig();
   try {
@@ -178,6 +223,7 @@ export async function prototypeKeeps({ said, shots }) {
     const left = await until(page, async () => !document.querySelector('.prototype-blank'), null, { timeout: 5_000 }).then(() => true, () => false);
     said(offered && left && !(await keeps()), 'a version that shows nothing, where something was kept, has Start over offered in its place');
     await offersFiles({ page, inside, agent, said, shots });
+    await runsItsEngine({ page, inside, agent, said, id: session.id, version: 5 });
     const own = errors.filter((one) => !/old work/.test(one));
     said(!own.length, `no error on the page (${own.join(' | ')})`);
   } finally {

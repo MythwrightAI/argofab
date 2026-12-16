@@ -5,8 +5,8 @@ import type { ServerResponse } from 'node:http';
 import { extname } from 'node:path';
 import { brand } from '../shared/brand.ts';
 import { servedPalette } from '../shared/palette.ts';
-import { EMPTY_STORAGE, OFFERS } from './given.ts';
-import { FRAMED_HEADERS, locked } from './policies.ts';
+import { EMPTY_STORAGE, ENGINE, OFFERS } from './given.ts';
+import { ENGINE_POLICY, FRAMED_HEADERS, locked } from './policies.ts';
 
 /** What a visual is served as. */
 export const VISUAL_TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
@@ -93,12 +93,13 @@ export function withShown(name: string, bytes: Buffer, whole = false, nonce = ''
  * A prototype, served so that it is a page of no origin of its own, as it is in the panel's frame: sandboxed to run
  * its scripts and nothing more, and held to what it carries itself. It cannot fetch anything, reach the panel or its
  * API, or be framed by another page; opened alone in a tab, it is held the same. The one on show is given the storage
- * of its work (kept.ts); any other, one that begins empty and tells nobody.
+ * of its work (kept.ts) and may run an engine of its own; any other has a storage that begins empty and tells nobody.
  */
-export function prototype(response: ServerResponse, html: string, { storage = EMPTY_STORAGE, pressed = false }: { storage?: string; pressed?: boolean } = {}): void {
+export function prototype(response: ServerResponse, html: string, { storage, pressed = false }: { storage?: string; pressed?: boolean } = {}): void {
   response.writeHead(200, {
     ...FRAMED_HEADERS,
+    ...(storage ? { 'content-security-policy': ENGINE_POLICY } : {}),
     'content-type': 'text/html; charset=utf-8',
   });
-  response.end(locked(withHelper(html) + (pressed ? PRESSES : ''), storage + OFFERS));
+  response.end(locked(withHelper(html) + (pressed ? PRESSES : ''), (storage ? storage + ENGINE : EMPTY_STORAGE) + OFFERS));
 }

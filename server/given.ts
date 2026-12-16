@@ -3,12 +3,7 @@
 // handed. Each keeps the browser's own functions before the page can put others in their place.
 
 import { MOST_SAVED } from '../shared/saves.ts';
-
-/** A value in a script of a page, in plain letters: no tag can end it, and no separator breaks its line. */
-export const inScript = (value: unknown) => JSON.stringify(value).replace(/[<>&]|[^\x20-\x7e]/g, (one) => `\\u${one.charCodeAt(0).toString(16).padStart(4, '0')}`);
-
-/** A function as a script of a page, called with what it is handed. */
-const script = <T extends unknown[]>(given: (...args: T) => void, ...args: T) => `<script>(${given.toString()})(${args.map(inScript).join(',')});document.currentScript.remove()</script>`;
+import { script } from './inpage.ts';
 
 /** The most a prototype keeps: the bytes of its text, as it is sent and as it lies on the disk. */
 export const MOST_KEPT = 2 * 1024 * 1024;
@@ -162,3 +157,74 @@ function offers(most: number): void {
 }
 
 export const OFFERS = script(offers, MOST_SAVED);
+
+/** Workers alive at once, and the WebAssembly memory held in all, in pages of 64 KB (1 GB). */
+const MOST_WORKERS = 4;
+const MOST_PAGES = 16_384;
+
+/**
+ * Its own engine, held to what a machine can spare: our constructors before the browser's, which count what is alive and
+ * refuse past the most with a sentence. A mistake is held by it and no more (decision 0046): a worker may start workers,
+ * and a module may make a memory inside itself.
+ */
+function engine(mostWorkers: number, mostPages: number): void {
+  const { apply, construct } = Reflect;
+  const Own = Worker;
+  const { terminate } = Own.prototype;
+  const alive = new WeakSet<Worker>();
+  let workers = 0;
+  const Held = function (this: unknown, ...how: unknown[]) {
+    if (!new.target) throw new TypeError('A worker is made with new.');
+    if (workers >= mostWorkers) throw new DOMException(`A prototype runs at most ${mostWorkers} workers at once: end one with terminate() first.`, 'QuotaExceededError');
+    const one = construct(Own, how, new.target) as Worker;
+    alive.add(one);
+    workers += 1;
+    return one;
+  };
+  Held.prototype = Own.prototype;
+  Own.prototype.constructor = Held;
+  Own.prototype.terminate = function () {
+    if (alive.delete(this)) workers -= 1;
+    apply(terminate, this, []);
+  };
+  Object.defineProperty(window, 'Worker', { value: Held, writable: true, configurable: true });
+  Reflect.deleteProperty(window, 'SharedWorker');
+
+  const Memory = WebAssembly.Memory;
+  const { grow } = Memory.prototype;
+  const counts = new WeakMap<WebAssembly.Memory, { pages: number }>();
+  let pages = 0;
+  const gone = new FinalizationRegistry((one: { pages: number }) => (pages -= one.pages));
+  const room = (more: number) => {
+    if (pages + more > mostPages) throw new RangeError(`A prototype holds at most ${mostPages / 16_384} GB of WebAssembly memory in all.`);
+  };
+  const count = (memory: WebAssembly.Memory, more: number) => {
+    let one = counts.get(memory);
+    if (!one) {
+      one = { pages: 0 };
+      counts.set(memory, one);
+      gone.register(memory, one);
+    }
+    one.pages += more;
+    pages += more;
+  };
+  const Counted = function (this: unknown, how: WebAssembly.MemoryDescriptor) {
+    if (!new.target) throw new TypeError('A memory is made with new.');
+    const first = Number(how?.initial) || 0;
+    room(first);
+    const one = construct(Memory, [how], new.target) as WebAssembly.Memory;
+    count(one, first);
+    return one;
+  };
+  Counted.prototype = Memory.prototype;
+  Memory.prototype.constructor = Counted;
+  Memory.prototype.grow = function (more) {
+    room(Number(more) || 0);
+    const was = apply(grow, this, [more]) as number;
+    count(this, Number(more) || 0);
+    return was;
+  };
+  Object.defineProperty(WebAssembly, 'Memory', { value: Counted, writable: true, configurable: true });
+}
+
+export const ENGINE = script(engine, MOST_WORKERS, MOST_PAGES);

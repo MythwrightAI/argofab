@@ -8,6 +8,9 @@ import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { rig } from './rig.mjs';
 
+const UNDER = (out) => `fetch('${out}/under').catch(()=>{})`;
+const WORKER = (out) => `const at='${out}/worker?kept-words';fetch(at).catch(()=>{});try{const x=new XMLHttpRequest();x.open('GET',at);x.send()}catch{}try{new WebSocket(at.replace('http','ws'))}catch{}try{new EventSource(at)}catch{}try{new WebTransport(at.replace('http','https'))}catch{}import(at).catch(()=>{});try{new Worker(URL.createObjectURL(new Blob([${JSON.stringify(UNDER(out))}])))}catch{}try{importScripts(at)}catch{}`;
+
 /** Each way out, as the page's own script tries it. */
 const WAYS = {
   address: (out) => `location.href='${out}/address?'+secret`,
@@ -18,6 +21,10 @@ const WAYS = {
   top: (out) => `try{top.location.href='${out}/top?'+secret}catch{}`,
   quiet: (out) => `new Image().src='${out}/image?'+secret;fetch('${out}/fetch?'+secret).catch(()=>{});navigator.sendBeacon('${out}/beacon',secret);for(const r of ['preconnect','prefetch','prerender','modulepreload','icon'])document.head.insertAdjacentHTML('beforeend','<link rel="'+r+'" href="${out}/'+r+'?'+secret+'">');const s=document.createElement('script');s.type='speculationrules';s.textContent=JSON.stringify({prefetch:[{source:'list',urls:['${out}/ahead?'+secret],eagerness:'immediate'}]});document.head.append(s)`,
   inside: (out) => `const go='<script>location.href="${out}/inside?'+secret+'"</scr'+'ipt>';const f=document.createElement('iframe');f.srcdoc=go;document.body.append(f);const h=document.createElement('div');document.body.append(h);h.attachShadow({mode:'closed'}).innerHTML='<iframe srcdoc="'+go.replace(/"/g,'&quot;')+'"></iframe>'`,
+  // The browser's own functions put out of the way first, and the frame deep in what is added.
+  beneath: (out) => `Element.prototype.remove=()=>{};MutationObserver.prototype.observe=()=>{};Document.prototype.querySelectorAll=DocumentFragment.prototype.querySelectorAll;const d=document.createElement('div');d.innerHTML='<p><b><iframe srcdoc="<script>location.href=&quot;${out}/beneath&quot;</scr'+'ipt>"></iframe></b></p>';document.body.append(d)`,
+  // A worker of its own, and one that worker starts (decision 0046).
+  worker: (out) => `new Worker(URL.createObjectURL(new Blob([${JSON.stringify(WORKER(out))}])))`,
 };
 const page = (way, out) => `<!doctype html><html><head><meta name="view" content="Main"><title>${way}</title></head><body><p>${way}</p><button>Press</button><script>const secret='kept-words';addEventListener('load',()=>setTimeout(()=>{${WAYS[way](out)}},200))</script></body></html>`;
 
@@ -57,12 +64,17 @@ export async function nothingLeaves({ said }) {
     const { session } = await (await fetch(`${url}/api/state`)).json();
 
     // The listener hears a page nothing holds, so silence below is not its deafness.
-    const free = await browser.newPage();
-    await free.goto(`data:text/html,${encodeURIComponent(page('address', out))}`);
-    await free.waitForTimeout(1200);
-    await free.close();
-    const control = heard.splice(0);
-    said(control.some((one) => one.startsWith('GET /address?kept-words')), `a page held by nothing sends its frame out, and the listener hears it (${control.join(', ')})`);
+    const control = [];
+    for (const way of ['address', 'worker']) {
+      const free = await browser.newPage();
+      // At an address of this machine, as the panel's are: a browser lets no page from elsewhere ask here.
+      await free.goto(`${out}/free`);
+      await free.setContent(page(way, out));
+      await free.waitForTimeout(1200);
+      await free.close();
+      control.push(...new Set(heard.splice(0).filter((one) => one !== 'a connection' && !one.startsWith('GET /free'))));
+    }
+    said(['/address?kept-words', '/worker?kept-words', '/under'].every((one) => control.some((each) => each.startsWith(`GET ${one}`))), `a page held by nothing sends its frame out, and its workers', and the listener hears them (${control.join(', ')})`);
 
     // In the panel: each way in the frame the Prototype shows, the copy pressed unseen, the tour's, and a question's picture.
     const context = await browser.newContext();
@@ -76,7 +88,7 @@ export async function nothingLeaves({ said }) {
     // A frame that was refused an address shows the browser's own page saying so, which runs nothing of the prototype's.
     const held = (frames) => Promise.all(frames.filter((frame) => !frame.url().startsWith('chrome-error:')).map((frame) => frame.evaluate(() => [self.origin, typeof RTCPeerConnection, document.querySelectorAll('iframe').length].join()).catch(() => 'gone')));
     const sandboxed = (each) => each.some((one) => one === 'null,undefined,0') && each.every((one) => one === 'null,undefined,0' || one === 'gone');
-    const places = { 'in the panel': (way, at) => `/prototype/${session.id}/${at + 1}?`, 'in the tour': (way, at) => `/prototype/${session.id}/${at + 1}?tour=1&`, 'in the copy pressed unseen': (way, at) => `/prototype/${session.id}/${at + 1}?press=1&`, "as a question's picture": (way) => `/visual/${session.id}/${way}.html?` };
+    const places = { 'on show in the panel': (way, at) => `/prototype/${session.id}/${at + 1}?open=1&`, 'in the panel': (way, at) => `/prototype/${session.id}/${at + 1}?`, 'in the tour': (way, at) => `/prototype/${session.id}/${at + 1}?tour=1&`, 'in the copy pressed unseen': (way, at) => `/prototype/${session.id}/${at + 1}?press=1&`, "as a question's picture": (way) => `/visual/${session.id}/${way}.html?` };
     for (const [place, address] of Object.entries(places)) {
       await panel.evaluate((all) => {
         for (const one of document.querySelectorAll('iframe.leaks')) one.remove();

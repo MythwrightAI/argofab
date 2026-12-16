@@ -342,7 +342,7 @@ async function ranAlone(scratch: string, folder: string, id: string, post: (path
     assert.equal(ran.ran, true);
     const page = readFileSync(join(String(ran.folder), 'index.html'), 'utf8');
     assert.ok(String(ran.folder).startsWith(join(folder, 'run')) && String(ran.folder).endsWith('-v1'), String(ran.folder));
-    assert.match(page, /^(<!doctype html>)?<script>\(\(\)=>\{for\(const n of \['RTCPeerConnection'[\s\S]*<head[^>]*><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';[^"]*form-action 'none'; base-uri 'none'">/);
+    assert.match(page, /^(<!doctype html>)?<script>\(function locks\([\s\S]*<head[^>]*><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline';[^"]*form-action 'none'; base-uri 'none'">/);
     assert.match(page, /<title>[^<]*, prototype v1<\/title>/);
     assert.ok(!page.includes('Add a minimap'), 'version 1, not the latest');
     const [first] = await lines(1);

@@ -128,7 +128,8 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   `kept.json` (`server/kept.ts`: 2 MiB, one write a second) and nobody is told of. Only the frame asked for with `open=1`,
   the Prototype view's own, is given it. **It saves a file** by the person's press: a download it makes is turned into an
   offer, which `ui/saves.tsx` asks of them and makes the file of; the kinds and what a name may be are
-  `shared/saves.ts`. `test/browser-keeps.mjs`.
+  `shared/saves.ts`. **It runs its own engine**: WebAssembly and workers from its own blobs (`ENGINE_POLICY` in
+  `server/policies.ts`), in the prototype on show alone, at most four workers and 1 GB. `test/browser-keeps.mjs`.
 - The services the person named (argofab-77) are one question of several choices with a card each
   (`ask --services`, `shared/services.ts`, `ui/services.tsx`); what is said on a card goes with the answer's words.
 - A comment on an area (argofab-46): in Comment mode a drag, or the arrows with Enter and Enter (the keyboard on the
@@ -283,7 +284,9 @@ ArgoFab. It keeps no rule of its own about who may do what in a factory.
   a 401 naming the command for a link. A link is a password until it is used: never in a log, a channel or a commit.
 - **What it shows that runs.** A prototype (one made from a template too) and a question's visual are pages of no
   origin: `sandbox allow-scripts` without `allow-same-origin`, `default-src 'none'`, framed only by the panel
-  (`PROTOTYPE_POLICY`), with the locks first in them (`locked`: no peer connection, no frame inside). Opened by
+  (`PROTOTYPE_POLICY`; the prototype on show also compiles WebAssembly and starts workers from its own blobs,
+  `ENGINE_POLICY`, decision 0046), with the locks first in them (`locked`: no peer connection, no frame inside; they hold
+  an accident and a simple try, not a script set on it). Opened by
   themselves, in a tab, they are framed by a page of ours (`around`). They fetch nothing and reach neither the panel nor its API, and talk to the panel by
   `postMessage`, which carries no credential: where it is, what it is laid out as, and its colours (decision 0040),
   which the panel holds to their shape before it shows or sends them. An attached file and a spec's figure are sandboxed and run nothing.

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { request } from 'node:http';
 import { test } from 'node:test';
-import { alone, around, locked, PANEL_POLICY, PROTOTYPE_POLICY } from '../server/policies.ts';
+import { alone, around, ENGINE_POLICY, locked, PANEL_POLICY, PROTOTYPE_POLICY } from '../server/policies.ts';
 import { envName, ROOT } from '../shared/brand.ts';
 import { framedSecret } from '../server/run.ts';
 import { serve } from '../server/serve.ts';
@@ -16,7 +16,7 @@ import { signIn } from './signed.ts';
 test('a framed page has the locks before anything of its own, whatever it says first', () => {
   for (const page of ['<!doctype html><html><head></head><body><p>one</p></body></html>', '<!--> <script>early()</script> <head> --><!DOCTYPE html><head></head>', '<p>no head</p>', '<!-- <head> --><html><head></head></html>']) {
     const held = locked(page);
-    assert.match(held, /^(<!doctype html>)?<script>\(\(\)=>\{for\(const n of \['RTCPeerConnection'/, page);
+    assert.match(held, /^(<!doctype html>)?<script>\(function locks\(\)\s*\{\s*for \(const name of \['RTCPeerConnection', 'webkitRTCPeerConnection'/, page);
     assert.equal(held.startsWith('<!doctype html>'), /doctype/i.test(page), page);
   }
   assert.ok(!/shadowrootmode/i.test(locked('<div><template shadowRootMode = "closed"><iframe></iframe></template></div>').replace(/<script>[\s\S]*?<\/script>/, '')));
@@ -32,6 +32,10 @@ test("the panel and the page around a prototype let a frame show this server's p
   assert.match(html, /<title>A &lt;b&gt; &amp; &quot;c&quot;<\/title>/);
   assert.match(html, /<iframe src="\/run\/a\/1\/b\/page"[^>]*sandbox="allow-scripts"/);
   assert.ok(!/allow-same-origin|connect-src|worker-src|wasm/.test(PROTOTYPE_POLICY));
+  assert.match(PROTOTYPE_POLICY, /frame-src 'none'; object-src 'none'/);
+  // The one on show may compile and start workers of its own, and nothing else is wider.
+  assert.match(ENGINE_POLICY, /script-src 'unsafe-inline' 'wasm-unsafe-eval';.*worker-src blob:;/);
+  assert.equal(ENGINE_POLICY.replace(" 'wasm-unsafe-eval'", '').replace(' worker-src blob:;', ''), PROTOTYPE_POLICY);
   assert.equal(alone('document'), true);
   assert.equal(alone('iframe'), false);
   assert.equal(alone(undefined), false);
