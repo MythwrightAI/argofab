@@ -20,6 +20,7 @@ import { SpecWords } from './specwords.tsx';
 import { indexOf, inView, linesOf } from './contents.ts';
 import { choose, listenViews } from './views.ts';
 import { useLayoutHeard } from './layout.tsx';
+import { hearAlong } from './along.ts';
 import { animationsOff } from './motion.ts';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 import { useAtWork } from './atwork.ts';
@@ -265,6 +266,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   const write = useMemo(() => writesTo(`/api/prototype-kept/${session?.id}`, pageKey), [session?.id]);
   const keeping = useKeeping(frame, address, write);
   const saves = useSaves(frame);
+  useEffect(() => hearAlong(() => frame.current), []);
   useAsked('save-file', saves.save);
   useAsked('leave-file', saves.leave);
   const startOver = () => confirm('Start the prototype over? What you made in it is taken away.') && keeping.startOver();

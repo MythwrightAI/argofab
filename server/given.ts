@@ -158,6 +158,20 @@ function offers(most: number): void {
 
 export const OFFERS = script(offers, MOST_SAVED);
 
+/**
+ * The keyboard is the prototype's while it is in it, so the two keys that go along the panel's views are handed up from
+ * there, where the page has no use of its own for them.
+ */
+function along(): void {
+  const tell = parent.postMessage.bind(parent);
+  addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab' || !event.ctrlKey || event.altKey || event.metaKey || event.defaultPrevented) return;
+    event.preventDefault();
+    tell({ type: 'argofab:along', by: event.shiftKey ? -1 : 1 }, '*');
+  });
+}
+export const ALONG = script(along);
+
 /** Workers alive at once, and the WebAssembly memory held in all, in pages of 64 KB (1 GB). */
 const MOST_WORKERS = 4;
 const MOST_PAGES = 16_384;

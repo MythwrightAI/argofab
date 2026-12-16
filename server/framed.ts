@@ -5,7 +5,7 @@ import type { ServerResponse } from 'node:http';
 import { extname } from 'node:path';
 import { brand } from '../shared/brand.ts';
 import { servedPalette } from '../shared/palette.ts';
-import { EMPTY_STORAGE, ENGINE, OFFERS } from './given.ts';
+import { ALONG, EMPTY_STORAGE, ENGINE, OFFERS } from './given.ts';
 import { ENGINE_POLICY, FRAMED_HEADERS, locked, RUN_HEADERS } from './policies.ts';
 
 /** What a visual is served as. */
@@ -100,5 +100,5 @@ export function prototype(response: ServerResponse, html: string, { storage, pre
     ...(runs ? RUN_HEADERS : storage ? { ...FRAMED_HEADERS, 'content-security-policy': ENGINE_POLICY } : FRAMED_HEADERS),
     'content-type': 'text/html; charset=utf-8',
   });
-  response.end(locked(withHelper(html) + (pressed ? PRESSES : ''), (storage ? storage + ENGINE : EMPTY_STORAGE) + OFFERS));
+  response.end(locked(withHelper(html) + (pressed ? PRESSES : ''), (storage ? storage + ENGINE : EMPTY_STORAGE) + OFFERS + (storage && !runs ? ALONG : '')));
 }

@@ -5,6 +5,7 @@
 
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { alongTheViews } from './browser-along.mjs';
 import { rig, settled, until } from './rig.mjs';
 
 const CARDS = [
@@ -189,6 +190,8 @@ export async function chatBeside({ said, shots }) {
     await settled(page);
     const follows = await page.locator(CHAT).count();
     said(wider === was + 48 && reopened === wider && follows === 1, `its width is moved by the keys and kept, and left open it is open on every view (${JSON.stringify({ was, wider, reopened, follows })})`);
+
+    await alongTheViews({ page, said });
 
     // Narrow: over the view, whole in the window.
     await page.setViewportSize({ width: 620, height: 760 });

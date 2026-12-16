@@ -13,6 +13,7 @@ import { now } from './live.ts';
 import { chatShown } from './side.ts';
 import type { ViewId } from './views.ts';
 import { choose, chosenView } from './views.ts';
+import { goAlong } from './along.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
@@ -182,6 +183,8 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   // One key adds a row, and one saves, in whichever of the Setup and the Team is in front: a key has one command.
   add('row.add', 'Add a member to the team, or something for Mythwright to set up', () => (typing() ? false : inTeam() ? ask('team-add') : inSetup() ? ask('setup-add') : false), () => teaming() || setting());
   add('view.save', 'Save the setup', () => (inSetup() ? ask('setup-save') : false), setting);
+  add('view.next', 'Show the next view, round to the first after the last', () => (switching() ? goAlong(1) : false), switching);
+  add('view.before', 'Show the view before, round to the last before the first', () => (switching() ? goAlong(-1) : false), switching);
   const building = () => !actions.connecting() && state()?.phase === 'approved' && !state()?.building;
   add('team.start', 'Build: your agents start working on the cards that can start now', () => (building() ? ask('team-start') : false), building);
   add('spec.approve', 'Approve the spec and its prototype', () => {
@@ -281,6 +284,8 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         'alt+5': 'view.setup',
         'mod+6': 'view.team',
         'alt+6': 'view.team',
+        'ctrl+tab': 'view.next',
+        'ctrl+shift+tab': 'view.before',
         a: 'row.add',
         'mod+s': 'view.save',
         'alt+b': 'team.start',
@@ -333,6 +338,7 @@ export function shortcutGroups(app: MoonGlass): [string, [string, string][]][] {
           [
             ['← →', 'Move along them'],
             ['Home End', 'The first or the last'],
+            ['Ctrl+Tab  Ctrl+Shift+Tab', 'The next or the one before, from anywhere, in a window of its own; in a browser\'s tab those keys are the browser\'s, and Alt+1 to 7 go to each'],
           ],
         ],
       ]
