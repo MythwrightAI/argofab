@@ -93,12 +93,22 @@ test('the panel answers at 127.0.0.1 alone, and a prototype that runs by itself 
     assert.ok(outer.body.includes(inside));
     const shown = await ask(inside, { ...local, 'sec-fetch-dest': 'iframe' });
     assert.equal(shown.status, 200);
-    assert.equal(shown.headers['content-security-policy'], PROTOTYPE_POLICY);
-    assert.match(String(shown.headers['permissions-policy']), /camera=\(\).*clipboard-write=\(\)/);
+    assert.equal(shown.headers['content-security-policy'], ENGINE_POLICY);
+    assert.match(String(shown.headers['permissions-policy']), /camera=\(\).*clipboard-write=\(\)$/);
     assert.match(shown.body, /<p>one<\/p>/);
     assert.equal((await ask(inside, { ...local, 'sec-fetch-dest': 'document' })).status, 404, 'the page inside is shown in its window only');
     assert.equal((await ask(`/run/${id}/1/${framedSecret(secret)}`, local)).status, 404, 'what opens the page inside opens no window');
     assert.equal((await ask(`${run}/page`, local)).status, 404, "nor the window's secret the page inside");
+
+    // What it keeps is written by the page around it alone: its secret in a header, from its own address.
+    const keeps = `/run/${id}/1/kept`;
+    const key = { 'x-run-key': secret, 'sec-fetch-site': 'same-origin' };
+    for (const [why, headers] of Object.entries({ 'no key': { 'sec-fetch-site': 'same-origin' }, 'the key of the page inside': { ...key, 'x-run-key': framedSecret(secret) }, 'another page of this machine': { ...key, 'sec-fetch-site': 'same-site' }, 'a page of no origin': { ...key, 'sec-fetch-site': 'cross-site' } })) assert.equal((await ask(keeps, { ...local, ...headers })).status, 401, why);
+    assert.equal((await ask(keeps, { ...local, ...key })).status, 200);
+    assert.equal((await ask(keeps, { ...cookie, ...key })).status, 421, "nor at the panel's address");
+    assert.equal((await ask(`/run/${id}/2/kept`, { ...local, ...key })).status, 401, 'the key is that version\'s');
+    const write = (headers: Record<string, string>) => fetch(`http://127.0.0.1:${served.port}${keeps}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', ...headers }, body: '[]' });
+    assert.equal((await write(key)).status, 421, 'a write is to its own address');
 
     const framed = await ask(page, { ...cookie, 'sec-fetch-dest': 'iframe' });
     assert.match(framed.body, /<p>one<\/p>/);

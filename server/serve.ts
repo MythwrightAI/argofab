@@ -20,7 +20,7 @@ import { Answer, file, json, raw, send } from './answers.ts';
 import { Doors } from './auth.ts';
 import { prototype, VISUAL_TYPES, withShown } from './framed.ts';
 import { buildOf, COMMIT, MOONGLASS } from './about.ts';
-import { alone, around, FRAMED_HEADERS, pictured } from './policies.ts';
+import { alone, around, aroundRun, FRAMED_HEADERS, pictured } from './policies.ts';
 import { guides, instructions, message } from './instructions.ts';
 import { Kept } from './kept.ts';
 import { Listening } from './listening.ts';
@@ -42,7 +42,7 @@ import { Store } from './store.ts';
 import { Watched } from './watched.ts';
 import { checkedProfile, NO_PROFILE, profileToml, readProfile, saysAnything } from '../shared/profile.ts';
 import { writeWhole } from './files.ts';
-import { framedSecret, opensRun, runPage, runTitle, writeRun } from './run.ts';
+import { framedSecret, iconOf, opensRun, runPage, runTitle, writeRun } from './run.ts';
 import { Commands, entryLines, fileLines, newestFirst } from './devtools.ts';
 import { withTourScript } from '../../moonglass/src/core/tourbridge.ts';
 import { openWindow, WINDOW_WHERE } from '../cli/window.ts';
@@ -318,15 +318,32 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     }
     // A prototype run as an application of its own (argofab-44, decision 0043): its window has no sign-in of the panel's,
     // so its address carries a secret that opens that one version alone, held as a prototype is.
+    if (method === 'GET' && (path === '/run/run.js' || path === '/run/run.css')) return file(response, dist, path.slice('/run'.length));
+    // What it keeps, written by the page around it alone, whose secret goes as a header: a page elsewhere sends none, and
+    // the page inside can read neither that secret nor this answer (decision 0046).
+    const runKept = path.match(/^\/run\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([0-9]+)\/kept$/);
+    if (runKept && (method === 'GET' || method === 'POST')) {
+      const key = request.headers['x-run-key'];
+      const ours = (request.headers['sec-fetch-site'] ?? 'same-origin') === 'same-origin' && (method === 'GET' || origin === `http://${host}`);
+      if (!ours || typeof key !== 'string' || !store.get(runKept[1]!) || !opensRun(join(store.dir, 'sessions', runKept[1]!), Number(runKept[2]), key)) throw new Answer(401, 'What a prototype keeps is kept by its own window alone: press Run in the panel again.');
+      return keeping.answer(request, response, runKept[1]!);
+    }
     const run = method === 'GET' && path.match(/^\/run\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([0-9]+)\/([A-Za-z0-9_-]{16,64})(\/page)?$/);
     if (run) {
       const session = store.get(run[1]!);
       const html = session && opensRun(join(store.dir, 'sessions', session.id), Number(run[2]), run[3]!, Boolean(run[4])) && store.prototype(session, Number(run[2]));
       if (!session || !html) throw new Answer(404, 'There is no such run of a prototype: press Run in the panel again.');
       const title = runTitle(titleOf(session.state), Number(run[2]));
-      if (!run[4]) return within(title, `/run/${run[1]}/${run[2]}/${framedSecret(run[3]!)}/page`);
+      if (!run[4]) {
+        const inside = `/run/${run[1]}/${run[2]}/${framedSecret(run[3]!)}/page`;
+        // A panel built before there was one shows the prototype all the same, keeping nothing.
+        if (!existsSync(join(dist, 'run.js'))) return within(title, inside);
+        const page = aroundRun(inside, { title, name: titleOf(session.state), version: Number(run[2]), icon: iconOf(html) });
+        response.writeHead(200, page.headers);
+        return response.end(page.html);
+      }
       if (byItself) throw new Answer(404, 'This page is shown inside its window only.');
-      return prototype(response, runPage(html, title));
+      return prototype(response, runPage(html, title), { storage: keeping.storage(session.id), runs: true });
     }
     const visual = method === 'GET' && path.match(/^\/visual\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([^/]+)$/);
     if (visual) {
@@ -628,8 +645,9 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       const html = Number.isInteger(version) ? store.prototype(session, version) : null;
       if (!html) throw new Answer(404, `There is no version ${String(body.version)} of the prototype to run.`);
       const written = writeRun(join(store.dir, 'sessions', session.id), session, version, html);
-      const opened = openWindow(`http://localhost:${port}/run/${session.id}/${version}/${written.secret}`, { id: written.id, title: written.title });
-      return send(response, 200, { folder: written.folder, ...('ran' in opened ? { ran: true } : { missing: `No window to run it in was found (${WINDOW_WHERE}). It is saved in ${written.folder}; it opens here meanwhile.` }) });
+      const address = `http://localhost:${port}/run/${session.id}/${version}/${written.secret}`;
+      const opened = openWindow(address, { id: written.id, title: written.title, icon: written.icon });
+      return send(response, 200, { folder: written.folder, ...('ran' in opened ? { ran: true } : { address, missing: `No window to run it in was found (${WINDOW_WHERE}). It is saved in ${written.folder}; it opens here meanwhile.` }) });
     }
     if (path === '/api/models') {
       // What a program of Mythwright's may run on, as the person picks it for somebody on the team (argofab-96).

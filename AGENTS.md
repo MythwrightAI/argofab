@@ -84,6 +84,9 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   writes it out as a folder of the session's, `run/<project>-v<N>/index.html`, its policy said in its own head, and
   `serve.ts` starts moon glass's window (`cli/window.ts`'s `openWindow` with the app's own id and title) on
   `/run/<session>/<N>/<secret>`; with no window found it says so and opens the prototype in a tab as Open alone did.
+  The page at that address is ours (`ui/run.tsx`, built as `dist/run.js`), with the prototype in a frame: it keeps its
+  work as the panel does, asks of what it saves, has Start over in a line at its foot, and lets it fill the screen
+  (decision 0046). The window's icon is the PNG the page's head carries, or the panel's (`iconOf`).
   The checks never open a window: `test/standin-window.mjs` stands in for it (`ARGOFAB_WINDOW`, `rig.mjs`'s
   `windowAt`).
 - The wait before approval (argofab-79): `argofab spec draft` sends sections of the spec ahead of the whole, kept as the
@@ -292,7 +295,8 @@ ArgoFab. It keeps no rule of its own about who may do what in a factory.
   which the panel holds to their shape before it shows or sends them. An attached file and a spec's figure are sandboxed and run nothing.
 - **A prototype run as an application** (decision 0043) is shown its version at `/run/<session>/<N>/<secret>`, with
   no sign-in, at `localhost`: the secret, made once a version and kept in the session's `run/keys/`, opens that one page and nothing
-  else: ours, with the prototype in a frame at an address made from the secret, which says nothing of it.
+  else: ours, with the prototype in a frame at an address made from the secret, which says nothing of it. What the prototype keeps is
+  written at `/run/<session>/<N>/kept` by that page alone, the secret a header (`x-run-key`) and never in an address there.
   `test/browser-leaks.mjs` plays every way out against a listener: run it after changing any of this. Every other route stays behind the sign-in.
 - **The agent's door** (`server/auth.ts`). An invitation is shown once, works once and lasts an hour. It is traded
   for a credential, and only hashes of either are kept, compared in constant time. One agent holds the door at a

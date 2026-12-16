@@ -14,7 +14,7 @@ try {
   const answer = await fetch(url, { signal: AbortSignal.timeout(10_000) });
   const page = await answer.text();
   // The page around holds the prototype in a frame: what that one is held to, too.
-  const inside = page.match(/<iframe src="([^"]+)"/)?.[1];
+  const inside = page.match(/(?:<iframe src|data-src)="([^"]+)"/)?.[1];
   const framed = inside ? await fetch(new URL(inside, url), { signal: AbortSignal.timeout(10_000) }) : null;
   Object.assign(said, { inside: framed && { status: framed.status, policy: framed.headers.get('content-security-policy') ?? '' } });
   Object.assign(said, { status: answer.status, policy: answer.headers.get('content-security-policy') ?? '', named: page.match(/<title>([^<]*)<\/title>/i)?.[1] ?? '', bytes: page.length });

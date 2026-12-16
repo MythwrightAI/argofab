@@ -269,12 +269,11 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   useAsked('leave-file', saves.leave);
   const startOver = () => confirm('Start the prototype over? What you made in it is taken away.') && keeping.startOver();
   useAsked('start-over', () => keeping.kept && startOver());
-  // Where no window to run it in is found: a new tab in a browser; in the panel's own window, which opens no tab, the
-  // prototype alone filling it, as Open alone did before Run (argofab-26).
-  const openAlone = () => {
-    if (!address) return;
+  // Where no window to run it in is found: Run's own address in a new tab of a browser, so what is made there is kept all
+  // the same; in the panel's own window, which opens no tab, the prototype alone filling it (argofab-26).
+  const openAlone = (at: string) => {
     if (isDesktop()) setAlone(true);
-    else window.open(address, '_blank', 'noopener,noreferrer');
+    else window.open(at, '_blank', 'noopener,noreferrer');
   };
   // ▶ Run (argofab-44, decision 0043): the version shown written out as its own folder and started in moon glass's window
   // as a program of its own; what came of it said under the prototype until another version is shown.
@@ -282,10 +281,10 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   const run = () => {
     if (!address) return;
     const shownNow = version;
-    send<{ folder: string; ran?: boolean; missing?: string }>('/api/run', { version: shownNow }).then(
+    send<{ folder: string; ran?: boolean; missing?: string; address?: string }>('/api/run', { version: shownNow }).then(
       (answer) => {
         setRan({ version: shownNow, said: answer.missing ?? `Version ${shownNow} runs in a window of its own. It is saved in ${answer.folder}.` });
-        if (answer.missing) openAlone();
+        if (answer.address) openAlone(answer.address);
       },
       (failed: Error) => setRan({ version: shownNow, said: failed.message }),
     );

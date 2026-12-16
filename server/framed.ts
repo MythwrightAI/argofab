@@ -6,7 +6,7 @@ import { extname } from 'node:path';
 import { brand } from '../shared/brand.ts';
 import { servedPalette } from '../shared/palette.ts';
 import { EMPTY_STORAGE, ENGINE, OFFERS } from './given.ts';
-import { ENGINE_POLICY, FRAMED_HEADERS, locked } from './policies.ts';
+import { ENGINE_POLICY, FRAMED_HEADERS, locked, RUN_HEADERS } from './policies.ts';
 
 /** What a visual is served as. */
 export const VISUAL_TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
@@ -95,10 +95,9 @@ export function withShown(name: string, bytes: Buffer, whole = false, nonce = ''
  * API, or be framed by another page; opened alone in a tab, it is held the same. The one on show is given the storage
  * of its work (kept.ts) and may run an engine of its own; any other has a storage that begins empty and tells nobody.
  */
-export function prototype(response: ServerResponse, html: string, { storage, pressed = false }: { storage?: string; pressed?: boolean } = {}): void {
+export function prototype(response: ServerResponse, html: string, { storage, pressed = false, runs = false }: { storage?: string; pressed?: boolean; runs?: boolean } = {}): void {
   response.writeHead(200, {
-    ...FRAMED_HEADERS,
-    ...(storage ? { 'content-security-policy': ENGINE_POLICY } : {}),
+    ...(runs ? RUN_HEADERS : storage ? { ...FRAMED_HEADERS, 'content-security-policy': ENGINE_POLICY } : FRAMED_HEADERS),
     'content-type': 'text/html; charset=utf-8',
   });
   response.end(locked(withHelper(html) + (pressed ? PRESSES : ''), (storage ? storage + ENGINE : EMPTY_STORAGE) + OFFERS));

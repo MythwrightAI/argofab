@@ -138,7 +138,7 @@ async function runs({ page, said, shown, data }) {
     await tab?.close();
     await page.waitForFunction((at) => /^No window to run it in was found/.test(document.querySelector(at)?.textContent ?? ''), `${shown} .run-told`, { timeout: 5_000 }).catch(() => undefined);
     const missing = await page.textContent(`${shown} .run-told`);
-    said(/\/prototype\/[0-9-a-f]+\/2\?by=[A-Za-z0-9_-]+$/.test(opened) && /^No window to run it in was found \(.*\)\. It is saved in .*-v2; it opens here meanwhile\.$/.test(missing), `with no window to run it in, Run says so and where it is saved, and opens the prototype in a new tab (${opened}; ${missing})`);
+    said(/^http:\/\/localhost:\d+\/run\/[0-9-a-f]+\/2\/[A-Za-z0-9_-]+$/.test(opened) && /^No window to run it in was found \(.*\)\. It is saved in .*-v2; it opens here meanwhile\.$/.test(missing), `with no window to run it in, Run says so and where it is saved, and opens the prototype in a new tab (${opened}; ${missing})`);
 
     // In the panel's own window, stood in for: no tab, but the prototype alone over the whole window; Back returns.
     await page.evaluate(() => {

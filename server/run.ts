@@ -14,10 +14,10 @@ import { brand } from '../shared/brand.ts';
 import { titleOf } from '../shared/session.ts';
 import type { Session } from './store.ts';
 import { writeWhole } from './files.ts';
-import { locked, PROTOTYPE_POLICY } from './policies.ts';
+import { ENGINE_POLICY, locked } from './policies.ts';
 
 /** What the page's own head says of its policy: the server's, less what only a header can say. */
-const HEAD_POLICY = PROTOTYPE_POLICY.split('; ')
+const HEAD_POLICY = ENGINE_POLICY.split('; ')
   .filter((one) => !/^(frame-ancestors|sandbox)\b/.test(one))
   .join('; ');
 
@@ -63,6 +63,29 @@ export function runPage(html: string, title: string): string {
   return `<!doctype html><html><head>${said}${named}</head><body>${untitled}</body></html>`;
 }
 
+/** The largest icon a page may give its window, in bytes and on a side. */
+const MOST_ICON = 64 * 1024;
+const MOST_SIDE = 512;
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/**
+ * The icon the page's head carries (`<link rel="icon" href="data:image/png;base64,…">`), taken by what its own bytes say:
+ * a whole PNG, its header first and its end last, no larger than that. Null where there is none, or it is anything else.
+ */
+export function iconOf(html: string): Buffer | null {
+  const head = html.slice(0, Math.max(0, html.search(/<\/head>|<body[\s>]/i)));
+  for (const [link] of head.matchAll(/<link\s[^>]*>/gi)) {
+    if (!/\srel\s*=\s*["']?(?:shortcut )?icon["'\s>]/i.test(link)) continue;
+    const said = link.match(/\shref\s*=\s*["']?data:image\/png;base64,([A-Za-z0-9+/]+={0,2})["'\s>]/i)?.[1];
+    if (!said || said.length > MOST_ICON * 1.4) continue;
+    const bytes = Buffer.from(said, 'base64');
+    if (bytes.length > MOST_ICON || bytes.length < 57 || !bytes.subarray(0, 8).equals(PNG) || bytes.readUInt32BE(8) !== 13 || bytes.toString('latin1', 12, 16) !== 'IHDR' || bytes.toString('latin1', bytes.length - 8, bytes.length - 4) !== 'IEND') continue;
+    const sides = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+    if (sides.every((one) => one > 0 && one <= MOST_SIDE)) return bytes;
+  }
+  return null;
+}
+
 /** A run written out: its folder, its page, the window's id and title, and the secret of its address. */
 export interface Written {
   folder: string;
@@ -70,6 +93,8 @@ export interface Written {
   id: string;
   title: string;
   secret: string;
+  /** The page's own icon, as a file; none where it carries none, and the panel's is the window's. */
+  icon: string | null;
 }
 
 /**
@@ -89,7 +114,10 @@ export function writeRun(sessionFolder: string, session: Session, version: numbe
   const kept = join(keys, String(version));
   const secret = existsSync(kept) ? readFileSync(kept, 'utf8').trim() : randomBytes(24).toString('base64url');
   if (!existsSync(kept)) writeWhole(kept, `${secret}\n`);
-  return { folder, page, id: runId(name, version), title, secret };
+  const own = iconOf(html);
+  const icon = own && join(folder, 'icon.png');
+  if (icon) writeWhole(icon, own);
+  return { folder, page, id: runId(name, version), title, secret, icon };
 }
 
 /** What opens the page inside the window's: it is shown, and says nothing of the secret the window itself was given, which

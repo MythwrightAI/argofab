@@ -83,13 +83,15 @@ where the panel asks for the frame the Prototype view shows, and Run for the one
      own constructors again. They keep the browser's functions before the page can put others in their place, look
      through all that is added (`iframe`, `frame`, `object`, `embed`, `fencedframe`), and watch every shadow tree too.
      `frame-src 'none'` and `object-src 'none'` are said outright.
-4. **Run is an application.** The page around it (0047) also asks for it: it has Start over, the offer to save, and the
-   wider policy for its one frame. In its own window the prototype may go full screen and has every key, and its own icon:
-   the PNG its head carries as `data:`, at most 64 KB, its size read from its own first bytes and no larger than 512 by
-   512, else the panel's. The secret that may write what is kept is the window's alone, sent as a header of its own with
-   the host, the origin and `Sec-Fetch-Site` held to; the page inside is at an address that can only be read and says
-   nothing of it. What is kept is never written into the page around. The window's own
-   part is moon glass's (moonglass-152, in its 0.189.0): its icon read safely, its downloads, its full-screen notice.
+4. **Run is an application.** The page around it (0047) also asks for it: it has Start over, the offer to save, and
+   the wider policy for its one frame. Start over stands in a line at the window's foot, which says it is a prototype
+   and that what is made in it is kept. Where no window is found, the same address opens in a tab, and keeps the work
+   too. In its own window the prototype may go full screen and has every key, and its own icon: the PNG its head
+   carries as `data:`, at most 64 KB, its size read from its own first bytes and no larger than 512 by 512, else the
+   panel's. The secret that may write what is kept is the window's alone, sent as a header of its own with the host,
+   the origin and `Sec-Fetch-Site` held to; the page inside is at an address that can only be read and says nothing of
+   it. What is kept is never written into the page around. The window's own part is moon glass's (moonglass-152, in
+   its 0.189.0): its icon read safely, its downloads, its full-screen notice.
 
 Each is its own commit, with a test that it does what it says and that it opens nothing else.
 

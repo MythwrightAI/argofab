@@ -12,6 +12,7 @@ import { script } from './inpage.ts';
 
 /** What no page here needs of the machine. */
 const NEVER = ['camera', 'microphone', 'geolocation', 'display-capture', 'usb', 'serial', 'hid', 'bluetooth', 'midi', 'payment', 'clipboard-read'];
+/** What a page is refused of the machine, said in its headers. */
 const denied = (more: readonly string[] = []) => [...NEVER, ...more].map((one) => `${one}=()`).join(', ');
 
 /** Said of every page: nothing guessed of its kind, nothing told of where it was, nothing looked up ahead of need. */
@@ -72,6 +73,9 @@ export const FRAMED_HEADERS: Record<string, string> = {
   'permissions-policy': denied(['clipboard-write', 'fullscreen']),
 };
 
+/** The page inside Run's window: an engine of its own, and the whole screen where the person asks for it (decision 0046). */
+export const RUN_HEADERS: Record<string, string> = { ...EVERY, 'content-security-policy': ENGINE_POLICY, 'permissions-policy': denied(['clipboard-write']) };
+
 /**
  * Whether the browser asks for a page to show by itself (a tab, a window), not in a frame: it is then given the page
  * around it. One that does not say (a program, an old browser) is given the page itself, held by its own policy.
@@ -93,7 +97,27 @@ export function around(src: string, title: string): { headers: Record<string, st
       'x-frame-options': 'DENY',
       'permissions-policy': denied(['clipboard-write']),
     },
-    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(title)}</title><style nonce="${nonce}">html,body{height:100%;margin:0;background:#131416}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><iframe src="${escaped(src)}" title="${escaped(title)}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><script nonce="${nonce}">const frame=document.querySelector('iframe');frame.addEventListener('load',()=>frame.focus());addEventListener('focus',()=>frame.focus())</script></body></html>`,
+    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(title)}</title><style nonce="${nonce}">html,body{height:100%;margin:0;background:#131416}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><iframe src="${escaped(src)}" title="${escaped(title)}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><script nonce="${nonce}">const frame=document.querySelector('iframe');frame.addEventListener('load',()=>{frame.style.background='#fff';frame.focus()});addEventListener('focus',()=>frame.focus())</script></body></html>`,
+  };
+}
+
+/**
+ * The page around a prototype that runs by itself: ours, its script the built ui/run.tsx alone. It may ask this server
+ * and nothing else, and lets its frame go full screen. It says nothing of its own secret (ui/run.tsx reads its address).
+ */
+export function aroundRun(src: string, given: { title: string; name: string; version: number; icon: Buffer | null }): { headers: Record<string, string>; html: string } {
+  const nonce = randomBytes(16).toString('base64');
+  return {
+    headers: {
+      ...EVERY,
+      'content-type': 'text/html; charset=utf-8',
+      'content-security-policy': ["default-src 'none'", `script-src 'nonce-${nonce}'`, `style-src 'nonce-${nonce}'`, 'img-src data:', "connect-src 'self'", "frame-src 'self'", "frame-ancestors 'none'", "form-action 'none'", "base-uri 'none'"].join('; '),
+      'cross-origin-opener-policy': 'same-origin',
+      'cross-origin-resource-policy': 'same-origin',
+      'x-frame-options': 'DENY',
+      'permissions-policy': `${denied(['clipboard-write'])}, fullscreen=*`,
+    },
+    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(given.title)}</title>${given.icon ? `<link rel="icon" href="data:image/png;base64,${given.icon.toString('base64')}">` : ''}<link rel="stylesheet" nonce="${nonce}" href="/run/run.css"></head><body><div id="run" data-src="${escaped(src)}" data-name="${escaped(given.name)}" data-version="${given.version}"></div><script type="module" nonce="${nonce}" src="/run/run.js"></script></body></html>`,
   };
 }
 

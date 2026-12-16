@@ -1,9 +1,11 @@
 // What a prototype may do besides run (argofab-81, decision 0046), on a server of its own: it keeps its work through a
 // reload, its own and the panel's, and into its next version; Start over takes it away, beside the version and over one
 // that shows nothing; and what another frame says is not heard. A download it makes is offered, and is a file at the
-// person's press and never before. It runs an engine of its own, held to what a machine can spare.
+// person's press and never before. It runs an engine of its own, held to what a machine can spare. And Run's
+// window has all of it, by itself.
 
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { rig, until } from './rig.mjs';
 
 const PROTOTYPE = (version) => `<!doctype html><html><head><title>Counter</title></head><body>
@@ -137,8 +139,61 @@ async function runsItsEngine({ page, inside, agent, said, id, version }) {
   said(copies.every((one) => /"wasm":"CompileError"/.test(one) && /"workers":\["(refused|SecurityError)"/.test(one)), `a copy of it, the tour's or the one pressed unseen, runs neither (${copies.join(' ')})`);
 }
 
+const WHOLE = PROTOTYPE(9).replace('</body>', '<button id="whole">Whole screen</button><button id="export">Export</button><script>document.getElementById("whole").onclick = () => document.documentElement.requestFullscreen().then(() => document.getElementById("whole").textContent = "whole", (error) => document.getElementById("whole").textContent = error.name);document.getElementById("export").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["run"])); a.download = "run.txt"; a.click(); };</script></body>');
+
+/** Run's window is an application: it has the keyboard, keeps its work, saves a file, goes full screen, and its page
+ *  around has Start over. */
+async function runsByItself({ page, inside, agent, post, unsigned, said, shots, url, id, version }) {
+  await agent('prototype', { html: WHOLE });
+  await inside.locator('#version:has-text("Version 9")').waitFor({ timeout: 10_000 });
+  await inside.locator('#whole').click();
+  await page.waitForTimeout(300);
+  const panel = await inside.locator('#whole').textContent();
+  const { folder } = await post('/api/run', { version });
+  const secret = readFileSync(join(dirname(folder), 'keys', String(version)), 'utf8').trim();
+  const run = await (await unsigned()).newPage();
+  const errors = [];
+  run.on('pageerror', (error) => errors.push(String(error)));
+  await run.goto(`http://localhost:${new URL(url).port}/run/${id}/${version}/${secret}`);
+  const own = run.frameLocator('iframe');
+  await own.locator('#add').waitFor({ timeout: 10_000 });
+  const keyboard = await run.evaluate(() => document.activeElement?.tagName);
+  const start = await run.locator('footer button').count();
+  await own.locator('#add').click();
+  await own.locator('#add').click();
+  await run.waitForSelector('footer button:has-text("Start over")', { timeout: 10_000 });
+  await run.waitForTimeout(1_300);
+  if (shots) await run.screenshot({ path: `${shots}/run-kept.png` });
+  await run.reload();
+  const again = await own.locator('#count:text-is("2")').waitFor({ timeout: 10_000 }).then(() => '2', () => own.locator('#count').textContent());
+  await own.locator('#reset').click();
+  const itself = await own.locator('#count:text-is("40")').waitFor({ timeout: 10_000 }).then(() => '40', () => own.locator('#count').textContent());
+  said(keyboard === 'IFRAME' && start === 0 && again === '2' && itself === '40', `in Run's window the prototype has the keyboard and keeps its work, through a reload of the window's and its own (${JSON.stringify({ keyboard, start, again, itself })})`);
+
+  await own.locator('#export').click();
+  const asks = (await (await run.waitForSelector('.prototype-saves')).innerText()).replace(/\s+/g, ' ');
+  if (shots) await run.screenshot({ path: `${shots}/run-offer.png` });
+  const [file] = await Promise.all([run.waitForEvent('download', { timeout: 10_000 }), run.keyboard.press('Alt+e')]);
+  const saved = `${file.suggestedFilename()}: ${readFileSync(await file.path(), 'utf8')}`;
+  await own.locator('#whole').click();
+  await own.locator('#whole:not(:text-is("Whole screen"))').waitFor({ timeout: 5_000 });
+  const whole = await own.locator('#whole').textContent();
+  await run.evaluate(() => document.exitFullscreen().catch(() => undefined));
+  said(/^Counter offers a file run\.txt: a text file, 3 bytes/.test(asks) && saved === 'run.txt: run' && whole === 'whole' && panel === 'TypeError', `it saves a file at the person's press and may fill the screen, which the one in the panel may not (${JSON.stringify({ asks, saved, whole, panel })})`);
+
+  await run.click('footer button:has-text("Start over")');
+  const asked = (await run.locator('footer').innerText()).replace(/\s+/g, ' ');
+  await run.click('footer button:has-text("Start over")');
+  const over = await own.locator('#count:text-is("0")').waitFor({ timeout: 10_000 }).then(() => '0', () => own.locator('#count').textContent());
+  await run.waitForTimeout(600);
+  const left = await run.locator('footer').innerText();
+  // The page inside has neither the window's secret nor a way to write by its address.
+  const told = await run.frames()[1].evaluate(async () => [location.href, document.referrer, await fetch(location.href.replace(/[^/]+\/page$/, 'kept'), { method: 'POST', body: '[]' }).then((answer) => answer.status, (error) => error.name)]);
+  said(/Take away what you made in it\?/.test(asked) && over === '0' && !/Start over/.test(left) && !told.join(' ').includes(secret) && told[2] === 'TypeError' && !errors.length, `Start over stands around it, asked once more, and the page inside is told no secret and can write nothing itself (${JSON.stringify({ asked, over, left, told: told.slice(1), errors })})`);
+}
+
 export async function prototypeKeeps({ said, shots }) {
-  const { url, browser, post, end, fetch } = await rig();
+  const { url, browser, unsigned, post, end, fetch } = await rig();
   try {
     await post('/api/begin', { text: 'A counter' });
     const { code } = await post('/api/invitation');
@@ -224,6 +279,7 @@ export async function prototypeKeeps({ said, shots }) {
     said(offered && left && !(await keeps()), 'a version that shows nothing, where something was kept, has Start over offered in its place');
     await offersFiles({ page, inside, agent, said, shots });
     await runsItsEngine({ page, inside, agent, said, id: session.id, version: 5 });
+    await runsByItself({ page, inside, agent, post, unsigned, said, shots, url, id: session.id, version: 6 });
     const own = errors.filter((one) => !/old work/.test(one));
     said(!own.length, `no error on the page (${own.join(' | ')})`);
   } finally {

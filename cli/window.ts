@@ -76,11 +76,13 @@ function pathFor(program: string, path: string): string {
 export interface Named {
   id: string;
   title: string;
+  /** Its icon, a PNG; the panel's where none is said. */
+  icon?: string | null;
 }
 
 /** What the window is started with, for the page at `url`: the panel's, unless another app's name is given. */
 export function windowArgs(program: string, url: string, more: readonly string[] = [], as: Named = { id: brand.id, title: brand.name }): string[] {
-  return ['--url', url, '--id', as.id, '--title', as.title, '--icon', pathFor(program, ICON), ...more];
+  return ['--url', url, '--id', as.id, '--title', as.title, '--icon', pathFor(program, as.icon ?? ICON), ...more];
 }
 
 /** A command line as it would be typed, each part quoted where it needs to be. */
