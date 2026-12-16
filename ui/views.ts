@@ -31,9 +31,15 @@ export function choose(view: ViewId): void {
   tell();
 }
 
+// Another view whose words are on the screen too: the conversation, in the drawer beside the one in front (side.ts).
+let also: () => ViewId | null = () => null;
+export function alsoInFront(says: () => ViewId | null): void {
+  also = says;
+}
+
 /** Whether something arrived in a view since the person last had it in front. */
 export function isNew(view: ViewId): boolean {
-  return view !== chosen && latest[view] > seen[view];
+  return view !== chosen && view !== also() && latest[view] > seen[view];
 }
 
 /** What counts as new in each view: something the agent said or asked; a new version. */
@@ -57,7 +63,14 @@ export function track(told: Told | null): void {
     chosen = 'prototype';
   }
   seen[chosen] = latest[chosen];
+  sawBeside();
   tell();
+}
+
+/** What stands beside the view in front was seen as it stands there. */
+export function sawBeside(): void {
+  const beside = also();
+  if (beside) seen[beside] = latest[beside];
 }
 
 /** Starts a view's count afresh from what is there now (a page just opened has seen everything). */

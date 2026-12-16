@@ -9,7 +9,7 @@ import type { Program } from '../shared/team.ts';
 import { agentName, missingFrom, mythwrightTeam, routing } from '../shared/team.ts';
 import { argv } from '../shared/setup.ts';
 import { brand } from '../shared/brand.ts';
-import type { Entry } from '../shared/session.ts';
+import type { Attached, Entry } from '../shared/session.ts';
 import { drafting, planning, Refused, specTitle } from '../shared/session.ts';
 import type { Factory } from './factory.ts';
 import { FactoryRefused, NEEDS_MORE, ProjectTaken, TAKES } from './factory.ts';
@@ -256,16 +256,17 @@ export class Building {
     return this.mythwright(() => this.factory.comments(card));
   }
 
-  /** A comment the person puts on a card: Mythwright's own, and told to the agent as a change of the plan asked. */
-  async comment(session: Session, card: string, body: string): Promise<Entry> {
+  /** What the person says on a card, put on it in Mythwright, where whoever works it reads it; its title, for what is
+   *  kept of it in the session, where the agent hears it and answers (argofab-87). */
+  async comment(session: Session, card: string, body: string, files: readonly Attached[] = []): Promise<string> {
     const board = await this.current(session);
     const found = board.cards.find((one) => one.id === card);
     if (!found) throw new BuildRefused(404, `The board has no card ${card}.`);
     const said = body.trim();
-    if (!said) throw new BuildRefused(409, 'The comment is empty; say it in words.');
-    if (said.length > 4000) throw new BuildRefused(409, `The comment is ${said.length} characters long; keep it under 4000.`);
-    await this.mythwright(() => this.factory.comment(card, said));
-    return this.record(session, `commented on "${found.title}" (${card}): ${said}`, [card]);
+    if (!said && !files.length) throw new BuildRefused(409, 'There is nothing to send: write something, or attach a file.');
+    if (said.length > 4000) throw new BuildRefused(409, `That is ${said.length} characters long; keep it under 4000.`);
+    await this.mythwright(() => this.factory.comment(card, said, files));
+    return found.title;
   }
 
   /** What the person asked a card to be, checked as the agent's plan is. */

@@ -100,9 +100,23 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   open; look.toml's `simulation` or Help and settings says ask, always or never. ▶ Play simulation beside
   "Spec · version N" (P) plays it whenever. Where it ends or is left goes to the agent as `played`, and the person is
   back where they were.
-- Ask for changes (argofab-85) is one drawer over Design, Prototype and Plan (`ui/changes.tsx`, moon glass's `Drawer`): a
-  list kept in the browser until it is sent as one `changes` entry with its `items` and `parts` (`shared/changes.ts`),
-  and what became of each asking. A comment's thread stays where it is pinned; the drawer lists it and goes to it.
+- There is one drawer beside a view (argofab-88: `ui/chat.tsx`, moon glass's `Drawer`; what it holds is `ui/side.ts`'s to
+  say), on Design, Prototype, Plan and Team, opened by the Chat button or Alt+C. It holds the conversation
+  (`shared/conversation.ts`, drawn by moon glass's `MessageList`) with the question open now, and is the Chat view's own:
+  words half written and choices pressed are kept once for both (`ui/drafts.ts`), and what is said from a view goes with
+  where the person was (`where` on a `message`). Two things take its place and give it back: the list of changes and a card.
+- Ask for changes (argofab-85, `ui/changes.tsx`) stands in that drawer between the conversation and the box: a
+  list kept in the browser until it is sent as one `changes` entry with its `items` and `parts` (`shared/changes.ts`);
+  what became of each asking is under it in the conversation. A comment's thread stays where it is pinned; the list goes to it.
+- A card's details (`ui/details.tsx`) have one box (argofab-87): `/api/comment` puts what is said on the card in
+  Mythwright and keeps it as the session's thread on that card (a pin of target `plan`), which the agent hears and
+  answers. Its answer is never written to Mythwright, where the panel speaks as the person.
+- A comment on words of the spec (argofab-86) is a pin of target `words`, held by the words, those either side and the
+  headings over them (`quoted`), never by a place: `ui/specwords.tsx`, on moon glass's `CommentedProse` and `FormatBar`. A
+  figure's own Comment is `ui/picture.tsx`. Both, and the drawer, have a server of their own in the checks
+  (`test/browser-comments.mjs`, `test/browser-side.mjs`).
+- The plan shows the kinds of card picked (argofab-94, `shared/kinds.ts`, `ui/kinds.tsx`): on the board only those, on the
+  graph and the levels the rest dimmed where they stand. The kinds are the board's own; none is written here.
 - What can be tried in a prototype (argofab-81): `argofab prototype try` keeps the agent's list for the version
   (`shared/tries.ts`, `ui/tries.tsx`), the must-haves it leaves out said to be missing. `Pressed` draws a copy of each new
   version no one sees (`?press=1`), whose script presses each control once and names those nothing comes of.
@@ -150,7 +164,8 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   own sentence, and the person opens that project or names this one, Plan's notice, argofab-55); `server/building.ts` makes the session's project, writes the
   plan's cards to its board and follows its events; `shared/plan.ts` checks a plan and
   lays it out; `ui/plan.tsx` with `board.tsx`, `graph.tsx` (the flat graph) and `levels.tsx` (the plan in levels,
-  drilled into in depth) draws the board as Mythwright says it is, and `details.tsx` a card's details (its comments
+  argofab-89: the big items, then each opened into a frame of its parts; the map itself, `shared/frames.ts` and
+  `ui/framemap.tsx`, knows nothing of plans and is to be moon glass's, moonglass-151) draws the board as Mythwright says it is, and `details.tsx` a card's details (its comments
   are Mythwright's own; a checkpoint is the card's label `checkpoint`). The team is
   `shared/team.ts` (its checks, its routing and Mythwright's settings file) and `ui/team.tsx`; Start building
   (`Building.start`) makes it in Mythwright, checks it is there, and only then moves the cards that wait on nothing

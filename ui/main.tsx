@@ -21,7 +21,9 @@ import { ask, Sheet, wireKeys } from './keys.tsx';
 import { wireVersions } from './versions.tsx';
 import { wireEarlierPins } from './earlier.tsx';
 import { Pressed } from './tries.tsx';
-import { ChangesDrawer } from './changes.tsx';
+import { ChatButton, SideDrawer } from './chat.tsx';
+import { draftsOf } from './drafts.ts';
+import { wireKinds } from './kinds.tsx';
 import { SimulationPlayer } from './simulation.tsx';
 import { DevTools } from './devtools.tsx';
 import { wireModels } from './models.tsx';
@@ -129,6 +131,7 @@ function Live({ draw }: { draw: (told: Told) => preact.ComponentChildren }) {
 
 /** The session: its views behind the segmented control, each drawn always and shown when chosen. */
 function SessionViews({ told }: { told: Told }) {
+  draftsOf(told.session?.id ?? '');
   // Developer tools beside Chat, Design and Prototype, where the person turned them on in Profile (argofab-36).
   const views: ViewId[] = ['interview', 'spec', 'prototype', ...(told.profile?.developer ? (['devtools'] as const) : []), 'plan', 'setup', 'team'];
   return (
@@ -173,7 +176,8 @@ function SessionViews({ told }: { told: Told }) {
         <Pane view="team">
           <TeamView told={told} />
         </Pane>
-        {told.session && <ChangesDrawer told={told} approve={() => void send('/api/approve', { version: told.session!.state.spec?.version, prototype: told.session!.state.prototype?.version ?? null }).catch((failed: Error) => alert(failed.message))} />}
+        {told.session && <ChatButton />}
+        {told.session && <SideDrawer told={told} approve={() => void send('/api/approve', { version: told.session!.state.spec?.version, prototype: told.session!.state.prototype?.version ?? null }).catch((failed: Error) => alert(failed.message))} />}
       </div>
     </div>
   );
@@ -227,6 +231,7 @@ wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect: discon
 wireVersions(app);
 wireEarlierPins(app);
 wireModels(app);
+wireKinds(app);
 
 // The layout follows the stage; a new spec comes forward, as does a prototype made for changes the person asked for.
 // The first prototype joins as a segment marked new, leaving the spec in front to be read first.

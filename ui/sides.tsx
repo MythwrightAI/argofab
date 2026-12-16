@@ -12,7 +12,10 @@ import { send, shown as addressed, upload } from './live.ts';
 import { Markdown } from './markdown.tsx';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { useAsked } from './keys.tsx';
+import { CommentedPicture } from './picture.tsx';
+import { usePlace } from './side.ts';
 import { SpecIndex } from './specindex.tsx';
+import { SpecWords } from './specwords.tsx';
 import { indexOf, inView, linesOf } from './contents.ts';
 import { choose, listenViews } from './views.ts';
 import { useLayoutHeard } from './layout.tsx';
@@ -34,7 +37,6 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   const spec = session?.state.spec;
   const scroller = useRef<HTMLDivElement>(null);
   const [viewing, setViewing] = useState<string | null>(null);
-  const [commenting, setCommenting] = useState(false);
   // The column is the spec's index (argofab-43), of the version shown.
   const index = useMemo(() => indexOf(spec?.text ?? ''), [spec?.text]);
   // A heading pressed stays marked, though a last section too short to reach the page's top leaves another in view,
@@ -56,6 +58,8 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
   const letGo = () => {
     held.current = null;
   };
+  const heading = linesOf(index).find((one) => one.id === viewing)?.text ?? '';
+  usePlace('spec', heading ? `On Design, at ${heading}` : 'On Design', () => `the spec${spec ? `, version ${spec.version}` : ''}${heading ? `, at "${heading}"` : ''}`);
   if (session && !spec && told.progress.draft.sections.length) return <DraftSpec told={told} />;
   if (!session || !spec) return <div class="spec empty">No spec yet. Your agent writes one at the end of the interview.</div>;
   const jump = (id: string) => {
@@ -70,32 +74,24 @@ export function Spec({ told, meta }: { told: Told; meta: Meta }) {
     <div class="with-rail">
       <SpecIndex state={session.state} index={index} viewing={viewing} jump={jump} />
       <div class="spec" ref={scroller} onScroll={spy} onWheel={letGo} onPointerDown={letGo} onTouchStart={letGo} onKeyDown={letGo}>
-        <Verdict told={told} meta={meta} what="spec" commenting={commenting} setCommenting={(spec.figures ?? []).length ? setCommenting : undefined} />
+        <Verdict told={told} meta={meta} what="spec" />
         <div class="spec-page">
-          <Markdown
-            source={spec.text}
-            resolve={(src) => {
-              // A figure the spec names, kept with its version; the page asks again as that figure arrives after it, and
-              // only then: never as anything else happens, which drew it again under the pointer (argofab-56).
-              const name = src.split('/').pop() ?? '';
-              return (spec.figures ?? []).includes(name) ? addressed(`/api/figures/${session.id}/${spec.version}/${encodeURIComponent(name)}?at=${spec.seq}-${told.figured?.[`${spec.version}/${name}`] ?? 0}`) : null;
-            }}
-            wrap={(src, picture) => {
-              const name = src.split('/').pop() ?? '';
-              return (
-                <PinsOn
-                  told={told}
-                  pins={session.state.pins.filter((one) => one.target === 'figure' && one.figure === name)}
-                  current={spec.version}
-                  commenting={commenting}
-                  done={() => setCommenting(false)}
-                  target={{ target: 'figure', figure: name }}
-                >
+          <SpecWords told={told} scroller={scroller}>
+            <Markdown
+              source={spec.text}
+              resolve={(src) => {
+                // A figure the spec names, kept with its version; the page asks again as that figure arrives after it, and
+                // only then: never as anything else happens, which drew it again under the pointer (argofab-56).
+                const name = src.split('/').pop() ?? '';
+                return (spec.figures ?? []).includes(name) ? addressed(`/api/figures/${session.id}/${spec.version}/${encodeURIComponent(name)}?at=${spec.seq}-${told.figured?.[`${spec.version}/${name}`] ?? 0}`) : null;
+              }}
+              wrap={(src, picture) => (
+                <CommentedPicture told={told} name={src.split('/').pop() ?? ''} version={spec.version}>
                   {picture}
-                </PinsOn>
-              );
-            }}
-          />
+                </CommentedPicture>
+              )}
+            />
+          </SpecWords>
         </div>
       </div>
     </div>
@@ -157,7 +153,7 @@ export function Verdict({
   const press = () => spec && !askFirst(session.id) && approve();
   const approve = () => spec && act('/api/approve', { version: spec.version, prototype: prototype?.version ?? null });
   useAsked('approve', () => inFront() && state.phase === 'spec' && press());
-  useAsked('comment', () => inFront() && setCommenting?.(!commenting));
+  useAsked('comment', () => setCommenting && inFront() && setCommenting(!commenting));
   const folder = `${meta.data}/sessions/${session.id}`;
   return (
     <>
@@ -255,6 +251,10 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   usePalettes(held, false);
   const latest = prototype?.version ?? 0;
   const version = viewing !== null && viewing < latest ? viewing : latest;
+  usePlace('prototype', 'On the prototype', async () => {
+    const { view } = await whatIsAt(frame.current, 0.5, 0.5);
+    return `the prototype, version ${version}${view ? `, its ${view} view` : ''}`;
+  });
   const layoutTold = useLayoutHeard(frame, version, Boolean(prototype?.template) && session?.state.phase !== 'approved' && version === latest);
   const address = session && prototype ? addressed(`/prototype/${session.id}/${version}`, 'frames') : '';
   // Where no window to run it in is found: a new tab in a browser; in the panel's own window, which opens no tab, the

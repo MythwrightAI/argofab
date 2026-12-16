@@ -80,7 +80,10 @@ export async function areasCommented({ page, said, shown, url, fetch, agent }) {
   await page.keyboard.press('Control+2');
   await page.waitForSelector('#seg-spec[aria-selected="true"]');
   const before = await page.evaluate(() => [...document.querySelectorAll('#pane-spec .spec-page figure img')].map((one) => one.getAttribute('src')));
-  await page.click('#pane-spec .spec-actions button:has-text("Comment")');
+  // Its own Comment, at its corner as it is pointed at (argofab-86).
+  await page.locator('#pane-spec .figure-open').first().scrollIntoViewIfNeeded();
+  await page.locator('#pane-spec .figure-open').first().hover();
+  await page.locator('#pane-spec .picture-comment').first().click();
   const surface = page.locator('#pane-spec .mg-pins.is-active .mg-pins-layer').first();
   await surface.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);

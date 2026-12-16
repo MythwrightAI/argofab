@@ -45,7 +45,7 @@ export function TriesDrawer({ told, version, open, close, frame }: { told: Told;
   const tries = state.tries?.[String(version)] ?? [];
   const missing = state.spec && version === state.prototype?.version && tries.length ? leftOut(state.spec.text, tries) : [];
   const [lost, setLost] = useState('');
-  const top = useUnderBar(open, 'prototype', '.prototype');
+  const { under: top } = useUnderBar(open, 'prototype', '.prototype');
   useEffect(() => setLost(''), [version, open]);
   const go = async (one: Try) => setLost(!one.at || (await goIn(frame.current, one.at)) ? '' : one.what);
   return (

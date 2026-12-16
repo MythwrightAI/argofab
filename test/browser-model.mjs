@@ -4,7 +4,7 @@
 // called Stand-in, "Stand-in 2.0" is shown as "2.0" (shared/shortmodel.ts).
 
 import { join } from 'node:path';
-import { until } from './rig.mjs';
+import { settled, until } from './rig.mjs';
 
 export async function modelChosen({ page, said, shown }) {
   const button = `${shown} .agent-line .agent-line-models >> visible=true`;
@@ -15,6 +15,7 @@ export async function modelChosen({ page, said, shown }) {
     menu && lines.length === 2 && lines[0].label === '1.0' && lines[0].checked === 'true' && lines[1].label === '2.0' && lines[1].checked === 'false',
     `the agent's model opens moon glass's menu of the models it offers, the one in use checked (${JSON.stringify(lines)})`,
   );
+  await settled(page);
   await page.click('.mg-menu[aria-label="Models your agent offers"] .mg-menu-item:has-text("2.0")');
   // The ask reaches the agent at wait; once it says the model it runs on, the line shows it, the ask answered.
   const state = async () => (await page.evaluate(() => window.panelState()));

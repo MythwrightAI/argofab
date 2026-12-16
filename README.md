@@ -86,8 +86,11 @@ small command line (decision 0013), the way an external agent joins Mythwright.
    as a table to add, rename, reorder or remove.
 5. At the end it writes a spec, drawn as a document, and a **prototype** you can use beside it, run
    in a sandbox that reaches nothing outside itself (decision 0015). **Approve** approves both together; **Ask for
-   changes** may point at either, or **Comment** (`M`) pins a comment to a spot of the prototype or a figure, where
-   your agent answers in the pin's thread (moon glass's Pins). Approving marks them approved and stops there: this version builds nothing, and
+   changes** may point at either, or **Comment** (`M`) pins a comment to a spot of the prototype, where your agent
+   answers in the pin's thread (moon glass's Pins). On the spec, select words and a small bar offers **Comment**; a
+   picture has its own at its corner. **Chat** (`Alt+C`), on Design, Prototype, Plan and
+   Team alike, opens the same conversation beside the view; the changes you ask for and a card of the plan open in that one
+   drawer too. Approving marks them approved and stops there: this version builds nothing, and
    says so.
 
 Every action has a key, and `?` shows them all (decision 0016).

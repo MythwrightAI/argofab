@@ -8,7 +8,7 @@
 // factory's key the panel holds. The agent's routes take its credential.
 
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, statSync, watch, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
@@ -18,6 +18,7 @@ import type { Asked, Entry } from '../shared/session.ts';
 import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, titleOf, VISUAL_NAME } from '../shared/session.ts';
 import { Doors } from './auth.ts';
 import { prototype, VISUAL_TYPES, withShown } from './framed.ts';
+import { buildOf, COMMIT, MOONGLASS } from './about.ts';
 import { alone, around, FRAMED_HEADERS, PANEL_HEADERS, pictured } from './policies.ts';
 import { guides, instructions, message } from './instructions.ts';
 import { Listening } from './listening.ts';
@@ -34,7 +35,6 @@ import { connected, connectionTold, either } from './mythwright.ts';
 import { Offered } from './offered.ts';
 import { cannotSwitch, inUse } from '../shared/offered.ts';
 import { isPicture, keep, kept, PICTURES, setDuration, settings } from './uploads.ts';
-import { spawnSync } from 'node:child_process';
 import type { Session } from './store.ts';
 import { Store } from './store.ts';
 import { Watched } from './watched.ts';
@@ -767,7 +767,16 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       return send(response, 200, { entry });
     }
     if (path === '/api/comment') {
-      const entry = await built(() => building.comment(openSession(), String(body.id ?? ''), String(body.body ?? '')));
+      // One box on a card (argofab-87): said on it in Mythwright, then kept in the session as its thread, which the agent
+      // hears and answers there. Its answers are never written to Mythwright, where the panel speaks as the person.
+      const session = openSession();
+      const id = String(body.id ?? '');
+      const text = String(body.body ?? '');
+      const files = body.files === undefined ? undefined : filesFor(session, body.files);
+      const title = await built(() => building.comment(session, id, text, files));
+      const on = session.state.pins.findLast((one) => one.target === 'plan' && one.figure === id);
+      const said: Extract<Asked, { kind: 'pin' | 'pin-reply' }> = on ? { kind: 'pin-reply', pin: on.id, text, files, by: 'person' } : { kind: 'pin', target: 'plan', figure: id, version: session.state.plan?.version ?? 1, x: 0, y: 0, spot: { role: 'card', label: id, text: title, path: '' }, text, files };
+      const entry = store.channelOf(session) ? await built(() => channelled.press(session, said)).then(() => session.entries.at(-1) ?? null) : add(said);
       changed();
       return send(response, 200, { entry });
     }
@@ -821,7 +830,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       // them itself (mythwright-1487).
       const during = kind === 'message' && typeof body.during === 'string' && session.state.open?.id === body.during ? body.during : null;
       if (during) await built(() => channelled.answer(session, { kind: 'answer', question: during, chosen: [], text: String(body.text ?? ''), files }));
-      else if (kind === 'message') await built(() => channelled.message(session, String(body.text ?? ''), files ?? []));
+      // Where they were as they said it is said with it: a channel's message holds nothing beside its words.
+      else if (kind === 'message') await built(() => channelled.message(session, `${String(body.text ?? '')}${typeof body.where === 'string' && body.where.trim() ? `\n\n(Looking at ${body.where.trim().slice(0, 200)}.)` : ''}`, files ?? []));
       else await built(() => channelled.answer(session, { ...body, files, kind } as Extract<Asked, { kind: 'answer' | 'revise' }>));
       changed();
       return send(response, 200, { entry: session.entries.at(-1) ?? null });
@@ -917,30 +927,6 @@ function slim(session: Session): Session {
   const state = { ...session.state, prototype: session.state.prototype && { ...session.state.prototype, html: '' } };
   // The transcript's own and what the channel said are in the entries already: not sent twice.
   return { ...session, entries, state, local: [], heard: session.heard && [] };
-}
-
-/** The commit the server runs, for Help and settings' About; empty where this is no git checkout. */
-const COMMIT = (() => {
-  const said = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
-  return said.status === 0 ? said.stdout.trim() : '';
-})();
-/** The moon glass everything here was last checked with (checked-with.toml). */
-const MOONGLASS = (() => {
-  try {
-    return readFileSync(join(ROOT, 'checked-with.toml'), 'utf8').match(/^moonglass\s*=\s*"([^"]+)"/m)?.[1] ?? '';
-  } catch {
-    return '';
-  }
-})();
-
-/** The build of the page in `dist`: when its script was written and how long it is. */
-function buildOf(dist: string): string {
-  try {
-    const made = statSync(join(dist, 'main.js'));
-    return `${made.mtimeMs.toFixed(0)}-${made.size}`;
-  } catch {
-    return 'none';
-  }
 }
 
 function send(response: ServerResponse, status: number, body: unknown): void {

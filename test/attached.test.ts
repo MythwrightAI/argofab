@@ -20,7 +20,10 @@ test('what is written in a box that attaches files is sent with them', () => {
       .map((line) => ({ name, line: line.trim() })),
   );
   assert.ok(sends.length >= 8, `found ${sends.length}`);
-  for (const { name, line } of sends) assert.match(line, /files/, `${name} sends without its files: ${line}`);
+  // A comment on words of the spec takes none, moon glass's threads handing over words alone: one pasted there is refused
+  // in a sentence (argofab-86).
+  assert.match(sources.find((one) => one.name === 'specwords.tsx')!.text, /onPasteCapture={noFiles} onDropCapture={noFiles}/);
+  for (const { name, line } of sends.filter((one) => one.name !== 'specwords.tsx')) assert.match(line, /files/, `${name} sends without its files: ${line}`);
 });
 
 test('every part that draws such a box uploads what is attached', () => {

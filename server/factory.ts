@@ -10,12 +10,15 @@
 // `mw`), or a factory of its own on a port of its own: never the person's.
 
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import type { Board, CardKind, PlanCard, Written } from '../shared/plan.ts';
 import { differs } from '../shared/plan.ts';
 import { request } from '../shared/setup.ts';
 import type { Program } from '../shared/team.ts';
 import type { Heard, Way } from './mythwright.ts';
+import type { Attached } from '../shared/session.ts';
 import { Api, KEY_SCOPES, MythwrightRefused } from './mythwright.ts';
+import { naming } from './projected.ts';
 
 /** A sentence saying what went wrong in the factory, and what to do. */
 export class FactoryRefused extends Error {
@@ -348,9 +351,13 @@ export class Factory {
     return (history.history ?? []).filter((one: any) => one.topic === 'record.commented').map((one: any) => ({ who: String(one.who ?? one.actor ?? ''), body: String(one.data?.body ?? ''), at: Number(one.ts ?? 0) }));
   }
 
-  /** A comment on a card, as the person: one of Mythwright's own, which whoever works the card reads. */
-  async comment(card: string, body: string): Promise<void> {
-    await this.ask(() => this.api.post(`/api/records/${at(card)}/comments`, { body }));
+  /** A comment on a card, as the person, its files attached to the card: one of Mythwright's own, which whoever works
+   *  the card reads. */
+  async comment(card: string, body: string, files: readonly Attached[] = []): Promise<void> {
+    await this.ask(async () => {
+      for (const file of files) await this.api.send(`/api/records/${at(card)}/attachments?name=${at(file.name)}`, readFileSync(file.path), file.type);
+      await this.api.post(`/api/records/${at(card)}/comments`, { body: naming(body, files) });
+    });
   }
 
   /** A card moved to another column of its board. */

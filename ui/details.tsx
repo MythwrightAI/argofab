@@ -1,16 +1,20 @@
-// A card's details, beside the board or the graph: the same card data the board uses (its kind, priority, labels,
-// what it must do to be done, what it waits on and what waits on it, its parts and how far they are), what was said on
-// it (Mythwright's own comments, which whoever works the card reads), and the person's ways to change it: a comment
-// on the card, a word to their agent naming the card (the composer), marking it a checkpoint ("show me a prototype
-// here"), going into its parts, or editing it whole.
+// A card's details, in the drawer beside the board or the map (chat.tsx): the same card data the board uses (its kind,
+// priority, labels, what it must do to be done, what it waits on and what waits on it, its parts and how far they are),
+// and what was said about it, newest last, with one box at its foot (argofab-87): what is said there goes on the card in
+// Mythwright, where whoever works it reads it, and to the agent, who answers in this thread.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Composer, Drawer } from '../../moonglass/src/preact/index.ts';
+import { Composer } from '../../moonglass/src/preact/index.ts';
 import type { Board } from '../shared/plan.ts';
 import { CHECKPOINT, isCheckpoint } from '../shared/plan.ts';
+import type { Attached, PinFolded } from '../shared/session.ts';
+import { useAtWork } from './atwork.ts';
+import { keepWords, useWordsKept, wordsOf } from './drafts.ts';
+import { FilesOf } from './filesof.tsx';
+import type { Told } from './live.ts';
 import { get, send, upload } from './live.ts';
 import type { Marks } from './plan.tsx';
-import { Chips, columnName } from './plan.tsx';
+import { columnName } from './plan.tsx';
 
 interface Said {
   who: string;
@@ -18,38 +22,70 @@ interface Said {
   at: number;
 }
 
-interface DetailsProps {
+interface CardProps {
+  told: Told;
   board: Board;
   marks: Marks;
-  close: () => void;
+  id: string;
   edit: (id: string) => void;
-  act: (body: Record<string, unknown>) => Promise<boolean>;
-  version: number;
+  /** A change of the card, written to Mythwright: the sentence it was refused with, or none. */
+  act: (body: Record<string, unknown>) => Promise<string>;
 }
 
-/**
- * The drawer a card opens in: moon glass's, beside the board or the map, which go on being used. It slides in from the
- * right edge and out again; another card pressed while it is open changes what it says, with no second slide, and as it
- * leaves it keeps the card it had.
- */
-export function Details({ id, ...rest }: DetailsProps & { id: string | null }) {
-  const { board, marks, close } = rest;
-  const there = id !== null && board.cards.some((one) => one.id === id);
-  const last = useRef(id);
-  if (there) last.current = id;
-  const card = board.cards.find((one) => one.id === last.current);
-  return (
-    <Drawer open={there} onClose={close} label="card's details" side="right" modal={false} size="min(392px, calc(100vw - 24px))" class="view-drawer plan-details" header={card && <Chips card={card} marks={marks} />}>
-      {card && <Card key={card.id} {...rest} id={card.id} />}
-    </Drawer>
-  );
+/** What is said on a card and not yet kept, drawn at once; one of it at a time, by card. */
+const sending = new Map<string, string>();
+const heard = new Set<() => void>();
+const setSending = (card: string, text: string | null) => {
+  if (text === null) sending.delete(card);
+  else sending.set(card, text);
+  heard.forEach((one) => one());
+};
+function useSending(card: string): string | undefined {
+  const [, again] = useState(0);
+  useEffect(() => {
+    const one = () => again((n) => n + 1);
+    heard.add(one);
+    return () => void heard.delete(one);
+  }, []);
+  return sending.get(card);
 }
 
-function Card({ board, id, marks, edit, act, version }: DetailsProps & { id: string }) {
+interface Line {
+  who: string;
+  text: string;
+  at: number;
+  files?: Attached[];
+  seq?: number;
+  mine?: boolean;
+}
+
+/** What was said about a card: its threads of the session, and what others wrote on the card in Mythwright; what the
+ *  person said is in both, and shown once. */
+export function saidOn(pins: readonly PinFolded[], comments: readonly Said[], agent: string): Line[] {
+  const own: Line[] = pins.flatMap((pin) => pin.thread.map((one) => ({ who: one.who === 'person' ? 'You' : agent, text: one.text, at: Date.parse(one.at), files: one.files, seq: one.seq, mine: one.who === 'person' })));
+  const left = own.filter((one) => one.mine).map((one) => one.text.trim());
+  const others = comments.filter((one) => {
+    const at = left.findIndex((text) => one.body.trim() === text || (one.body.startsWith(text) && one.body.slice(text.length).startsWith(' [attached')));
+    if (at < 0) return true;
+    left.splice(at, 1);
+    return false;
+  });
+  return [...own, ...others.map((one) => ({ who: one.who, text: one.body, at: one.at }))].sort((one, other) => one.at - other.at);
+}
+
+const time = (at: number) => (at ? new Date(at).toLocaleString(undefined, { ...(new Date(at).toDateString() === new Date().toDateString() ? {} : { day: 'numeric', month: 'short' }), hour: '2-digit', minute: '2-digit' }) : '');
+
+export function Card({ told, board, id, marks, edit, act }: CardProps) {
   const card = board.cards.find((one) => one.id === id);
   const [said, setSaid] = useState<Said[] | null>(null);
-  const [comment, setComment] = useState('');
-  const [note, setNote] = useState('');
+  const [refused, setRefused] = useState('');
+  const version = told.session!.state.last;
+  const pins = told.session!.state.pins.filter((one) => one.target === 'plan' && one.figure === id);
+  const going = useSending(id);
+  const last = pins.at(-1)?.thread.at(-1);
+  const [status] = useAtWork(told, [{ seq: last?.seq ?? 0, answered: last?.who !== 'person' || last.seq === undefined }]);
+  const end = useRef<HTMLLIElement>(null);
+  const agent = told.agent?.name ?? 'Your agent';
   // What was said on it, read again as the board changes (a comment is an event of the board's project).
   useEffect(() => {
     let gone = false;
@@ -65,16 +101,11 @@ function Card({ board, id, marks, edit, act, version }: DetailsProps & { id: str
   const blocking = board.cards.filter((one) => one.after.includes(card.id));
   const parts = marks.parts.get(card.id) ?? [];
   const checkpoint = isCheckpoint(card);
-  const post = async () => {
-    if (!comment.trim()) return;
-    try {
-      await send('/api/comment', { id: card.id, body: comment });
-      setComment('');
-      setNote('Said on the card, in Mythwright; your agent is told.');
-    } catch (failed) {
-      setNote((failed as Error).message);
-    }
-  };
+  const lines = saidOn(pins, said ?? [], agent);
+  const count = lines.length + (going ? 1 : 0);
+  useEffect(() => {
+    if (count) end.current?.scrollIntoView({ block: 'nearest' });
+  }, [count]);
   return (
     <div class="plan-details-card">
       <h3 class="plan-details-title">{card.title}</h3>
@@ -121,56 +152,77 @@ function Card({ board, id, marks, edit, act, version }: DetailsProps & { id: str
         </section>
       )}
       <div class="plan-details-actions">
-        <button class={`mg-button ${checkpoint ? 'primary' : ''}`} aria-pressed={checkpoint} onClick={() => void act({ id: card.id, labels: checkpoint ? card.labels.filter((one) => one !== CHECKPOINT) : [...card.labels, CHECKPOINT] })} title="A checkpoint: you see a prototype here before work goes past it (Alt+K)">
+        <button class={`mg-button ${checkpoint ? 'primary' : ''}`} aria-pressed={checkpoint} onClick={() => void act({ id: card.id, labels: checkpoint ? card.labels.filter((one) => one !== CHECKPOINT) : [...card.labels, CHECKPOINT] }).then(setRefused)} title="A checkpoint: you see a prototype here before work goes past it (Alt+K)">
           {checkpoint ? 'A checkpoint' : 'Mark as a checkpoint'}
         </button>
         <button class="mg-button quiet" onClick={() => edit(card.id)}>
           Edit
         </button>
       </div>
+      {refused && (
+        <p class="error" role="alert">
+          {refused}
+        </p>
+      )}
       <section class="plan-details-said">
-        <h4>Said on the card</h4>
-        {said === null ? (
+        <h4>Said about it</h4>
+        {said === null && !lines.length ? (
           <p class="dim">Reading…</p>
-        ) : said.length ? (
+        ) : count ? (
           <ol class="plan-details-comments">
-            {said.map((one, index) => (
-              <li key={index}>
-                <span class="plan-details-who">{one.who}</span> {one.body}
+            {lines.map((one, index) => (
+              <li key={`${one.at}-${index}`} ref={index === lines.length - 1 && !going ? end : undefined}>
+                <p class="plan-details-who">
+                  {one.who} <span class="dim">{[time(one.at), one === lines.findLast((each) => each.seq !== undefined) ? (status?.words ?? '') : ''].filter(Boolean).join(' · ')}</span>
+                </p>
+                <p class="plan-details-text">{one.text}</p>
+                {one.files?.length ? <FilesOf session={told.session!.id} files={one.files} /> : null}
               </li>
             ))}
+            {going !== undefined && (
+              <li class="is-sending" ref={end}>
+                <p class="plan-details-who">
+                  You <span class="dim">Sending…</span>
+                </p>
+                <p class="plan-details-text">{going}</p>
+              </li>
+            )}
           </ol>
         ) : (
           <p class="dim">Nothing yet.</p>
         )}
-        <textarea class="field" rows={2} placeholder="Comment on the card" aria-label="Comment on the card" value={comment} onInput={(event) => setComment((event.target as HTMLTextAreaElement).value)} onKeyDown={(event) => event.key === 'Enter' && (event.ctrlKey || event.metaKey) && void post()} />
-        <button class="mg-button" disabled={!comment.trim()} onClick={() => void post()}>
-          Comment
-        </button>
       </section>
-      <section class="plan-details-ask">
-        <h4>Ask your agent for a change</h4>
-        <Composer
-          label="Ask your agent for a change to this card"
-          placeholder="What should change here?"
-          rows={2}
-          onSend={async (sent) => {
-            try {
-              const files = await Promise.all(sent.files.map(upload));
-              await send('/api/message', { text: `About the card "${card.title}" (${card.id}): ${sent.text.trim() || '(see what is attached)'}`, files });
-              setNote('Sent to your agent, naming the card.');
-            } catch (failed) {
-              setNote((failed as Error).message);
-              return false;
-            }
-          }}
-        />
-      </section>
-      {note && (
-        <p class="dim" role="status">
-          {note}
-        </p>
-      )}
+    </div>
+  );
+}
+
+/** The one box on a card: on the card in Mythwright, and to the agent, who answers over it. */
+export function CardFoot({ told, id }: { told: Told; id: string }) {
+  const holder = useRef<HTMLDivElement>(null);
+  const key = `card:${id}`;
+  useWordsKept(holder, key, true);
+  return (
+    <div class="side-box is-foot" ref={holder}>
+      {!told.agent && <p class="dim">No agent is connected: it is said on the card, and your agent reads it when one is.</p>}
+      <Composer
+        label="Say something about this card"
+        placeholder="Say something about this card"
+        rows={5}
+        initial={wordsOf(key)}
+        onText={(text) => keepWords(key, text)}
+        clearAtOnce
+        onSend={async ({ text, files }) => {
+          setSending(id, text || files.map((one) => one.name).join(', '));
+          try {
+            await send('/api/comment', { id, body: text, files: await Promise.all(files.map(upload)) });
+            return true;
+          } catch (failed) {
+            return (failed as Error).message;
+          } finally {
+            setSending(id, null);
+          }
+        }}
+      />
     </div>
   );
 }

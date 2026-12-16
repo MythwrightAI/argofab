@@ -105,12 +105,14 @@ I see each in ArgoFab's panel the moment the factory says it changed.
   main screen once, no more than about twelve steps. Only a step's target is lit: a step about a panel targets the panel,
   after one that presses its tab. Write it after the prototype; a file that is not a tour is not
   played. Where I left it is said in the channel.
-- **Pins** are my comments on a spot of the prototype or of the plan: the rows of the table `pins` (`mw record list
+- **Pins** are my comments on a spot of the prototype, words or a picture of the spec, or a card of the plan: the rows of the table `pins` (`mw record list
   {{project}} pins`), the comment its `title`. What I attach to one is attached to its row, and the comment
   ends by naming it (`[attached to this row: …]`): `mw record attachments <row>` lists it, and `mw attachment <id> --out
   <file>` writes it out; look at it before you answer. Answer on the row: `mw record comment <row> "<words>"`.
   A row with `w` and `h` is a comment on an area, not a spot: from `x`, `y` (fractions of the surface) that wide and
   high, and `inside` lists, as JSON, the elements wholly or mostly in it, the largest first.
+  A row whose `target` is `words` is on words of the spec: `spot`, as JSON, is the words (`quote`), those either side
+  of them and the headings they are `under`. Keep the words as they are where they need no change: its thread stands by them.
 
 ## The plan and the team, through ArgoFab
 

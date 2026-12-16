@@ -64,8 +64,8 @@ export async function changesAsked({ page, said, shown, url, fetch }) {
   await page.fill(field, '');
   await page.keyboard.press('Control+Enter');
   const asked = await until(page, async () => (await window.panelState()).session.entries.findLast((one) => one.kind === 'changes'), null, { timeout: 10_000 });
-  const became = await page.waitForSelector(`${drawer} .changes-asked:has-text("Add a minimap")`, { timeout: 10_000 }).then(() => true, () => false);
-  said(asked.text === 'Add a minimap' && asked.parts.join() === 'spec,prototype' && became && (await page.locator(`${drawer} .changes-list`).count()) === 0, `Ctrl+Enter sends what is listed, about what is ticked, and the drawer says what becomes of it (${JSON.stringify({ text: asked.text, parts: asked.parts, became })})`);
+  const became = await page.waitForSelector(`${drawer} .mg-message:has-text("Add a minimap") .changes-became`, { timeout: 10_000 }).then(() => true, () => false);
+  said(asked.text === 'Add a minimap' && asked.parts.join() === 'spec,prototype' && became && (await page.locator(`${drawer} .changes-list`).count()) === 0, `Ctrl+Enter sends what is listed, about what is ticked, and the conversation over the list says what becomes of it (${JSON.stringify({ text: asked.text, parts: asked.parts, became })})`);
   const done = await page.waitForSelector(`${drawer} .changes-done:has-text("Done in the prototype, version 2")`, { timeout: 30_000 }).then(() => true, () => false);
   said(done, 'and once the agent has answered, the version it is done in, to go to');
   // Its comment resolved, for the checks of comments after this one.

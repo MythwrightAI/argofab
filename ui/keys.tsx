@@ -10,12 +10,13 @@ import { keysOf } from '../../moonglass/src/core/commands.ts';
 import { TABLE_BINDINGS, tableKeysSaid } from '../../moonglass/src/core/cells.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { now } from './live.ts';
+import { chatShown } from './side.ts';
 import type { ViewId } from './views.ts';
 import { choose, chosenView } from './views.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'plan-start' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'tries' | 'preview';
+export type Asked = 'chat' | 'edit' | 'approve' | 'changes' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'plan-kinds' | 'plan-start' | 'team-add' | 'team-save' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'tries' | 'preview';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -123,6 +124,8 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   add('keys.show', 'Show the keyboard shortcuts', () => ask('keys'));
   add('say.open', 'Write to your agent (the composer)', () => {
     if (actions.connecting()) return false;
+    // Where the chat is open beside the view, its box; else the Chat view's.
+    if (chatShown()) return void later(() => document.querySelector<HTMLElement>('.side-box .mg-composer-field')?.focus());
     choose('interview');
     later(() => document.querySelector<HTMLElement>('.pane:not([hidden]) .slides-foot .mg-composer-field')?.focus());
   });
@@ -167,6 +170,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   add('plan.forget', 'Forget the draft project, into Mythwright\'s Trash', () => (typing() || !inPlan() ? false : ask('plan-forget')), () => planning() && Boolean(state()?.project && !state()?.building));
   add('plan.checkpoint', 'Mark the card open as a checkpoint, or not: a prototype is shown there', () => (typing() || !inPlan() ? false : ask('plan-checkpoint')), planning);
   add('plan.filter', 'Filter the plan\'s cards', () => (typing() || !inPlan() ? false : ask('plan-filter')), planning);
+  add('plan.kinds', 'Choose the kinds of card the plan shows', () => (typing() || !inPlan() ? false : ask('plan-kinds')), planning);
   const setting = () => !actions.connecting() && Boolean(state()?.phase === 'approved' || state()?.setup);
   const inSetup = () => setting() && chosenView() === 'setup';
   add('view.setup', 'Show what Mythwright sets up for the application', view('setup', setting), setting);
@@ -186,10 +190,19 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     ask('changes');
   });
   add(
-    'comment.toggle',
-    'Comment on a spot of the prototype, a figure or a card of the plan',
+    'chat.beside',
+    'Chat with your agent beside the view (or close it)',
     () => {
-      if (typing() || !(state()?.prototype || state()?.spec) || (state()?.phase === 'approved' && chosenView() !== 'plan')) return false;
+      if (actions.connecting()) return false;
+      ask('chat');
+    },
+    () => !actions.connecting(),
+  );
+  add(
+    'comment.toggle',
+    'Comment on the words selected in the spec, or on a spot of the prototype',
+    () => {
+      if (typing() || !(state()?.prototype || state()?.spec) || state()?.phase === 'approved') return false;
       ask('comment');
     },
     () => Boolean(state()?.prototype || state()?.spec),
@@ -266,11 +279,13 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         s: 'plan.start',
         n: 'plan.add',
         f: 'plan.filter',
+        k: 'plan.kinds',
         'alt+r': 'plan.rename',
         'alt+k': 'plan.checkpoint',
         'alt+shift+f': 'plan.forget',
         'mod+enter': 'spec.approve',
         c: 'spec.changes',
+        'alt+c': 'chat.beside',
         r: 'prototype.run',
         p: 'simulation.play',
         y: 'prototype.tries',

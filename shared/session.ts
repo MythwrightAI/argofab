@@ -14,7 +14,7 @@ import type { Layout } from './layout.ts';
 import { layoutChange, readLayout } from './layout.ts';
 import { paletteAsked, themeAsked } from './palette.ts';
 import { checkedProfile, saysAnything } from './profile.ts';
-import type { About, Attached, Entry, Extension, Folded, Question, Said, Spot } from './said.ts';
+import type { About, Attached, Entry, Extension, Folded, Question, Quoted, Said, Spot } from './said.ts';
 import { readTour } from '../../moonglass/src/core/tour.ts';
 
 export type * from './said.ts';
@@ -130,7 +130,7 @@ export function fold(entries: readonly Entry[]): Folded {
         state.extensions = entry.extensions;
         break;
       case 'pin':
-        state.pins.push({ id: entry.id, number: state.pins.length + 1, target: entry.target, figure: entry.figure, version: entry.version, x: entry.x, y: entry.y, ...(entry.w && entry.h ? { w: entry.w, h: entry.h } : {}), view: entry.view, spot: entry.spot, ...(entry.inside?.length ? { inside: entry.inside } : {}), resolved: false, thread: [{ who: 'person', text: entry.text, at: entry.at, seq: entry.seq, ...(entry.files ? { files: entry.files } : {}) }] });
+        state.pins.push({ id: entry.id, number: state.pins.length + 1, target: entry.target, figure: entry.figure, version: entry.version, x: entry.x, y: entry.y, ...(entry.w && entry.h ? { w: entry.w, h: entry.h } : {}), view: entry.view, spot: entry.spot, ...(entry.inside?.length ? { inside: entry.inside } : {}), ...(entry.quoted ? { quoted: entry.quoted } : {}), resolved: false, thread: [{ who: 'person', text: entry.text, at: entry.at, seq: entry.seq, ...(entry.files ? { files: entry.files } : {}) }] });
         break;
       case 'pin-reply': {
         const pin = state.pins.find((one) => one.id === entry.pin);
@@ -278,12 +278,12 @@ export type Asked =
   | { kind: 'reask'; question: string; why: string; text?: string; options?: string[]; show?: string; shows?: (string | null)[] }
   | { kind: 'drop'; question: string; why: string }
   | { kind: 'steps'; steps: { id?: string; name: string; learn?: string; group?: string }[]; by?: 'person' | 'agent'; clear?: boolean }
-  | { kind: 'message'; text: string; files?: Attached[]; during?: string }
+  | { kind: 'message'; text: string; files?: Attached[]; during?: string; where?: string }
   | { kind: 'taken'; question: string; chosen?: string[] }
   | { kind: 'say'; text: string }
   | { kind: 'unsay'; id: string }
   | { kind: 'extensions'; extensions: { name: string; does?: string; supply?: string }[] }
-  | { kind: 'pin'; target: string; figure?: string; version: number; x: number; y: number; w?: number; h?: number; view?: string; spot?: Partial<Spot> | null; inside?: Partial<Spot>[]; text: string; files?: Attached[] }
+  | { kind: 'pin'; target: string; figure?: string; version: number; x: number; y: number; w?: number; h?: number; view?: string; spot?: Partial<Spot> | null; inside?: Partial<Spot>[]; quoted?: Partial<Quoted>; text: string; files?: Attached[] }
   | { kind: 'pin-reply'; pin: string; text: string; by?: 'person' | 'agent'; files?: Attached[] }
   | { kind: 'pin-resolve'; pin: string; resolved?: boolean }
   | { kind: 'note'; text: string; step?: string; replaces?: string }
@@ -517,7 +517,7 @@ export function admit(state: Folded, asked: Asked): Said {
     case 'message': {
       // Words under a question that is no longer open are words all the same: they go, with no question named.
       const during = typeof asked.during === 'string' && state.open?.id === asked.during.trim() ? state.open.id : null;
-      return { kind: 'message', from: 'person', ...sent(asked.text, asked.files, 'The message'), ...(during ? { during } : {}) };
+      return { kind: 'message', from: 'person', ...sent(asked.text, asked.files, 'The message'), ...(during ? { during } : {}), ...(asked.where?.trim() ? { where: asked.where.trim().replace(/\s+/g, ' ').slice(0, 200) } : {}) };
     }
     case 'taken': {
       asking();
@@ -534,17 +534,24 @@ export function admit(state: Folded, asked: Asked): Said {
     case 'say':
       return { kind: 'say', from: 'agent', text: words(asked.text, 'What you say'), id: `m${state.says.length + 1}` };
     case 'pin': {
-      const target = asked.target === 'figure' || asked.target === 'prototype' || asked.target === 'plan' ? asked.target : null;
-      if (!target) throw new Refused('A comment is pinned to the prototype, to a figure of the spec or to a card of the plan.');
+      const target = asked.target === 'figure' || asked.target === 'words' || asked.target === 'prototype' || asked.target === 'plan' ? asked.target : null;
+      if (!target) throw new Refused('A comment is pinned to the prototype, to a figure or words of the spec, or to a card of the plan.');
       // The plan comes after the spec is approved: comments on it are taken then, and only on it.
       if (target !== 'plan') stopped();
       const latest = target === 'prototype' ? state.prototype?.version : target === 'plan' ? state.plan?.version : state.spec?.version;
-      if (!latest) throw new Refused(`There is no ${target === 'figure' ? 'spec' : target} yet to comment on.`);
+      if (!latest) throw new Refused(`There is no ${target === 'figure' || target === 'words' ? 'spec' : target} yet to comment on.`);
       // A comment on the prototype keeps the version it was made on, an earlier one too (argofab-48); the spec's figures
       // and the plan are commented on as they are now.
       const said = Number(asked.version);
       if (target === 'prototype' && asked.version !== undefined && !(Number.isInteger(said) && said >= 1 && said <= latest)) throw new Refused(`There is no version ${String(asked.version)} of the prototype to comment on: it has versions 1 to ${latest}.`);
       const current = target === 'prototype' && asked.version !== undefined ? said : latest;
+      if (target === 'words') {
+        const line = (value: unknown, most: number) => String(value ?? '').trim().slice(0, most);
+        const given = (asked.quoted ?? {}) as Partial<Quoted>;
+        const quoted = { quote: line(given.quote, MAX_TEXT), before: String(given.before ?? '').slice(-200), after: String(given.after ?? '').slice(0, 200), under: (Array.isArray(given.under) ? given.under : []).slice(0, 6).map((one) => line(one, 200)) };
+        if (!quoted.quote) throw new Refused('A comment on the spec is on words of it: select them first.');
+        return { kind: 'pin', from: 'person', id: `p${state.pins.length + 1}`, target, figure: '', version: current, x: 0, y: 0, view: '', spot: null, quoted, ...sent(asked.text, asked.files, 'The comment') };
+      }
       const figure = target === 'prototype' ? '' : String(asked.figure ?? '');
       if (target === 'figure' && !(state.spec?.figures ?? []).includes(figure)) throw new Refused(`The spec has no figure "${figure}".`);
       if (target === 'plan' && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(figure)) throw new Refused('A comment on the plan is pinned to one of its cards, by its id.');

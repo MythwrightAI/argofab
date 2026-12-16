@@ -2,13 +2,17 @@
 
 import { join } from 'node:path';
 import { runOneForMe } from './browser-run.mjs';
+import { wordsCommented } from './browser-comments.mjs';
 import { servicesAsked } from './browser-services.mjs';
 import { nothingLeaves } from './browser-leaks.mjs';
+import { chatBeside } from './browser-side.mjs';
 import { waitsShown } from './waiting.mjs';
 
 export async function onTheirOwn({ said, shots }) {
   await runOneForMe({ said, shots });
   await servicesAsked({ said, shots });
   await nothingLeaves({ said });
+  await wordsCommented({ said, shots });
+  await chatBeside({ said, shots });
   await waitsShown(said, join(shots, 'waiting'));
 }

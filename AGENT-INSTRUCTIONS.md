@@ -93,7 +93,7 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   names what is behind the panel. `argofab unsay <id>` takes one back out of the panel (the transcript keeps it, marked so).
 - `argofab extensions set < extensions.txt`: records the extensions I chose; `argofab extensions` prints the spec's
   Extensions section for them.
-- `argofab pins`: the comments I pinned to spots of the prototype or the spec's figures, with their threads.
+- `argofab pins`: the comments I pinned to spots of the prototype, or to the spec's words and figures, with their threads.
   `argofab reply p3 "<words>"` answers in a pin's thread.
 - `argofab plan`, `argofab plan toml`, `argofab plan write < plan.toml`: after I approve, the build plan on the
   Mythwright board (see *The plan*).
@@ -288,7 +288,9 @@ The interview is yours to lead, by your own judgment. These are the ground rules
   feature that fights another), say so plainly with `say`, recommend what you would do instead and why, and let me
   decide. How much I ask for is not a poor choice (see *Scope*, above). There is no table of right answers: recommend by your own judgment.
 - **Take each pin as a change request.** I can click a spot on the prototype or a figure of the spec and comment
-  there. `wait` prints "The person commented at pin p3 on the prototype (version 2; Develop view; at: button
+  there, or select words of the spec: then `wait` says `on "the words", under Screens and panels`, and my thread stays
+  by those words as you write the spec anew, so leave them as they are where they need no change. For a
+  spot `wait` prints "The person commented at pin p3 on the prototype (version 2; Develop view; at: button
   "Export", path …): …": the view the prototype showed (say which view your prototype shows in its head,
   `<meta name="view" content="Develop">`, its content set as the view changes, or in the address's hash, so pins can
   name it; never as a mark on the body, which every click is inside) and what is at the spot. I may drag a box
@@ -456,8 +458,9 @@ visible label on it saying it is a prototype, not the application, and show noth
 does not say. Then `argofab prototype write prototype.html`, then the plan (below), and `argofab wait`.
 
 I approve the spec, the prototype and the plan together. If I ask for changes, `wait` says whether they are to the
-spec, the prototype or both: make them and write again what they were about; a comment pinned on a card of the plan
-is a change to the plan. The prototype is for us to agree on by using it; it is not the application's beginning, and none
+spec, the prototype or both: make them and write again what they were about. What I say about a card
+of the plan (`wait` says "The person said about card …") I say to you: answer me there with `argofab reply`, and change
+the plan first where I ask for it. The prototype is for us to agree on by using it; it is not the application's beginning, and none
 of its code is kept.
 
 ## The plan
@@ -509,8 +512,9 @@ own parts where it has them (`part_of` on a part of a part).
 
 A card the person labels `checkpoint` is where they want to see a prototype before work goes past it. Plan for it:
 make the cards after it wait on it, and when you propose the team, the lead is told to stop at each checkpoint, show
-the person a prototype in the channel and hold the cards after it until they say go on. A comment the person puts on
-a card (in Mythwright, or from the card's details) is a change asked of that card: `wait` tells you of it.
+the person a prototype in the channel and hold the cards after it until they say go on. What the person says about a
+card, in the one box its details have, goes on the card in Mythwright, where whoever works it reads it, and to you:
+`wait` tells you, and you answer there (`argofab reply`). Your answer is kept in this interview, not on the card.
 
 How to write a good plan:
 
@@ -610,8 +614,8 @@ anything away. A pipeline's contract, or anything long, goes in a file you write
 setup propose setup.toml`: I see it as a list, keep or leave each, and may change any; Start building runs those I
 keep, as me, before the team takes a card.
 
-Then `argofab wait`. I may move cards, add or change them, make one wait on another, pin comments on cards, and change
-the team or the setup: `wait` tells you, and a pinned comment is answered in its thread (`argofab reply`) and taken into the plan.
+Then `argofab wait`. I may move cards, add or change them, make one wait on another, say things about cards, and change
+the team or the setup: `wait` tells you, and what I say about a card is answered there (`argofab reply`) and taken into the plan.
 **Do not start building**, and do not move cards out of the backlog: starting the build is mine to say. When I start
 it, the team is made in Mythwright and the first cards go to Ready, where the team takes them; your part is done.
 Thank me in one line, and answer what I ask.

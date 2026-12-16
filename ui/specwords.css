@@ -1,0 +1,86 @@
+/* Comments on the spec's words and pictures (argofab-86): the page as wide as it was, and wider by the margin of
+   threads once there is one; the spec's own view scrolls, never the part. */
+.spec-words > .mg-commented {
+  display: block;
+  height: auto;
+  padding: 0;
+  overflow: visible;
+}
+
+.spec-words.has-margin > .mg-commented {
+  display: grid;
+}
+
+.spec-page:has(> .spec-words.has-margin) {
+  max-width: 1140px;
+}
+
+.spec-words .mg-commented-page ::selection {
+  background: color-mix(in srgb, var(--w-fill) 55%, transparent);
+}
+
+/* A thread's box takes words alone (specwords.tsx): no + to choose a file by. */
+.spec-words .mg-thread .mg-composer-plus {
+  display: none;
+}
+
+.spec-words-refused {
+  position: sticky;
+  top: 60px;
+  z-index: 4;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  background: var(--w-panel);
+}
+
+.picture {
+  position: relative;
+}
+
+/* Over the picture and its pins, at its corner: there while the picture is pointed at or the keyboard is in it, and
+   always where nothing can point. */
+.picture-comment {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  opacity: 0;
+}
+
+.picture:hover > .picture-comment,
+.picture:focus-within > .picture-comment,
+.picture-comment[aria-pressed='true'] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .picture-comment {
+    opacity: 1;
+  }
+}
+
+.picture-whole {
+  margin-top: 8px;
+}
+
+.picture-whole > p {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+/* A part of it drawn, or one of its pins open: that comment is the one being written. */
+.picture:has(.mg-pin-dialog) > .picture-whole {
+  display: none;
+}
+
+.changes-quote {
+  flex: none;
+  width: 72px;
+  overflow: hidden;
+  color: var(--w-dim);
+  font-size: 12px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}

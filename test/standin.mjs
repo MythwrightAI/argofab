@@ -188,14 +188,15 @@ function waitForAnswer() {
     // Asked to run on another model it offers, it switches and says so (argofab-27).
     const switched = said.match(/The person asks you to run on (.+?)(?: \(you said|, one of)/)?.[1];
     if (switched) run(['model', switched]);
-    const pinned = said.match(/commented at pin (p\d+) on (card)?/);
+    const onCard = said.match(/said (?:more )?about card .*\(pin (p\d+)\)/)?.[1];
+    const pinned = onCard ?? said.match(/commented at pin (p\d+) on /)?.[1];
     // A moment's work before the reply, as an agent takes: the panel says it is at work meanwhile (argofab-25).
     if (pinned) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2500);
     // What came with a comment is read from where it is said to be, and the reply says so (argofab-51).
     const seen = [...said.matchAll(/^ {4}f\d+ (.+?) \([^)]*\): (\/.+)$/gm)].map((one) => `${one[1]}, ${readFileSync(one[2]).length} bytes`).join('; ');
     const thread = said.match(/wrote in the thread of pin (p\d+)/);
     if (thread && seen) run(['reply', thread[1], `I looked at ${seen}.`]);
-    if (pinned) run(['reply', pinned[1], pinned[2] ? 'I will split it into two cards: undo first, then redo.' : `I will make that larger in the next version.${seen ? ` I looked at ${seen}.` : ''}`]);
+    if (pinned) run(['reply', pinned, onCard ? 'I will split it into two cards: undo first, then redo.' : `I will make that larger in the next version.${seen ? ` I looked at ${seen}.` : ''}`]);
     // Asked to see something, it shows it: the open question reworded in place with a visual beside its choices.
     const open = /show me|can i see/i.test(said) ? run(['session']).match(/Open question (q\d+): (.*?)(?: \(|$)/m) : null;
     // Words under the open question are judged first (argofab-29): a request is done and shown, and the question asked
@@ -394,7 +395,7 @@ function team() {
   run(['step', 'start building']);
   for (let tries = 0; tries < 200; tries++) {
     const said = run(['wait', '--timeout', '30']);
-    const pin = said.match(/commented at pin (p\d+) on card/);
+    const pin = said.match(/said (?:more )?about card .*\(pin (p\d+)\)/);
     if (pin) run(['reply', pin[1], 'I will split it into two cards: undo first, then redo.']);
     if (said.includes('changed the team')) run(['team']);
     if (said.includes('started the build')) {

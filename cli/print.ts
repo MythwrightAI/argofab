@@ -1,7 +1,7 @@
 // What the command line prints: plain sentences an agent reads easily, each ending with what it may do next. Pure.
 
 import { aboutParts, partsSaid } from '../shared/changes.ts';
-import type { Attached, Entry, Folded, Question, Spot } from '../shared/session.ts';
+import type { Attached, Entry, Folded, Question, Quoted, Spot } from '../shared/session.ts';
 import { filesOf } from '../shared/session.ts';
 import { stepIndex, stepName } from '../shared/steps.ts';
 import type { Board } from '../shared/plan.ts';
@@ -35,8 +35,9 @@ function answerOf(question: Question | undefined, entry: Extract<Entry, { kind: 
   return lines.join('\n') + attachedOf(entry.files);
 }
 
-/** Where a pin is, in words: the prototype's version, its view and what is there, or a figure of the spec; an area its box and what is in it. */
-function where(pin: { target: string; figure: string; version: number; x: number; y: number; w?: number; h?: number; view: string; spot: Spot | null; inside?: Spot[] }, state: Folded): string {
+/** Where a pin is, in words: the prototype's version, its view and what is there, words of the spec with their heading, or a figure of it; an area its box and what is in it. */
+function where(pin: { target: string; figure: string; version: number; x: number; y: number; w?: number; h?: number; view: string; spot: Spot | null; inside?: Spot[]; quoted?: Quoted }, state: Folded): string {
+  if (pin.quoted) return `"${pin.quoted.quote}"${pin.quoted.under.length ? `, under ${pin.quoted.under.at(-1)}` : ''} (the spec, version ${pin.version}${state.spec && state.spec.version !== pin.version ? `; it is at version ${state.spec.version} now` : ''})`;
   if (pin.target === 'plan') return `card ${pin.figure} of the plan${pin.view ? ` (seen in its ${pin.view})` : ''}${pin.spot?.text ? `, "${pin.spot.text}"` : ''}`;
   const area = pin.w && pin.h ? `; an area ${percent(pin.w)} wide and ${percent(pin.h)} high, from ${percent(pin.x)} across and ${percent(pin.y)} down` : '';
   if (pin.target === 'figure') return `the spec's figure ${pin.figure} (version ${pin.version}${state.spec && state.spec.version !== pin.version ? `; the spec is at version ${state.spec.version} now` : ''}${area})`;
@@ -71,6 +72,9 @@ function reconsider(state: Folded, name: string, since: number): string {
   ].join('');
 }
 
+/** What is asked of the agent by what is said about a card: an answer there, and the change where one is asked for. */
+const onCard = (pin: string, name: string) => `Answer them there: ${name} reply ${pin} "...". Where they ask for a change, make it first (${name} plan toml, then ${name} plan write) and say in the answer what changed; a question needs only its answer.`;
+
 /** One thing the person said, as `wait` prints it. */
 export function describe(entry: Entry, state: Folded, name: string): string {
   switch (entry.kind) {
@@ -80,7 +84,8 @@ export function describe(entry: Entry, state: Folded, name: string): string {
         entry,
       );
     case 'pin':
-      return `The person commented at pin ${entry.id} on ${where(entry, state)}:\n${quoted(entry.text)}${attachedOf(entry.files)}\nTake it as a change request: answer in its thread (${name} reply ${entry.id} "..."), ${entry.target === 'plan' ? `change the plan (${name} plan toml, then ${name} plan write)` : `revise the ${entry.target === 'figure' ? 'spec' : 'prototype'}`}, and say in the thread what changed.`;
+      if (entry.target === 'plan') return `The person said about ${where(entry, state)} (pin ${entry.id}):\n${quoted(entry.text)}${attachedOf(entry.files)}\n${onCard(entry.id, name)}`;
+      return `The person commented at pin ${entry.id} on ${where(entry, state)}:\n${quoted(entry.text)}${attachedOf(entry.files)}\nTake it as a change request: answer in its thread (${name} reply ${entry.id} "..."), revise the ${entry.target === 'figure' || entry.target === 'words' ? 'spec' : 'prototype'}, and say in the thread what changed.`;
     case 'played': {
       // Where the simulation was left, by the step's own title, so the agent can ask after it (argofab-49).
       const title = state.simulations[String(entry.version)]?.steps[entry.step]?.title;
@@ -93,8 +98,11 @@ export function describe(entry: Entry, state: Folded, name: string): string {
       return themeSaid(entry, state.questions.find((one) => one.id === entry.question)?.question);
     case 'palette':
       return paletteSaid(entry, entry.change, name, entry.of === 'prototype' ? state.prototype?.template : undefined);
-    case 'pin-reply':
+    case 'pin-reply': {
+      const pin = state.pins.find((one) => one.id === entry.pin);
+      if (pin?.target === 'plan') return `The person said more about ${where(pin, state)} (pin ${pin.id}):\n${quoted(entry.text)}${attachedOf(entry.files)}\n${onCard(pin.id, name)}`;
       return `The person wrote in the thread of pin ${entry.pin}:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer there: ${name} reply ${entry.pin} "...".`;
+    }
     case 'pin-resolve':
       return `The person ${entry.resolved ? 'resolved' : 'reopened'} pin ${entry.pin}.`;
     case 'revise': {
@@ -112,9 +120,9 @@ export function describe(entry: Entry, state: Folded, name: string): string {
       return `The person changed the objectives: ${entry.change}.\nRun ${name} objectives to see them. Go on over them in their order; one they added is to be worked through like yours.`;
     case 'message': {
       const under = entry.during ? state.questions.find((one) => one.id === entry.during) : undefined;
-      if (!under || under.answer) return `The person wrote to you:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer them with ${name} say "..." before anything else, then go on: ${ACKNOWLEDGE}`;
+      if (!under || under.answer) return `The person wrote to you${entry.where ? `, looking at ${entry.where}` : ''}:\n${quoted(entry.text)}${attachedOf(entry.files)}\nAnswer them with ${name} say "..." before anything else, then go on: ${ACKNOWLEDGE}`;
       return [
-        `The person wrote to you under ${under.id} (${under.question}), with no choice pressed:`,
+        `The person wrote to you under ${under.id} (${under.question}), with no choice pressed${entry.where ? `, looking at ${entry.where}` : ''}:`,
         `${quoted(entry.text)}${attachedOf(entry.files)}`,
         `First, before you think it over: ${name} say "...". ${ACKNOWLEDGE}`,
         `Then judge it before ${under.id} moves on. An answer to it: take it (${name} take ${under.id}${under.options.length ? `, --chose "..." where it names a choice` : ''}). A request to change something: do it, show it, then ask ${under.id} again (${name} reword ${under.id} "...", --show what changed) or go on if it answered too. A question: answer it (${name} say "..."); ${under.id} stays open. A change of direction: take it as one (note it, the objectives), then reword or drop ${under.id}.`,

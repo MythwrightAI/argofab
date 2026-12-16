@@ -19,7 +19,7 @@ export function lineOf(from: Point, to: Point): string {
 /** Where a line leaves a card. */
 export const leaves = (card: Point): Point => ({ x: card.x + CARD_W, y: card.y + CARD_H / 2 });
 
-export function Lines({ laid, cards, chain, done, opened, title, children }: { laid: Layout; cards: readonly PlanCard[]; chain: readonly string[]; done: ReadonlySet<string>; opened: string | null; title: (id: string) => string; children?: ComponentChildren }) {
+export function Lines({ laid, cards, chain, done, dim, opened, title, children }: { laid: Layout; cards: readonly PlanCard[]; chain: readonly string[]; done: ReadonlySet<string>; dim: ReadonlySet<string>; opened: string | null; title: (id: string) => string; children?: ComponentChildren }) {
   const at = new Map(laid.nodes.map((one) => [one.id, one]));
   const onChain = (from: string, to: string) => {
     const here = chain.indexOf(to);
@@ -41,7 +41,7 @@ export function Lines({ laid, cards, chain, done, opened, title, children }: { l
         const strong = onChain(from, to);
         const b = at.get(to)!;
         return (
-          <path key={`${from}-${to}`} class={`plan-edge ${strong ? 'is-strong' : ''} ${shines ? 'is-lit' : ''} ${done.has(from) ? 'is-done' : ''}`} d={lineOf(leaves(at.get(from)!), { x: b.x - 2, y: b.y + CARD_H / 2 })} marker-end={`url(#plan-arrow${shines ? '-lit' : strong ? '-strong' : ''})`}>
+          <path key={`${from}-${to}`} class={`plan-edge ${strong ? 'is-strong' : ''} ${shines ? 'is-lit' : ''} ${done.has(from) ? 'is-done' : ''} ${dim.has(from) || dim.has(to) ? 'is-dim' : ''}`} d={lineOf(leaves(at.get(from)!), { x: b.x - 2, y: b.y + CARD_H / 2 })} marker-end={`url(#plan-arrow${shines ? '-lit' : strong ? '-strong' : ''})`}>
             <title>
               {title(to)} waits on {title(from)}
             </title>

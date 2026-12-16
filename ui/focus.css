@@ -52,8 +52,8 @@
   box-shadow: var(--mg-focus-glow);
 }
 
-/* The plan's graph fills its view: the glow is inside it. */
-:root .plan-graph:focus-visible {
+/* The plan's graph and the spec's words fill their view: the glow is inside them. */
+:root :is(.plan-graph, .spec-words .mg-commented-page):focus-visible {
   outline: 2px solid var(--mg-focus-ring, var(--mg-accent));
   outline-offset: -2px;
   box-shadow: var(--mg-focus-glow-inset);

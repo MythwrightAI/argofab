@@ -39,8 +39,17 @@ export interface Spot {
   path: string;
 }
 
-/** What a comment may be pinned to: the prototype, a figure of the spec, or a card of the plan. */
-export type PinTarget = 'prototype' | 'figure' | 'plan';
+/** What a comment may be pinned to: the prototype, a figure of the spec, words of it, or a card of the plan. */
+export type PinTarget = 'prototype' | 'figure' | 'words' | 'plan';
+
+/** Words of the spec a comment is on (argofab-86): what they say, a few words either side of them and the headings over
+ *  them. Found again by these as the spec is written anew, never by a place. */
+export interface Quoted {
+  quote: string;
+  before: string;
+  after: string;
+  under: string[];
+}
 
 /** A comment pinned to a spot of the prototype, of a spec figure or of a plan's card, with its thread. */
 export interface PinFolded {
@@ -59,6 +68,8 @@ export interface PinFolded {
   spot: Spot | null;
   /** In an area of the prototype: the elements wholly or mostly inside it, the largest first. */
   inside?: Spot[];
+  /** The words it is on, where it is on words of the spec. */
+  quoted?: Quoted;
   resolved: boolean;
   /** What was said in it, each with the entry it was said in (`seq`: whether the agent has been handed it). */
   thread: { who: 'person' | 'agent'; text: string; at: string; seq?: number; files?: Attached[] }[];
@@ -99,11 +110,11 @@ export type Said =
    * What the person wrote to the agent. `during` is the question open as they wrote it with no choice pressed: words,
    * which the agent judges before the question is answered (card argofab-29).
    */
-  | { kind: 'message'; from: 'person'; text: string; files?: Attached[]; during?: string }
+  | { kind: 'message'; from: 'person'; text: string; files?: Attached[]; during?: string; /** Where they were as they said it, from beside a view (argofab-88): "the plan's board". */ where?: string }
   /** The person's words under the open question (`message`, the message's number), taken by the agent as its answer. */
   | { kind: 'taken'; from: 'agent'; question: string; message: number; text: string; chosen: string[] }
   /** A comment the person pinned to a spot: of the prototype (with the view it showed and what was there), or of a figure. */
-  | { kind: 'pin'; from: 'person'; id: string; target: PinTarget; figure: string; version: number; x: number; y: number; w?: number; h?: number; view: string; spot: Spot | null; inside?: Spot[]; text: string; files?: Attached[] }
+  | { kind: 'pin'; from: 'person'; id: string; target: PinTarget; figure: string; version: number; x: number; y: number; w?: number; h?: number; view: string; spot: Spot | null; inside?: Spot[]; quoted?: Quoted; text: string; files?: Attached[] }
   /** What was said in a pin's thread after it: the person, or the agent answering. */
   | { kind: 'pin-reply'; from: 'person' | 'agent'; pin: string; text: string; files?: Attached[] }
   | { kind: 'pin-resolve'; from: 'person'; pin: string; resolved: boolean }

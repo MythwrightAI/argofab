@@ -1,26 +1,29 @@
-/* Ask for changes (changes.tsx, argofab-85): moon glass's drawer over the right of the view in front, under its bar
-   (`top` is set from the bar's box), as a card's details is over the plan's (levels.css). It takes no press but its own. */
-.session-body {
-  position: relative;
-}
-
-.changes-over {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
-  width: min(392px, calc(100vw - 24px));
-  pointer-events: none;
-}
-
-.changes-over > .mg-drawer {
-  pointer-events: auto;
-}
-
+/* The list of changes to ask for (changes.tsx, argofab-85), in the drawer beside the view (side.css). */
 .changes {
-  display: grid;
-  gap: 12px;
-  align-content: start;
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--w-rule);
+}
+
+/* What is listed scrolls where it is long, so the box stays in sight under it. */
+.changes-held {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 34vh;
+  overflow: auto;
+}
+
+.changes-held:empty {
+  display: none;
+}
+
+/* Its button adds a line and sends nothing: a plus where Send has its arrow. */
+.changes .mg-composer-send path {
+  d: path('M9 3.5v11M3.5 9h11');
 }
 
 .changes-list,

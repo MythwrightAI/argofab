@@ -1,27 +1,27 @@
 // The Plan: the approved spec broken into cards, drawn as Mythwright says they are (decision 0019): a Board (the
-// board's columns, Backlog first, grouped by kind or workstream, filtered) and a Graph (the build order from start to
+// board's columns, Backlog first, the kinds picked shown, filtered) and a Graph (the build order from start to
 // finish, lanes by workstream, milestones over their columns, the longest chain marked, what can start now plain to
 // see). Both are editable: what the person changes is written to Mythwright, and comes back drawn from there. A
-// comment may be pinned on any card, in either.
+// card pressed opens in the drawer beside the plan (chat.tsx), where it is talked over.
 
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import { Segmented } from '../../moonglass/src/preact/index.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Board, PlanCard } from '../shared/plan.ts';
 import { CHECKPOINT, criticalPath, doneColumn, isCheckpoint, partsOf, PRIORITIES, readyNow } from '../shared/plan.ts';
+import { inSight } from '../shared/kinds.ts';
 import { BoardView } from './board.tsx';
-import { Details } from './details.tsx';
 import { GraphView } from './graph.tsx';
+import { KindsButton, useKinds } from './kinds.tsx';
 import { LevelsView } from './levels.tsx';
-import { ChangesButton, setPlacing } from './changes.tsx';
+import { ChangesButton } from './changes.tsx';
 import { useAsked } from './keys.tsx';
 import type { Told } from './live.ts';
 import { send } from './live.ts';
-import { PinsOn } from './sides.tsx';
+import { editCard, editedCard, openCard, openedCard, usePlace, useSide } from './side.ts';
 
 export type PlanMode = 'board' | 'graph' | 'levels';
-export type Grouping = 'none' | 'kind' | 'lane' | 'epic';
 
 /**
  * What the board's cards come to for drawing: which can start, which are on the longest chain, which are done, each
@@ -69,10 +69,12 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
   const session = told.session;
   const [mode, setMode] = useState<PlanMode>('board');
   const [filter, setFilter] = useState('');
-  const [grouping, setGrouping] = useState<Grouping>('none');
-  const [editing, setEditing] = useState<string | null>(null);
-  const [opened, setOpened] = useState<string | null>(null);
-  const [commenting, setCommenting] = useState(false);
+  const [kinds, pickKinds] = useKinds(making?.project ?? '');
+  const openKinds = useRef(() => {});
+  // The card open and the one being edited are told to the drawer beside the plan, which draws its details (chat.tsx).
+  useSide();
+  const editing = editedCard();
+  const opened = openedCard();
   const [error, setError] = useState('');
   const [trying, setTrying] = useState(false);
   const holder = useRef<HTMLDivElement>(null);
@@ -80,12 +82,10 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
   useAsked('plan-board', () => inFront() && setMode('board'));
   useAsked('plan-graph', () => inFront() && setMode('graph'));
   useAsked('plan-levels', () => inFront() && setMode('levels'));
-  useAsked('plan-add', () => inFront() && making?.board && setEditing('new'));
+  useAsked('plan-add', () => inFront() && making?.board && editCard('new'));
+  useAsked('plan-kinds', () => inFront() && openKinds.current());
   useAsked('plan-filter', () => inFront() && holder.current?.querySelector<HTMLInputElement>('.plan-filter')?.focus());
-  useAsked('comment', () => inFront() && making?.board?.cards.length && setCommenting(!commenting));
-  useEffect(() => {
-    if (inFront()) setPlacing(commenting);
-  }, [commenting]);
+  usePlace('plan', `On the plan's ${mode === 'board' ? 'board' : mode === 'graph' ? 'graph' : 'levels'}`, () => `the plan, its ${mode}`);
   const naming = session?.state.naming ?? null;
   const renamable = Boolean(making?.project && naming && naming.name !== making.project);
   const forgettable = Boolean(making?.project && !session?.state.building);
@@ -171,28 +171,18 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
     );
   }
   const marks = marksOf(board);
-  const words = filter.trim().toLowerCase();
-  const shown = words ? board.cards.filter((one) => [one.title, one.kind, one.priority, one.milestone, one.id, ...one.labels].join(' ').toLowerCase().includes(words)) : board.cards;
+  const here = kinds.length > 0 || Boolean(filter.trim());
+  const shown = here ? inSight(board.cards, kinds, filter) : board.cards;
+  // On the graph and the levels what is not shown is dimmed where it stands, so the order still reads.
+  const seen = new Set(shown.map((one) => one.id));
+  const dim = new Set(board.cards.filter((one) => !seen.has(one.id)).map((one) => one.id));
   const act = async (body: Record<string, unknown>) => {
     const refused = await change(body);
     setError(refused);
     return !refused;
   };
-  const pinned = (card: PlanCard, face: preact.ComponentChildren) => (
-    <PinsOn
-      told={told}
-      pins={session.state.pins.filter((one) => one.target === 'plan' && one.figure === card.id)}
-      current={session.state.plan?.version ?? 1}
-      commenting={commenting}
-      done={() => setCommenting(false)}
-      target={{ target: 'plan', figure: card.id }}
-      look={() => Promise.resolve({ spot: { role: 'card', label: card.id, text: card.title, path: '' }, view: mode })}
-    >
-      {face}
-    </PinsOn>
-  );
   // A card pressed opens its details; pressed again, puts them away.
-  const press = (id: string) => setOpened((was) => (was === id ? null : id));
+  const press = (id: string) => openCard(openedCard() === id ? null : id);
   const ready = board.cards.filter((one) => marks.ready.has(one.id) && !marks.done.has(one.id)).length;
   return (
     <div class={`plan ${opened && board.cards.some((one) => one.id === opened) ? 'has-details' : ''}`} ref={holder}>
@@ -216,22 +206,9 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
               }
             }}
           />
-          {mode === 'board' && (
-            <label class="plan-group">
-              <span class="dim">Group</span>
-              <select class="field" value={grouping} onChange={(event) => setGrouping((event.target as HTMLSelectElement).value as Grouping)} aria-label="Group the cards in each column by">
-                <option value="none">None</option>
-                <option value="kind">Kind</option>
-                <option value="lane">Workstream</option>
-                <option value="epic">Epic</option>
-              </select>
-            </label>
-          )}
-          <button class={`mg-button ${commenting ? 'primary' : 'quiet'}`} aria-pressed={commenting} onClick={() => setCommenting(!commenting)} title="Comment on a card (M)">
-            {commenting ? 'Commenting: click a card' : 'Comment'}
-          </button>
+          <KindsButton board={board} picked={kinds} pick={pickKinds} ink={marks.ink} asked={(open) => (openKinds.current = open)} />
           {session.state.spec && session.state.phase !== 'approved' && <ChangesButton session={session.id} />}
-          <button class="mg-button" onClick={() => setEditing('new')} title="Add a card (N)">
+          <button class="mg-button" onClick={() => editCard('new')} title="Add a card (N)">
             Add card
           </button>
           {renamable && (
@@ -262,15 +239,14 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
             <p class="dim">Your agent is breaking the spec into cards on the board of Mythwright project {board.project}. They show here as they are written.</p>
           </div>
         ) : mode === 'board' ? (
-          <BoardView board={board} cards={shown} marks={marks} grouping={grouping} edit={press} act={act} pinned={pinned} />
+          <BoardView board={board} cards={shown} marks={marks} edit={press} act={act} />
         ) : mode === 'graph' ? (
-          <GraphView app={app} board={board} cards={shown} marks={marks} open={press} opened={opened} act={act} pinned={pinned} commenting={commenting} />
+          <GraphView app={app} board={board} cards={board.cards} dim={dim} marks={marks} open={press} opened={opened} act={act} />
         ) : (
-          <LevelsView app={app} board={board} cards={shown} marks={marks} open={press} opened={opened} act={act} pinned={pinned} commenting={commenting} />
+          <LevelsView app={app} board={board} cards={board.cards} dim={dim} marks={marks} open={press} opened={opened} act={act} />
         )}
-        <Details board={board} id={opened} marks={marks} close={() => setOpened(null)} edit={setEditing} act={act} version={session.state.last} />
       </div>
-      {editing && <CardEditor board={board} card={board.cards.find((one) => one.id === editing) ?? null} close={() => setEditing(null)} act={act} />}
+      {editing && <CardEditor board={board} card={board.cards.find((one) => one.id === editing) ?? null} close={() => editCard(null)} act={act} />}
     </div>
   );
 }

@@ -14,7 +14,6 @@
 // (the top: of none). Mythwright refuses what it does not allow, with its sentence. A click opens a card's details.
 // The cards move to where a change of the plan puts them, rather than being drawn again from nothing.
 
-import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { NavTarget, View2D } from '../../moonglass/src/core/navigate.ts';
@@ -33,13 +32,13 @@ interface Props {
   app: MoonGlass;
   board: Board;
   cards: PlanCard[];
+  /** Those not of the kinds picked or the words written: drawn dim where they stand, their lines with them. */
+  dim: ReadonlySet<string>;
   marks: Marks;
   open: (id: string) => void;
   /** The card whose details are open: marked, its lines lit, and brought into the room the drawer leaves. */
   opened: string | null;
   act: (body: Record<string, unknown>) => Promise<boolean>;
-  pinned: (card: PlanCard, face: ComponentChildren) => ComponentChildren;
-  commenting: boolean;
 }
 
 const LIMITS = { min: 0.15, max: 2.5 };
@@ -62,7 +61,7 @@ interface Leaving {
   origin: { x: number; y: number };
 }
 
-export function LevelsView({ app, board, cards, marks, open, opened, act, pinned, commenting }: Props) {
+export function LevelsView({ app, board, cards, dim, marks, open, opened, act }: Props) {
   const surface = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLDivElement>(null);
   const passing = useRef<HTMLDivElement>(null);
@@ -195,7 +194,6 @@ export function LevelsView({ app, board, cards, marks, open, opened, act, pinned
         return true;
       },
       dragStart: (where) => {
-        if (commenting) return false;
         const point = toContent(latest.current.view, where.x, where.y);
         const from = hit(point.x, point.y);
         if (!from) return false;
@@ -232,13 +230,13 @@ export function LevelsView({ app, board, cards, marks, open, opened, act, pinned
         setLink(null);
       },
     };
-    const away = navigate(app, element, target, { wheel: 'pan', leftPans: !commenting });
+    const away = navigate(app, element, target, { wheel: 'pan' });
     return () => {
       away();
       window.removeEventListener('pointermove', pointed, true);
       window.removeEventListener('pointerdown', shift, true);
     };
-  }, [app, commenting]);
+  }, [app]);
 
   const title = (id: string) => board.cards.find((one) => one.id === id)?.title ?? id;
   const circle = link && !link.parent && link.over && link.over !== link.from ? wouldCircle(board.cards, link.over, link.from) : null;
@@ -257,7 +255,7 @@ export function LevelsView({ app, board, cards, marks, open, opened, act, pinned
         <span class="dim plan-crumbs-say">{parent ? `${shown.length} parts · Backspace goes up` : 'Enter goes into a card with parts'}</span>
       </nav>
       <div
-        class={`plan-graph plan-depth ${commenting ? 'is-commenting' : ''}`}
+        class="plan-graph plan-depth"
         ref={surface}
         aria-label="The plan in levels: Enter goes into a card's parts, Backspace up; drag a card onto another to make that one wait on it, with Shift to make it its part"
         // Moved by its view, never scrolled: focusing a card would scroll it, and the view would no longer say where it is.
@@ -271,7 +269,7 @@ export function LevelsView({ app, board, cards, marks, open, opened, act, pinned
       >
         {leaving && (
           <div class="plan-level is-passing" ref={passing} aria-hidden="true">
-            <Level laid={leaving.laid} view={leaving.view} cards={leaving.cards} board={board} marks={marks} chain={[]} opened={null} />
+            <Level laid={leaving.laid} view={leaving.view} cards={leaving.cards} dim={dim} board={board} marks={marks} chain={[]} opened={null} />
           </div>
         )}
         <div class="plan-level is-current" ref={current} key={parent || 'top'}>
@@ -279,13 +277,14 @@ export function LevelsView({ app, board, cards, marks, open, opened, act, pinned
             laid={laid}
             view={view}
             cards={shown}
+            dim={dim}
             board={board}
             marks={marks}
             chain={chain}
             opened={opened}
             link={link}
             circle={circle}
-            node={(card, face) => pinned(card, face)}
+            live
             onNodeKey={(card, event) => {
               if (event.key === 'Enter') {
                 event.preventDefault();
@@ -324,26 +323,29 @@ function Level({
   laid,
   view,
   cards,
+  dim,
   board,
   marks,
   chain,
   opened,
   link,
   circle,
-  node,
+  live,
   onNodeKey,
   onInto,
 }: {
   laid: Layout;
   view: View2D;
   cards: PlanCard[];
+  dim: ReadonlySet<string>;
   board: Board;
   marks: Marks;
   chain: string[];
   opened: string | null;
   link?: { from: string; x: number; y: number; over: string | null; parent: boolean } | null;
   circle?: string[] | null;
-  node?: (card: PlanCard, face: ComponentChildren) => ComponentChildren;
+  /** The level in front, whose cards take the keys. */
+  live?: boolean;
   onNodeKey?: (card: PlanCard, event: KeyboardEvent) => void;
   onInto?: (id: string) => void;
 }) {
@@ -361,7 +363,7 @@ function Level({
           <span class="plan-lane-name">{one.name}</span>
         </div>
       ))}
-      <Lines laid={laid} cards={cards} chain={chain} done={marks.done} opened={opened} title={title}>
+      <Lines laid={laid} cards={cards} chain={chain} done={marks.done} dim={dim} opened={opened} title={title}>
         {link && at.get(link.from) && <path class={`plan-edge is-linking ${circle ? 'is-refused' : ''} ${link.parent ? 'is-parenting' : ''}`} d={lineOf(leaves(at.get(link.from)!), { x: link.x, y: link.y })} />}
       </Lines>
       {cards.map((card) => {
@@ -371,9 +373,9 @@ function Level({
         const done = parts?.filter((id) => marks.done.has(id)).length ?? 0;
         const face = (
           <div
-            class={`plan-node-face ${marks.done.has(card.id) ? 'is-done' : ''} ${marks.ready.has(card.id) && !marks.done.has(card.id) ? 'is-ready' : ''} ${marks.critical.has(card.id) ? 'is-critical' : ''} ${parts ? 'is-epic' : ''} ${card.id === opened ? 'is-opened' : ''}`}
+            class={`plan-node-face ${marks.done.has(card.id) ? 'is-done' : ''} ${marks.ready.has(card.id) && !marks.done.has(card.id) ? 'is-ready' : ''} ${marks.critical.has(card.id) ? 'is-critical' : ''} ${parts ? 'is-epic' : ''} ${card.id === opened ? 'is-opened' : ''} ${dim.has(card.id) ? 'is-dim' : ''}`}
             data-card={card.id}
-            tabIndex={node ? 0 : -1}
+            tabIndex={live ? 0 : -1}
             role="button"
             aria-label={`${card.title}${parts ? `, ${parts.length} parts, ${done} done: Enter goes into them` : ''}${card.after.length ? `, waits on ${card.after.map(title).join(', ')}` : ''}${marks.ready.has(card.id) ? ', can start now' : ''}`}
             onKeyDown={(event) => onNodeKey?.(card, event)}
@@ -391,12 +393,10 @@ function Level({
         return (
           <div
             key={card.id}
-            // A pin's marker and its thread are pressed as themselves, not as the surface that zooms and pans.
-            onPointerDown={(event) => (event.target as Element).closest('.mg-pin, .mg-pin-dialog, .mg-pins-resolved') && event.stopPropagation()}
             class={`plan-node ${link?.over === card.id && link.over !== link.from ? (circle ? 'is-refusing' : 'is-target') : ''}`}
             style={{ left: `${spot.x}px`, top: `${spot.y}px`, width: `${CARD_W}px`, height: `${CARD_H}px` }}
           >
-            {node ? node(card, face) : face}
+            {face}
           </div>
         );
       })}

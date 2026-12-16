@@ -11,6 +11,7 @@ import { readyNow } from '../shared/plan.ts';
 import type { Member, Program, Team } from '../shared/team.ts';
 import { DOES, MAY, warnings, whoTakes } from '../shared/team.ts';
 import { useAsked } from './keys.tsx';
+import { usePlace } from './side.ts';
 import type { Told } from './live.ts';
 import { send } from './live.ts';
 import { columnName } from './plan.tsx';
@@ -20,6 +21,7 @@ const blank = (brought: boolean): Member => ({ name: '', does: brought ? 'discus
 
 export function TeamView({ told }: { told: Told }) {
   const session = told.session;
+  usePlace('team', 'On the team', () => 'the team');
   const state = session?.state;
   const board = told.making?.board ?? null;
   const programs = told.making?.programs ?? null;

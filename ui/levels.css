@@ -133,11 +133,8 @@
   padding: 4px 16px 20px;
 }
 
-/* The map ends where a card's details begin: no card and no line goes under them. */
-@media (min-width: 900px) {
-  .plan.has-details .plan-graph-holder {
-    margin-right: 392px;
-  }
+.plan-details > .mg-drawer-body {
+  padding-top: 10px;
 }
 
 .plan-details-card {

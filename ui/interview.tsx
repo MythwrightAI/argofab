@@ -7,14 +7,17 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Entry, Folded, Question } from '../shared/session.ts';
 import type { Told } from './live.ts';
-import { send, shown, upload, useTold } from './live.ts';
+import { send, shown, upload, useFollowing, useTold } from './live.ts';
+import { chosenView, listenViews } from './views.ts';
+import { keepWords, TALK, usePicks, useWordsKept, wordsOf } from './drafts.ts';
 import { nudgeAfterMs, previewAfterMs, previewTallest } from './look.ts';
-import { Composer, FitText, presenceProps, usePresence } from '../../moonglass/src/preact/index.ts';
+import { Composer, FitText } from '../../moonglass/src/preact/index.ts';
 import { AgentLine } from './agentline.tsx';
 import { pressed } from '../shared/several.ts';
 import { unanswered } from '../shared/taken.ts';
 import type { Fitting } from '../shared/fitted.ts';
 import { refitted, UNFITTED } from '../shared/fitted.ts';
+import { Remark } from './remark.tsx';
 import { Taken } from './taken.tsx';
 import { stillMaking } from './shaping.tsx';
 import { isApproval } from '../shared/steps.ts';
@@ -44,8 +47,9 @@ type Revising = { chosen: string[]; text: string; done: () => void };
  * to the agent as a message under the question, which it judges before the question moves on (card argofab-29).
  * Alt+Shift+S skips.
  */
-export function useAnswer(question: Question, revising?: Revising) {
-  const [chosen, setChosen] = useState<string[]>(revising?.chosen ?? []);
+export function useAnswer(question: Question, revising?: Revising, where?: () => Promise<string>) {
+  // Pressed here or in the drawer beside another view (argofab-88), the choices are the same ones.
+  const [chosen, setChosen] = usePicks(revising ? null : question.id, revising?.chosen ?? []);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const choices = useRef<HTMLDivElement>(null);
@@ -56,7 +60,8 @@ export function useAnswer(question: Question, revising?: Revising) {
   useEffect(() => {
     const at = document.activeElement;
     const words = field.current?.querySelector<HTMLElement>('textarea');
-    const here = Boolean(at && (choices.current?.closest('.interview, .card')?.contains(at) || field.current?.contains(at)));
+    const here = Boolean(at && (choices.current?.closest('.interview, .card, .side-chat')?.contains(at) || field.current?.contains(at)));
+    if (where && !here && at !== document.body) return;
     if (!revising && (!at || at === document.body) && words) words.focus({ preventScroll: true });
     else if (revising || !at || at === document.body || here) (choices.current?.querySelector<HTMLElement>('.option[aria-checked="true"]') ?? choices.current?.querySelector<HTMLElement>('.option') ?? words)?.focus({ preventScroll: true });
   }, [question.id]);
@@ -78,9 +83,12 @@ export function useAnswer(question: Question, revising?: Revising) {
         setSending(false);
         revising.done();
       } else if (!skipped && !picked.length && !question.services) {
-        await send('/api/message', { text, files: ids, during: question.id });
+        await send('/api/message', { text, files: ids, during: question.id, where: await where?.() });
         setSending(false);
-      } else await send('/api/answer', { question: question.id, chosen: picked, text, skipped, files: ids });
+      } else {
+        await send('/api/answer', { question: question.id, chosen: picked, text, skipped, files: ids });
+        setChosen(() => []);
+      }
       return true;
     } catch (failed) {
       setError((failed as Error).message);
@@ -149,12 +157,6 @@ export function useAnswer(question: Question, revising?: Revising) {
 }
 
 export type Answering = ReturnType<typeof useAnswer>;
-
-/** A remark longer than this is drawn as two lines with "more" (the agent's command line warns it, too). */
-const LONG_REMARK = 200;
-
-/** A window short enough that what was said stands as one line that opens (slides.css holds the same). */
-const SHORT = '(max-height: 640px)';
 
 /** What a preview beside its choices leaves free under it on its slide, which ends over the chevrons (slides.css). */
 const PREVIEW_SPARE = 12;
@@ -640,16 +642,19 @@ export function Choices({ a }: { a: Answering }) {
 }
 
 /** The answer's field: moon glass's composer in the front screen's glass, with the agent over its right end. */
-export function AnswerField({ a }: { a: Answering }) {
+export function AnswerField({ a, beside = false }: { a: Answering; /** In the drawer beside another view (chat.tsx). */ beside?: boolean }) {
   const { question, chosen } = a;
+  useFollowing(listenViews, chosenView);
+  useWordsKept(a.field, question.id, !a.revising && (chosenView() === 'interview') !== beside);
   return (
     <>
-      <div class="glass" ref={a.field} onKeyDown={a.onKeyDown}>
+      <div class={beside ? undefined : 'glass'} ref={a.field} onKeyDown={a.onKeyDown}>
         <AgentLine />
         <Composer
-          look="glass"
+          look={beside ? 'plain' : 'glass'}
           key={question.id}
-          initial={a.revising?.text ?? ''}
+          initial={a.revising?.text ?? wordsOf(question.id)}
+          onText={a.revising ? undefined : (text) => keepWords(question.id, text)}
           label="Your answer, in your own words"
           placeholder={question.options.length ? (chosen.length ? 'Add your own words, or send' : 'Or answer in your own words') : 'Your answer'}
           disabled={a.sending}
@@ -720,6 +725,9 @@ function headline(told: Told, state: Folded, name: string, entries: readonly Ent
  */
 function Talk({ name }: { name: string }) {
   const [error, setError] = useState('');
+  const holder = useRef<HTMLDivElement>(null);
+  useFollowing(listenViews, chosenView);
+  useWordsKept(holder, TALK, chosenView() === 'interview');
   const say = async ({ text, files }: Sent): Promise<boolean> => {
     try {
       const ids = await Promise.all(files.map(upload));
@@ -732,56 +740,11 @@ function Talk({ name }: { name: string }) {
     }
   };
   return (
-    <div class="talk glass">
+    <div class="talk glass" ref={holder}>
       <AgentLine />
-      <Composer look="glass" label={`Write to ${name}`} placeholder={`Write to ${name}: a question, a thought, a change of mind`} onSend={say} />
+      <Composer look="glass" label={`Write to ${name}`} placeholder={`Write to ${name}: a question, a thought, a change of mind`} initial={wordsOf(TALK)} onText={(text) => keepWords(TALK, text)} onSend={say} />
       {error && <p class="error">{error}</p>}
     </div>
-  );
-}
-
-/**
- * What was said since the person last answered, under the field: a quiet, compact block that comes in by presence. A
- * long one, or any where the window is short (slides.css), stands clamped ("Claude: All twelve together is a lot… ▸")
- * and opens in place on a click.
- */
-function Remark({ who, text, kind }: { who: string; text: string; kind: 'agent' | 'person' }) {
-  const [open, setOpen] = useState(false);
-  const shown = usePresence(true, { kind: 'slide-down' });
-  // Only where the window is short (slides.css) is it a button that opens; a button to the backdrop too, so a click on
-  // it is never taken for a bubble passing behind (moon glass's inspector, which leaves a press on a button be).
-  const [short, setShort] = useState(() => matchMedia(SHORT).matches);
-  useEffect(() => {
-    const query = matchMedia(SHORT);
-    const heard = () => setShort(query.matches);
-    query.addEventListener('change', heard);
-    // Read again as it starts to listen: a window made short between the remark's first drawing and this effect (a
-    // busy machine) said so to nobody, and the remark stayed one that does not open.
-    heard();
-    return () => query.removeEventListener('change', heard);
-  }, []);
-  // A long remark (over LONG_REMARK characters) stands as two lines with "more", in any window.
-  const long = text.length > LONG_REMARK;
-  const opens = short || long;
-  return (
-    <p
-      {...presenceProps(shown, `remark said ${kind} ${open ? 'is-open' : ''} ${long ? 'is-long' : ''}`)}
-      role={opens ? 'button' : undefined}
-      tabIndex={opens ? 0 : undefined}
-      // Asked as it is clicked: a window just made short is told so a frame later.
-      onClick={() => (opens || matchMedia(SHORT).matches) && setOpen(!open)}
-      onKeyDown={(event) => {
-        if (opens && (event.key === 'Enter' || event.key === ' ')) {
-          event.preventDefault();
-          setOpen(!open);
-        }
-      }}
-      aria-expanded={opens ? open : undefined}
-    >
-      <span class="remark-who">{who}</span>
-      <span class="remark-text">{text}</span>
-      {long && !open && <span class="remark-more">more</span>}
-    </p>
   );
 }
 

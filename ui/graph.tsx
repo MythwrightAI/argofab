@@ -5,7 +5,6 @@
 // that one wait on it, written to Mythwright, which refuses a circle with a sentence; a click opens the card's details.
 // The plan in levels, drilled into in depth, is the Levels view beside it (levels.tsx).
 
-import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { NavTarget, View2D } from '../../moonglass/src/core/navigate.ts';
@@ -23,19 +22,19 @@ interface Props {
   app: MoonGlass;
   board: Board;
   cards: PlanCard[];
+  /** Those not of the kinds picked or the words written: drawn dim where they stand, their lines with them. */
+  dim: ReadonlySet<string>;
   marks: Marks;
   open: (id: string) => void;
   /** The card whose details are open: marked, its lines lit, and brought into the room the drawer leaves. */
   opened: string | null;
   act: (body: Record<string, unknown>) => Promise<boolean>;
-  pinned: (card: PlanCard, face: ComponentChildren) => ComponentChildren;
-  commenting: boolean;
 }
 
 const LIMITS = { min: 0.15, max: 2.5 };
 const wholeOf = (laid: { width: number; height: number }, width: number, height: number) => fitBox({ x: 0, y: 0, width: laid.width, height: laid.height }, width, height, 32, { min: LIMITS.min, max: 1.2 });
 
-export function GraphView({ app, board, cards, marks, open, opened, act, pinned, commenting }: Props) {
+export function GraphView({ app, board, cards, dim, marks, open, opened, act }: Props) {
   const surface = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View2D>({ x: 0, y: 0, scale: 1 });
   const [link, setLink] = useState<{ from: string; x: number; y: number; over: string | null } | null>(null);
@@ -96,7 +95,6 @@ export function GraphView({ app, board, cards, marks, open, opened, act, pinned,
       fit,
       actualSize: () => setView((was) => actualSize(was, size().width, size().height)),
       dragStart: (where) => {
-        if (commenting) return false;
         const point = toContent(latest.current.view, where.x, where.y);
         const from = hit(point.x, point.y);
         if (!from) return false;
@@ -127,8 +125,8 @@ export function GraphView({ app, board, cards, marks, open, opened, act, pinned,
         setLink(null);
       },
     };
-    return navigate(app, element, target, { wheel: 'pan', leftPans: !commenting });
-  }, [app, commenting]);
+    return navigate(app, element, target, { wheel: 'pan' });
+  }, [app]);
 
   const title = (id: string) => board.cards.find((one) => one.id === id)?.title ?? id;
   const epics = [...marks.parts]
@@ -144,7 +142,7 @@ export function GraphView({ app, board, cards, marks, open, opened, act, pinned,
   return (
     <div class="plan-graph-holder">
     <div
-      class={`plan-graph ${commenting ? 'is-commenting' : ''}`}
+      class="plan-graph"
       ref={surface}
       aria-label="The plan from start to finish: drag a card onto another to make that one wait on it"
       // Moved by its view, never scrolled: focusing a card would scroll it, and the view would no longer say where it is.
@@ -171,7 +169,7 @@ export function GraphView({ app, board, cards, marks, open, opened, act, pinned,
             </span>
           </div>
         ))}
-        <Lines laid={laid} cards={drawn} chain={chain} done={marks.done} opened={opened} title={title}>
+        <Lines laid={laid} cards={drawn} chain={chain} done={marks.done} dim={dim} opened={opened} title={title}>
           {link && at.get(link.from) && <path class={`plan-edge is-linking ${circle ? 'is-refused' : ''}`} d={lineOf(leaves(at.get(link.from)!), { x: link.x, y: link.y })} />}
         </Lines>
         {drawn.map((card) => {
@@ -180,28 +178,23 @@ export function GraphView({ app, board, cards, marks, open, opened, act, pinned,
           return (
             <div
               key={card.id}
-              // A pin's marker and its thread are pressed as themselves, not as the surface that zooms and pans.
-              onPointerDown={(event) => (event.target as Element).closest('.mg-pin, .mg-pin-dialog, .mg-pins-resolved') && event.stopPropagation()}
               class={`plan-node ${link?.over === card.id && link.over !== link.from ? (circle ? 'is-refusing' : 'is-target') : ''}`} style={{ left: `${spot.x}px`, top: `${spot.y}px`, width: `${CARD_W}px`, height: `${CARD_H}px` }}>
-              {pinned(
-                card,
-                <div
-                  class={`plan-node-face ${marks.done.has(card.id) ? 'is-done' : ''} ${marks.ready.has(card.id) && !marks.done.has(card.id) ? 'is-ready' : ''} ${marks.critical.has(card.id) ? 'is-critical' : ''} ${card.id === opened ? 'is-opened' : ''}`}
-                  data-card={card.id}
-                  tabIndex={0}
-                  role="button"
-                  aria-label={`${card.title}${card.after.length ? `, waits on ${card.after.map(title).join(', ')}` : ''}${marks.ready.has(card.id) ? ', can start now' : ''}`}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      event.preventDefault();
-                      open(card.id);
-                    }
-                  }}
-                >
-                  <Chips card={card} marks={{ ...marks, critical: new Set() }} />
-                  <span class="plan-node-title">{card.title}</span>
-                </div>,
-              )}
+              <div
+                class={`plan-node-face ${marks.done.has(card.id) ? 'is-done' : ''} ${marks.ready.has(card.id) && !marks.done.has(card.id) ? 'is-ready' : ''} ${marks.critical.has(card.id) ? 'is-critical' : ''} ${card.id === opened ? 'is-opened' : ''} ${dim.has(card.id) ? 'is-dim' : ''}`}
+                data-card={card.id}
+                tabIndex={0}
+                role="button"
+                aria-label={`${card.title}${card.after.length ? `, waits on ${card.after.map(title).join(', ')}` : ''}${marks.ready.has(card.id) ? ', can start now' : ''}`}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    open(card.id);
+                  }
+                }}
+              >
+                <Chips card={card} marks={{ ...marks, critical: new Set() }} />
+                <span class="plan-node-title">{card.title}</span>
+              </div>
             </div>
           );
         })}

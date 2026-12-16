@@ -31,15 +31,24 @@
   padding: 6px 10px;
 }
 
-.plan-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+/* The kinds of card shown (kinds.tsx): each with its colour before its name in the menu. */
+.kinds-button.is-picked {
+  border-color: var(--w-accent);
 }
 
-.plan-group .field {
-  width: auto;
-  padding: 6px 8px;
+.mg-menu[aria-label='Cards shown, by kind'] .mg-menu-label::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  background: var(--kind, transparent);
+}
+
+:root[data-tier] .mg-menu[aria-label='Cards shown, by kind'] {
+  background: var(--w-panel);
+  backdrop-filter: none;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
 }
 
 .plan-error {
@@ -104,19 +113,6 @@
   display: grid;
   align-content: start;
   gap: 8px;
-}
-
-.plan-group-cards {
-  display: grid;
-  gap: 8px;
-}
-
-.plan-group-head {
-  margin: 6px 4px 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--w-dim);
-  text-transform: capitalize;
 }
 
 .plan-card,
@@ -309,6 +305,15 @@
 .plan-edge.is-strong {
   stroke: #f3c26b;
   stroke-width: 2.5;
+}
+
+/* Not of the kinds picked, or without the words written: there, and its lines, but dim. */
+.plan-node-face.is-dim {
+  opacity: 0.25;
+}
+
+.plan-edge.is-dim {
+  opacity: 0.15;
 }
 
 /* A card open: the lines it has are lit, and the rest dimmed. */

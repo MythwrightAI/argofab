@@ -125,12 +125,8 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
     }
   }
   said(true, 'Alt+→ moves a card to the next column, in Mythwright, and it comes back drawn there');
-  await page.locator(`${shown} .plan-group select`).selectOption('lane');
-  said((await page.locator(`${shown} .plan-column:first-child .plan-group-head`).allTextContents()).includes('panels'), 'the cards group by workstream');
-  await page.locator(`${shown} .plan-group select`).selectOption('epic');
-  said((await page.locator(`${shown} .plan-column:first-child .plan-group-head`).allTextContents()).includes('Editing levels'), 'and by epic');
+  await kindsShown({ page, said, shown, shots });
   said((await page.locator(`${shown} .plan-card.is-epic .plan-parts-count`).textContent()) === '0 of 3 parts done', 'an epic shows how many of its parts are done');
-  await page.locator(`${shown} .plan-group select`).selectOption('none');
   await page.screenshot({ path: join(shots, '6-plan-board.png') });
 
   // The graph: G, from start to finish, every card worked in its lane, the epic as a halo around its parts.
@@ -241,33 +237,25 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   await page.mouse.click(minimap.x, minimap.y);
   await page.waitForSelector('.plan-details .plan-details-title:has-text("Minimap")');
   said((await page.locator('.plan-details').textContent()).includes('Waits on Tile canvas with pan and zoom, Keys for every command'), 'a click opens the card\'s details: what it waits on, and the rest the board knows');
+  // One box (argofab-87): what is said about the card is on it in Mythwright and heard by the agent, who answers over it.
+  said((await page.locator('.plan-details textarea').count()) === 1 && (await page.locator('.plan-details button:has-text("Comment")').count()) === 0, 'a card has one box to write in');
   await page.fill('.plan-details textarea', 'Make it a corner overlay');
-  await page.click('.plan-details button:has-text("Comment")');
-  await page.waitForSelector('.plan-details-comments li:has-text("Make it a corner overlay")');
-  said(true, 'a comment on the card lands on it in Mythwright, and shows there');
+  await page.keyboard.press('Enter');
+  const atOnce = await page.waitForSelector('.plan-details-comments li:has-text("Make it a corner overlay")', { timeout: 3_000 }).then(() => true, () => false);
+  await page.waitForSelector('.plan-details-comments li:has-text("split it into two cards")', { timeout: 30_000 });
+  const lines = await page.locator('.plan-details-comments li').evaluateAll((all) => all.map((one) => `${one.querySelector('.plan-details-who').textContent.trim().split(' ')[0]}: ${one.querySelector('.plan-details-text').textContent}`));
+  const onCard = await (await fetch(`${url}/api/comments/${await page.locator(`${level} .plan-node:has-text("Minimap") [data-card]`).getAttribute('data-card')}`)).json();
+  said(atOnce && lines.filter((one) => /corner overlay/.test(one)).length === 1 && /split it/.test(lines.at(-1)) && onCard.comments.some((one) => one.body === 'Make it a corner overlay') && !onCard.comments.some((one) => /split it/.test(one.body)), `said there it shows at once, once, and the agent answers under it; it is on the card in Mythwright, the agent's answer not, where it would be in the person's name (${JSON.stringify(lines)})`);
   await page.click('.plan-details button:has-text("Mark as a checkpoint")');
   await page.waitForSelector(`${level} .plan-node:has-text("Minimap") .plan-checkpoint`);
   said(true, 'the card is marked a checkpoint, and the graph shows it');
   await page.screenshot({ path: join(shots, '7-plan-details.png') });
   await page.click('.plan-details .mg-drawer-close');
 
-  // A comment pinned on a card of the graph, answered by the agent in its thread.
+  // No Comment on the plan's bar, and M does nothing there (argofab-88).
   await page.locator(`${shown} .spec-title`).click();
   await page.keyboard.press('m');
-  await page.waitForSelector(`${shown} .plan-graph.is-commenting`);
-  const pinOn = await page.locator(`${level} .plan-node:has-text("Layers panel"), ${level} .plan-node:has-text("Save levels")`).first().locator('.mg-pins-layer').boundingBox();
-  await page.mouse.click(pinOn.x + pinOn.width / 2, pinOn.y + pinOn.height / 2);
-  await page.waitForSelector(`${shown} .mg-pin-dialog .mg-composer-field`);
-  await page.fill(`${shown} .mg-pin-dialog .mg-composer-field`, 'Split undo from redo');
-  await page.keyboard.press('Enter');
-  // The pin's own marker, by its id once the server has it (not the draft drawn while it is being posted).
-  const planPin = await until(page, async () => (await window.panelState()).session.state.pins.find((one) => one.target === 'plan')?.id, null, { timeout: 15_000 });
-  // Sent, its thread stays open (argofab-47), and the agent's answer comes into it.
-  const open = await page.waitForSelector(`${level} .plan-node .mg-pin.is-open[data-pin="${planPin}"]`, { timeout: 5_000 }).then(() => true, () => false);
-  await page.waitForSelector(`${shown} .mg-pin-thread li.is-other:has-text("split it into two cards")`);
-  said(open, 'a comment pinned on a card of the plan stays open as it is sent, and is answered by the agent in its thread');
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('m');
+  said((await page.locator(`${shown} .plan-bar button:has-text("Comment")`).count()) === 0 && (await page.locator(`${shown} .mg-pins`).count()) === 0, 'the plan has no Comment button and no comment mode');
 
   // What Mythwright sets up for the application, as the agent proposed it: one left out, saved.
   await page.locator(`${shown} .spec-title`).click();
@@ -319,5 +307,49 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   said(/commented at pin p1 on the prototype \(version 1; [^)]*at: [^)]*path [^)]*aside/.test(agent.printed), 'the agent was told the spot, the view and what is there');
   said(agent.printed.includes('mockup.png') && agent.printed.includes('argofab files → What the person attached'), 'the agent was told of the mockup, with its path, and listed the files');
   said(agent.printed.includes('The person changed the plan on the board: moved "Tile canvas with pan and zoom" to ready'), 'the agent was told of the person\'s changes to the plan');
-  said(agent.printed.includes('commented on "Minimap"') && agent.printed.includes('Make it a corner overlay'), 'and of the comment on the card');
+  said(/said about card \S+ of the plan, "Minimap" \(pin p\d+\):/.test(agent.printed) && agent.printed.includes('Make it a corner overlay') && /Answer them there: .* reply p\d+/.test(agent.printed), 'and of what was said about the card, with an answer asked for');
+}
+
+/** The kinds of card shown (argofab-94): the board's own with how many each has; two ticked, the columns saying how many
+ *  of theirs are shown, the choice kept; on the graph the rest dim where they stand; All cards has them back. */
+async function kindsShown({ page, said, shown, shots }) {
+  const button = `${shown} .kinds-button`;
+  const menu = '.mg-menu[aria-label="Cards shown, by kind"]';
+  const cards = () => page.locator(`${shown} .plan-card`).count();
+  const all = await cards();
+  await page.click(button);
+  await page.waitForSelector(menu);
+  const lines = await page.locator(`${menu} [data-index]`).evaluateAll((rows) => rows.map((one) => [one.querySelector('.mg-menu-label').textContent, Number(one.querySelector('.mg-menu-said').textContent)]));
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: join(shots, '6-plan-kinds.png') });
+  const tinted = await page.locator(`${menu} [data-index] .mg-menu-label`).evaluateAll((rows) => rows.slice(1).every((one) => !/rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(one, '::before').backgroundColor)));
+  said(lines[0][0] === 'All cards' && lines[0][1] === all && lines.length > 2 && lines.slice(1).every(([name, count]) => /s$/.test(name) && count > 0) && lines.slice(1).reduce((sum, [, count]) => sum + count, 0) === all && tinted, `the button lists the board's kinds, each with its colour and how many, those with none left out (${JSON.stringify(lines)})`);
+  await page.click(`${menu} [data-index]:has-text("${lines[1][0]}")`);
+  await page.waitForSelector(`${menu} [data-index]:has-text("${lines[1][0]}")[aria-checked="true"]`, { timeout: 3_000 });
+  await page.click(`${menu} [data-index]:has-text("${lines[2][0]}")`);
+  await page.waitForSelector(`${menu} [data-index]:has-text("${lines[2][0]}")[aria-checked="true"]`, { timeout: 3_000 });
+  const two = await cards();
+  const heads = await page.locator(`${shown} .plan-column-head`).allTextContents();
+  await page.click(button, { force: true }).catch(() => undefined);
+  const shut = await page.waitForSelector(menu, { state: 'detached', timeout: 3_000 }).then(() => true, () => false);
+  const named = (await page.locator(button).textContent()).replace('▾', '').trim();
+  said(two === lines[1][1] + lines[2][1] && named === `${lines[1][0]}, ${lines[2][0]}` && (two === all || heads.some((one) => / of /.test(one))) && shut, `two kinds ticked show only those, the button names them and the columns say how many of theirs; the button pressed again closes the menu (${JSON.stringify({ two, named, heads, shut })})`);
+  // One kind, by the keys; on the graph the others dim where they stand.
+  await page.locator(`${shown} .spec-title`).click({ position: { x: 4, y: 6 } });
+  await page.keyboard.press('k');
+  await page.waitForSelector(menu);
+  await page.click(`${menu} [data-index]:has-text("${lines[1][0]}")`);
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(menu, { state: 'detached' });
+  await page.keyboard.press('g');
+  await page.waitForSelector(`${shown} .plan-graph .plan-node`);
+  const faces = await page.locator(`${shown} .plan-node-face`).evaluateAll((every) => ({ all: every.length, dim: every.filter((one) => one.matches('.is-dim')).length }));
+  const edges = await page.locator(`${shown} .plan-edge`).evaluateAll((every) => ({ all: every.length, dim: every.filter((one) => one.matches('.is-dim')).length }));
+  said(faces.dim > 0 && faces.all >= faces.dim && edges.all > 0, `on the graph every card keeps its place, those of other kinds dim and their lines with them (${JSON.stringify({ faces, edges })})`);
+  await page.keyboard.press('b');
+  await page.keyboard.press('k');
+  await page.click(`${menu} [data-index]:has-text("All cards")`);
+  await page.waitForFunction(([at, all]) => document.querySelectorAll(at).length === all, [`${shown} .plan-card`, all]);
+  said((await page.locator(button).textContent()).includes('All cards'), 'All cards has them back');
 }
