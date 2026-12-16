@@ -1,10 +1,11 @@
 // A composer with no agent at it (argofab-104): Connect agent stands where Send is, and the lines to paste open by it,
 // on the front screen, under the interview's slides and in the drawer beside a view alike. Enter with nothing written
 // opens them too; with something written it sends it, kept in the interview, and whichever agent connects reads it
-// first. Nothing is taken from the person: what is half written stays in the field.
+// first; Send stands beside Connect agent then, for who has no keyboard. Nothing is taken from the person: what is half
+// written stays in the field.
 
 import type { ComponentChildren, RefObject } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { usePresence } from '../../moonglass/src/preact/index.ts';
 import { useAsked } from './keys.tsx';
 import type { Program } from './lines.tsx';
@@ -51,12 +52,37 @@ export function useConnecting({ holder, on, sends = () => false, channel = false
   useEffect(() => {
     if (!on) putAway();
   }, [on]);
+  // Whether there is something to send now: read again as words, files and choices come and go.
+  const [some, setSome] = useState(false);
+  useLayoutEffect(() => {
+    const at = holder.current;
+    if (!on || !at) return;
+    const read = () => setSome(sends());
+    read();
+    const files = new MutationObserver(read);
+    files.observe(at, { childList: true, subtree: true });
+    at.addEventListener('input', read);
+    return () => {
+      files.disconnect();
+      at.removeEventListener('input', read);
+    };
+  });
   useAsked('connect', () => on && holder.current?.offsetParent && open());
   return {
     end: on ? (
-      <button type="button" class="front-connect" onMouseDown={(event) => event.preventDefault()} onClick={() => (asking ? putAway() : open())} aria-expanded={asking}>
-        Connect agent
-      </button>
+      <>
+        <button type="button" class="front-connect" onMouseDown={(event) => event.preventDefault()} onClick={() => (asking ? putAway() : open())} aria-expanded={asking}>
+          Connect agent
+        </button>
+        {some && (
+          // The composer draws its own Send only where nothing stands in its place: this one is Enter, pressed for them.
+          <button type="button" class="mg-composer-button mg-composer-send" aria-label="Send" data-tip="Send: kept until an agent connects" data-tip-key="Enter" onMouseDown={(event) => event.preventDefault()} onClick={() => field()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))}>
+            <svg viewBox="0 0 18 18" aria-hidden="true">
+              <path d="M2.6 15.2 16 9 2.6 2.8l2 6.2zM4.6 9H10" />
+            </svg>
+          </button>
+        )}
+      </>
     ) : undefined,
     lines: shown.rendered && <ConnectLines shown={shown} opened={opened} close={putAway} channel={channel} runOne={runOne} />,
     // Heard before the composer, which would send nothing from an empty field (Shift+Enter is still a new line).

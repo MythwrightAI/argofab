@@ -17,7 +17,10 @@ let placing = false;
 export function setPlacing(on: boolean): void {
   if (placing === on) return;
   placing = on;
-  if (!on && side() === 'aside') setSide('chat');
+  if (on || side() !== 'aside') return;
+  setSide('chat');
+  // The box the comment was written in gives the keyboard to the view as it closes; it goes on to the chat's own.
+  setTimeout(() => document.querySelector<HTMLElement>('.view-drawer .side-box .mg-composer-field')?.focus({ preventScroll: true }), 80);
 }
 /** Whether the comment being placed was asked for in the drawer, which says it: its thread is not opened over it. */
 export const pointing = () => side() === 'aside';

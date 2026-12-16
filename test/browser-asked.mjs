@@ -33,7 +33,8 @@ export async function changesAsked({ page, said, shown, url, fetch }) {
   await page.fill(`${shown} .mg-pin-dialog .mg-composer-field`, 'This one greener');
   await page.keyboard.press('Enter');
   const back = await page.waitForSelector(`${drawer} .mg-message:has-text("This one greener") .side-on .side-place`, { timeout: 10_000 }).then((one) => one.evaluate((each) => each.closest('.side-on').textContent), () => '');
-  said(aside && /On the prototype, version 1/.test(back), `Point at it, in the + menu, puts the drawer aside, and what is said there is a line of the conversation with a small picture of where (${JSON.stringify(back)})`);
+  const keyboard = await page.waitForFunction((at) => document.activeElement?.matches(at), field, { timeout: 5_000 }).then(() => true, () => false);
+  said(aside && /On the prototype, version 1/.test(back) && keyboard, `Point at it, in the + menu, puts the drawer aside, and what is said there is a line of the conversation with a small picture of where, the keyboard back in the box (${JSON.stringify({ back, keyboard })})`);
 
   // Half written once in the list the drawer had: in the box, after what is there, and sent to nobody.
   const before = await page.evaluate(async () => (await window.panelState()).session.entries.length);

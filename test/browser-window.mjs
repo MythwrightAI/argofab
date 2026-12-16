@@ -10,9 +10,8 @@ import { clearOfTop } from './browser-column.mjs';
 /** What the window would put in a page before its own script. */
 export const windowSays = () => {
   window.asked = [];
-  window.ipc = { postMessage: (message) => window.asked.push(JSON.parse(message).window) };
   Object.defineProperty(window, 'moonglassDesktop', {
-    value: { frame: 'system', platform: 'windows', id: 'argofab', version: '0.1.0', safe: { top: 0, left: 0, right: 0 }, state: { maximized: false, fullscreen: false, focused: true } },
+    value: { frame: 'system', platform: 'windows', id: 'argofab', version: '0.2.0', ask: (what) => window.asked.push(what), safe: { top: 0, left: 0, right: 0 }, state: { maximized: false, fullscreen: false, focused: true } },
     writable: false,
   });
 };

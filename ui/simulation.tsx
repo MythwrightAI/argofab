@@ -227,6 +227,8 @@ export function SimulationPlayer({ told, meta }: { told: Told; meta: Meta }) {
 const STILL_MS = 700;
 const DIMS_MS = 900;
 const LEAVES_MS = 320;
+/** Whether a tour goes on by itself, as the person last had it in this browser; else each stop waits for Next. */
+const AUTOPLAY = 'panel.tour-autoplay';
 /** How long the Prototype view's own frame is waited for, where it has never been drawn. */
 const VIEW_MS = 3_000;
 const after = (ms: number) => new Promise<void>((done) => window.setTimeout(done, animationsOff() ? 0 : ms));
@@ -311,7 +313,7 @@ function Played({ session, version, from, tour, word }: { session: string; versi
   return (
     <div class="simulation" data-stands={stands} role="dialog" aria-label={`A simulation of prototype version ${version}`} style={{ left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` }}>
       <iframe ref={frame} class="simulation-frame" title={`Prototype, version ${version}, played`} src={`${addressed(`/prototype/${session}/${version}`, 'frames')}&tour=1`} sandbox="allow-scripts" referrerpolicy="no-referrer" onLoad={() => void entering()} />
-      {page && stands !== 'leaving' && <TourPlayer tour={tour} page={page} over={frame} label={`A simulation of prototype version ${version}`} onStep={(step) => (last.current = step)} onEnd={({ how, step }) => void end(how, step, from)} />}
+      {page && stands !== 'leaving' && <TourPlayer autoplay={localStorage.getItem(AUTOPLAY) === 'on'} onAutoplay={(on) => (on ? localStorage.setItem(AUTOPLAY, 'on') : localStorage.removeItem(AUTOPLAY))} tour={tour} page={page} over={frame} label={`A simulation of prototype version ${version}`} onStep={(step) => (last.current = step)} onEnd={({ how, step }) => void end(how, step, from)} />}
       {problem && (
         <div class="simulation-problem" role="alert">
           <p>This simulation could not be played: {problem}</p>

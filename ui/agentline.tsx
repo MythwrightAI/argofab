@@ -119,16 +119,60 @@ export function AgentLine({ front = false }: { front?: boolean }) {
   // At work before listening: a wait that just brought it something is over, and its grace says nothing.
   const working = Boolean(told?.working);
   const dots = useDots(Boolean(agent) && working);
+  if (!agent)
+    return nobody ? (
+      <div class="agent-line is-gone" ref={holder}>
+        <span class="dot" aria-hidden="true" />
+        <span class="agent-line-none" role="status">
+          No agent connected
+        </span>
+      </div>
+    ) : null;
+  const menu = pop.rendered && (
+    <div {...presenceProps(pop, `agent-pop ${switching ? 'is-switching' : ''}`)} role="menu" aria-label={agent.name}>
+      <p class="agent-pop-head">
+        {agent.name}
+        {agent.model && <span> {agent.model}</span>}
+      </p>
+      {switching ? (
+        <SwitchLines />
+      ) : (
+        <>
+          <button type="button" role="menuitem" class="agent-pop-item" onClick={() => setSwitching(true)}>
+            <span>Switch agent…</span>
+            <kbd>{mac ? '⌥⇧W' : 'Alt+Shift+W'}</kbd>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="agent-pop-item"
+            onClick={() => {
+              setOpen(false);
+              disconnectAgent();
+            }}
+          >
+            <span>Disconnect</span>
+            <kbd>{mac ? '⌥⇧D' : 'Alt+Shift+D'}</kbd>
+          </button>
+        </>
+      )}
+    </div>
+  );
+  // Gone silent: none is there, and this one may be switched for another from its name.
   if (nobody)
     return (
       <div class="agent-line is-gone" ref={holder}>
         <span class="dot" aria-hidden="true" />
         <span class="agent-line-none" role="status">
-          No agent connected{agent ? `; ${agent.name} was last here ${ago(agent.lastListening ?? agent.joined, Date.now())}` : ''}
-        </span>
+          No agent connected;
+        </span>{' '}
+        <button type="button" class="agent-line-name" aria-expanded={open} aria-haspopup="menu" data-tip={`${agent.name}: switch or disconnect`} onClick={() => setOpen(!open)}>
+          {agent.name}
+        </button>{' '}
+        <span class="agent-line-none">was last here {ago(agent.lastListening ?? agent.joined, Date.now())}</span>
+        {menu}
       </div>
     );
-  if (!agent) return null;
   const listening = !working && Boolean(told?.listening);
   const said = working ? 'Your agent is working; it reads what you send when it next listens' : listening ? 'Your agent is listening' : agent.lastListening ? `Inactive, last listening ${ago(agent.lastListening, Date.now())}` : 'Inactive: not listening yet';
   return (
@@ -153,36 +197,7 @@ export function AgentLine({ front = false }: { front?: boolean }) {
           <span class="agent-line-state">(inactive)</span>
         </>
       )}
-      {pop.rendered && (
-        <div {...presenceProps(pop, `agent-pop ${switching ? 'is-switching' : ''}`)} role="menu" aria-label={agent.name}>
-          <p class="agent-pop-head">
-            {agent.name}
-            {agent.model && <span> {agent.model}</span>}
-          </p>
-          {switching ? (
-            <SwitchLines />
-          ) : (
-            <>
-              <button type="button" role="menuitem" class="agent-pop-item" onClick={() => setSwitching(true)}>
-                <span>Switch agent…</span>
-                <kbd>{mac ? '⌥⇧W' : 'Alt+Shift+W'}</kbd>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                class="agent-pop-item"
-                onClick={() => {
-                  setOpen(false);
-                  disconnectAgent();
-                }}
-              >
-                <span>Disconnect</span>
-                <kbd>{mac ? '⌥⇧D' : 'Alt+Shift+D'}</kbd>
-              </button>
-            </>
-          )}
-        </div>
-      )}
+      {menu}
     </div>
   );
 }

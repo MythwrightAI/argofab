@@ -171,7 +171,7 @@ export async function chatBeside({ said, shots }) {
     const away = await page.waitForSelector('.view-drawer', { state: 'detached', timeout: 3_000 }).then(() => true, () => false);
     await page.click('.chat-button');
     const half = await until(page, (at) => document.querySelector(at)?.value || null, FIELD, { timeout: 5_000 }).catch(() => '');
-    said(/^(Collapse|Close) the/.test(collapses) && away && half === 'half a thought', `a card's drawer collapses as the chat's does, and Chat opens it again with what was half written (${JSON.stringify({ collapses, away, half })})`);
+    said(/^Collapse the/.test(collapses) && away && half === 'half a thought', `a card's drawer collapses as the chat's does, and Chat opens it again with what was half written (${JSON.stringify({ collapses, away, half })})`);
     await page.fill(FIELD, '');
 
     // Its width, by the keys, kept as the page is opened again; open from view to view.

@@ -191,6 +191,10 @@
   flex: 0 1 auto;
 }
 
+.side-box .agent-line.is-gone > .agent-line-none:last-of-type {
+  flex: none;
+}
+
 /* What a line of it is about, and goes to: a comment where it is pinned, or the version that came. */
 .side-on {
   display: flex;

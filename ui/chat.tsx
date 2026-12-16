@@ -109,8 +109,20 @@ export function SideDrawer({ told }: { told: Told }) {
   const kept = useRef(kind);
   if (open) kept.current = kind;
   return (
-    <div class="side-over" style={{ top: `${under}px`, width: `min(${width}px, calc(100vw - 24px))` }}>
-      <Drawer open={open} onClose={shut} label={card ? "card's details" : 'chat'} side="right" modal={false} size="100%" class={`view-drawer ${kept.current}`} header={header} footer={footer}>
+    <div
+      class="side-over"
+      style={{ top: `${under}px`, width: `min(${width}px, calc(100vw - 24px))` }}
+      onKeyDownCapture={(event) => {
+        // Esc in the box shuts the drawer, as anywhere in it: the composer would only let go of the keyboard, and there
+        // the next Esc is nobody's. What the box has open over it (its menu, its offers, the lines to paste) goes first.
+        const at = event.target as HTMLElement;
+        if (event.key !== 'Escape' || !at.matches('.mg-composer-field') || document.querySelector('.view-drawer :is(.mg-composer-menu, .mg-composer-offers, .front-lines, .agent-pop)')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        shut();
+      }}
+    >
+      <Drawer open={open} onClose={shut} label={card ? "card's details" : 'chat'} side="right" modal={false} closes="collapse" closeKey="Alt+C" size="100%" class={`view-drawer ${kept.current}`} header={header} footer={footer}>
         <Edge />
         {body}
       </Drawer>

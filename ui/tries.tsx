@@ -50,7 +50,7 @@ export function TriesDrawer({ told, version, open, close, frame }: { told: Told;
   const go = async (one: Try) => setLost(!one.at || (await goIn(frame.current, one.at)) ? '' : one.what);
   return (
     <div class="tries-over" style={{ top: `${top}px` }}>
-      <Drawer open={open && tries.length > 0} onClose={close} label="what you can try" side="right" modal={false} size="min(340px, calc(100vw - 24px))" class="view-drawer" header={<h2>You can try</h2>}>
+      <Drawer open={open && tries.length > 0} onClose={close} label="what you can try" side="right" modal={false} closes="collapse" size="min(340px, calc(100vw - 24px))" class="view-drawer" header={<h2>You can try</h2>}>
         <ul class="tries-list">
           {tries
             .filter((one) => one.works)

@@ -142,8 +142,7 @@ async function runs({ page, said, shown, data }) {
 
     // In the panel's own window, stood in for: no tab, but the prototype alone over the whole window; Back returns.
     await page.evaluate(() => {
-      window.moonglassDesktop = { frame: 'page', platform: 'linux', id: 'check', version: '0', safe: { top: 0, left: 0, right: 0 }, state: {} };
-      window.ipc = { postMessage() {} };
+      window.moonglassDesktop = { frame: 'page', platform: 'linux', id: 'check', version: '0', ask() {}, safe: { top: 0, left: 0, right: 0 }, state: {} };
     });
     await page.click(button);
     const alone = await page.waitForSelector('.prototype-alone iframe.prototype-alone-frame', { timeout: 5_000 }).then(() => true, () => false);
@@ -152,7 +151,6 @@ async function runs({ page, said, shown, data }) {
     const back = (await page.locator('.prototype-alone').count()) === 0;
     await page.evaluate(() => {
       delete window.moonglassDesktop;
-      delete window.ipc;
     });
     said(alone && whole && back, `in the panel's own window with no window to run it in, the prototype alone fills the window, and Back returns (${JSON.stringify({ alone, whole, back })})`);
   } finally {

@@ -80,6 +80,8 @@ export async function motionKept({ browser, url, said }) {
     await page.locator('.front .mg-composer-field').blur();
     await page.keyboard.press('Alt+Shift+B');
     const opened = await page.waitForSelector('.mg-backdrop-controls', { timeout: 5_000 }).then(() => true, () => false);
+    // Esc is the panel's once it has the keyboard, a frame after it is drawn.
+    await page.waitForFunction(() => document.activeElement?.closest('.mg-backdrop-controls'), null, { timeout: 5_000 }).catch(() => undefined);
     await page.keyboard.press('Escape');
     const shut = await page.waitForSelector('.mg-backdrop-controls', { state: 'detached', timeout: 5_000 }).then(() => true, () => false);
     await page.keyboard.press('?');

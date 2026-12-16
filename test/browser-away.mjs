@@ -40,9 +40,9 @@ export async function agentAway({ said, shots }) {
     await page.waitForSelector(`${shown} .agent-line.is-gone`);
     await settled(page);
     const after = await where();
-    const now = await page.evaluate((at) => ({ bar: document.querySelectorAll('.away').length, line: document.querySelector('.pane:not([hidden]) .agent-line').textContent, models: document.querySelectorAll('.pane:not([hidden]) .agent-line-models').length, connect: document.querySelector('.pane:not([hidden]) .slides-field-home .front-connect')?.textContent, send: document.querySelectorAll('.pane:not([hidden]) .slides-field-home .mg-composer-send').length, words: document.querySelector(at).value, question: document.querySelector('.slide.stage .card-question')?.textContent ?? '' }), field);
+    const now = await page.evaluate((at) => ({ bar: document.querySelectorAll('.away').length, line: document.querySelector('.pane:not([hidden]) .agent-line').textContent, models: document.querySelectorAll('.pane:not([hidden]) .agent-line-models').length, connect: document.querySelector('.pane:not([hidden]) .slides-field-home .front-connect')?.textContent, send: document.querySelector('.pane:not([hidden]) .slides-field-home .mg-composer-send')?.dataset.tip, words: document.querySelector(at).value, question: document.querySelector('.slide.stage .card-question')?.textContent ?? '' }), field);
     await page.screenshot({ path: join(shots, '24-chat-no-agent.png') });
-    said(JSON.stringify(before) === JSON.stringify(after) && !now.bar && now.line === 'No agent connected' && !now.models && now.connect === 'Connect agent' && !now.send && now.words === 'and my students' && /Who will use it/.test(now.question), `an agent that disconnects leaves the person at the same view and slide, the composer where it was with Connect agent in Send's place and the words half written (${JSON.stringify({ before, after, now })})`);
+    said(JSON.stringify(before) === JSON.stringify(after) && !now.bar && now.line === 'No agent connected' && !now.models && now.connect === 'Connect agent' && now.send === 'Send: kept until an agent connects' && now.words === 'and my students' && /Who will use it/.test(now.question), `an agent that disconnects leaves the person at the same view and slide, the composer where it was with Connect agent by Send and the words half written (${JSON.stringify({ before, after, now })})`);
 
     // Connect agent, and Enter in the empty field, open the first screen's own lines over the composer, in the window.
     await page.click(`${shown} .slides-field-home .front-connect`);
@@ -58,16 +58,17 @@ export async function agentAway({ said, shots }) {
     await page.keyboard.press('Escape');
     said(lines.inside && lines.seen && lines.keyboard && byEnter, `Connect agent, and Enter with nothing written, open the first screen's lines over it, whole in the window with the keyboard in them (${JSON.stringify({ ...lines, byEnter })})`);
 
-    // An answer waits for whoever connects.
+    // An answer waits for whoever connects, sent with the pointer alone: Send is there once there is something to send.
+    const unsent = await page.locator(`${shown} .slides-field-home .mg-composer-send`).count();
     await page.click(`${shown} .slide.stage .option:has-text("A class")`);
     await page.fill(field, 'of twenty');
-    await page.press(field, 'Enter');
+    await page.click(`${shown} .slides-field-home .mg-composer-send`);
     const answered = await until(page, async () => (await window.panelState()).session.state.questions[0].answer, null, { timeout: 5_000 });
     const waits = await page.waitForSelector(`${shown} .stage-title:has-text("It waits for your agent.")`, { timeout: 5_000 }).then(() => true, () => false);
     const second = await join_('Second');
     await page.waitForSelector(`${shown} .agent-line:has-text("Second")`);
     const heard = JSON.stringify(await second('wait?timeout=2'));
-    said(answered.chosen.join() === 'A class' && waits && /of twenty/.test(heard) && (await page.locator(`${shown} .mg-composer-send`).count()) >= 1 && (await where()).view === before.view, `an answer given with no agent waits, and another agent that connects reads it, with nothing pressed (${JSON.stringify({ waits, heard: heard.slice(0, 160) })})`);
+    said(unsent === 0 && answered.chosen.join() === 'A class' && waits && /of twenty/.test(heard) && (await page.locator(`${shown} .mg-composer-send`).count()) >= 1 && (await where()).view === before.view, `an answer given with no agent waits, and another agent that connects reads it, with nothing pressed (${JSON.stringify({ waits, heard: heard.slice(0, 160) })})`);
 
     // Beside the prototype, and while the spec is made: nobody is moved by the agent's leaving.
     await second('spec', { text: '# GPU Playground\n\n## What it is\n\nA place to see a kernel run.' });
@@ -115,10 +116,13 @@ export async function agentAway({ said, shots }) {
     last = await join_('Fourth');
     await last('wait?timeout=0');
     await page.click('#seg-interview');
-    const silent = await page.waitForSelector(`${shown} .agent-line.is-gone:has-text("Fourth was last here just now")`, { timeout: 25_000 }).then(() => true, () => false);
+    const silent = await page.waitForSelector(`${shown} .agent-line.is-gone:has-text("was last here just now") .agent-line-name:has-text("Fourth")`, { timeout: 25_000 }).then(() => true, () => false);
+    await page.click(`${shown} .agent-line.is-gone .agent-line-name`);
+    const switches = await page.waitForSelector(`${shown} .agent-pop-item:has-text("Switch agent")`, { timeout: 5_000 }).then(() => true, () => false);
+    await page.keyboard.press('Escape');
     void last('wait?timeout=8').catch(() => undefined);
     const back = await page.waitForSelector(`${shown} .agent-line.is-listening:has-text("Fourth")`, { timeout: 8_000 }).then(() => true, () => false);
-    said(silent && back, `an agent gone silent is said to be gone, with when it was last there, and is back with nothing pressed as it listens again (${JSON.stringify({ silent, back })})`);
+    said(silent && switches && back, `an agent gone silent is said to be gone, with when it was last there, and is back with nothing pressed as it listens again; another may be switched to from its name meanwhile (${JSON.stringify({ silent, switches, back })})`);
 
     // Narrow: the composer and its line whole in the window.
     await post('/api/disconnect');
