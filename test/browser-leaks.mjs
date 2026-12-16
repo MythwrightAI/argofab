@@ -86,7 +86,7 @@ export async function nothingLeaves({ said }) {
     // A prototype runs in a sandbox in every place it is shown, each place by its name: of no origin, with no peer
     // connection and no frame of its own, and none of its ways out is heard.
     // A frame that was refused an address shows the browser's own page saying so, which runs nothing of the prototype's.
-    const held = (frames) => Promise.all(frames.filter((frame) => !frame.url().startsWith('chrome-error:')).map((frame) => frame.evaluate(() => [self.origin, typeof RTCPeerConnection, document.querySelectorAll('iframe').length].join()).catch(() => 'gone')));
+    const held = (frames) => Promise.all(frames.filter((frame) => !frame.url().startsWith('chrome-error:')).map((frame) => frame.evaluate(() => [self.origin, typeof RTCPeerConnection, document.querySelectorAll('iframe').length].join()).catch(() => 'gone').then(async (one) => (one === 'gone' || one === 'null,undefined,0' ? one : `${one} at ${frame.url().replace(/by=.*/, '')} showing ${JSON.stringify((await frame.content().catch(String)).slice(0, 160))}`))));
     const sandboxed = (each) => each.some((one) => one === 'null,undefined,0') && each.every((one) => one === 'null,undefined,0' || one === 'gone');
     const places = { 'on show in the panel': (way, at) => `/prototype/${session.id}/${at + 1}?open=1&`, 'in the panel': (way, at) => `/prototype/${session.id}/${at + 1}?`, 'in the tour': (way, at) => `/prototype/${session.id}/${at + 1}?tour=1&`, 'in the copy pressed unseen': (way, at) => `/prototype/${session.id}/${at + 1}?press=1&`, "as a question's picture": (way) => `/visual/${session.id}/${way}.html?` };
     for (const [place, address] of Object.entries(places)) {

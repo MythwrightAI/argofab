@@ -25,8 +25,10 @@ export async function profileKept({ browser, url, data, said, shots }) {
     await page.keyboard.type('Solo creator, new to video editing');
     await page.keyboard.press('Tab');
     await page.waitForSelector('#help-profile-said:has-text("Kept")', { timeout: 5_000 }).catch(() => {});
+    // Each field is kept as it is left, so "Kept" may be said of the first: the file is looked at until it has both.
     const file = join(data, 'profile.toml');
-    const written = readFileSync(file, 'utf8');
+    let written = '';
+    for (const end = Date.now() + 5_000; Date.now() < end && !written.includes('about = "Solo'); await page.waitForTimeout(50)) written = readFileSync(file, 'utf8');
     said(written.includes('name = "Ada"') && written.includes('about = "Solo creator, new to video editing"'), 'what is written there is kept in profile.toml as the field is left');
     if (shots) await page.screenshot({ path: join(shots, '0-profile.png') });
     writeFileSync(file, 'name = "Ada Lovelace"\nabout = "Solo creator, new to video editing"\n');
