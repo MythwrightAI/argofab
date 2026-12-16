@@ -348,7 +348,6 @@
 
 .interviews-one.is-open {
   cursor: default;
-  box-shadow: inset 3px 0 0 var(--w-accent);
 }
 
 .interviews-title {

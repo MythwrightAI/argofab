@@ -32,8 +32,7 @@
 }
 
 /* What is marked by a bar along its left edge keeps the bar. */
-:root .option[aria-checked='true']:focus-visible,
-:root .interviews-one.is-open:focus-visible {
+:root .option[aria-checked='true']:focus-visible {
   box-shadow: inset 3px 0 0 var(--w-accent), var(--mg-focus-glow);
 }
 
