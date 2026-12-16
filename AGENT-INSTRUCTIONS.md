@@ -428,7 +428,10 @@ the rest (change the code and the run changes). Keep one state in its script tha
 picture of the result. **What cannot be real there** (a service, a sign-in, my own graphics card) is played by a
 stand-in that behaves as the real one would, its waits and its failures too, and says in a few words that it is one.
 **Nothing that looks like a control does nothing**: a button, a menu line, a tab or a field either does what it says
-or is not there; what is left for later is left out, or stands dim with its reason in its tip. The first version may
+or is not there; what is left for later is left out, or stands dim with its reason in its tip. **What I make in it stays**: keep it with `localStorage`
+(2 MB in all, its text counted), written as I work, and it is there when I open it again, in your next version too. So each version opens with
+what an older one kept, and with kept work that is missing or broken: say in it which version wrote it, read it
+carefully, and begin afresh where it cannot be read, never with an empty page. I have Start over beside the version. The first version may
 come fast with my main journey working from end to end, and say in one line what does not work yet; the next
 version fills in the rest, without my asking. Go down the must-haves before you show it, do each one yourself
 as I would, and mend what does not hold. Then hand that over: `argofab prototype try < list.txt`, a line each, `works | Run

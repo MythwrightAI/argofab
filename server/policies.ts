@@ -99,10 +99,10 @@ const LOCKS = `<script>(()=>{for(const n of ['RTCPeerConnection','webkitRTCPeerC
 /**
  * A framed page with the locks before all of it: never after a tag looked for in it, which a comment could hold. A page
  * that says its kind has it said again before them, so it is still drawn by it. No shadow tree written in its words
- * is kept, which a script could not watch.
+ * is kept, which a script could not watch. What the page is `given` (given.ts) comes between the two.
  */
-export function locked(html: string): string {
-  return `${/<!doctype\s+html/i.test(html.slice(0, 4000)) ? '<!doctype html>' : ''}${LOCKS}${html.replace(/shadowroot(mode)?(?=\s*=)/gi, 'data-shadow')}`;
+export function locked(html: string, given = ''): string {
+  return `${/<!doctype\s+html/i.test(html.slice(0, 4000)) ? '<!doctype html>' : ''}${LOCKS}${given}${html.replace(/shadowroot(mode)?(?=\s*=)/gi, 'data-shadow')}`;
 }
 
 /** A picture's (an SVG's) headers in a frame: none of its own scripts run, only the panel's line in it, by `nonce`. */

@@ -7,6 +7,7 @@ import { servicesAsked } from './browser-services.mjs';
 import { nothingLeaves } from './browser-leaks.mjs';
 import { agentAway } from './browser-away.mjs';
 import { kitsColours } from './browser-kit.mjs';
+import { prototypeKeeps } from './browser-keeps.mjs';
 import { chatBeside } from './browser-side.mjs';
 import { teamOfTwo } from './browser-team.mjs';
 import { waitsShown } from './waiting.mjs';
@@ -15,6 +16,7 @@ export async function onTheirOwn({ said, shots }) {
   await runOneForMe({ said, shots });
   await servicesAsked({ said, shots });
   await nothingLeaves({ said });
+  await prototypeKeeps({ said, shots });
   await wordsCommented({ said, shots });
   await kitsColours({ said, shots });
   await chatBeside({ said, shots });

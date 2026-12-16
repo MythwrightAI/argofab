@@ -16,7 +16,7 @@ import { choose, chosenView } from './views.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'chat' | 'connect' | 'edit' | 'approve' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'plan-kinds' | 'plan-start' | 'team-add' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'tries' | 'preview';
+export type Asked = 'chat' | 'connect' | 'edit' | 'approve' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'plan-kinds' | 'plan-start' | 'team-add' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'tries' | 'start-over' | 'preview';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -222,6 +222,10 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
     choose('prototype');
     later(() => ask('tries'));
   });
+  add('prototype.over', 'Start the prototype over: what you made in it is taken away', () => {
+    if (!now()?.session?.state.prototype || chosenView() !== 'prototype') return false;
+    ask('start-over');
+  });
   // A question's picture large, with its choices beside it (argofab-74), and back.
   add('preview.large', "See the question's picture large", () => {
     const open = now()?.session?.state.open;
@@ -288,6 +292,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         r: 'prototype.run',
         p: 'simulation.play',
         y: 'prototype.tries',
+        'alt+o': 'prototype.over',
         v: 'preview.large',
         m: 'comment.toggle',
         'alt+n': 'session.new',

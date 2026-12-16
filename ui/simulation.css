@@ -141,6 +141,29 @@
   pointer-events: none;
 }
 
+/* A version that shows nothing where something was kept: what to do, over the empty page. */
+.prototype-blank {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  max-width: 420px;
+  padding: 18px 20px;
+  border: 1px solid var(--w-rule-strong);
+  border-radius: var(--w-radius);
+  background: var(--w-raised);
+  color: var(--w-ink);
+  line-height: 1.5;
+  text-align: center;
+}
+
+.prototype-blank p {
+  margin: 0;
+}
+
 /* What can be tried, beside the prototype. */
 .prototype {
   position: relative;

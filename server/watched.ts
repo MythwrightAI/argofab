@@ -29,7 +29,7 @@ export class Watched<T> {
     this.load();
     try {
       this.watcher = watch(dirname(path), (_, name) => {
-        if (name !== basename(path) && name !== `${basename(path)}.part`) return;
+        if (name !== basename(path) && !(name?.startsWith(`${basename(path)}.`) && name.endsWith('.part'))) return;
         clearTimeout(this.settle);
         this.settle = setTimeout(() => {
           const was = JSON.stringify([this.value, this.problem]);

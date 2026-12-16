@@ -11,16 +11,18 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer } from 'node:http';
-import { extname, join, resolve, sep } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { brand, CLI, dataDir, PORT, ROOT } from '../shared/brand.ts';
 import { writePlan } from '../shared/plan.ts';
 import type { Asked, Entry } from '../shared/session.ts';
 import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, titleOf, VISUAL_NAME } from '../shared/session.ts';
+import { Answer, file, json, raw, send } from './answers.ts';
 import { Doors } from './auth.ts';
 import { prototype, VISUAL_TYPES, withShown } from './framed.ts';
 import { buildOf, COMMIT, MOONGLASS } from './about.ts';
-import { alone, around, FRAMED_HEADERS, PANEL_HEADERS, pictured } from './policies.ts';
+import { alone, around, FRAMED_HEADERS, pictured } from './policies.ts';
 import { guides, instructions, message } from './instructions.ts';
+import { Kept } from './kept.ts';
 import { Listening } from './listening.ts';
 import { Draft } from './draft.ts';
 import { Progress } from './progress.ts';
@@ -67,8 +69,6 @@ export interface Options {
   listenMs?: number;
 }
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.svg': 'image/svg+xml' };
-const MOST_BODY = 1 << 20;
 const FIGURE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const MOST_WAIT_S = 280;
 /** In an interview held in a channel, where each of the panel's old verbs is now the project's (A4), for the agent. */
@@ -80,14 +80,6 @@ const PROJECTS: Record<'note' | 'spec' | 'prototype' | 'simulation' | 'steps' | 
   prototype: (project) => `Here the prototype is the project's file: mw file write ${project} prototype/index.html --from <file.html> (or ${CLI} prototype from <template>).`,
   'pin-reply': (project) => `Here a pin is a row of the project's table pins: answer on it with mw record comment <pin> "<words>" (mw record list ${project} pins).`,
 };
-
-class Answer extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
 
 export async function serve(options: Options): Promise<{ port: number; server: Server; engine: Engine | null; close: () => Promise<void> }> {
   const store = new Store(options.data, options.now);
@@ -219,6 +211,8 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   /** When the agent last took something the person said, for how long it has been at it; none since the server began. */
   let readAt: string | null = null;
   const progress = new Progress();
+  // What each project's prototype keeps (decision 0046).
+  const keeping = new Kept((session) => join(store.dir, 'sessions', session));
   // The spec before it is whole (argofab-79), and how long the same wait was in the interviews before this one.
   const draft = new Draft((session) => join(store.dir, 'sessions', session));
   let before: { session: string; waits: number[] } | null = null;
@@ -318,7 +312,9 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       if (!html) throw new Answer(404, 'There is no such prototype.');
       if (byItself) return within(runTitle(titleOf(session!.state), Number(shown[2])));
       // To be toured (a simulation played, argofab-49), the page's side of moon glass's tour is written in.
-      return prototype(response, url.searchParams.get('tour') ? withTourScript(html, brand.id) : html, url.searchParams.has('press'));
+      if (url.searchParams.has('tour')) return prototype(response, withTourScript(html, brand.id));
+      // The frame the Prototype view shows says `open`, and it alone is given what was kept (decision 0046).
+      return prototype(response, html, url.searchParams.has('open') ? { storage: keeping.storage(session!.id) } : { pressed: url.searchParams.has('press') });
     }
     // A prototype run as an application of its own (argofab-44, decision 0043): its window has no sign-in of the panel's,
     // so its address carries a secret that opens that one version alone, held as a prototype is.
@@ -394,6 +390,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     }
     if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir, commit: COMMIT, moonglass: MOONGLASS, nudgeAfter: told().nudgeAfterMs, workingFor: settings(store.dir).workingForMs });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
+    const keeps = path.match(/^\/api\/prototype-kept\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})$/);
+    if (keeps && (method === 'GET' || method === 'POST')) {
+      if (!store.get(keeps[1]!)?.state.prototype) throw new Answer(404, 'There is no such prototype.');
+      return keeping.answer(request, response, keeps[1]!);
+    }
     if (method === 'GET' && path === '/api/devtools') {
       // Developer tools (argofab-36): what runs the interview, read only, the newest first; in a channel, Mythwright's too.
       const session = store.open();
@@ -937,51 +938,4 @@ function slim(session: Session): Session {
   const state = { ...session.state, prototype: session.state.prototype && { ...session.state.prototype, html: '' } };
   // The transcript's own and what the channel said are in the entries already: not sent twice.
   return { ...session, entries, state, local: [], heard: session.heard && [] };
-}
-
-function send(response: ServerResponse, status: number, body: unknown): void {
-  const text = JSON.stringify(body);
-  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-  response.end(text);
-}
-
-/** A body as it was sent, up to `most` bytes; a sentence saying the limit beyond it. */
-async function raw(request: IncomingMessage, most: number): Promise<Buffer> {
-  let size = 0;
-  const parts: Buffer[] = [];
-  for await (const part of request) {
-    size += (part as Buffer).length;
-    if (size > most) throw new Answer(413, `That file is more than ${Math.round(most / 1024 / 1024)} MB, the most one may be (max_file_mb in the data folder's settings.toml).`);
-    parts.push(part as Buffer);
-  }
-  return Buffer.concat(parts);
-}
-
-async function json(request: IncomingMessage): Promise<Record<string, unknown>> {
-  let size = 0;
-  const parts: Buffer[] = [];
-  for await (const part of request) {
-    size += (part as Buffer).length;
-    if (size > MOST_BODY) throw new Answer(413, 'That is more than a megabyte; send less.');
-    parts.push(part as Buffer);
-  }
-  if (!size) return {};
-  try {
-    const value = JSON.parse(Buffer.concat(parts).toString('utf8')) as unknown;
-    if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>;
-  } catch {
-    // said below
-  }
-  throw new Answer(400, 'The body is not a JSON object.');
-}
-
-function file(response: ServerResponse, dist: string, path: string): void {
-  const name = path === '/' ? 'index.html' : decodeURIComponent(path.slice(1));
-  const full = resolve(dist, name);
-  if (!full.startsWith(resolve(dist) + sep) || !existsSync(full)) {
-    if (!existsSync(join(dist, 'index.html'))) throw new Answer(404, `The panel is not built: run ./build, or start the server without --no-build.`);
-    throw new Answer(404, `There is nothing at ${path}.`);
-  }
-  response.writeHead(200, { ...PANEL_HEADERS, 'content-type': TYPES[extname(full)] ?? 'application/octet-stream' });
-  response.end(readFileSync(full));
 }

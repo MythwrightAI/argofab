@@ -8,7 +8,8 @@ import type { ComponentChildren } from 'preact';
 import type { Pin } from '../../moonglass/src/core/pins.ts';
 import { Pins } from '../../moonglass/src/preact/index.ts';
 import type { Meta, Told } from './live.ts';
-import { send, shown as addressed, upload } from './live.ts';
+import { pageKey, send, shown as addressed, upload } from './live.ts';
+import { useKeeping, writesTo } from './keeping.ts';
 import { Markdown } from './markdown.tsx';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { useAsked } from './keys.tsx';
@@ -111,6 +112,7 @@ export function Verdict({
   versions,
   onRun,
   earlier,
+  kept,
   tries,
 }: {
   told: Told;
@@ -124,6 +126,8 @@ export function Verdict({
   onRun?: () => void;
   /** Comments made on earlier versions of the prototype, listed where the latest is shown (argofab-48). */
   earlier?: ComponentChildren;
+  /** Start over, where the prototype has kept something (decision 0046). */
+  kept?: ComponentChildren;
   /** You can try: what works in the prototype, as the agent tried it (argofab-81). */
   tries?: ComponentChildren;
 }) {
@@ -196,6 +200,7 @@ export function Verdict({
               </button>
             ))}
           {earlier}
+          {kept}
           {tries}
           {what === 'prototype' && prototype && onRun && (
             <button class="mg-button primary run-button" onClick={onRun} title="Run it as an application of its own (R)">
@@ -253,7 +258,13 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
     return `the prototype, version ${version}${view ? `, its ${view} view` : ''}`;
   });
   const layoutTold = useLayoutHeard(frame, version, Boolean(prototype?.template) && session?.state.phase !== 'approved' && version === latest);
-  const address = session && prototype ? addressed(`/prototype/${session.id}/${version}`, 'frames') : '';
+  const bare = session && prototype ? addressed(`/prototype/${session.id}/${version}`, 'frames') : '';
+  // The one frame given what was made in it before (decision 0046); the others of this page begin empty.
+  const address = bare && `${bare}&open=1`;
+  const write = useMemo(() => writesTo(`/api/prototype-kept/${session?.id}`, pageKey), [session?.id]);
+  const keeping = useKeeping(frame, address, write);
+  const startOver = () => confirm('Start the prototype over? What you made in it is taken away.') && keeping.startOver();
+  useAsked('start-over', () => keeping.kept && startOver());
   // Where no window to run it in is found: a new tab in a browser; in the panel's own window, which opens no tab, the
   // prototype alone filling it, as Open alone did before Run (argofab-26).
   const openAlone = () => {
@@ -280,12 +291,13 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   useAsked('tries', () => setTrying((was) => !was));
   // The frame is shown once its page has loaded, so one still coming is never seen half drawn (argofab-50); one that
   // never says so is shown all the same after a while.
+  const drawing = `${address} ${keeping.drawn}`;
   const [loaded, setLoaded] = useState('');
   useEffect(() => {
-    if (!address || loaded === address) return;
-    const late = setTimeout(() => setLoaded(address), 3000);
+    if (!address || loaded === drawing) return;
+    const late = setTimeout(() => setLoaded(drawing), 3000);
     return () => clearTimeout(late);
-  }, [address, loaded]);
+  }, [drawing, loaded]);
   useEffect(() => {
     if (!alone) return;
     const key = (event: KeyboardEvent) => event.key === 'Escape' && setAlone(false);
@@ -307,7 +319,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   const versions = session.entries.filter((one) => one.kind === 'prototype').map((one) => ({ version: (one as { version: number }).version, at: String((one as { at?: string }).at ?? '') }));
   return (
     <div class="prototype" ref={held}>
-      <Verdict told={told} meta={meta} what="prototype" commenting={commenting} setCommenting={setCommenting} versions={{ all: versions, shown: version, choose: (one) => (setCommenting(false), setViewing(one)) }} onRun={run} earlier={before.length ? <EarlierPins pins={before} go={goTo} /> : null} tries={<TriesButton told={told} version={version} open={trying} toggle={() => setTrying(!trying)} />} />
+      <Verdict told={told} meta={meta} what="prototype" commenting={commenting} setCommenting={setCommenting} versions={{ all: versions, shown: version, choose: (one) => (setCommenting(false), setViewing(one)) }} onRun={run} earlier={before.length ? <EarlierPins pins={before} go={goTo} /> : null} kept={keeping.kept && <button type="button" class="mg-button quiet start-over" onClick={startOver} data-tip="Take away what you made in the prototype" data-tip-key="Alt+O">Start over</button>} tries={<TriesButton told={told} version={version} open={trying} toggle={() => setTrying(!trying)} />} />
       <PinsOn
         told={told}
         pins={pins}
@@ -321,10 +333,10 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
         lookIn={(area) => whatIsIn(frame.current, area)}
       >
         <iframe
-          key={version}
+          key={`${version}-${keeping.drawn}`}
           ref={frame}
-          class={`prototype-frame ${loaded === address ? '' : 'is-coming'}`}
-          onLoad={() => setLoaded(address)}
+          class={`prototype-frame ${loaded === drawing ? '' : 'is-coming'}`}
+          onLoad={() => (setLoaded(drawing), keeping.loaded())}
           title={`Prototype, version ${version}`}
           src={address}
           sandbox="allow-scripts"
@@ -344,7 +356,15 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
               Back
             </button>
           </div>
-          <iframe class="prototype-alone-frame" title={`Prototype, version ${version}, alone`} src={address} sandbox="allow-scripts" referrerpolicy="no-referrer" />
+          <iframe class="prototype-alone-frame" title={`Prototype, version ${version}, alone`} src={bare} sandbox="allow-scripts" referrerpolicy="no-referrer" />
+        </div>
+      )}
+      {keeping.blank && keeping.kept && (
+        <div class="prototype-blank" role="status">
+          <p>Version {version} shows nothing. It may not get on with what you made in an earlier one.</p>
+          <button type="button" class="mg-button primary" onClick={keeping.startOver}>
+            Start over
+          </button>
         </div>
       )}
       <TriesDrawer told={told} version={version} open={trying} close={() => setTrying(false)} frame={frame} />

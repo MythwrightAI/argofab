@@ -5,6 +5,7 @@ import type { ServerResponse } from 'node:http';
 import { extname } from 'node:path';
 import { brand } from '../shared/brand.ts';
 import { servedPalette } from '../shared/palette.ts';
+import { EMPTY_STORAGE } from './given.ts';
 import { FRAMED_HEADERS, locked } from './policies.ts';
 
 /** What a visual is served as. */
@@ -30,9 +31,10 @@ const GOES = `<script>addEventListener('message',async(m)=>{const q=m.data;if(!q
  * Added to a copy of the prototype no one sees (argofab-81): each control that can be pressed is, once, and what nothing
  * comes of is told to the panel. Something came of it where the page's tree, its scroll, its keyboard or a canvas
  * changed, or it asked or opened anything. Where a page changes by itself a dead control may pass; none is named that
- * is not dead. A page that is not being drawn (its window in the background) says nothing at all.
+ * is not dead. A control that opens the page again ends it there, with what was found by then: pressed again and again it
+ * would never end. A page that is not being drawn (its window in the background) says nothing at all.
  */
-const PRESSES = `<script>addEventListener('load',()=>setTimeout(async()=>{const drawn=()=>new Promise((d)=>{let ok=false;requestAnimationFrame(()=>requestAnimationFrame(()=>{ok=true;setTimeout(()=>d(true),70)}));setTimeout(()=>ok||d(false),1500)});let came=false;const yes=()=>{came=true};for(const n of ['alert','open','print'])window[n]=()=>{yes();return null};window.confirm=()=>{yes();return true};window.prompt=()=>{yes();return ''};new MutationObserver(yes).observe(document,{childList:true,subtree:true,attributes:true,characterData:true});for(const e of ['scroll','play','fullscreenchange','toggle','change','input','submit'])addEventListener(e,yes,true);const marks=()=>[...document.querySelectorAll('canvas')].slice(0,4).map((c)=>{try{return c.width+'x'+c.height+c.toDataURL('image/png').slice(-400)}catch{return ''}}).join();const path=(e)=>{const p=[];for(let n=e;n&&n!==document.body&&p.length<4;n=n.parentElement)p.unshift(n.tagName.toLowerCase()+(n.id?'#'+n.id:'')+(n.classList.length?'.'+[...n.classList].slice(0,2).join('.'):''));return p.join(' > ')};const pressable='button,[role=button],[role=tab],[role=menuitem],[role=switch],a';const on=(e)=>e.matches('[aria-selected=true],[aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true][role=radio]');const seen=new Set(),dead=[];const until=Date.now()+20000;let pressed=0;for(;;){const e=[...document.querySelectorAll(pressable)].find((one)=>!seen.has(one)&&one.getClientRects().length&&!one.disabled&&one.getAttribute('aria-disabled')!=='true'&&!one.closest('[inert]'));if(!e||seen.size>=120||Date.now()>until)break;seen.add(e);if(on(e))continue;const label=(e.getAttribute('aria-label')||e.innerText||e.title||'').trim().slice(0,80),where=path(e);await 0;came=false;const was=marks(),focus=document.activeElement;pressed+=1;try{e.click()}catch{yes()}if(!(await drawn()))return;if(!came&&document.activeElement===focus&&marks()===was)dead.push({label,path:where})}parent.postMessage({type:'argofab:pressed',pressed,dead},'*')},900))</script>`;
+const PRESSES = `<script>addEventListener('load',()=>setTimeout(async()=>{const drawn=()=>new Promise((d)=>{let ok=false;requestAnimationFrame(()=>requestAnimationFrame(()=>{ok=true;setTimeout(()=>d(true),70)}));setTimeout(()=>ok||d(false),1500)});let came=false;const yes=()=>{came=true};for(const n of ['alert','open','print'])window[n]=()=>{yes();return null};window.confirm=()=>{yes();return true};window.prompt=()=>{yes();return ''};new MutationObserver(yes).observe(document,{childList:true,subtree:true,attributes:true,characterData:true});for(const e of ['scroll','play','fullscreenchange','toggle','change','input','submit'])addEventListener(e,yes,true);const marks=()=>[...document.querySelectorAll('canvas')].slice(0,4).map((c)=>{try{return c.width+'x'+c.height+c.toDataURL('image/png').slice(-400)}catch{return ''}}).join();const path=(e)=>{const p=[];for(let n=e;n&&n!==document.body&&p.length<4;n=n.parentElement)p.unshift(n.tagName.toLowerCase()+(n.id?'#'+n.id:'')+(n.classList.length?'.'+[...n.classList].slice(0,2).join('.'):''));return p.join(' > ')};const pressable='button,[role=button],[role=tab],[role=menuitem],[role=switch],a';const on=(e)=>e.matches('[aria-selected=true],[aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true][role=radio]');const seen=new Set(),dead=[];const until=Date.now()+20000;let pressed=0;const tell=()=>parent.postMessage({type:'argofab:pressed',pressed,dead},'*');addEventListener('beforeunload',tell);for(;;){const e=[...document.querySelectorAll(pressable)].find((one)=>!seen.has(one)&&one.getClientRects().length&&!one.disabled&&one.getAttribute('aria-disabled')!=='true'&&!one.closest('[inert]'));if(!e||seen.size>=120||Date.now()>until)break;seen.add(e);if(on(e))continue;const label=(e.getAttribute('aria-label')||e.innerText||e.title||'').trim().slice(0,80),where=path(e);await 0;came=false;const was=marks(),focus=document.activeElement;pressed+=1;try{e.click()}catch{yes()}if(!(await drawn()))return;if(!came&&document.activeElement===focus&&marks()===was)dead.push({label,path:where})}removeEventListener('beforeunload',tell);tell()},900))</script>`;
 
 /**
  * A prototype with the helper added at its end, and moon glass's page's side of the palette, in the brand's word, where
@@ -41,7 +43,7 @@ const PRESSES = `<script>addEventListener('load',()=>setTimeout(async()=>{const 
 export function withHelper(html: string): string {
   const said = servedPalette(html, brand.id);
   const at = said.toLowerCase().lastIndexOf('</body>');
-  const added = HELPER + GOES + SHOWN;
+  const added = HELPER + GOES + SHOWN + BLANK;
   return at < 0 ? said + added : said.slice(0, at) + added + said.slice(at);
 }
 
@@ -63,6 +65,10 @@ const SHOWN = `<script>addEventListener('load',()=>parent.postMessage({type:'arg
  * holds, since nothing in a picture is scrolled to.
  */
 export const SHOWN_SIZED = `<script>(()=>{let last='',later=0;const size=()=>{const d=document.documentElement,b=document.body,H=innerHeight,W=innerWidth;d.style.overflow='hidden';if(b)b.style.overflow='hidden';let h=d.scrollHeight;if(b&&H)for(const e of [...b.querySelectorAll('*')].slice(0,3000)){const more=e.scrollHeight-e.clientHeight;if(more<2||e.clientHeight<H*0.8)continue;const r=e.getBoundingClientRect(),o=getComputedStyle(e).overflowY;if(r.bottom<H*0.9)continue;if(o==='hidden'||o==='clip'||((o==='auto'||o==='scroll')&&r.width>=W*0.9))h=Math.max(h,Math.ceil(r.top+e.scrollHeight+(H-r.bottom>0?H-r.bottom:0)))}return[d.scrollWidth,h,W,H]};const say=(always)=>{const[w,h,W,H]=size(),now=[w,h,W,H].join();if(!always&&now===last)return;last=now;parent.postMessage({type:'argofab:shown',screen:!!window.moonglassTemplate,width:w,height:h,room:[W,H]},'*')};const soon=()=>{if(!later)later=setTimeout(()=>{later=0;say(false)},200)};addEventListener('load',()=>{say(true);if(!document.body)return;new MutationObserver(soon).observe(document.body,{childList:true,subtree:true,characterData:true});if(window.ResizeObserver)new ResizeObserver(soon).observe(document.body)});addEventListener('resize',()=>say(true))})()</script>`;
+
+/** Said once a prototype has had time to draw and shows nothing at all: it may not get on with what an earlier version
+ *  kept, and Start over is then offered over it (decision 0046). */
+const BLANK = `<script>addEventListener('load',()=>setTimeout(()=>{const b=document.body;if(!b)return;const seen=[...b.querySelectorAll('*')].some((e)=>{const r=e.getBoundingClientRect();if(r.width<2||r.height<2||e.matches('script,style'))return false;const s=getComputedStyle(e);return e.matches('canvas,svg,img,video,input,button,select,textarea')||s.backgroundImage!=='none'||!/^rgba\\(0, 0, 0, 0\\)$|^transparent$/.test(s.backgroundColor)||[...e.childNodes].some((n)=>n.nodeType===3&&n.data.trim())});if(!seen&&!b.innerText.trim())parent.postMessage({type:'argofab:blank'},'*')},1500))</script>`;
 
 /** A visual as it is served: an HTML page or an SVG (both drawn in a frame) with the line that says it loaded, the only
  *  script of an SVG that runs (`nonce`). */
@@ -86,12 +92,13 @@ export function withShown(name: string, bytes: Buffer, whole = false, nonce = ''
 /**
  * A prototype, served so that it is a page of no origin of its own, as it is in the panel's frame: sandboxed to run
  * its scripts and nothing more, and held to what it carries itself. It cannot fetch anything, reach the panel or its
- * API, or be framed by another page; opened alone in a tab, it is held the same.
+ * API, or be framed by another page; opened alone in a tab, it is held the same. The one on show is given the storage
+ * of its work (kept.ts); any other, one that begins empty and tells nobody.
  */
-export function prototype(response: ServerResponse, html: string, pressed = false): void {
+export function prototype(response: ServerResponse, html: string, { storage = EMPTY_STORAGE, pressed = false }: { storage?: string; pressed?: boolean } = {}): void {
   response.writeHead(200, {
     ...FRAMED_HEADERS,
     'content-type': 'text/html; charset=utf-8',
   });
-  response.end(locked(pressed ? withHelper(html) + PRESSES : withHelper(html)));
+  response.end(locked(withHelper(html) + (pressed ? PRESSES : ''), storage));
 }
