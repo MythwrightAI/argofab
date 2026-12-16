@@ -542,6 +542,7 @@ async function run(argv: string[]): Promise<void> {
         const left = state.spec ? leftOut(state.spec.text, tries) : [];
         if (left.length) console.log(`The spec's must-haves this leaves out, which the person is told are missing: ${left.join('; ')}. Make each work, or say why it is only shown.`);
         sayDead(state);
+        if (state?.phase !== 'approved' && !state?.pressed?.[String(answer.entry.version)]) console.log('Its controls are not all pressed yet: that waits for a moment when the person is not using it, and a later command of yours says which did nothing.');
         return;
       }
       if (verb !== 'write') throw new Said(`prototype takes the word from, write or try: ${NAME} prototype from video-editor, or ${NAME} prototype write <file.html>`);

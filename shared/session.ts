@@ -292,7 +292,7 @@ export type Asked =
   | { kind: 'prototype'; html: string; template?: string; options?: string }
   | { kind: 'simulation'; tour: unknown }
   | { kind: 'tries'; tries: unknown }
-  | { kind: 'pressed'; version?: unknown; pressed?: unknown; dead?: unknown }
+  | { kind: 'pressed'; version?: unknown; pressed?: unknown; dead?: unknown; took?: unknown }
   | { kind: 'played'; version: number; how: string; step: number }
   | { kind: 'layout'; version: number; layout: unknown; before?: unknown }
   | { kind: 'palette'; of: string; version?: number; colours: unknown }
@@ -646,7 +646,8 @@ export function admit(state: Folded, asked: Asked): Said {
     case 'pressed': {
       const version = Number(asked.version);
       if (version !== state.prototype?.version || state.pressed[String(version)]) throw new Refused('That version is not the latest, or its controls were pressed already.');
-      return { kind: 'pressed', from: 'system', version, pressed: Math.max(0, Math.min(500, Math.floor(Number(asked.pressed) || 0))), dead: deadOf(asked.dead) };
+      const took = Array.isArray(asked.took) ? asked.took.slice(0, 12).map((one) => String(one).trim().slice(0, 80)) : [];
+      return { kind: 'pressed', from: 'system', version, pressed: Math.max(0, Math.min(500, Math.floor(Number(asked.pressed) || 0))), dead: deadOf(asked.dead), ...(took.length ? { took } : {}) };
     }
     case 'played': {
       const tour = state.simulations[String(asked.version)];

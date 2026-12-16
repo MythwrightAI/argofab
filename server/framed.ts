@@ -5,7 +5,8 @@ import type { ServerResponse } from 'node:http';
 import { extname } from 'node:path';
 import { brand } from '../shared/brand.ts';
 import { servedPalette } from '../shared/palette.ts';
-import { ALONG, EMPTY_STORAGE, ENGINE, OFFERS, QUIET } from './given.ts';
+import { ALONG, EMPTY_STORAGE, ENGINE, OFFERS, USED } from './given.ts';
+import { PRESSED } from './pressing.ts';
 import { ENGINE_POLICY, FRAMED_HEADERS, locked, RUN_HEADERS } from './policies.ts';
 
 /** What a visual is served as. */
@@ -26,15 +27,6 @@ const HELPER = `<script>(()=>{const roles={BUTTON:'button',A:'link',INPUT:'input
  * the helper presses each but the last and shows that one, outlined for a moment; it answers whether it is there.
  */
 const GOES = `<script>addEventListener('message',async(m)=>{const q=m.data;if(!q||q.type!=='argofab:go')return;const say=(there)=>parent.postMessage({type:'argofab:go',id:q.id,there},'*');const find=async(s)=>{for(let n=0;n<10;n++){let e=null;try{e=document.querySelector(s)}catch{return null}if(e&&e.getClientRects().length)return e;await new Promise((d)=>setTimeout(d,60))}return null};const steps=String(q.at||'').split('>>').map((s)=>s.trim()).filter(Boolean);for(const s of steps.slice(0,-1)){const e=await find(s);if(!e)return say(false);e.click()}const e=steps.length?await find(steps[steps.length-1]):null;if(!e)return say(false);e.scrollIntoView({block:'nearest',inline:'nearest'});const was=[e.style.outline,e.style.outlineOffset];e.style.outline='2px solid #8ab4f8';e.style.outlineOffset='2px';setTimeout(()=>{e.style.outline=was[0];e.style.outlineOffset=was[1]},1800);say(true)})</script>`;
-
-/**
- * Added to a copy of the prototype no one sees (argofab-81): each control that can be pressed is, once, and what nothing
- * comes of is told to the panel. Something came of it where the page's tree, its scroll, its keyboard or a canvas
- * changed, or it asked or opened anything. Where a page changes by itself a dead control may pass; none is named that
- * is not dead. A control that opens the page again ends it there, with what was found by then: pressed again and again it
- * would never end. A page that is not being drawn (its window in the background) says nothing at all.
- */
-const PRESSES = `<script>addEventListener('load',()=>setTimeout(async()=>{const drawn=()=>new Promise((d)=>{let ok=false;requestAnimationFrame(()=>requestAnimationFrame(()=>{ok=true;setTimeout(()=>d(true),70)}));setTimeout(()=>ok||d(false),1500)});let came=false;const yes=()=>{came=true};for(const n of ['alert','open','print'])window[n]=()=>{yes();return null};window.confirm=()=>{yes();return true};window.prompt=()=>{yes();return ''};new MutationObserver(yes).observe(document,{childList:true,subtree:true,attributes:true,characterData:true});for(const e of ['scroll','play','fullscreenchange','toggle','change','input','submit','argofab:offered','argofab:asked'])addEventListener(e,yes,true);const marks=()=>[...document.querySelectorAll('canvas')].slice(0,4).map((c)=>{try{return c.width+'x'+c.height+c.toDataURL('image/png').slice(-400)}catch{return ''}}).join();const path=(e)=>{const p=[];for(let n=e;n&&n!==document.body&&p.length<4;n=n.parentElement)p.unshift(n.tagName.toLowerCase()+(n.id?'#'+n.id:'')+(n.classList.length?'.'+[...n.classList].slice(0,2).join('.'):''));return p.join(' > ')};const pressable='button,[role=button],[role=tab],[role=menuitem],[role=switch],a';const on=(e)=>e.matches('[aria-selected=true],[aria-pressed=true],[aria-current]:not([aria-current=false]),[aria-checked=true][role=radio]');const seen=new Set(),dead=[];const until=Date.now()+20000;let pressed=0;const tell=()=>parent.postMessage({type:'argofab:pressed',pressed,dead},'*');addEventListener('beforeunload',tell);for(;;){const e=[...document.querySelectorAll(pressable)].find((one)=>!seen.has(one)&&one.getClientRects().length&&!one.disabled&&one.getAttribute('aria-disabled')!=='true'&&!one.closest('[inert]'));if(!e||seen.size>=120||Date.now()>until)break;seen.add(e);if(on(e))continue;const label=(e.getAttribute('aria-label')||e.innerText||e.title||'').trim().slice(0,80),where=path(e);await 0;came=false;const was=marks(),focus=document.activeElement;pressed+=1;try{e.click()}catch{yes()}if(!(await drawn()))return;if(!came&&document.activeElement===focus&&marks()===was)dead.push({label,path:where})}removeEventListener('beforeunload',tell);tell()},900))</script>`;
 
 /**
  * A prototype with the helper added at its end, and moon glass's page's side of the palette, in the brand's word, where
@@ -100,5 +92,5 @@ export function prototype(response: ServerResponse, html: string, { storage, pre
     ...(runs ? RUN_HEADERS : storage ? { ...FRAMED_HEADERS, 'content-security-policy': ENGINE_POLICY } : FRAMED_HEADERS),
     'content-type': 'text/html; charset=utf-8',
   });
-  response.end(locked(withHelper(html) + (pressed ? PRESSES : ''), (storage ? storage + ENGINE : EMPTY_STORAGE) + OFFERS + (storage && !runs ? ALONG : '') + (pressed ? QUIET : '')));
+  response.end(locked(withHelper(html), (storage ? storage + ENGINE : EMPTY_STORAGE) + OFFERS + (storage && !runs ? ALONG + USED : '') + (pressed ? PRESSED : '')));
 }

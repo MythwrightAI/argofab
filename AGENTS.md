@@ -124,8 +124,10 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   graph and the levels the rest dimmed where they stand. The kinds are the board's own; none is written here.
 - What can be tried in a prototype (argofab-81): `argofab prototype try` keeps the agent's list for the version
   (`shared/tries.ts`, `ui/tries.tsx`), the must-haves it leaves out said to be missing. `Pressed` draws a copy of each new
-  version no one sees (`?press=1`), whose script presses each control once and names those nothing comes of. That
-  copy never takes the keyboard (`quiet` in `server/given.ts`, argofab-112): a browser would give it what the page asks for.
+  version no one sees (`?press=1`), whose script presses each control once and names those nothing comes of. The
+  copy (`server/pressing.ts`, argofab-112) is pressed only in a quiet moment (`ui/using.ts`): not while the keyboard is in the
+  prototype on show, nor for three seconds after a key or a press, asked before each press. What takes the keyboard all the same
+  gives it back, and is written down as `took` in the entry: a fault to mend.
 - What a prototype may do besides run (argofab-81, decision 0046): `server/given.ts` holds each script of ours it is
   given before anything of its own, as a function sent as its own text. **It keeps its work** in a `localStorage` of ours,
   filled as it is served and told to the page around it (`ui/keeping.ts`), which the server writes to the session's

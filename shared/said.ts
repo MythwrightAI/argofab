@@ -135,7 +135,8 @@ export type Said =
   /** What can be done in a version of the prototype, as the agent tried it, and what is only shown (argofab-81). */
   | { kind: 'tries'; from: 'agent'; version: number; tries: Try[] }
   /** The panel pressed the controls of a copy of a version: how many, and those nothing came of. */
-  | { kind: 'pressed'; from: 'system'; version: number; pressed: number; dead: Dead[] }
+  /** `took`: the controls whose press took the keyboard from the person, which the panel gave back: a fault of ours. */
+  | { kind: 'pressed'; from: 'system'; version: number; pressed: number; dead: Dead[]; took?: string[] }
   /** The person played a version's simulation: to its end, or left at a step (from 0) of how many. */
   | { kind: 'played'; from: 'person'; version: number; how: 'done' | 'left'; step: number; of: number }
   /**

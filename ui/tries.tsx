@@ -3,6 +3,7 @@
 // copy of each version no one sees, in which every control is pressed once and those nothing comes of are told to the
 // agent: a page held as the prototype is, that takes no keyboard and no press.
 
+import { giveBack, whenQuiet } from './using.ts';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Drawer } from '../../moonglass/src/preact/index.ts';
 import type { Try } from '../shared/tries.ts';
@@ -99,7 +100,8 @@ export function TriesDrawer({ told, version, open, close, frame }: { told: Told;
 const SETTLES_MS = 2_000;
 
 /** The copy of the latest version no one sees, until its controls were pressed once. A page in the background draws
- *  nothing, and so says nothing of it: it is pressed as the window comes forward. */
+ *  nothing, and so says nothing of it: it is pressed as the window comes forward. It is made, and each control of it
+ *  pressed, only in a quiet moment (using.ts): it stops between two as the person begins, and goes on after (argofab-112). */
 export function Pressed({ told }: { told: Told }) {
   const session = told.session;
   const state = session?.state;
@@ -110,29 +112,38 @@ export function Pressed({ told }: { told: Told }) {
   const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     if (!due) return setPressing('');
-    let timer = 0;
-    const begin = () => {
-      window.clearTimeout(timer);
-      if (!document.hidden) timer = window.setTimeout(() => setPressing(key), SETTLES_MS);
-    };
-    begin();
-    document.addEventListener('visibilitychange', begin);
+    let off = () => {};
+    const timer = window.setTimeout(() => (off = whenQuiet(() => setPressing(key))), SETTLES_MS);
     return () => {
       window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', begin);
+      off();
     };
   }, [due, key]);
   useEffect(() => {
     if (pressing !== key || !due) return;
+    let off = () => {};
+    const took: string[] = [];
     const heard = (event: MessageEvent) => {
-      const said = event.data as { type?: unknown; pressed?: unknown; dead?: unknown } | null;
+      const said = event.data as { type?: unknown; pressed?: unknown; dead?: unknown; label?: unknown } | null;
       // Taken only from the frame, and only where there is one: without it both sides would be nothing, and alike.
       const from = frame.current?.contentWindow;
-      if (!from || event.source !== from || said?.type !== 'argofab:pressed') return;
-      void send('/api/prototype-pressed', { version, pressed: said.pressed, dead: said.dead }).catch(() => undefined);
+      if (!from || event.source !== from) return;
+      if (said?.type === 'argofab:may') {
+        off();
+        off = whenQuiet(() => from.postMessage({ type: 'argofab:press' }, '*'));
+      }
+      if (said?.type === 'argofab:took') {
+        // A fault of ours, kept with what the presses found: which control took the keyboard.
+        giveBack();
+        took.push(String(said.label ?? ''));
+      }
+      if (said?.type === 'argofab:pressed') void send('/api/prototype-pressed', { version, pressed: said.pressed, dead: said.dead, took }).catch(() => undefined);
     };
     window.addEventListener('message', heard);
-    return () => window.removeEventListener('message', heard);
+    return () => {
+      off();
+      window.removeEventListener('message', heard);
+    };
   }, [pressing, key, due]);
   if (!due || pressing !== key) return null;
   return <iframe ref={frame} class="prototype-pressed" title="" aria-hidden="true" inert tabIndex={-1} src={`${addressed(`/prototype/${session!.id}/${version}`, 'frames')}&press=1`} sandbox="allow-scripts" referrerpolicy="no-referrer" />;

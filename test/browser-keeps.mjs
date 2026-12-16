@@ -141,34 +141,92 @@ async function runsItsEngine({ page, inside, agent, said, id, version }) {
 
 const WHOLE = PROTOTYPE(9).replace('</body>', '<button id="whole">Whole screen</button><button id="export">Export</button><script>document.getElementById("whole").onclick = () => document.documentElement.requestFullscreen().then(() => document.getElementById("whole").textContent = "whole", (error) => document.getElementById("whole").textContent = error.name);document.getElementById("export").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["run"])); a.download = "run.txt"; a.click(); };</script></body>');
 
-const WRITES = `<!doctype html><html><head><title>Writes</title></head><body><textarea id="words"></textarea><input id="name"><dialog id="ask"><input id="within"><button id="shut">Close</button></dialog>
-${Array.from({ length: 8 }, (_, n) => `<button class="go">Go ${n}</button>`).join('')}<button id="open">Ask</button><button id="select">Rename</button><button id="mark">Mark</button><p id="page" contenteditable>A page to write in</p>
+/** Each way known here that a press takes the keyboard, the last four by no function of ours. */
+const TAKES = {
+  Focus: "document.getElementById('name').focus()",
+  Rename: "document.getElementById('name').select()",
+  Ask: "document.getElementById('ask').showModal()",
+  Mark: "getSelection().selectAllChildren(document.getElementById('page'))",
+  Label: "document.getElementById('label').click()",
+  Popover: "document.getElementById('over').showPopover()",
+  Required: "document.forms[0].reportValidity()",
+  Jump: "location.hash = '#name'",
+};
+const WRITES = `<!doctype html><html><head><title>Writes</title></head><body><textarea id="words"></textarea>
+<form><label id="label">Name <input id="name" required></label></form><p id="page" contenteditable>A page to write in</p>
+<dialog id="ask"><input><button id="shut">Close</button></dialog><div id="over" popover><input autofocus></div>
+${Object.keys(TAKES).map((one) => `<button id="${one}">${one}</button>`).join('')}
 <script>
-  for (const one of document.querySelectorAll('.go')) one.onclick = () => document.getElementById('name').focus();
-  document.getElementById('select').onclick = () => document.getElementById('name').select();
-  document.getElementById('mark').onclick = () => getSelection().selectAllChildren(document.getElementById('page'));
-  document.getElementById('open').onclick = () => document.getElementById('ask').showModal();
+  ${Object.entries(TAKES).map(([one, does]) => `document.getElementById('${one}').onclick = () => { ${does}; };`).join('\n  ')}
   document.getElementById('shut').onclick = () => document.getElementById('ask').close();
-  const late = document.createElement('input'); late.autofocus = true; setTimeout(() => document.body.append(late), 1500);
 </script></body></html>`;
 
-/** The copy whose controls are pressed unseen asks for the keyboard at every press: whoever writes in the prototype on show
- *  keeps it (argofab-112). */
-async function keyboardKept({ page, inside, agent, said, version }) {
+/**
+ * The copy whose controls are pressed unseen takes the keyboard at every press, in each way known: whoever writes keeps
+ * it (argofab-112). It waits while they are in the prototype, stops between two presses as they begin, goes on after, and
+ * what takes the keyboard all the same gives it back and is written down.
+ */
+async function keyboardKept({ page, inside, agent, said, shots, version }) {
+  const pressed = (at = version) => page.evaluate(async (at) => (await window.panelState()).session.state.pressed?.[at] ?? null, String(at));
+  const copy = () => page.locator('.prototype-pressed').count();
+  const there = async (ms, until) => {
+    for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) if (await until()) return true;
+    return false;
+  };
+  // In the prototype, from the moment it is there: nothing is pressed for as long as the keyboard is in it.
   await agent('prototype', { html: WRITES });
   const field = inside.locator('#words');
   await field.waitFor({ timeout: 10_000 });
-  await page.waitForTimeout(1_700);
   await field.click();
   let typed = '';
-  const pressed = async () => page.evaluate(async (version) => (await window.panelState()).session.state.pressed?.[version], String(version));
-  let found = null;
-  for (const end = Date.now() + 20_000; Date.now() < end && !found; found = await pressed()) {
-    await page.keyboard.type('abcdefghij', { delay: 30 });
-    typed += 'abcdefghij';
-  }
-  const there = await field.inputValue();
-  said(Boolean(found) && found.pressed >= 11 && !found.dead.length && there === typed, `while a copy of it is pressed unseen, what is written in the prototype all arrives (${JSON.stringify({ pressed: found, typed: typed.length, there: there.length })})`);
+  const type = async (times) => {
+    for (let at = 0; at < times; at++) {
+      await page.keyboard.type('abcdefghij', { delay: 30 });
+      typed += 'abcdefghij';
+    }
+  };
+  await type(20);
+  await page.waitForTimeout(3_500);
+  const waits = { copy: await copy(), pressed: await pressed(), all: (await field.inputValue()) === typed };
+  said(waits.copy === 0 && !waits.pressed && waits.all, `while one writes in the prototype its copy is not even made, and every letter arrives (${JSON.stringify(waits)})`);
+
+  // The copy asks before each press: how often it has.
+  await page.evaluate(() => {
+    window.asks = 0;
+    addEventListener('message', (event) => event.data?.type === 'argofab:may' && window.asks++);
+  });
+  const did = () => page.evaluate(() => window.asks);
+  // Out of it, it begins; back in it, it stops between two presses and goes on once one has left again.
+  await page.focus('#seg-prototype');
+  const began = await there(10_000, async () => (await copy()) === 1);
+  await there(10_000, async () => (await did()) >= 3);
+  await field.click();
+  await page.keyboard.press('Control+End');
+  await page.waitForTimeout(300);
+  const then = await did();
+  await type(12);
+  const during = await did();
+  const all = (await field.inputValue()) === typed;
+  await page.focus('#seg-prototype');
+  const done = await there(25_000, async () => Boolean(await pressed()));
+  const found = await pressed();
+  said(began && then >= 3 && then < 10 && during === then && all && done && found.pressed >= 9 && !found.dead.length, `out of it the copy is pressed, it stops between two presses as one writes again, every letter there, and goes on to its end after (${JSON.stringify({ then, during, all, found })})`);
+
+  // With words half written in the chat beside it, and quiet: every way there is taken, and the keyboard is where it was.
+  await page.keyboard.press('Alt+c');
+  const box = '.side-box .mg-composer-field';
+  await page.waitForSelector(box);
+  await page.fill(box, 'half a thought');
+  await page.evaluate((box) => document.querySelector(box).setSelectionRange(4, 4), box);
+  await agent('prototype', { html: WRITES });
+  const ended = await there(35_000, async () => Boolean(await pressed(version + 1)));
+  await page.keyboard.type(' of', { delay: 30 });
+  const kept = await page.inputValue(box);
+  const entry = await page.evaluate(async () => (await window.panelState()).session.entries.findLast((one) => one.kind === 'pressed'));
+  if (shots) await page.screenshot({ path: `${shots}/keeps-chat.png` });
+  said(ended && kept === 'half of a thought' && entry.pressed >= 9, `with words half written beside it, a copy that takes the keyboard in eight ways leaves it at its letter; what took it all the same is written down (${JSON.stringify({ ended, kept, pressed: entry?.pressed, took: entry?.took ?? [] })})`);
+  await page.fill(box, '');
+  await page.keyboard.press('Alt+c');
 }
 
 /** Run's window is an application: it has the keyboard, keeps its work, saves a file, goes full screen, and its page
@@ -328,7 +386,7 @@ export async function prototypeKeeps({ said, shots }) {
     await offersFiles({ page, inside, agent, said, shots });
     await runsItsEngine({ page, inside, agent, said, id: session.id, version: 5 });
     await runsByItself({ page, inside, agent, post, unsigned, said, shots, url, id: session.id, version: 6 });
-    await keyboardKept({ page, inside, agent, said, version: 7 });
+    await keyboardKept({ page, inside, agent, said, shots, version: 7 });
     const own = errors.filter((one) => !/old work/.test(one));
     said(!own.length, `no error on the page (${own.join(' | ')})`);
   } finally {
