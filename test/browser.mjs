@@ -20,6 +20,7 @@ import { wordsJudged } from './browser-words.mjs';
 import { quietAgent } from './browser-quiet.mjs';
 import { modelChosen } from './browser-model.mjs';
 import { projectsListed } from './browser-projects.mjs';
+import { discsClear } from './browser-clear.mjs';
 import { clearOfTop, oneEdge } from './browser-column.mjs';
 import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
@@ -133,27 +134,8 @@ try {
   // The bubbles behind it (moon glass's backdrop): drawn at the full tier, gone at flat.
   const layer = () => page.evaluate(() => { const found = document.querySelector('.mg-backdrop-layer'); return found ? getComputedStyle(found).visibility : 'none'; });
   said((await layer()) === 'visible', 'bubbles drift behind the front screen at the full tier');
-  // They flow round the content and never cross it: no live disc comes into the room kept round it, sampled for three
-  // seconds (moon glass's own reading of each disc against the places it was given).
-  const discsClear = async (where) => {
-    // Once the page stands still: what was there as the content moved has had its moment to flow out. A passer (now
-    // and then one drifts behind the content, by design) is left out, and there is at most one at a time.
-    await page.waitForTimeout(2_000);
-    let worst = Infinity;
-    let places = 0;
-    let passers = 0;
-    for (let i = 0; i < 12; i += 1) {
-      const seen = await page.evaluate(() => window.__bubbles?.probe?.() ?? null);
-      if (seen) {
-        places = seen.clear.length;
-        passers = Math.max(passers, seen.bubbles.filter((one) => one.passer && one.state === 'live').length);
-        for (const one of seen.bubbles) if (one.state === 'live' && !one.passer) worst = Math.min(worst, one.room);
-      }
-      await page.waitForTimeout(250);
-    }
-    said(places > 0 && worst > -1 && passers <= 1, `${where}: the bubbles flow round the content and never cross it, a passer aside (${places} places; the nearest disc ${Number.isFinite(worst) ? worst.toFixed(1) : 'none'} px from the room kept; at most ${passers} passer)`);
-  };
-  await discsClear('the front screen');
+  // They flow round the content and never cross it, sampled for three seconds.
+  await discsClear({ page, said, where: 'the front screen' });
   const tierWas = await page.evaluate(() => document.documentElement.dataset.tier);
   await page.evaluate(() => (document.documentElement.dataset.tier = 'flat'));
   await page.waitForFunction(() => { const found = document.querySelector('.mg-backdrop-layer'); return !found || getComputedStyle(found).visibility === 'hidden'; }, null, { timeout: 5_000 }).catch(() => {});
@@ -297,10 +279,10 @@ try {
   const rootWas = await page.evaluate(() => [document.documentElement.dataset.tier, document.documentElement.dataset.motion, (document.documentElement.dataset.tier = 'full')]);
   if (rootWas[0] !== 'full') console.log(`note   the root said tier ${rootWas[0]}, motion ${rootWas[1]} before the full look's checks; pinned to full; what wrote the root:\n${await rootLog(page)}`);
   said((await layer()) === 'visible', 'the bubbles drift behind the questions too');
-  await discsClear('a question');
+  await discsClear({ page, said, where: 'a question' });
   await page.setViewportSize({ width: 938, height: 543 });
   await settled(page);
-  await discsClear('a question in a 938×543 window');
+  await discsClear({ page, said, where: 'a question in a 938×543 window' });
   await page.screenshot({ path: join(shots, '2-question-938.png') });
   await page.setViewportSize({ width: 1920, height: 1080 });
   const send = await page.evaluate(() => { const button = document.querySelector('.pane:not([hidden]) .slides-foot .mg-composer-send'); const style = getComputedStyle(button); return { color: style.color, opacity: style.opacity, idle: button.disabled || button.getAttribute('aria-disabled') === 'true', accent: getComputedStyle(document.documentElement).getPropertyValue('--w-accent').trim() }; });
