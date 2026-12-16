@@ -7,6 +7,17 @@ import { join } from 'node:path';
 import { settled, until } from './rig.mjs';
 
 export async function modelChosen({ page, said, shown }) {
+  // A press that was lost twice in whole runs, and said nothing (argofab-110): what was pressed, what was sent and what the
+  // page then said are kept, and told where the line fails.
+  const trail = [];
+  const ours = (one) => one.url().endsWith('/api/model');
+  const heard = { dialog: (one) => (trail.push(`said "${one.message()}"`), void one.dismiss()), request: (one) => ours(one) && trail.push(`sent ${one.postData()}`), requestfailed: (one) => ours(one) && trail.push(`not sent: ${one.failure()?.errorText}`), response: (one) => ours(one) && trail.push(`answered ${one.status()}`) };
+  for (const [kind, hear] of Object.entries(heard)) page.on(kind, hear);
+  await page.evaluate(() => {
+    window.presses = [];
+    for (const kind of ['pointerdown', 'pointerup', 'click']) addEventListener(kind, (event) => window.presses.push(`${kind} on ${event.target.closest?.('.mg-menu-item')?.textContent ?? event.target.className}`), true);
+    new MutationObserver((all) => all.forEach((one) => [...one.addedNodes, ...one.removedNodes].forEach((node) => node.matches?.('.mg-menu-layer, .mg-menu, .mg-menu-item') && window.presses.push(`${node.className} ${node.isConnected ? 'came' : 'went'}`)))).observe(document.body, { childList: true, subtree: true });
+  });
   const button = `${shown} .agent-line .agent-line-models >> visible=true`;
   await page.locator(button).first().click();
   const menu = await page.waitForSelector('.mg-menu[aria-label="Models your agent offers"]', { timeout: 5_000 }).then(() => true, () => false);
@@ -27,7 +38,7 @@ export async function modelChosen({ page, said, shown }) {
     .then(() => true, () => false);
   said(
     asked?.model === 'Stand-in 2.0' && asked.was === 'Stand-in 1.0' && told.agent?.model === 'Stand-in 2.0' && told.agent.asked === null && shownNow && (await page.locator(`${shown} .agent-line-asked`).count()) === 0,
-    `choosing the other reaches the agent at wait, and the line shows it once the agent says it runs on it (${JSON.stringify({ asked, agent: told.agent && { model: told.agent.model, asked: told.agent.asked } })})`,
+    `choosing the other reaches the agent at wait, and the line shows it once the agent says it runs on it (${JSON.stringify({ asked, agent: told.agent && { model: told.agent.model, asked: told.agent.asked }, ...(asked ? {} : { trail, presses: await page.evaluate(() => window.presses) }) })})`,
   );
 }
 
@@ -102,4 +113,5 @@ export async function modelsListed({ page, said, url, fetch, shots }) {
   }
   await page.setViewportSize(was);
   said(ends.every((one) => Math.abs(one.end - 6) <= 1 && one.pop), `on the front screen the agent's line ends at the field's right end, its popover within the window (${JSON.stringify(ends)})`);
+  for (const [kind, hear] of Object.entries(heard)) page.off(kind, hear);
 }
