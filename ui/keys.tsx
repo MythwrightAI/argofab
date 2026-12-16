@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Binding } from '../../moonglass/src/core/commands.ts';
-import { keysOf } from '../../moonglass/src/core/commands.ts';
+import { isListed, keysOf } from '../../moonglass/src/core/commands.ts';
 import { TABLE_BINDINGS, tableKeysSaid } from '../../moonglass/src/core/cells.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { now } from './live.ts';
@@ -308,7 +308,7 @@ export function shortcutGroups(app: MoonGlass): [string, [string, string][]][] {
   const bindings = app.bindings();
   const anywhere = app.commands
     .list()
-    .filter((one) => one.shown?.() !== false)
+    .filter((one) => one.shown?.() !== false && isListed(one))
     .map((one) => [keysOf(bindings, one.id, mac).join('  or  '), one.name] as [string, string])
     .filter(([keys]) => keys);
   const switching = Boolean(now()?.session?.state.spec || now()?.session?.state.prototype);

@@ -8,7 +8,7 @@ import { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Dock } from '../../moonglass/src/core/dock.ts';
 import { dock, group } from '../../moonglass/src/core/dock.ts';
 import { applyTier, chooseTier } from '../../moonglass/src/core/tiers.ts';
-import { AppDialogs, AppMenus, DesktopChrome, hearKeys, Palette, Tips, Workbench } from '../../moonglass/src/preact/index.ts';
+import { AppDialogs, AppMenus, BackdropControls, DesktopChrome, hearKeys, Palette, Tips, Workbench } from '../../moonglass/src/preact/index.ts';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 import { Connect } from './connect.tsx';
 import { Front } from './front.tsx';
@@ -31,8 +31,8 @@ import { Interviews, NewProject } from './sessions.tsx';
 import { FrontColumn } from './column.tsx';
 import { Help } from './help.tsx';
 import { disconnectAgent, TookOver } from './agentline.tsx';
-import { background, Bubbles, listenBackground } from './bubbles.tsx';
-import { animationsOff, chosenTier, listenAnimations, motionChoice } from './motion.ts';
+import { background, Bubbles, chooseBackground, listenBackground } from './bubbles.tsx';
+import { animationsOff, chosenTier, listenAnimations, motionChoice, toggleAnimations } from './motion.ts';
 import { followLook } from './look.ts';
 import { layoutFromAddress } from './golden.ts';
 import { StepsTable } from './stepstable.tsx';
@@ -329,6 +329,12 @@ function Guard({ children }: { children: preact.ComponentChildren }) {
   );
 }
 
+/** What moon glass's small panel over the backdrop asks for where it is off (argofab-90; its key is in AGENTS.md alone). */
+function turnOn(what: 'backdrop' | 'motion'): void {
+  if (what === 'backdrop' && background() === 'none') chooseBackground('bubbles');
+  if (animationsOff()) toggleAnimations();
+}
+
 function Shell() {
   const told = useTold();
   useFollowing(
@@ -342,6 +348,7 @@ function Shell() {
   return (
     <div class="shell">
       <Bubbles stage={stage} frames={app.frames} tokens={app.tokens} />
+      <BackdropControls app={app} turnOn={turnOn} />
       <WindowTop />
       {stage !== 'loading' && <Bar />}
       {stage === 'front' && (

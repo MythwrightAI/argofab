@@ -151,6 +151,8 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   (`<meta name="palette" …>`; a template's prototype its tokens), the server writes moon glass's page's side into it as
   it is served, and what the person sets goes to the agent as the entry `palette` (`shared/palette.ts`), kept by
   `prototype from` as the layout is. `test/browser-palette.mjs`.
+- moon glass's small panel over the backdrop (`BackdropControls`, argofab-90) opens by **Alt+Shift+B**, out of a field.
+  No list says so, on purpose: say it here and nowhere a person reads. What is changed there is kept in that browser.
 - `AGENT-INSTRUCTIONS.md`: everything the person's agent is told, printed by `connect` and `instructions` with its
   version at the top (the person pastes only five lines, decisions 0023 and 0034: the second to use an MCP connection where there is one, the last to keep a wait running). It is the heart of the interview: change how
   the agent is asked to behave there, not in code.

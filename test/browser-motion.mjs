@@ -75,6 +75,18 @@ export async function motionKept({ browser, url, said }) {
       const now = await drawing(page);
       said(scene ? now.layer && now.scene === scene && now.moving : !now.layer, `the background ${choice} is kept across a reload (${JSON.stringify(now)})`);
     }
+
+    // moon glass's small panel over the backdrop, by a key no list says (argofab-90).
+    await page.locator('.front .mg-composer-field').blur();
+    await page.keyboard.press('Alt+Shift+B');
+    const opened = await page.waitForSelector('.mg-backdrop-controls', { timeout: 5_000 }).then(() => true, () => false);
+    await page.keyboard.press('Escape');
+    const shut = await page.waitForSelector('.mg-backdrop-controls', { state: 'detached', timeout: 5_000 }).then(() => true, () => false);
+    await page.keyboard.press('?');
+    await page.waitForSelector('.sheet');
+    const listed = /backdrop/i.test(await page.locator('.sheet').first().textContent());
+    await page.keyboard.press('Escape');
+    said(opened && shut && !listed, `Alt+Shift+B opens the backdrop's controls and Esc shuts them, and the ? sheet does not say so (${JSON.stringify({ opened, shut, listed })})`);
   } finally {
     await page.close();
   }
