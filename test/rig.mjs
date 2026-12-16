@@ -91,8 +91,11 @@ export async function rig({ interview = 'files', prepare = null } = {}) {
     const newPage = context.newPage.bind(context);
     context.newPage = async () => {
       const page = await newPage();
-      await page.goto(link());
-      await page.waitForFunction(() => !location.hash && Boolean(localStorage.getItem('page-key')), null, { timeout: 15_000 });
+      // Signed in by this link and no other: a page of a browser signed in before finds the last one's key there, and what
+      // it then asks for is refused as its cookie is changed under it.
+      const [opened] = await Promise.all([page.waitForResponse((one) => one.url().endsWith('/api/open'), { timeout: 15_000 }), page.goto(link())]);
+      const { key } = await opened.json();
+      await page.waitForFunction((key) => !location.hash && localStorage.getItem('page-key') === key, key, { timeout: 15_000 });
       return page;
     };
     return context;

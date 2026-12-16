@@ -255,16 +255,19 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   usePalettes(held, false);
   const latest = prototype?.version ?? 0;
   const version = viewing !== null && viewing < latest ? viewing : latest;
+  const aloneAt = useMemo(() => (alone && session && prototype ? addressed(`/prototype/${session.id}/${version}`, 'frames') : ''), [alone, version]);
   usePlace('prototype', async () => {
     const { view } = await whatIsAt(frame.current, 0.5, 0.5);
     return `the prototype, version ${version}${view ? `, its ${view} view` : ''}`;
   });
   const layoutTold = useLayoutHeard(frame, version, Boolean(prototype?.template) && session?.state.phase !== 'approved' && version === latest);
-  const bare = session && prototype ? addressed(`/prototype/${session.id}/${version}`, 'frames') : '';
-  // The one frame given what was made in it before (decision 0046); the others of this page begin empty.
-  const address = bare && `${bare}&open=1`;
+  const of = session && prototype ? `${session.id}/${version}` : '';
   const write = useMemo(() => writesTo(`/api/prototype-kept/${session?.id}`, pageKey), [session?.id]);
-  const keeping = useKeeping(frame, address, write);
+  const keeping = useKeeping(frame, of, write);
+  // Where it is drawn from, said anew only as it is drawn anew: what an address carries of the sign-in changes as another
+  // window of this browser signs in, and the page would begin again under the person's hands.
+  // This frame alone is given what was made in it before (`open`, decision 0046); the others of this page begin empty.
+  const address = useMemo(() => of && `${addressed(`/prototype/${of}`, 'frames')}&open=1`, [of, keeping.drawn]);
   const saves = useSaves(frame);
   useEffect(() => hearAlong(() => frame.current), []);
   useAsked('save-file', saves.save);
@@ -361,7 +364,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
               Back
             </button>
           </div>
-          <iframe class="prototype-alone-frame" title={`Prototype, version ${version}, alone`} src={bare} sandbox="allow-scripts" referrerpolicy="no-referrer" />
+          <iframe class="prototype-alone-frame" title={`Prototype, version ${version}, alone`} src={aloneAt} sandbox="allow-scripts" referrerpolicy="no-referrer" />
         </div>
       )}
       {keeping.blank && keeping.kept && (

@@ -257,6 +257,24 @@ export async function prototypeKeeps({ said, shots }) {
     }, session.id);
     said(still === '40' && copies.join() === 'false,false,false,true', `what another frame says is not kept, and no copy is given what is (${still}, ${copies})`);
 
+    // Another window of the same browser signs in, and the agent says something: the page goes on where it was.
+    await inside.locator('#count').evaluate(() => void (window.open_since = true));
+    const second = await context.newPage();
+    await second.close();
+    await agent('say', { text: 'Noted.' });
+    await page.waitForTimeout(1_000);
+    const same = await inside.locator('#count').evaluate(() => window.open_since === true);
+    said(same, 'another window of the browser signing in does not begin the prototype again');
+
+    // Asked for in the moment that window's sign-in changes, the server refuses the frame: it is drawn again, never left so.
+    let refused = 0;
+    await page.route(/\/prototype\/.*open=1/, (route) => (refused++ ? route.continue() : route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"This browser is not signed in to the panel."}' })));
+    await page.reload();
+    await show();
+    const mended = await count('40');
+    await page.unroute(/\/prototype\/.*open=1/);
+    said(refused >= 2 && mended === '40', `a frame the server refuses is drawn again, and shows the prototype (${refused}, ${mended})`);
+
     // Start over: asked first, and all of it gone.
     const dialogs = [];
     page.on('dialog', (dialog) => (dialogs.push(dialog.message()), void dialog.accept()));

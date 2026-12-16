@@ -86,11 +86,12 @@ export function keep(frame: () => Window | null | undefined, write: Write, heard
     void send();
     ended = true;
   };
-  // A page of no origin that opens itself again carries no sign-in, so the server answers it with none of its own: where
-  // the frame has loaded and what is in it never said it opened, it is drawn again, its last words kept first.
+  // Where the frame has loaded and what is in it never said it opened, it is no prototype but an answer of the server's: a
+  // page of no origin that opens itself again carries no sign-in, and one asked for as another window of this browser
+  // signs in carries the last one's. It is drawn again, by an address made anew, its last words kept first.
   const loaded = () => {
     const load = ++loads;
-    window.setTimeout(() => load > 1 && !ended && opened < load && void send().then(() => !ended && heard({ again: true })), SAYS_MS);
+    window.setTimeout(() => !ended && opened < load && void send().then(() => !ended && heard({ again: true })), SAYS_MS);
   };
   return {
     stop,
