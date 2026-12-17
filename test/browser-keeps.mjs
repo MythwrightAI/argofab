@@ -62,12 +62,14 @@ async function offersFiles({ page, inside, agent, said, shots }) {
   await away();
   await inside.locator('#link').click();
   const notes = await words();
+  // Pressed as soon as the card shows, which holds the keyboard from then (argofab-120), and seen put away before the next.
   await page.keyboard.press('Alt+Shift+e');
+  const put = await page.waitForSelector(card, { state: 'detached', timeout: 5_000 }).then(() => true, () => false);
   await inside.locator('#export').click();
   await page.waitForTimeout(500);
   const soon = await page.locator(card).count();
   await page.waitForTimeout(1_800);
-  said(/count\.html.*not a kind/.test(worse) && /large\.png.*21 MB.*at most 20 MB/.test(large) && /notes\.txt: a text file, 11 bytes/.test(notes) && soon === 0 && downloads === 1, `a page is no kind to save, too much is refused, a link's own file is asked of, and after Not now nothing is offered for a while (${JSON.stringify({ worse, large, notes, soon, downloads })})`);
+  said(/count\.html.*not a kind/.test(worse) && /large\.png.*21 MB.*at most 20 MB/.test(large) && /notes\.txt: a text file, 11 bytes/.test(notes) && put && soon === 0 && downloads === 1, `a page is no kind to save, too much is refused, a link's own file is asked of, Alt+Shift+E as it shows puts it away, and after Not now nothing is offered for a while (${JSON.stringify({ worse, large, notes, put, soon, downloads })})`);
 
   // One stands at a time, as it was made: what comes after it is not taken, nor what the page does to its bytes since.
   await inside.locator('#twice').click();

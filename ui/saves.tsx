@@ -4,7 +4,7 @@
 // full screen, no other is taken. The keyboard comes to the card and never to Save, so no key meant for the prototype
 // saves anything.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Offer } from '../shared/saves.ts';
 import { MOST_SAVED, offerOf } from '../shared/saves.ts';
 
@@ -59,7 +59,9 @@ export function useSaves(frame: { current: HTMLIFrameElement | null }): { asked:
 
 export function Saves({ saves: { asked, save, leave }, title }: { saves: ReturnType<typeof useSaves>; title: string }) {
   const card = useRef<HTMLElement>(null);
-  useEffect(() => card.current?.focus(), [asked]);
+  // Before it is drawn, in the same task that puts it in the page: a key pressed as soon as it shows is the card's, never
+  // the prototype's, which held the keyboard until then (argofab-120: after paint, a key could land in between).
+  useLayoutEffect(() => card.current?.focus(), [asked]);
   if (!asked) return null;
   const { offer } = asked;
   return (
