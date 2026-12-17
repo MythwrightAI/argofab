@@ -324,11 +324,13 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     if (method === 'GET' && (path === '/run/run.js' || path === '/run/run.css')) return file(response, dist, path.slice('/run'.length));
     // What it keeps, written by the page around it alone, whose secret goes as a header: a page elsewhere sends none, and
     // the page inside can read neither that secret nor this answer (decision 0046).
-    const runKept = path.match(/^\/run\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([0-9]+)\/kept$/);
-    if (runKept && (method === 'GET' || method === 'POST')) {
+    // And a line held open while it is served, whose end tells that page the server has gone (argofab-99).
+    const runKept = path.match(/^\/run\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([0-9]+)\/(kept|alive)$/);
+    if (runKept && (method === 'GET' || (method === 'POST' && runKept[3] === 'kept'))) {
       const key = request.headers['x-run-key'];
       const ours = (request.headers['sec-fetch-site'] ?? 'same-origin') === 'same-origin' && (method === 'GET' || origin === `http://${host}`);
       if (!ours || typeof key !== 'string' || !store.get(runKept[1]!) || !opensRun(join(store.dir, 'sessions', runKept[1]!), Number(runKept[2]), key)) throw new Answer(401, 'What a prototype keeps is kept by its own window alone: press Run in the panel again.');
+      if (runKept[3] === 'alive') return void response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).flushHeaders();
       return keeping.answer(request, response, runKept[1]!);
     }
     const run = method === 'GET' && path.match(/^\/run\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})\/([0-9]+)\/([A-Za-z0-9_-]{16,64})(\/page)?$/);

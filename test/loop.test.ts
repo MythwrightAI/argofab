@@ -360,6 +360,17 @@ async function ranAlone(scratch: string, folder: string, id: string, post: (path
     assert.match(address, new RegExp(`^http://localhost:\\d+/run/${id}/1/[A-Za-z0-9_-]{16,}$`));
     assert.equal((await fetch(address.replace(/\/1\/([^/]+)$/, '/2/$1'))).status, 404, 'its address opens no other version');
     assert.equal((await fetch(address.replace(/.$/, (last) => (last === 'a' ? 'b' : 'a')))).status, 404, 'nor with another secret');
+    // Its page holds one line open to the server while it is served, so it can say when the server has gone
+    // (argofab-99): by its key alone, as what it keeps is written.
+    const alive = address.replace(/\/([^/]+)$/, '/alive');
+    assert.equal((await fetch(alive)).status, 401, 'no key, no line');
+    const secret = address.split('/').at(-1)!;
+    const held = new AbortController();
+    const line = await fetch(alive, { headers: { 'x-run-key': secret }, signal: held.signal });
+    assert.equal(line.status, 200, 'held open for its own window');
+    const ended = await Promise.race([line.body!.getReader().read().then(() => 'ended'), new Promise((done) => setTimeout(() => done('held'), 300))]);
+    assert.equal(ended, 'held', 'and kept open while the server runs');
+    held.abort();
     await post('/api/run', { version: 1 });
     const again = await lines(2);
     assert.equal(again[1]!.args[again[1]!.args.indexOf('--url') + 1], address, 'run again, the same address, so a window still open goes on showing it');

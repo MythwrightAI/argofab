@@ -13,12 +13,48 @@ const { src = '', name = '', version = '' } = held.dataset;
 const [, , session, at, secret = ''] = location.pathname.split('/');
 const write = writesTo(`/run/${session}/${at}/kept`, () => ({ 'x-run-key': secret }));
 
+/**
+ * Whether the panel that serves this page still does (argofab-99): one line held open to it, whose end says it has
+ * gone. Not polled; Try again asks once more, and where it answers the window is shown its page anew.
+ */
+function useServed(): { gone: boolean; again: () => void } {
+  const [gone, setGone] = useState(false);
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    const held = new AbortController();
+    const lost = () => !held.signal.aborted && setGone(true);
+    fetch(`/run/${session}/${at}/alive`, { headers: { 'x-run-key': secret }, signal: held.signal, cache: 'no-store' }).then(
+      async (answer) => {
+        if (!answer.ok || !answer.body) return;
+        if (asked) return location.reload();
+        // Ended, or cut as the server stops (a stream left unfinished rejects): either way, gone.
+        const reader = answer.body.getReader();
+        try {
+          while (!(await reader.read()).done);
+        } finally {
+          lost();
+        }
+      },
+    ).catch(lost);
+    return () => held.abort();
+  }, [asked]);
+  return { gone, again: () => setAsked((was) => was + 1) };
+}
+
+/** What the window says once nothing serves it: what has happened, and what to do. */
+const GONE = 'This prototype is no longer served: the panel that ran it has stopped, so what you do here is not kept. Start the panel again and press Run on its Prototype, or try again here.';
+
 function Run() {
   const frame = useRef<HTMLIFrameElement>(null);
   const keeping = useKeeping(frame, src, write);
   const saves = useSaves(frame);
   const [asking, setAsking] = useState(false);
   const stays = useRef<HTMLButtonElement>(null);
+  const served = useServed();
+  // Drawn again with nothing to serve it, the frame would show the browser's own page of a refusal: ours in its place.
+  const goneRef = useRef(false);
+  goneRef.current = served.gone;
+  const [lost, setLost] = useState(false);
   // The keyboard is the prototype's, whenever the window is come to and nothing here is asked.
   useEffect(() => {
     const back = () => !saves.asked && !asking && frame.current?.focus();
@@ -44,10 +80,26 @@ function Run() {
   };
   return (
     <>
-      <iframe key={keeping.drawn} ref={frame} src={src} title={document.title} sandbox="allow-scripts" allow="fullscreen" referrerpolicy="no-referrer" onLoad={(event) => (event.currentTarget.classList.add('has-come'), keeping.loaded())} />
+      {lost ? (
+        <div class="run-gone" role="alert">
+          <p>{GONE}</p>
+          <button type="button" onClick={served.again}>
+            Try again
+          </button>
+        </div>
+      ) : (
+        <iframe key={keeping.drawn} ref={frame} src={src} title={document.title} sandbox="allow-scripts" allow="fullscreen" referrerpolicy="no-referrer" onLoad={(event) => (goneRef.current ? setLost(true) : (event.currentTarget.classList.add('has-come'), keeping.loaded()))} />
+      )}
       <Saves saves={saves} title={name} />
       <footer>
-        {asking ? (
+        {served.gone && !lost ? (
+          <>
+            <span role="alert">{GONE}</span>
+            <button type="button" onClick={served.again}>
+              Try again
+            </button>
+          </>
+        ) : asking ? (
           <>
             <span role="alert">Take away what you made in it?</span>
             <button type="button" onClick={over}>

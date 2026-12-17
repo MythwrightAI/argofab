@@ -27,6 +27,21 @@ iframe.has-come {
   background: #fff;
 }
 
+/* Nothing serves the page any more (argofab-99): said where the prototype was, never the browser's own page. */
+.run-gone {
+  display: grid;
+  place-content: center;
+  justify-items: start;
+  gap: 12px;
+  padding: 32px;
+}
+
+.run-gone p {
+  max-width: 520px;
+  margin: 0;
+  font-size: 15px;
+}
+
 footer {
   display: flex;
   align-items: center;

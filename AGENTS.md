@@ -86,7 +86,8 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   `/run/<session>/<N>/<secret>`; with no window found it says so and opens the prototype in a tab as Open alone did.
   The page at that address is ours (`ui/run.tsx`, built as `dist/run.js`), with the prototype in a frame: it keeps its
   work as the panel does, asks of what it saves, has Start over in a line at its foot, and lets it fill the screen
-  (decision 0046). The window's icon is the PNG the page's head carries, or the panel's (`iconOf`).
+  (decision 0046). It holds a line open to the server (`/run/<session>/<N>/alive`), whose end has it say in our words that the
+  prototype is no longer served and how to run it again, in place of the browser's own page (argofab-99, `test/browser-gone.mjs`). The window's icon is the PNG the page's head carries, or the panel's (`iconOf`).
   The checks never open a window: `test/standin-window.mjs` stands in for it (`ARGOFAB_WINDOW`, `rig.mjs`'s
   `windowAt`).
 - The wait before approval (argofab-79): `argofab spec draft` sends sections of the spec ahead of the whole, kept as the

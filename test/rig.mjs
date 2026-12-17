@@ -138,7 +138,9 @@ export async function rig({ interview = 'files', prepare = null } = {}) {
     await gone(server);
     rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   };
-  return { url, browser, standin, post, cli, end, data: join(scratch, 'data'), fetch: asPerson, link, unsigned };
+  /** Stops the server alone, as a person's panel stops while what it served is still open. */
+  const stopServer = () => new Promise((done) => (server.exitCode !== null || server.signalCode !== null ? done() : (server.once('exit', done), server.kill())));
+  return { url, browser, standin, post, cli, end, stopServer, data: join(scratch, 'data'), fetch: asPerson, link, unsigned };
 }
 
 /**

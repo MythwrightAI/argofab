@@ -13,6 +13,7 @@ import { chatBeside } from './browser-side.mjs';
 import { teamOfTwo } from './browser-team.mjs';
 import { waitsShown } from './waiting.mjs';
 import { designOwn } from './browser-design.mjs';
+import { goneServer } from './browser-gone.mjs';
 
 export async function onTheirOwn({ said, shots }) {
   await runOneForMe({ said, shots });
@@ -26,5 +27,6 @@ export async function onTheirOwn({ said, shots }) {
   await agentAway({ said, shots });
   await teamOfTwo({ said, shots });
   await designOwn({ said, shots });
+  await goneServer({ said });
   await waitsShown(said, join(shots, 'waiting'));
 }
