@@ -370,7 +370,8 @@ try {
   said(pencil > 0.5 && (await page.locator(`${shown} .column-name`).textContent()) === 'Tile Forge', `hovered, the name shows a pencil (${pencil}); a single click makes it a field in a session too, and Esc leaves it`);
   await page.click(`${shown} .slides-foot .agent-line-name`);
   await page.waitForSelector('.agent-pop .agent-pop-item');
-  const menu = await page.evaluate(() => [...document.querySelectorAll('.agent-pop .agent-pop-item')].map((one) => `${one.textContent}:${Math.round(one.getBoundingClientRect().height)}`));
+  // Each row as laid out, not as drawn: the menu grows in from 96 %, so a box read as it comes is short of its rows.
+  const menu = await page.evaluate(() => [...document.querySelectorAll('.agent-pop .agent-pop-item')].map((one) => `${one.textContent}:${one.offsetHeight}`));
   said(menu.length === 2 && menu[0].startsWith('Switch agent…') && menu[1].startsWith('Disconnect') && menu.every((one) => Number(one.split(':').at(-1)) <= 36) && (await page.locator('.agent-pop-head').textContent()).includes('Stand-in agent'), `the agent's name opens a small menu, its name a quiet head, Switch agent and Disconnect a line each (${menu.join(' / ')})`);
   await page.click('.agent-pop .agent-pop-item:has-text("Switch agent")');
   await page.waitForFunction(() => /printf/.test(document.querySelector('.agent-pop .front-lines-text')?.textContent ?? ''));

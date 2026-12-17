@@ -168,6 +168,8 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 10px;
   background: rgba(27, 28, 31, 0.86);
+  /* Its own lines, not the 17 px the agent's line holds itself to (levels.css), which made each row 37 px tall. */
+  line-height: normal;
   -webkit-backdrop-filter: blur(12px) saturate(1.4);
   backdrop-filter: blur(12px) saturate(1.4);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
