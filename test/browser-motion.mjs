@@ -61,8 +61,8 @@ export async function motionKept({ browser, url, said }) {
     await page.keyboard.press('Escape');
     await page.waitForSelector('.mg-dialog', { state: 'detached' });
 
-    // The background, the same way: each choice kept across a reload.
-    for (const [choice, scene] of [['None', null], ['Flowers', 'flowers'], ['Bubbles', 'bubbles']]) {
+    // The background, the same way: each choice kept across a reload, Snow and Rain among them (argofab-37).
+    for (const [choice, scene] of [['None', null], ['Flowers', 'flowers'], ['Snow', 'snow'], ['Rain', 'rain'], ['Bubbles', 'bubbles']]) {
       await page.click('.front-column .column-help');
       await page.click('.mg-dialog-section:has-text("Appearance")');
       await page.waitForSelector('.help-choice');

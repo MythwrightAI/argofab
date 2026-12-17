@@ -13,7 +13,7 @@ import type { Meta } from './live.ts';
 import { get, send, useFollowing, useTold } from './live.ts';
 import { Markdown } from './markdown.tsx';
 import { animationsOff, followSystem, followingSystem, listenAnimations, systemReduces, toggleAnimations } from './motion.ts';
-import { background, chooseBackground, listenBackground } from './bubbles.tsx';
+import { background, BACKGROUNDS, chooseBackground, listenBackground } from './bubbles.tsx';
 import { chooseLayout, layout, listenLayout } from './golden.ts';
 import { chooseSimulationWhen, listenSimulation, simulationWhen } from './simulation.tsx';
 import { canNotice, listenNotice, noticeOn, toggleNotice } from './ready.ts';
@@ -50,9 +50,9 @@ function Appearance() {
       <div class="help-field" role="radiogroup" aria-label="Background">
         <span>Background</span>
         <div class="help-choices">
-          {(['bubbles', 'flowers', 'none'] as const).map((one) => (
+          {BACKGROUNDS.map((one) => (
             <button key={one} type="button" role="radio" class="help-choice" aria-checked={background() === one} onClick={() => chooseBackground(one)}>
-              {{ bubbles: 'Bubbles', flowers: 'Flowers', none: 'None' }[one]}
+              {{ bubbles: 'Bubbles', flowers: 'Flowers', snow: 'Snow', rain: 'Rain', none: 'None' }[one]}
             </button>
           ))}
         </div>

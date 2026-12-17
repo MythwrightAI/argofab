@@ -1,4 +1,4 @@
-// The bubbles behind the front screen and the interview (moon glass's backdrop, its first scene; flowers or none, as
+// The bubbles behind the front screen and the interview (moon glass's backdrop, its first scene; flowers, snow, rain or none, as
 // chosen in Help and settings): soap bubbles
 // drifting behind the page, flowing round what is read and never crossing it (CONTENT, below). moon glass keeps their manners: they follow
 // the page's tier (fewer at reduced, none at flat) and calm motion, and rest while the tab is hidden or the window
@@ -6,7 +6,7 @@
 
 import { useEffect } from 'preact/hooks';
 import { Backdrop } from '../../moonglass/src/preact/index.ts';
-import { bubbles, flowers, rectsOf, watchClear } from '../../moonglass/src/backdrop/index.ts';
+import { bubbles, flowers, rain, rectsOf, snow, watchClear } from '../../moonglass/src/backdrop/index.ts';
 import type { BackdropHandle, ClearWatch, Rect } from '../../moonglass/src/backdrop/index.ts';
 import type { FrameScheduler } from '../../moonglass/src/core/frames.ts';
 import type { Tokens } from '../../moonglass/src/core/tokens.ts';
@@ -54,16 +54,18 @@ const CONTENT = [
 ].join(', ');
 const content = () => document.querySelectorAll<HTMLElement>(CONTENT);
 
-/** The backdrop the person chose in Help and settings: bubbles (the default), flowers, or none. */
-export type Background = 'bubbles' | 'flowers' | 'none';
+/** The backdrop the person chose in Help and settings: bubbles (the default), flowers, snow, rain (argofab-37), or none. */
+export type Background = 'bubbles' | 'flowers' | 'snow' | 'rain' | 'none';
+export const BACKGROUNDS: readonly Background[] = ['bubbles', 'flowers', 'snow', 'rain', 'none'];
+const isBackground = (said: string | null): said is Background => (BACKGROUNDS as readonly (string | null)[]).includes(said);
 const KEY = 'panel.background';
 const heardBackground = new Set<() => void>();
 /** The person's choice in this browser, else look.toml's backdrop (bubbles by default). */
 export function background(): Background {
   const kept = localStorage.getItem(KEY);
-  if (kept === 'flowers' || kept === 'none' || kept === 'bubbles') return kept;
+  if (isBackground(kept)) return kept;
   const said = backdropChosen();
-  return said === 'flowers' || said === 'none' ? said : 'bubbles';
+  return isBackground(said) ? said : 'bubbles';
 }
 export function chooseBackground(next: Background): void {
   localStorage.setItem(KEY, next);
@@ -104,7 +106,8 @@ export function holdClear(ms: number): void {
 
 /** The scenes, made once: look.toml's density, speed and pops for the one drawn are moon glass's backdrop tokens
  *  (ui/look.ts), which the layer lays over the scene and takes in place (the bubbles there stay). */
-const scenes = { bubbles: bubbles({ keepClear: settledClear }), flowers: flowers({ keepClear: settledClear }) };
+// Snow and rain pass behind what is read, veiled (moon glass's decision 0167), so they are told nothing to keep clear.
+const scenes = { bubbles: bubbles({ keepClear: settledClear }), flowers: flowers({ keepClear: settledClear }), snow: snow(), rain: rain() };
 
 let watch: ClearWatch | null = null;
 
