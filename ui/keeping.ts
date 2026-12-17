@@ -109,9 +109,13 @@ export function keep(frame: () => Window | null | undefined, write: Write, heard
   };
 }
 
-/** The same for as long as a component shows that frame: how often it was drawn anew, and what to say of it. */
-export function useKeeping(frame: { current: HTMLIFrameElement | null }, address: string, write: Write): { drawn: number; kept: boolean; blank: boolean; loaded: () => void; startOver: () => void } {
+/** The same for as long as a component shows that frame: how often it was drawn anew, how often begun as a frame of its
+ *  own (Start over), and what to say of it. A frame drawn again in the same element keeps its name, and with it the last
+ *  words of a page that opened itself again and was refused (given.ts): the server refuses a page of no origin that
+ *  reloads itself, and what it said as it went has no sender by the time it is heard (argofab-122). */
+export function useKeeping(frame: { current: HTMLIFrameElement | null }, address: string, write: Write): { drawn: number; fresh: number; kept: boolean; blank: boolean; loaded: () => void; startOver: () => void } {
   const [drawn, setDrawn] = useState(0);
+  const [fresh, setFresh] = useState(0);
   const [kept, setKept] = useState(false);
   const [blank, setBlank] = useState(false);
   const keeping = useRef<ReturnType<typeof keep> | null>(null);
@@ -135,5 +139,6 @@ export function useKeeping(frame: { current: HTMLIFrameElement | null }, address
     keeping.current = one;
     return one.stop;
   }, [address, drawn]);
-  return { drawn, kept, blank, loaded: () => keeping.current?.loaded(), startOver: () => void keeping.current?.startOver().then(() => setDrawn((was) => was + 1), () => setDrawn((was) => was + 1)) };
+  const anew = () => (setFresh((was) => was + 1), setDrawn((was) => was + 1));
+  return { drawn, fresh, kept, blank, loaded: () => keeping.current?.loaded(), startOver: () => void keeping.current?.startOver().then(anew, anew) };
 }

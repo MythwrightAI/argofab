@@ -323,10 +323,16 @@ export async function prototypeKeeps({ said, shots }) {
     const pressed = await until(page, async () => (await window.panelState()).session.state.pressed?.['2'], null, { timeout: 20_000 }).catch(() => null);
     said(Boolean(pressed) && (await count('3')) === '3', `a copy whose control opens it again is pressed once, and what was made is as it was (${JSON.stringify(pressed)})`);
 
-    // The page writes and opens itself again in the same breath: what it wrote last is what it opens with.
-    await inside.locator('#reset').click();
-    const itself = await count('40');
-    said(itself === '40', `a prototype that opens itself again finds what it wrote last (${itself})`);
+    // The page writes and opens itself again in the same breath: what it wrote last is what it opens with. The server
+    // refuses the page that opens itself, and what it said as it went is heard with no sender about half the time
+    // (argofab-122): so three times, each after a change of its own.
+    const itself = [];
+    for (let n = 0; n < 3; n++) {
+      if (n) await inside.locator('#add').click();
+      await inside.locator('#reset').click();
+      itself.push(await count('40'));
+    }
+    said(itself.every((one) => one === '40'), `a prototype that opens itself again finds what it wrote last (${itself})`);
 
     // A message like its own from the page itself, or from another frame in it, is not the prototype's.
     await page.evaluate(() => {

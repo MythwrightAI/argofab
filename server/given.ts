@@ -17,8 +17,9 @@ export const MOST_KEPT = 2 * 1024 * 1024;
  * itself again in one breath would lose its last words. So they are also left in the frame's own name, which outlives
  * its page. The page opened next in the same frame takes them up over what it was served, which may be older (the server
  * keeps one write a second), and tells them at once, while it is there to be heard, saying that it carried them. They are
- * the latest of that frame whatever the server has: a write is last of all, and Start over or a frame drawn anew is a
- * frame of its own, with no name. The frame's name is given back as the page had it.
+ * the latest of that frame whatever the server has: a write is last of all. The server refuses a page of no origin that
+ * opens itself again (it carries no sign-in), and the panel draws that frame again in the same element, so the name comes
+ * with it (argofab-122); Start over is a frame of its own, with no name. The frame's name is given back as the page had it.
  */
 function storage(words: string, mark: string, keeps: boolean, most: number): void {
   const tell = parent.postMessage.bind(parent);

@@ -267,7 +267,9 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
   // Where it is drawn from, said anew only as it is drawn anew: what an address carries of the sign-in changes as another
   // window of this browser signs in, and the page would begin again under the person's hands.
   // This frame alone is given what was made in it before (`open`, decision 0046); the others of this page begin empty.
-  const address = useMemo(() => of && `${addressed(`/prototype/${of}`, 'frames')}&open=1`, [of, keeping.drawn]);
+  // Drawn again, it is the same frame sent to an address that is another (`again`), so what the page carried in its name
+  // comes with it; only Start over and another version are a frame of their own (`keeping.fresh`).
+  const address = useMemo(() => of && `${addressed(`/prototype/${of}`, 'frames')}&open=1${keeping.drawn ? `&again=${keeping.drawn}` : ''}`, [of, keeping.drawn]);
   const saves = useSaves(frame);
   useEffect(() => hearAlong(() => frame.current), []);
   useAsked('save-file', saves.save);
@@ -341,7 +343,7 @@ export function Prototype({ told, meta }: { told: Told; meta: Meta }) {
         lookIn={(area) => whatIsIn(frame.current, area)}
       >
         <iframe
-          key={`${version}-${keeping.drawn}`}
+          key={`${version}-${keeping.fresh}`}
           ref={frame}
           class={`prototype-frame ${loaded === drawing ? '' : 'is-coming'}`}
           onLoad={() => (setLoaded(drawing), keeping.loaded())}
