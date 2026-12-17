@@ -12,6 +12,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { extname, join, resolve } from 'node:path';
 import type { Attached } from '../shared/session.ts';
 import { EXAMPLES } from '../shared/examples.ts';
+import type { BlocksRange } from '../shared/blocks.ts';
+import { BLOCKS_USUAL, readBlocks } from '../shared/blocks.ts';
 import { writeWhole } from './files.ts';
 
 export interface Settings {
@@ -28,6 +30,9 @@ export interface Settings {
   /** Where an interview is held (decision 0030): `files`, the session's own files with no factory needed; `channel`,
    *  a Mythwright project's channel from the first message. A session keeps where it began. */
   interview: 'files' | 'channel';
+  /** How many building blocks the plan's top should have (`plan_blocks`, decision 0049): the agent is told where its
+   *  plan has another number, and a plan with none is shown one for each workstream past the most. Null: off. */
+  planBlocks: BlocksRange | null;
 }
 
 export const FRONT_LINE = 'Describe your next workspace';
@@ -47,8 +52,8 @@ export function durationMs(said: string): number | null {
 export function settings(data: string): Settings {
   const file = join(data, 'settings.toml');
   if (!existsSync(file)) {
-    writeWhole(file, `# What the panel's server holds to. Read each time it is needed, so a change holds at once.\n\n# How large one attached file may be, in megabytes.\nmax_file_mb = 20\n\n# A Mythwright of your own to build in, as http://127.0.0.1:7700, in place of the one inside this app; grant it\n# a key first (grant --factory <its address>). Empty: the one inside.\nfactory_url = ""\n\n# How long what you sent may sit unread by your agent before the panel offers a nudge to paste to it.\nnudge_after = "45s"\n\n# How long your agent may work on what you sent, saying nothing, before the panel calls it inactive. The nudge\n# waits for that too.\nworking_for = "10m"\n\n# The front screen's line, and the examples its field types out in turn (one a line in the list).\nfront_line = "${FRONT_LINE}"\nfront_examples = [\n${FRONT_EXAMPLES.map((one) => `  "${one}",`).join('\n')}\n]\n\n# Where an interview is held: "files", in its own files here, needing no Mythwright; "channel", in a Mythwright\n# project's channel from its first message (at factory_url above). A session keeps where it began.\ninterview = "files"\n`);
-    return { maxFileMb: 20, factoryUrl: '', nudgeAfterMs: NUDGE_AFTER_MS, workingForMs: WORKING_FOR_MS, frontLine: FRONT_LINE, frontExamples: FRONT_EXAMPLES, interview: 'files' };
+    writeWhole(file, `# What the panel's server holds to. Read each time it is needed, so a change holds at once.\n\n# How large one attached file may be, in megabytes.\nmax_file_mb = 20\n\n# A Mythwright of your own to build in, as http://127.0.0.1:7700, in place of the one inside this app; grant it\n# a key first (grant --factory <its address>). Empty: the one inside.\nfactory_url = ""\n\n# How long what you sent may sit unread by your agent before the panel offers a nudge to paste to it.\nnudge_after = "45s"\n\n# How long your agent may work on what you sent, saying nothing, before the panel calls it inactive. The nudge\n# waits for that too.\nworking_for = "10m"\n\n# The front screen's line, and the examples its field types out in turn (one a line in the list).\nfront_line = "${FRONT_LINE}"\nfront_examples = [\n${FRONT_EXAMPLES.map((one) => `  "${one}",`).join('\n')}\n]\n\n# Where an interview is held: "files", in its own files here, needing no Mythwright; "channel", in a Mythwright\n# project's channel from its first message (at factory_url above). A session keeps where it began.\ninterview = "files"\n\n# How many building blocks the plan's top should have, the big parts of the editor each with its own parts: the least\n# and the most, or "off". Your agent is told where its plan has another number, and keeps it if it has a reason.\nplan_blocks = "${BLOCKS_USUAL}"\n`);
+    return { maxFileMb: 20, factoryUrl: '', nudgeAfterMs: NUDGE_AFTER_MS, workingForMs: WORKING_FOR_MS, frontLine: FRONT_LINE, frontExamples: FRONT_EXAMPLES, interview: 'files', planBlocks: readBlocks(BLOCKS_USUAL) };
   }
   const text = readFileSync(file, 'utf8');
   const found = text.match(/^\s*max_file_mb\s*=\s*(\d+(?:\.\d+)?)/m);
@@ -60,7 +65,13 @@ export function settings(data: string): Settings {
   const listed = text.match(/^\s*front_examples\s*=\s*\[([\s\S]*?)\]/m)?.[1];
   const examples = (listed !== undefined ? [...listed.matchAll(/"([^"]*)"/g)].map((one) => one[1]!) : text.match(/^\s*front_examples\s*=\s*"([^"]*)"/m)?.[1]?.split('|'))?.map((one) => one.trim()).filter(Boolean);
   const interview = text.match(/^\s*interview\s*=\s*"([^"]*)"/m)?.[1]?.trim() === 'channel' ? 'channel' : 'files';
-  return { maxFileMb: found ? Number(found[1]) : 20, factoryUrl: factory?.[1]?.trim() ?? '', nudgeAfterMs: (nudge && durationMs(nudge[1]!)) ?? NUDGE_AFTER_MS, workingForMs: (working && durationMs(working[1]!)) ?? WORKING_FOR_MS, frontLine: line || FRONT_LINE, frontExamples: examples?.length ? examples : FRONT_EXAMPLES, interview };
+  let planBlocks: BlocksRange | null;
+  try {
+    planBlocks = readBlocks(text.match(/^\s*plan_blocks\s*=\s*"([^"]*)"/m)?.[1] ?? BLOCKS_USUAL);
+  } catch {
+    planBlocks = readBlocks(BLOCKS_USUAL);
+  }
+  return { maxFileMb: found ? Number(found[1]) : 20, factoryUrl: factory?.[1]?.trim() ?? '', nudgeAfterMs: (nudge && durationMs(nudge[1]!)) ?? NUDGE_AFTER_MS, workingForMs: (working && durationMs(working[1]!)) ?? WORKING_FOR_MS, frontLine: line || FRONT_LINE, frontExamples: examples?.length ? examples : FRONT_EXAMPLES, interview, planBlocks };
 }
 
 /** The durations Help and settings sets, each with its bounds and what it is, as a refusal says it. */

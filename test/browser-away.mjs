@@ -106,6 +106,8 @@ export async function agentAway({ said, shots }) {
     await settled(page);
     const fits = await page.evaluate(() => { const [lines, side] = ['.view-drawer .front-lines', '.view-drawer'].map((at) => document.querySelector(at).getBoundingClientRect()); return lines.left >= side.left && lines.right <= side.right && lines.top >= side.top; });
     await page.keyboard.press('Escape');
+    // The plan opens at its building blocks (argofab-116): the board is a press away.
+    await page.click(`${shown} [role="radiogroup"][aria-label="Show the plan as"] [role="radio"]:has-text("Board")`);
     await page.click(`${shown} .plan-card:has-text("Memory lanes")`);
     await page.waitForSelector('.view-drawer.plan-details .agent-line.is-gone');
     const card = await page.locator('.view-drawer.plan-details .front-connect').count();

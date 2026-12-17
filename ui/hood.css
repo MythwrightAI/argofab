@@ -1,0 +1,92 @@
+/* Developer tools' Mythwright part (argofab-116): the interview or the project, then a list each opened in place. */
+.devtools-parts {
+  margin-bottom: 12px;
+}
+
+.hood-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.hood-list > li + li {
+  border-top: 1px solid var(--w-rule);
+}
+
+.hood-item {
+  display: block;
+  width: 100%;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--w-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hood-item:hover,
+.hood-list > li.is-open > .hood-item {
+  background: var(--w-raised);
+}
+
+.hood-head {
+  margin: 14px 0 6px;
+  color: var(--w-dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hood-address {
+  margin: 6px 4px;
+  font-size: 12px;
+}
+
+.hood-messages {
+  margin: 0 4px;
+  padding: 0;
+  list-style: none;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.hood-messages > li {
+  padding: 4px 0;
+}
+
+.hood-messages p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+}
+
+.hood-post {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 8px 4px 12px;
+}
+
+.hood-post textarea {
+  flex: 1;
+  min-width: 0;
+}
+
+.hood-rows {
+  margin: 4px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.hood-rows th,
+.hood-rows td {
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--w-rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.hood-rows th {
+  color: var(--w-dim);
+  font-weight: 600;
+}

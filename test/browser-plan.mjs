@@ -89,6 +89,14 @@ async function mapRead({ page, said, shown }) {
 export async function planAndTeam({ page, said, shown, url, shots, agent, agentEnded, fetch }) {
   // The agent writes the plan twice (all of it, then one card changed): its second write done, the board is whole.
   await until(page, async () => ((await window.panelState()).session.state.plan?.version ?? 0) >= 2, null, { timeout: 60_000 });
+  // The plan opens at its top layer (argofab-116, decision 0049): Levels first in the control and chosen, each building
+  // block saying in words where it stands; the board is one press away.
+  const control = `${shown} [role="radiogroup"][aria-label="Show the plan as"]`;
+  const opensOnLevels = await page.waitForSelector(`${shown} .levels .level-state-word`, { timeout: 30_000 }).then(() => true, () => false);
+  const choices = await page.locator(`${control} [role="radio"]`).evaluateAll((all) => all.map((one) => `${one.textContent}${one.getAttribute('aria-checked') === 'true' ? '*' : ''}`));
+  const states = await page.locator(`${shown} .level-state-word`).allTextContents();
+  said(opensOnLevels && choices.join() === 'Levels*,Board,Graph' && states.length > 0 && states.every((one) => /^(Not begun|Being built|In review|Done)$/.test(one)), `the Plan opens at its building blocks, each saying where it stands, the board one press away (${JSON.stringify({ choices, states })})`);
+  await page.click(`${control} [role="radio"]:has-text("Board")`);
   await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .plan-card').length >= 9);
   await pillGlides({ page, said });
   await fleetAsked({ page, said, shown, url, agent, fetch });

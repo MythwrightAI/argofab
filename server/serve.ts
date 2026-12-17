@@ -20,6 +20,8 @@ import { Answer, file, json, raw, send } from './answers.ts';
 import { Doors } from './auth.ts';
 import { prototype, VISUAL_TYPES, withShown } from './framed.ts';
 import { buildOf, COMMIT, MOONGLASS } from './about.ts';
+import { blocksNote } from '../shared/blocks.ts';
+import { Hood } from './hood.ts';
 import { alone, around, aroundRun, FRAMED_HEADERS, pictured } from './policies.ts';
 import { guides, instructions, message } from './instructions.ts';
 import { Kept } from './kept.ts';
@@ -43,7 +45,7 @@ import { Watched } from './watched.ts';
 import { checkedProfile, NO_PROFILE, profileToml, readProfile, saysAnything } from '../shared/profile.ts';
 import { writeWhole } from './files.ts';
 import { framedSecret, iconOf, opensRun, runPage, runTitle, writeRun } from './run.ts';
-import { Commands, entryLines, fileLines, newestFirst } from './devtools.ts';
+import { Commands } from './devtools.ts';
 import { withTourScript } from '../../moonglass/src/core/tourbridge.ts';
 import { openWindow, WINDOW_WHERE } from '../cli/window.ts';
 import type { Carried } from './signin.ts';
@@ -120,6 +122,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   const offered = new Offered(factory, () => changed());
   const building = new Building(store, factory, () => changed());
   const channelled = new ChannelInterview(store, factory, () => changed(), () => profile.value);
+  const hood = new Hood({ store, factory, developer: () => profile.value.developer, commands: () => commands.lines(), channelLines: (session) => channelled.hood(session), changed: () => changed() });
   // The page is told when the panel is built again with the server running (a change to the page alone): it reloads
   // itself at once rather than at the next thing that happens. The system says so; nothing looks.
   let served = buildOf(dist);
@@ -160,11 +163,11 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), program: theirs.adapter ?? null, asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null, offered: null, asking: false, cannot: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt, progress: makingTold(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), program: theirs.adapter ?? null, asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null, offered: null, asking: false, cannot: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt, progress: makingTold(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, planBlocks: said.planBlocks, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
     const own = doors.agent();
     // Its own list stands; where it named none, what Mythwright lists for its program.
     const listed = own && !own.models.length ? offered.of(own) : null;
-    return { agent: own && { ...own, program: null, lists: 'agent', models: listed ? listed.models.map((one) => one.id) : own.models, offered: listed && { by: listed.by, labels: Object.fromEntries(listed.models.map((one) => [one.id, one.label])), using: inUse(own.model, listed.models) }, asking: offered.isAsking(own), cannot: own.asked ? null : cannotSwitch(session?.entries ?? [], own.model) }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt, progress: makingTold(session), atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, channel: null, profile: profileTold(), look: lookNow };
+    return { agent: own && { ...own, program: null, lists: 'agent', models: listed ? listed.models.map((one) => one.id) : own.models, offered: listed && { by: listed.by, labels: Object.fromEntries(listed.models.map((one) => [one.id, one.label])), using: inUse(own.model, listed.models) }, asking: offered.isAsking(own), cannot: own.asked ? null : cannotSwitch(session?.entries ?? [], own.model) }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt, progress: makingTold(session), atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, planBlocks: said.planBlocks, channel: null, profile: profileTold(), look: lookNow };
   };
 
   const changed = () => {
@@ -412,14 +415,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       if (!store.get(keeps[1]!)?.state.prototype) throw new Answer(404, 'There is no such prototype.');
       return keeping.answer(request, response, keeps[1]!);
     }
-    if (method === 'GET' && path === '/api/devtools') {
-      // Developer tools (argofab-36): what runs the interview, read only, the newest first; in a channel, Mythwright's too.
-      const session = store.open();
-      if (!session) return send(response, 200, { lines: [] });
-      const own = [...entryLines(session), ...commands.lines(), ...fileLines(join(store.dir, 'sessions', session.id))];
-      const theirs = store.channelOf(session) ? await channelled.hood(session).catch((error: Error) => [{ id: 'hood-unread', kind: 'problem', at: new Date().toISOString(), title: `Mythwright was not read: ${error.message}`, data: {} }]) : [];
-      return send(response, 200, { lines: newestFirst([...own, ...theirs]) });
-    }
+    if (await hood.answer(method, path, request, response)) return;
     if (method === 'GET' && path === '/api/instructions') {
       // Held in a channel: what the agent is told is the project's page, as it was first written here.
       const held = store.open() && store.channelOf(store.open()!);
@@ -553,7 +549,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         const body = await json(request);
         const written = await built(() => building.write(openSession(), body.cards, body.kinds, body.project));
         changed();
-        return send(response, 200, { ...written, state: openSession().state });
+        return send(response, 200, { ...written, state: openSession().state, note: blocksNote(written.board?.cards ?? [], settings(store.dir).planBlocks) });
       }
       if (what === 'programs') {
         const programs = await built(async () => {

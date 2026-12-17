@@ -1,0 +1,52 @@
+/* How a card is built (argofab-116): folded under its details, plain lines, nothing louder than the details above. */
+.plan-details-built {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--w-rule);
+  padding-top: 8px;
+}
+
+.plan-details-built > summary {
+  cursor: pointer;
+  color: var(--w-ink);
+  font-weight: 600;
+}
+
+.built-parts {
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.built-parts h5 {
+  margin: 0 0 2px;
+  color: var(--w-dim);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.built-parts p,
+.built-parts ol,
+.built-parts ul {
+  margin: 0;
+}
+
+.built-parts ol,
+.built-parts ul {
+  padding-left: 18px;
+}
+
+.built-stat,
+.built-raw pre {
+  max-height: 240px;
+  margin: 4px 0 0;
+  overflow: auto;
+  font-family: var(--w-mono);
+  font-size: 12px;
+  white-space: pre;
+}
+
+.built-raw > summary {
+  cursor: pointer;
+  color: var(--w-dim);
+}

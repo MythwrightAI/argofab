@@ -45,6 +45,7 @@ import { noFlash } from './browser-flash.mjs';
 import { markDrawn, specIndex } from './browser-index.mjs';
 import { simulationPlayed } from './browser-simulation.mjs';
 import { devTools } from './browser-devtools.mjs';
+import { projectHood } from './browser-hood.mjs';
 import { previewLarge, previewStays, scaledWhole } from './browser-scaled.mjs';
 import { focusGlows, pointedAt } from './browser-focus.mjs';
 import { connectorsThere } from './browser-connectors.mjs';
@@ -901,6 +902,7 @@ try {
   await page.keyboard.press('Control+4');
   await page.waitForSelector('#seg-plan[aria-selected="true"]');
   await planAndTeam({ page, said, shown, url, shots, agent, agentEnded, fetch });
+  await projectHood({ page, said, data });
   await page.keyboard.press('Control+1');
   await page.waitForSelector('.remark.agent:has-text("Thank you")');
   await page.screenshot({ path: join(shots, '5-interview.png') });

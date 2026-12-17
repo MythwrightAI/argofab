@@ -67,7 +67,8 @@ export const columnName = (column: string) => COLUMN_NAMES[column] ?? column.cha
 export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
   const making = told.making;
   const session = told.session;
-  const [mode, setMode] = useState<PlanMode>('board');
+  // The plan opens at its top layer, its building blocks (argofab-116, decision 0049); the board is one press away.
+  const [mode, setMode] = useState<PlanMode>('levels');
   const [filter, setFilter] = useState('');
   const [kinds, pickKinds] = useKinds(making?.project ?? '');
   const openKinds = useRef(() => {});
@@ -85,7 +86,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
   useAsked('plan-add', () => inFront() && making?.board && editCard('new'));
   useAsked('plan-kinds', () => inFront() && openKinds.current());
   useAsked('plan-filter', () => inFront() && holder.current?.querySelector<HTMLInputElement>('.plan-filter')?.focus());
-  usePlace('plan', () => `the plan${session?.state.plan ? `, version ${session.state.plan.version}` : ''}, its ${mode}`);
+  usePlace('plan', () => `the plan${session?.state.plan ? `, version ${session.state.plan.version}` : ''}, its ${mode === 'levels' ? 'building blocks' : mode}`);
   const naming = session?.state.naming ?? null;
   const renamable = Boolean(making?.project && naming && naming.name !== making.project);
   const forgettable = Boolean(making?.project && !session?.state.building);
@@ -192,7 +193,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
           Plan <span class="dim">· Mythwright project {board.project} · {board.cards.length} {board.cards.length === 1 ? 'card' : 'cards'} · {ready} can start now</span>
         </div>
         <div class="plan-tools">
-          <Segmented label="Show the plan as" options={['board', 'graph', 'levels'] as const} value={mode} onChange={setMode} names={{ board: 'Board', graph: 'Graph', levels: 'Levels' }} />
+          <Segmented label="Show the plan as" options={['levels', 'board', 'graph'] as const} value={mode} onChange={setMode} names={{ levels: 'Levels', board: 'Board', graph: 'Graph' }} />
           <input
             class="field plan-filter"
             type="search"
@@ -244,7 +245,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
         ) : mode === 'graph' ? (
           <GraphView app={app} board={board} cards={board.cards} dim={dim} marks={marks} open={press} opened={opened} act={act} />
         ) : (
-          <LevelsView app={app} board={board} cards={board.cards} dim={dim} marks={marks} open={press} opened={opened} act={act} />
+          <LevelsView app={app} board={board} cards={board.cards} range={told.planBlocks} developer={told.profile.developer} dim={dim} marks={marks} open={press} opened={opened} act={act} />
         )}
       </div>
       {editing && <CardEditor board={board} card={board.cards.find((one) => one.id === editing) ?? null} close={() => editCard(null)} act={act} />}

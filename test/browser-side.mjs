@@ -97,7 +97,7 @@ export async function chatBeside({ said, shots }) {
     await page.waitForSelector(`${CHAT} .agent-line.is-working`, { timeout: 5_000 }).catch(() => undefined);
     await settled(page);
     await page.screenshot({ path: join(shots, '22-chat-working.png') });
-    said(/Can the lanes come first/.test(heard) && /the plan, version 1, its board/.test(heard), 'what is said there is in the conversation, and the agent is told where the person was');
+    said(/Can the lanes come first/.test(heard) && /the plan, version 1, its building blocks/.test(heard), `what is said there is in the conversation, and the agent is told where the person was (${heard.match(/the plan[^)\n]*/)?.[0] ?? heard.slice(0, 160)})`);
     await page.keyboard.type('One line');
     await page.keyboard.press('Shift+Enter');
     await page.keyboard.type('and another');
@@ -139,7 +139,9 @@ export async function chatBeside({ said, shots }) {
     const off = await page.waitForSelector('.chat-button .chat-dot', { state: 'detached', timeout: 3_000 }).then(() => true, () => false);
     said(dot && off, 'a dot on Chat says the agent said something while it was shut, and goes as it is read');
 
-    // A card takes the drawer and gives it back; what is refused keeps the words; nothing written sends nothing.
+    // A card takes the drawer and gives it back; what is refused keeps the words; nothing written sends nothing. The plan
+    // opens at its building blocks (argofab-116): the board is a press away.
+    await page.click('#pane-plan [role="radiogroup"][aria-label="Show the plan as"] [role="radio"]:has-text("Board")');
     await page.click('#pane-plan .plan-card:has-text("Memory lanes")');
     await page.waitForSelector('.view-drawer.plan-details .plan-details-title:has-text("Memory lanes")');
     await page.focus('.plan-details textarea');

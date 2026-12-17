@@ -254,6 +254,16 @@ export async function standinFactory({ file, token, port = 0, engine = null }) {
       emit('board.item.created', { id: card.id, project: id });
       return card;
     }
+    // How a card is built (argofab-116), as Mythwright 0.5 answers: a card in work has a branch with a commit, one in
+    // review a round with its turns; a card in the first columns none.
+    if ((found = path.match(/^\/api\/board\/items\/([^/]+)\/(diff|review|cost)$/)) && method === 'GET') {
+      const { card } = cardOf(decodeURIComponent(found[1]));
+      const begun = !['backlog', 'ready'].includes(card.status);
+      if (found[2] === 'diff') return begun ? { card: card.id, worked: { branch: `lane/${card.id}`, commits: [{ commit: 'c0ffee', author: 'tile-forge-worker', email: '', at: 1_765_000_000_000, parents: [], subject: `Begin ${card.title}` }], stat: ' src/canvas.ts | 12 ++++++++++++\n 1 file changed, 12 insertions(+)', patch: '', cut: false } } : { card: card.id, worked: null, said: `\`${card.id}\` has no branch of its own in its project's repository: nothing has been worked on it apart` };
+      if (found[2] === 'review') return { card: card.id, column: 'review', stage: 'review', role: 'reviewer', cells: [], says: 'one reviewer, who must approve', pass: 'done', by_hand: 'merge', reviewers: 1, person: card.status === 'review' };
+      const turns = begun ? [{ id: `turn-${card.id}`, agent: 'tile-forge-worker', does: 'work', status: 'done', sent: 10, wrote: 20 }] : [];
+      return { card: card.id, rounds: begun ? [{ n: 1, turns, spent: { turns: 1, took_ms: 90_000, cost_usd: 0.42 } }] : [], spent: { turns: turns.length, took_ms: begun ? 90_000 : 0, cost_usd: begun ? 0.42 : null, sent: 10, wrote: 20 } };
+    }
     if ((found = path.match(/^\/api\/board\/items\/([^/]+)$/))) {
       const { name, project, card } = cardOf(decodeURIComponent(found[1]));
       if (method === 'DELETE') {

@@ -318,6 +318,7 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     assert.deepEqual([now.agent.name, now.listening], [started.body.name, true]);
 
     // Developer tools (argofab-36): what runs the interview as Mythwright has it, each line opening there.
+    await fetch(`${url}/api/profile`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ developer: true }) });
     const hood = (await (await fetch(`${url}/api/devtools`)).json()) as any;
     const kinds = new Set(hood.lines.map((one: any) => one.kind));
     for (const kind of ['entry', 'file', 'message', 'process', 'turn']) assert.ok(kinds.has(kind), `${kind}: ${[...kinds].join(', ')}`);

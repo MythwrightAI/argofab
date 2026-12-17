@@ -3,6 +3,8 @@
 // filter by kind. Read again as the session changes (the page never polls: what it is told says when).
 
 import { useEffect, useState } from 'preact/hooks';
+import { Segmented } from '../../moonglass/src/preact/index.ts';
+import { ProjectHood } from './hood.tsx';
 import type { Told } from './live.ts';
 import { get } from './live.ts';
 
@@ -20,7 +22,21 @@ const KINDS: Record<string, string> = { entry: 'Entries', command: "The agent's 
 
 const time = (at: string) => (at ? new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '');
 
+/** Developer tools: what runs the interview (argofab-36), or the project as Mythwright has it (argofab-116, hood.tsx). */
 export function DevTools({ told }: { told: Told }) {
+  const [part, setPart] = useState<'interview' | 'project'>('interview');
+  const project = Boolean(told.session?.state.project ?? told.channel?.project);
+  return (
+    <div class="devtools">
+      <div class="devtools-parts">
+        <Segmented label="Developer tools shows" options={project ? (['interview', 'project'] as const) : (['interview'] as const)} value={project ? part : 'interview'} onChange={setPart} names={{ interview: 'The interview', project: 'Its Mythwright project' }} />
+      </div>
+      {project && part === 'project' ? <ProjectHood told={told} /> : <InterviewLines told={told} />}
+    </div>
+  );
+}
+
+function InterviewLines({ told }: { told: Told }) {
   const [lines, setLines] = useState<DevLine[] | null>(null);
   const [problem, setProblem] = useState('');
   const [kind, setKind] = useState('all');
@@ -37,7 +53,7 @@ export function DevTools({ told }: { told: Told }) {
   const kinds = [...new Set((lines ?? []).map((one) => one.kind))];
   const shown = (lines ?? []).filter((one) => kind === 'all' || one.kind === kind);
   return (
-    <div class="devtools">
+    <div class="devtools-interview">
       <div class="devtools-bar">
         <strong>Developer tools</strong>
         <span class="dim">What runs this interview, read only, the newest first.</span>

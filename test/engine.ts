@@ -81,7 +81,11 @@ try {
       }
       throw new Error(`waited in vain for ${what}: ${JSON.stringify((await told()).engine)} ${JSON.stringify((await told()).making)?.slice(0, 400)}`);
     };
-    return { post, told, until };
+    const read = async (path: string) => {
+      const response = await fetch(url + path);
+      return { status: response.status, body: (await response.json()) as any };
+    };
+    return { post, told, until, read };
   };
   let panel = await connect();
   const up = await panel.until('the engine', (now) => Boolean(now.engine?.running || now.engine?.trouble));
@@ -127,6 +131,24 @@ try {
   const once = (listed.body.credentials ?? []).filter((one: any) => String(one.name).endsWith('-once'));
   assert.ok(once.length > 0 && once.every((one: any) => one.revoked), `every key made for one act is revoked: ${JSON.stringify(once).slice(0, 300)}`);
   said('the keys made for it are revoked');
+
+  // What the person may look under (argofab-116, decision 0049), read with the panel's own key: a card's build, whole, and
+  // with Developer tools on the project's channels, pages, tables and what runs, and its runs and logs.
+  const card = planned.making.board.cards[0].id;
+  const built = await panel.read(`/api/card/${card}/built`);
+  assert.equal(built.status, 200, JSON.stringify(built.body));
+  assert.deepEqual(built.body.unread, [], 'every part of it is read with the panel’s key');
+  assert.ok(built.body.review, JSON.stringify(built.body).slice(0, 300));
+  await panel.post('/api/profile', { developer: true });
+  const hood = await panel.read('/api/devtools/project');
+  assert.equal(hood.status, 200, JSON.stringify(hood.body));
+  assert.ok(hood.body.channels.length > 0 && hood.body.tables.length > 0, JSON.stringify(hood.body).slice(0, 400));
+  const runs = await asKey('GET', '/api/runs?limit=5');
+  assert.equal(runs.status, 200, `runs take blueprints:read, which the key holds: ${JSON.stringify(runs.body).slice(0, 200)}`);
+  const ran = (runs.body.runs ?? [])[0];
+  if (ran) assert.equal((await asKey('GET', `/api/runs/${ran.id}`)).status, 200);
+  await panel.post('/api/profile', { developer: false });
+  said(`a card's build is read whole with the panel's key, and with Developer tools on the project's ${hood.body.channels.length} channels, ${hood.body.tables.length} tables and ${hood.body.processes.length} processes, and its runs`);
 
   // An agent the engine starts, on the stand-in's package: where its mw goes, and as whom. Added as the owner would,
   // through the one door the panel has for it, with a manifest of the check's own.

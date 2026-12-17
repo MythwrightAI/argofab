@@ -52,6 +52,28 @@
   font-size: 12px;
 }
 
+/* A block's state in words (argofab-116): what a person can judge without the board's columns. */
+.level-state {
+  font-size: 12px;
+  color: var(--w-dim);
+}
+
+.level-state-word.is-being-built {
+  color: var(--w-ink);
+}
+
+.level-state-word.is-in-review {
+  color: #f0c674;
+}
+
+.level-state-word.is-done {
+  color: #7fd6a0;
+}
+
+.levels-grouped {
+  font-size: 12px;
+}
+
 .level-bar {
   flex: none;
   display: block;
@@ -541,4 +563,10 @@
   right: 0;
   left: 0;
   bottom: 100%;
+}
+
+/* With Developer tools on, a card's id in Mythwright beside where it stands (argofab-116). */
+.level-id {
+  color: var(--w-faint);
+  font-size: 11px;
 }

@@ -518,6 +518,11 @@ colour = "accent"                   # grey, accent, amber, green, blue, red, pur
 An epic is a card whose parts are the cards that make it (`part_of`): the board shows how many of its parts are done,
 and the graph draws it around them. It is never worked itself, and never sent to Ready.
 
+I see the plan first at its top: its building blocks, the big parts of the editor I would name myself ("the
+timeline", "export"), each opened into what it is made of. So give it from three to nine of them, each a card (an
+epic, or a feature with parts), and make every other card part of one. My settings may ask for another number; if
+your plan has another, `plan write` says so, and you keep it only for a reason you tell me.
+
 The person sees the plan in levels, as well as a board and a flat graph: the top level is the cards that are no
 card's part (the epics, and what stands alone), and going into an epic shows its parts, each level laid out by what
 waits on what. So give a large plan levels: a few epics on top, their cards under them, and under a large card its

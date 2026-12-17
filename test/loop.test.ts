@@ -228,7 +228,10 @@ test('a stand-in agent connects, interviews the person, answers their question a
 
     const folder = join(scratch, 'data', 'sessions', session.id);
     await ranAlone(scratch, folder, session.id, post);
-    // Developer tools (argofab-36), on its own: the session's entries, the agent's commands as they came, its files.
+    // Developer tools (argofab-36), on its own: the session's entries, the agent's commands as they came, its files. Off,
+    // it answers nothing (argofab-116, decision 0049).
+    assert.equal((await fetch(`${url}/api/devtools`)).status, 403, 'nothing while the switch is off');
+    await fetch(`${url}/api/profile`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ developer: true }) });
     const hood = (await (await fetch(`${url}/api/devtools`)).json()) as { lines: { kind: string; title: string; data: any }[] };
     assert.ok(hood.lines.some((one) => one.kind === 'entry' && one.data.kind === 'spec'), 'its entries');
     assert.ok(hood.lines.some((one) => one.kind === 'command' && /^POST spec/.test(one.title)) && hood.lines.some((one) => one.kind === 'command' && /^GET wait/.test(one.title)), "the agent's commands");

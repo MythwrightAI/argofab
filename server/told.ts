@@ -4,6 +4,7 @@ import type { Look } from '../shared/look.ts';
 import type { Profile } from '../shared/profile.ts';
 import type { BuildTold } from './building.ts';
 import type { EngineTold } from './engine.ts';
+import type { BlocksRange } from '../shared/blocks.ts';
 import type { connectionTold } from './mythwright.ts';
 import type { MakingTold } from './progress.ts';
 import type { Session } from './store.ts';
@@ -46,6 +47,8 @@ export interface Told {
   /** The Mythwright inside this app (decision 0044): its version, and why it cannot run where it cannot; none where the
    *  person connected one of theirs. */
   engine: EngineTold | null;
+  /** How many building blocks the plan's top should have, as the person's setting says (decision 0049); null: off. */
+  planBlocks: BlocksRange | null;
   /** From the approved spec on: the Mythwright project and its board as Mythwright says it is. */
   making: BuildTold | null;
   /** Where a new interview is held (`interview` in the settings, decision 0030), and where the open one is: the

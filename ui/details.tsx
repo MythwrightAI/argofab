@@ -1,7 +1,8 @@
 // A card's details, in the drawer beside the board or the map (chat.tsx): the same card data the board uses (its kind,
 // priority, labels, what it must do to be done, what it waits on and what waits on it, its parts and how far they are),
 // and what was said about it, newest last, with one box at its foot (argofab-87): what is said there goes on the card in
-// Mythwright, where whoever works it reads it, and to the agent, who answers in this thread.
+// Mythwright, where whoever works it reads it, and to the agent, who answers in this thread. Under its details, folded, how
+// it is built (built.tsx, argofab-116).
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Composer } from '../../moonglass/src/preact/index.ts';
@@ -9,6 +10,7 @@ import type { Board } from '../shared/plan.ts';
 import { CHECKPOINT, isCheckpoint } from '../shared/plan.ts';
 import type { Attached, PinFolded } from '../shared/session.ts';
 import { AgentLine } from './agentline.tsx';
+import { HowBuilt } from './built.tsx';
 import { useNobody } from './connecting.tsx';
 import { useAtWork } from './atwork.ts';
 import { keepWords, useWordsKept, wordsOf } from './drafts.ts';
@@ -166,6 +168,7 @@ export function Card({ told, board, id, marks, edit, act }: CardProps) {
           {refused}
         </p>
       )}
+      <HowBuilt told={told} id={card.id} />
       <section class="plan-details-said">
         <h4>Said about it</h4>
         {said === null && !lines.length ? (

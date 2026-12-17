@@ -19,11 +19,18 @@ import { FrameMap } from './framemap.tsx';
 import { useAsked } from './keys.tsx';
 import { animationsOff } from './motion.ts';
 import { CHECKPOINT, wouldCircle } from '../shared/plan.ts';
+import type { BlocksRange } from '../shared/blocks.ts';
+import { blocksShown, blockState, isWorkstream } from '../shared/blocks.ts';
 
 interface Props {
   app: MoonGlass;
   board: Board;
   cards: PlanCard[];
+  /** How many building blocks the top should have (decision 0049): a plan written with none, and more cards than the
+   *  most, is shown one block for each workstream. */
+  range: BlocksRange | null;
+  /** Developer tools on: each card says its id in Mythwright. */
+  developer?: boolean;
   /** Those not of the kinds picked or the words written: drawn dim where they stand, their lines with them. */
   dim: ReadonlySet<string>;
   marks: Marks;
@@ -61,7 +68,10 @@ const CARD = 150;
 const BIG = 270;
 const many = (count: number, one: string, more: string) => `${count} ${count === 1 ? one : more}`;
 
-export function LevelsView({ app, board, cards, dim, marks, open, opened, act }: Props) {
+export function LevelsView({ app, board, cards: given, range, developer = false, dim, marks, open: opens, opened, act }: Props) {
+  // The top layer is the plan's building blocks (argofab-116); where it was written with none, its workstreams.
+  const { cards, grouped } = useMemo(() => blocksShown(given, range), [given, range]);
+  const open = (id: string) => !isWorkstream(id) && opens(id);
   const things = useMemo(() => cards.map((one) => ({ id: one.id, of: one.partOf ?? '', kind: one.kind })), [cards]);
   const links = useMemo(() => cards.flatMap((one) => one.after.map((from) => ({ from, to: one.id, kind: 'waits' }))), [cards]);
   const tree = useMemo(() => treeOf(things), [things]);
@@ -108,6 +118,11 @@ export function LevelsView({ app, board, cards, dim, marks, open, opened, act }:
   const title = (id: string) => byId.get(id)?.title ?? id;
   const parts = (id: string) => tree.kids(id);
   const doneOf = (id: string) => parts(id).filter((one) => marks.done.has(one)).length;
+  // A block's state in words, by the cards it is made of all the way down, or by where it stands itself.
+  const stateOf = (id: string) => {
+    const leaves = tree.all(id).filter((one) => !parts(one).length);
+    return blockState(leaves.map((one) => byId.get(one)?.status ?? ''), board.columns);
+  };
   const canStart = (id: string) => tree.all(id).filter((one) => one !== id && marks.ready.has(one) && !marks.done.has(one)).length;
   const out = () => {
     if (inside) setAlone(tree.within(inside) || null);
@@ -127,14 +142,21 @@ export function LevelsView({ app, board, cards, dim, marks, open, opened, act }:
       return (
         <div class="level-small" data-card={box.id}>
           <strong>{card.title}</strong>
-          <span class="dim">{has ? `${doneOf(box.id)} of ${has} done` : columnName(card.status)}</span>
+          <span class="dim">
+            {has ? `${doneOf(box.id)} of ${has} done` : columnName(card.status)}
+            {developer && !isWorkstream(box.id) && <code class="level-id"> {box.id}</code>}
+          </span>
           {has > 0 && bar(box.id)}
         </div>
       );
     if (box.as === 'big')
       return (
         <div class="level-big" data-card={box.id}>
-          <span class="dim">{card.milestone || columnName(card.status)}</span>
+          <span class="level-state">
+            <span class={`level-state-word is-${stateOf(box.id).toLowerCase().replace(/\s+/g, '-')}`}>{stateOf(box.id)}</span>
+            {card.milestone && <span class="dim"> · {card.milestone}</span>}
+            {developer && !isWorkstream(box.id) && <code class="level-id"> {box.id}</code>}
+          </span>
           <strong>{card.title}</strong>
           {card.done && <p>{card.done}</p>}
           {bar(box.id)}
@@ -142,7 +164,7 @@ export function LevelsView({ app, board, cards, dim, marks, open, opened, act }:
             <span>
               {doneOf(box.id)} of {many(has, 'part', 'parts')} done
             </span>
-            {canStart(box.id) > 0 ? <span class="level-go">{canStart(box.id)} can start now</span> : doneOf(box.id) < has && <span>waits</span>}
+            {canStart(box.id) > 0 ? <span class="level-go">{canStart(box.id)} can start now</span> : doneOf(box.id) < has && <span>{card.after.length ? `waits on ${card.after.map(title).join(', ')}` : 'waits'}</span>}
           </span>
         </div>
       );
@@ -158,9 +180,9 @@ export function LevelsView({ app, board, cards, dim, marks, open, opened, act }:
     const card = byId.get(box.id);
     if (!card) return box.id;
     const has = parts(box.id).length;
-    return `${card.title}${has ? `, ${has} parts, ${doneOf(box.id)} done: Enter opens it` : `, ${columnName(card.status)}`}${card.after.length ? `, waits on ${card.after.map(title).join(', ')}` : ''}${marks.ready.has(box.id) ? ', can start now' : ''}`;
+    return `${card.title}${has ? `, ${stateOf(box.id).toLowerCase()}, ${has} parts, ${doneOf(box.id)} done: Enter opens it` : `, ${columnName(card.status)}`}${card.after.length ? `, waits on ${card.after.map(title).join(', ')}` : ''}${marks.ready.has(box.id) ? ', can start now' : ''}`;
   };
-  const refuses = (from: string, onto: string, shift: boolean) => (shift ? tree.all(from).includes(onto) : Boolean(wouldCircle(board.cards, onto, from)));
+  const refuses = (from: string, onto: string, shift: boolean) => isWorkstream(from) || isWorkstream(onto) || (shift ? tree.all(from).includes(onto) : Boolean(wouldCircle(board.cards, onto, from)));
   const path = inside ? tree.path(inside) : [];
   return (
     <div class="plan-graph-holder levels">
@@ -179,7 +201,8 @@ export function LevelsView({ app, board, cards, dim, marks, open, opened, act }:
               </button>
             </span>
           ))}
-          {inside && (
+          {grouped && !inside && <span class="dim levels-grouped">Its cards are shown by workstream: the plan has no building blocks yet.</span>}
+          {inside && !isWorkstream(inside) && (
             <button class="mg-button quiet" onClick={() => open(inside)}>
               Details
             </button>
@@ -224,7 +247,7 @@ export function LevelsView({ app, board, cards, dim, marks, open, opened, act }:
           refuses={refuses}
           onDrop={(from, onto, shift) => {
             const card = byId.get(onto);
-            if (!card) return;
+            if (!card || isWorkstream(from) || isWorkstream(onto)) return;
             void act(shift ? { id: from, partOf: onto } : { id: onto, after: [...new Set([...card.after, from])] });
           }}
           onView={(now) => {

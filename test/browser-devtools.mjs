@@ -2,15 +2,18 @@
 // pill after Prototype (Alt+7), its view listing what runs the interview, the newest first (the session's entries, the
 // stand-in agent's commands, its files), filtered by kind, each opening its whole JSON; switched off, the view goes.
 
+/** Profile's Developer tools switch, set by the keyboard and the dialog as a person would. */
+export async function toggleDeveloper(page, on) {
+  await page.keyboard.press('F1');
+  await page.waitForSelector('.mg-dialog .help-developer');
+  if ((await page.isChecked('.mg-dialog .help-developer')) !== on) await page.click('.mg-dialog .help-developer');
+  await page.waitForFunction((on) => document.querySelector('.mg-dialog .help-developer')?.checked === on, on);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.mg-dialog', { state: 'detached' });
+}
+
 export async function devTools({ page, said }) {
-  const toggle = async (on) => {
-    await page.keyboard.press('F1');
-    await page.waitForSelector('.mg-dialog .help-developer');
-    if ((await page.isChecked('.mg-dialog .help-developer')) !== on) await page.click('.mg-dialog .help-developer');
-    await page.waitForFunction((on) => document.querySelector('.mg-dialog .help-developer')?.checked === on, on);
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('.mg-dialog', { state: 'detached' });
-  };
+  const toggle = (on) => toggleDeveloper(page, on);
   const before = await page.locator('#seg-devtools').count();
   await toggle(true);
   await page.waitForSelector('#seg-devtools', { timeout: 5_000 });

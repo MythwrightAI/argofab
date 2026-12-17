@@ -613,6 +613,7 @@ async function run(argv: string[]): Promise<void> {
       const renamed = Object.entries(answer.ids as Record<string, string>).filter(([mine, theirs]) => mine !== theirs);
       if (renamed.length) console.log(`Each new card's id on the board: ${renamed.map(([mine, theirs]) => `${mine} is ${theirs}`).join(', ')}. Use those from now on (${NAME} plan toml prints them).`);
       if (board) console.log(`\n${planTable(board, NAME)}`);
+      if (answer.note) console.log(`\n${answer.note}`);
       sayDead(answer.state as Folded);
       return;
     }
