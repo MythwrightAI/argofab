@@ -242,13 +242,13 @@ test('the agent’s door is the factory’s: invited as an agent of its own, or 
     const name = `${project}-interviewer`;
     assert.equal(invited.body.agent, name);
     assert.deepEqual(invited.body.start, [{ name: 'claude', title: 'Claude Code' }], 'what the factory could start, found on this machine');
-    assert.match(invited.body.instructions, /mw agent join --url http:\/\/127\.0\.0\.1:\d+/);
+    assert.match(invited.body.instructions, /mw agent join --url 'http:\/\/127\.0\.0\.1:\d+'/);
     assert.match(invited.body.instructions, /agent connect --wait 110/);
     assert.ok(!invited.body.instructions.includes('standin-token'), 'the person’s credential is in no line');
     // From an app over MCP: the same invitation joined once from a terminal, Mythwright's one MCP tool as that
     // agent, and the first words to say.
     const app = invited.body.app;
-    assert.equal(app.join, `printf '%s' 'enrol_standin_${name}' | mw agent join --url ${factory.url} --program "<the app's name>"`);
+    assert.equal(app.join, `printf '%s' 'enrol_standin_${name}' | mw agent join --url '${factory.url}' --program "<the app's name>"`);
     assert.deepEqual(JSON.parse(app.config), { mcpServers: { mythwright: { command: 'mw', args: ['mcp', '--as', name, '--url', factory.url] } } });
     assert.match(app.say, /do not build any of it/);
     assert.match(app.say, /\["page", "show", "[^"]+"\]/);

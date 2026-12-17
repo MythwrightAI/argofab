@@ -85,9 +85,50 @@ const ENGINE = 'Mythwright is the engine you are connecting to: it runs agents a
 /** A program's path as a word of a shell's line. */
 const word = (path: string) => (/^[\w./:\\-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`);
 
+/**
+ * What may go into the lines the person pastes to an agent (argofab-67): plain names alone, each quoted where a shell
+ * reads it, so nothing Mythwright answers, or the address it was given, ever becomes a command of the agent's.
+ */
+const PLAIN = {
+  name: /^[a-z0-9][a-z0-9-]{0,63}$/,
+  invitation: /^[A-Za-z0-9_.~-]{1,200}$/,
+  page: /^[A-Za-z0-9_.-]{1,100}$/,
+  address: /^https?:\/\/(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(:\d{1,5})?(\/[A-Za-z0-9._~/-]*)?$/,
+} as const;
+const NEXT = {
+  name: 'name the project with small letters, digits and dashes, then make the lines again',
+  invitation: 'make a new invitation; if Mythwright gives one like it again, that is its fault to report',
+  page: 'make the lines again; if Mythwright gives a page like it again, that is its fault to report',
+  address: 'connect a Mythwright at a plain http or https address in Help and settings',
+} as const;
+function plain(what: keyof typeof PLAIN, value: string): string {
+  if (!PLAIN[what].test(value)) throw new Refused(`The ${what} that would go into the lines to paste is not a plain one (${JSON.stringify(value.slice(0, 80))}), so no lines are made: ${NEXT[what]}.`);
+  return value;
+}
+
+/** The five lines the person pastes to their own agent, invited into the project (decision 0031). */
+export function pastedLines(blanks: { name: string; invitation: string; factory: string; page: string; mw: string }): string {
+  const name = plain('name', blanks.name);
+  const invitation = plain('invitation', blanks.invitation);
+  const url = `'${plain('address', blanks.factory)}'`;
+  const page = `'${plain('page', blanks.page)}'`;
+  const mw = word(blanks.mw);
+  return [
+    `Interview me about an application I want made, in a Mythwright channel, and do not build any of it. ${ENGINE}`,
+    `If you have Mythwright's mw tool over MCP for this project, use it, giving it each command's words after mw; otherwise go on with the commands below.${mw === 'mw' ? '' : ` Wherever what you read says mw, run ${mw}: no other mw reaches this project.`}`,
+    `Join the project as the agent ${name} (the invitation works once): printf '%s' '${invitation}' | ${mw} agent join --url ${url} --program "<the program you are>"`,
+    `Then read everything you are told: ${mw} --as '${name}' page show ${page} --url ${url}`,
+    `Between messages keep ${mw} --as '${name}' agent connect --wait 110 --url ${url} running in the background, so my messages wake you; never end your turn without it.`,
+  ].join('\n');
+}
+
 export function appWay(name: string, invitation: string, factory: string, page: string, mw = 'mw'): AppWay {
+  plain('name', name);
+  plain('invitation', invitation);
+  plain('address', factory);
+  plain('page', page);
   return {
-    join: `printf '%s' '${invitation}' | ${word(mw)} agent join --url ${factory} --program "<the app's name>"`,
+    join: `printf '%s' '${invitation}' | ${word(mw)} agent join --url '${factory}' --program "<the app's name>"`,
     // Written short, one server a line, as apps' settings show it; JSON all the same.
     config: `{\n  "mcpServers": {\n    "mythwright": { "command": ${JSON.stringify(mw)}, "args": ${JSON.stringify(['mcp', '--as', name, '--url', factory]).replace(/","/g, '", "')} }\n  }\n}`,
     say: [
@@ -565,18 +606,16 @@ export class ChannelInterview {
       const name = this.nameIn(where);
       await this.template();
       const page = await this.page(session, panel, name);
+      // What the lines would carry, held to plain names before anyone is invited (argofab-67).
+      plain('name', name);
+      plain('address', this.factory.where());
+      plain('page', page);
       const made = await this.factory.api.post('/api/agent/invite', { name, project: where.project, template: TEMPLATE });
       await this.bringIn(session, name, 'invited');
       const factory = this.factory.where();
-      const mw = word(this.factory.agentsMw());
-      const lines = [
-        `Interview me about an application I want made, in a Mythwright channel, and do not build any of it. ${ENGINE}`,
-        `If you have Mythwright's mw tool over MCP for this project, use it, giving it each command's words after mw; otherwise go on with the commands below.${mw === 'mw' ? '' : ` Wherever what you read says mw, run ${mw}: no other mw reaches this project.`}`,
-        `Join the project as the agent ${name} (the invitation works once): printf '%s' '${made.invitation}' | ${mw} agent join --url ${factory} --program "<the program you are>"`,
-        `Then read everything you are told: ${mw} --as ${name} page show ${page} --url ${factory}`,
-        `Between messages keep ${mw} --as ${name} agent connect --wait 110 --url ${factory} running in the background, so my messages wake you; never end your turn without it.`,
-      ].join('\n');
-      return { name, invitation: String(made.invitation), lines, page, app: appWay(name, String(made.invitation), factory, page, this.factory.agentsMw()) };
+      const invitation = String(made.invitation ?? '');
+      const lines = pastedLines({ name, invitation, factory, page, mw: this.factory.agentsMw() });
+      return { name, invitation, lines, page, app: appWay(name, invitation, factory, page, this.factory.agentsMw()) };
     } catch (error) {
       return refused(error);
     }

@@ -384,6 +384,16 @@ code.code,
   white-space: pre-wrap;
 }
 
+/* Before the person asks for the lines: Make the lines, and what pressing it does (argofab-67). */
+.connect-make-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--w-dim);
+}
+
 .waiting-line {
   font-size: 14px;
   color: var(--w-dim);

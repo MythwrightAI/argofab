@@ -1,6 +1,7 @@
 // First run: connect your agent. A few lines to paste to it (interview me and build nothing, and the connect command
-// with an invitation inside, which works once and is shown here once: a new one is made each time this opens, and the
-// one before stops working); everything else the agent is told comes through the command line as it connects, and
+// with an invitation inside, which works once and is shown here once: made only as the person presses Make the lines
+// or New invitation, never as this opens (argofab-67), since each ends the one before and, held in a channel, invites an
+// agent into the project); everything else the agent is told comes through the command line as it connects, and
 // "See everything your agent will be told" shows that same text here (decision 0022). Then a wait until the agent has
 // connected, which the server's events say.
 
@@ -31,8 +32,11 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
   const seeAll = () =>
     get<{ version: string; text: string }>('/api/instructions').then(setFull, () => setError('The instructions could not be read; try again.'));
 
+  const [making, setMaking] = useState(false);
   const invite = () => {
+    if (making) return;
     setCopied(false);
+    setMaking(true);
     send<{ code: string; instructions: string; version: string; start?: { name: string; title: string }[]; app?: { join: string; config: string; say: string } }>('/api/invitation')
       .then((made) => {
         setStart(made.start ?? null);
@@ -42,9 +46,16 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
         setVersion(made.version);
         setError('');
       })
-      .catch((failed: Error) => setError(failed.message));
+      .catch((failed: Error) => setError(failed.message))
+      .finally(() => setMaking(false));
   };
-  useEffect(invite, []);
+  // As it opens, only what Mythwright could start, held in a channel; nothing is made until a press.
+  useEffect(() => {
+    send<{ interview: string; programs: { name: string; title: string }[] }>('/api/programs').then(
+      (said) => setStart(said.interview === 'channel' ? said.programs : null),
+      (failed: Error) => setError(failed.message),
+    );
+  }, []);
   useAsked('copy', () => copy());
   useAsked('invite', invite);
 
@@ -109,21 +120,32 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
                 </button>
               </span>
             </div>
-            <pre class="instructions" tabIndex={0} aria-label="Instructions for your agent">
-              {text || 'Making an invitation…'}
-            </pre>
+            {text ? (
+              <pre class="instructions" tabIndex={0} aria-label="Instructions for your agent">
+                {text}
+              </pre>
+            ) : (
+              <p class="connect-make-line">
+                <button class="mg-button primary connect-make" onClick={invite} disabled={making} title="Make the lines (N)">
+                  {making ? 'Making an invitation…' : 'Make the lines'}
+                </button>
+                <span>They carry an invitation, made as you press: it lets one agent in, once, within an hour, and ends any made before.</span>
+              </p>
+            )}
           </li>
           {app && <FromAnApp app={app} />}
-          <li>
-            <div class="connect-step-head">
-              <span>
-                Its invitation, <code class="code">{code || '…'}</code>, lets one agent in, once, within an hour. It is shown here once.
-              </span>
-              <button class="mg-button" onClick={invite} title="New invitation (N)">
-                New invitation
-              </button>
-            </div>
-          </li>
+          {code && (
+            <li>
+              <div class="connect-step-head">
+                <span>
+                  Its invitation, <code class="code">{code}</code>, lets one agent in, once, within an hour. It is shown here once.
+                </span>
+                <button class="mg-button" onClick={invite} disabled={making} title="New invitation (N)">
+                  New invitation
+                </button>
+              </div>
+            </li>
+          )}
           <li>
             <span class="waiting-line">
               <span class="pulse" aria-hidden="true" /> Waiting for your agent to connect…
