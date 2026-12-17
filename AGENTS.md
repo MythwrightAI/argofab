@@ -192,8 +192,8 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   own sentence, and the person opens that project or names this one, Plan's notice, argofab-55); `server/building.ts` makes the session's project, writes the
   plan's cards to its board and follows its events; `shared/plan.ts` checks a plan and
   lays it out; `ui/plan.tsx` with `board.tsx`, `graph.tsx` (the flat graph) and `levels.tsx` (the plan in levels,
-  argofab-89: the big items, then each opened into a frame of its parts; the map itself, `shared/frames.ts` and
-  `ui/framemap.tsx`, knows nothing of plans and is to be moon glass's, moonglass-151) draws the board as Mythwright says it is, and `details.tsx` a card's details (its comments
+  argofab-89: the big items, then each opened into a frame of its parts; the map itself is moon glass's
+  `FrameMap` with its `layLevel` and `layAlone`, its decision 0191, taken from ArgoFab's own) draws the board as Mythwright says it is, and `details.tsx` a card's details (its comments
   are Mythwright's own; a checkpoint is the card's label `checkpoint`). The team
   (argofab-96) is a plain list, the person and the agent of the interview first (`ui/team.tsx`), each with Details in the
   one drawer (`ui/member.tsx`, kept as it is pressed by `ui/teamstate.ts`); what the agent proposes joins as the person

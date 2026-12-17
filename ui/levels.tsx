@@ -1,21 +1,20 @@
 // The plan in levels (argofab-89): the big items first, whole in one view and joined by arrows that say how much waits
 // across them; then each opened where it stood into a frame of its parts, in the order they can be done; and so on down
 // as far as parts have parts. A press on a big item opens it alone, the others small beside it, and a path at the top goes
-// back; a press on a card with no parts opens its details in the drawer. The map itself knows nothing of plans
-// (framemap.tsx, shared/frames.ts): here is what a card and a frame say, and the levels' control.
+// back; a press on a card with no parts opens its details in the drawer. The map itself is moon glass's FrameMap, laid out
+// by its layLevel and layAlone (its decision 0191, taken from this panel's own): here is what a card and a frame say, and the
+// levels' control. The top is the plan's building blocks (argofab-116, decision 0049).
 //
 // A card dragged onto another makes that one wait on it; with Shift held, it becomes a part of it. Mythwright refuses what
 // it does not allow, with its sentence. What is not of the kinds picked is dimmed where it stands.
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
-import { Segmented } from '../../moonglass/src/preact/index.ts';
-import type { Box } from '../shared/frames.ts';
-import { layAlone, layLevel, levelsOf, treeOf } from '../shared/frames.ts';
+import type { FrameBox as Box } from '../../moonglass/src/preact/index.ts';
+import { FrameMap, layAlone, layLevel, levelsOf, Segmented, treeOf } from '../../moonglass/src/preact/index.ts';
 import type { Board, PlanCard } from '../shared/plan.ts';
 import { columnName, Chips } from './plan.tsx';
 import type { Marks } from './plan.tsx';
-import { FrameMap } from './framemap.tsx';
 import { useAsked } from './keys.tsx';
 import { animationsOff } from './motion.ts';
 import { CHECKPOINT, wouldCircle } from '../shared/plan.ts';

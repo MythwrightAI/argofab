@@ -40,6 +40,9 @@ hard rule.
 - How many blocks the top should have is the person's setting, `plan_blocks` in settings.toml: `"3-9"` the first time it
   is written, or `"off"`. The agent is told it in its instructions. Where the plan it writes has another number at its top,
   `plan write` keeps the plan and tells it so in a sentence, to group the cards or say why not.
+- The map is moon glass's `FrameMap` (its decision 0191, taken whole from ArgoFab's own copy, which is dropped):
+  `layLevel` at level 1 is the top, the levels below grow each block into its parts, `layAlone` opens one block, and Esc
+  goes back out.
 - A plan with no blocks at all and more cards than the most is shown one block for each workstream (its lane), and the
   top says so. Those blocks are not cards: nothing is written for them, and nothing can be dropped onto them.
 
