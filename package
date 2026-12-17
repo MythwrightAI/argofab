@@ -118,7 +118,7 @@ def engine_version(folder: Path, word: str, processor: str) -> str:
 
 
 def node_modules() -> Path:
-    return Path(os.environ.get(f"{ENV}_NODE_MODULES") or ROOT.parent / "mythwright-app" / "ui" / "node_modules")
+    return Path(os.environ.get(f"{ENV}_NODE_MODULES") or ROOT / "node_modules")
 
 
 def moonglass_beside() -> Path:
@@ -167,7 +167,7 @@ def carried_modules(modules: Path, to: Path) -> list[str]:
     wanted = ["esbuild", f"@esbuild/{esbuild_platform()}", "preact"]
     for name in wanted:
         if not (modules / name).is_dir():
-            raise Refused(f"{modules / name} is not there, and a template is made with it: npm install in Mythwright's client, or set {ENV}_NODE_MODULES")
+            raise Refused(f"{modules / name} is not there, and a template is made with it: run npm ci here, or set {ENV}_NODE_MODULES")
         shutil.copytree(modules / name, to / name, symlinks=False)
     return wanted
 

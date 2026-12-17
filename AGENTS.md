@@ -11,8 +11,9 @@ How to work on this repository. It holds itself to the discipline Mythwright hol
 ./check --fast   # the gates that build nothing
 ```
 
-Python's standard library, git and node, with the TypeScript compiler borrowed from Mythwright's client beside this
-repository: nothing to install. It runs:
+Python's standard library, git and node, with the TypeScript compiler and the build's other tools in this repository's
+own `node_modules`: `package.json` declares each at one version and `package-lock.json` holds them, so `npm ci` fills
+it (argofab-124; nothing here reaches Mythwright's old client, which has left its repository). It runs:
 
 - **ledger**: every entry of `docs/decisions/` has the template's sections and a status of `accepted`, `proposed` or
   `superseded by` an entry that exists, and the README's index lists every entry with its status and date;
@@ -22,6 +23,8 @@ repository: nothing to install. It runs:
   `packages`. Nothing is measured yet, and the gate says so;
 - **words**: nothing the panel, its server or its command line says to the person names a factory (decision 0037):
   their word is project, and Mythwright where the program is meant; code, comments and identifiers keep it;
+- **own**: nothing outside the ledger reaches Mythwright's old client, and `package.json` declares each tool the build
+  and the gates use (esbuild, preact, typescript, Node's types, playwright-core) at the version `package-lock.json` holds;
 - **moonglass**: the moon glass beside this repository is the version `checked-with.toml` says everything here was
   last checked with; after `./check` and the browser check pass against a new one, set it there;
 - **types**: `tsc --noEmit` over the wizard (`shared/`, `server/`, `cli/`, `ui/`, `test/`) and the parts of moon glass

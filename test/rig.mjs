@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const id = readFileSync(join(root, 'brand.toml'), 'utf8').match(/^id\s*=\s*"([^"]+)"/m)[1];
 const ENV = id.toUpperCase().replace(/[^A-Z0-9]/g, '_');
-const modules = process.env[`${ENV}_NODE_MODULES`] ?? resolve(root, '../mythwright-app/ui/node_modules');
+const modules = process.env[`${ENV}_NODE_MODULES`] ?? join(root, 'node_modules');
 
 function browserPath() {
   if (process.env.BROWSER) return process.env.BROWSER;

@@ -4,8 +4,8 @@
   ./check          every gate
   ./check --fast   only the gates that build nothing: the ledger, sizes, the budget and the name
 
-Python's standard library, git, node, the TypeScript compiler borrowed from Mythwright's client checked out beside
-this repository (ARGOFAB_NODE_MODULES, named after brand.toml's id, names another) and, where there is a Cargo.toml,
+Python's standard library, git, node, the TypeScript compiler in this repository's node_modules (package.json declares
+it, npm ci fills it; ARGOFAB_NODE_MODULES, named after brand.toml's id, names another) and, where there is a Cargo.toml,
 cargo (always `--offline`): nothing to install. Each gate prints one line, with what is wrong under it when it fails, and
 the last line says whether the whole gate passed. AGENTS.md says why each gate is here.
 """
@@ -252,17 +252,17 @@ def brand_id() -> str:
 
 
 def modules() -> Path:
-    """Where node's modules are borrowed from: Mythwright's client beside this repository, as moon glass borrows them,
-    until ArgoFab may have dependencies of its own."""
+    """Where node's modules are: this repository's own (package.json, package-lock.json), or the folder the
+    environment names."""
     said = os.environ.get(brand_id().upper().replace("-", "_") + "_NODE_MODULES")
-    return Path(said) if said else ROOT.parent / "mythwright-app" / "ui" / "node_modules"
+    return Path(said) if said else ROOT / "node_modules"
 
 
 def node(name: str, command: list[str], wants: str):
     """A gate run with node: the type check, or the tests."""
     def gate(_: list[str]) -> tuple[str, list[str]]:
         if not (modules() / wants).exists():
-            return "", [f"{modules() / wants} is not there: check out Mythwright's client beside this repository, or "
+            return "", [f"{modules() / wants} is not there: run npm ci here (package.json says what), or "
                         "name a node_modules that has typescript and preact (see the top of this file)"]
         began = time.monotonic()
         done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
@@ -397,6 +397,41 @@ def words(kept: list[str]) -> tuple[str, list[str]]:
     return "nothing says factory to the person", problems
 
 
+# Mythwright's old client, whose node_modules everything here once borrowed (argofab-124): it has left that repository,
+# so nothing here reaches it. Its name is put together, so this file does not reach it either; the ledger keeps the
+# words each entry was written in. What the build and the gates use is declared in package.json, with its lockfile.
+BORROWED = re.compile("mythwright" + r"-app\b")
+TOOLS = ["esbuild", "preact", "typescript", "@types/node", "playwright-core"]
+
+
+def own(kept: list[str]) -> tuple[str, list[str]]:
+    import json
+    problems = []
+    for path in kept:
+        if path.startswith(LEDGER):
+            continue
+        try:
+            text = (ROOT / path).read_text()
+        except (UnicodeDecodeError, OSError):
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
+            if BORROWED.search(line):
+                problems.append(f"{path}:{number} reaches Mythwright's old client ({line.strip()[:80]!r}): "
+                                "take it from this repository's node_modules (package.json)")
+    try:
+        declared = json.loads((ROOT / "package.json").read_text())
+        locked = json.loads((ROOT / "package-lock.json").read_text())["packages"]
+    except (OSError, ValueError, KeyError) as error:
+        return "", problems + [f"package.json and package-lock.json say what node_modules holds, and they cannot be read ({error})"]
+    wanted = {**declared.get("dependencies", {}), **declared.get("devDependencies", {})}
+    for tool in TOOLS:
+        if tool not in wanted:
+            problems.append(f"package.json does not declare {tool}, which the build or a gate uses")
+        elif locked.get(f"node_modules/{tool}", {}).get("version") != wanted[tool]:
+            problems.append(f"package-lock.json does not hold {tool} at {wanted[tool]}, as package.json declares it")
+    return f"its own node_modules: {', '.join(TOOLS)}", problems
+
+
 def moonglass(_: list[str]) -> tuple[str, list[str]]:
     """The panel is built on moon glass beside this repository; checked-with.toml says which version of it everything
     here was last checked with, so a moon glass that changed under it is seen before it is shipped."""
@@ -419,7 +454,7 @@ def moonglass(_: list[str]) -> tuple[str, list[str]]:
 
 def main() -> int:
     fast = "--fast" in sys.argv[1:]
-    gates = [ledger, sizes, budget, name, words, moonglass]
+    gates = [ledger, sizes, budget, name, words, own, moonglass]
     if not fast:
         tests = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "test").glob("*.test.ts"))
         gates += [

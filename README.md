@@ -114,9 +114,10 @@ WKWebView on macOS), opened by `serve` once it is written. Nothing in the panel 
 **Trying it with no agent.** `test/standin.mjs` is a stand-in agent with canned questions, which drives the real
 command line: copy the invitation from the panel and run `printf '%s' '<invitation>' | node test/standin.mjs`.
 
-**Building it.** Nothing is installed: esbuild, TypeScript, preact and playwright-core are borrowed, read only, from
-Mythwright's client checked out beside this repository (`../mythwright-app/ui/node_modules`), and moon glass from
-`../moonglass`, as moon glass borrows them. `./build` bundles the panel into `dist/` (`serve` does it as it starts);
+**Building it.** esbuild, TypeScript, preact, Node's types and playwright-core are this repository's own:
+`package.json` declares each at one version and `package-lock.json` holds them, so `npm ci` fills `node_modules/`
+(`ARGOFAB_NODE_MODULES` names another folder that has them). moon glass is read from `../moonglass`, beside this
+repository. `./build` bundles the panel into `dist/` (`serve` does it as it starts);
 the server and the command line are TypeScript that Node 22.18 or newer runs as it is.
 
 ## The Mythwright package

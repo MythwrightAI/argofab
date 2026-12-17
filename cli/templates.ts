@@ -22,8 +22,9 @@ function script(): string {
 
 /** What moon glass's script said, or its sentence as an error. */
 function ran(args: string[]): { out: string; warned: string } {
-  const modules = env('NODE_MODULES');
-  const done = spawnSync(process.execPath, [script(), ...args], { encoding: 'utf8', env: { ...process.env, ...(modules ? { MOONGLASS_NODE_MODULES: modules } : {}) } });
+  // The script's esbuild is this repository's own (argofab-124), never where moon glass would look by itself.
+  const modules = env('NODE_MODULES') ?? join(ROOT, 'node_modules');
+  const done = spawnSync(process.execPath, [script(), ...args], { encoding: 'utf8', env: { ...process.env, MOONGLASS_NODE_MODULES: modules } });
   if (done.status !== 0) throw new Error((done.stderr || done.stdout).trim().replace(/^template: /, '') || 'The template could not be written.');
   return { out: done.stdout, warned: done.stderr.trim() };
 }
