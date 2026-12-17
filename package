@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""Makes the package someone downloads (decisions 0048 and 0050): one folder for the system it is made on, the same as
+one file, and that file's SHA-256 beside it, under target/package unless --out says where.
+
+  ./package --engine <Mythwright's package for this system, made with --no-window: its folder, .tar.gz or .zip>
+            [--out DIR] [--version V]
+
+The folder, named <id>-<version>-<system>-<processor>, holds:
+
+  start (start.cmd on Windows)   starts the panel, and with it the engine; nothing else to run
+  README.md, NOTICES.md          what it is, how to start and remove it; what it carries and under which licences
+  <id>/                          the server, the command line, the panel built, and engine/, Mythwright's package
+                                 unpacked with its program named <id>-engine and its licences and notices kept
+  moonglass/                     the moon glass the server and its templates run, at the version checked-with.toml says
+  modules/                       esbuild and preact, with which a template is made into a prototype
+
+It is made from what git keeps here, the moon glass and node_modules ./build uses, and the engine's package given; it
+installs nothing, and nothing outside the folder is written by what it carries but the agent's credential (README).
+Mythwright's version must be the one checked-with.toml says this was tested with, asked of its program itself.
+"""
+import argparse
+import hashlib
+import json
+import os
+import platform
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import tomllib
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+BRAND = tomllib.loads((ROOT / "brand.toml").read_text())
+ID, NAME = BRAND["id"], BRAND["name"]
+ENV = ID.upper().replace("-", "_")
+WINDOWS = os.name == "nt"
+EXE = ".exe" if WINDOWS else ""
+# What Mythwright's package calls its command line and its window's program (its brand.toml's `cli` and `id`).
+ENGINE_CLI, ENGINE_WINDOW = "mw", "mythwright"
+# What of Mythwright's package the engine runs with: everything but its own pages of how to install and start it,
+# which say a command (`mw up`) nobody runs here, and its desktop menu.
+ENGINE_LEFT = {"README.md", "FIRST-RUN.md", "menu.sh", "icon"}
+# The app's own files that run: what git keeps under these, and the panel built.
+RUNS = [ID, "brand.toml", "checked-with.toml", "AGENT-INSTRUCTIONS.md", "INTERVIEWER.md", "README.md", "LICENSE-MIT",
+        "LICENSE-APACHE", "cli/", "server/", "shared/", "docs/guides/", "ui/icon.png"]
+# What the server and moon glass's template script read of it.
+MOONGLASS = ["src", "scripts", "package.json", "LICENSE-MIT", "LICENSE-APACHE", "README.md"]
+# The least Node that runs the server's TypeScript as it is.
+NODE = (22, 18)
+
+
+class Refused(Exception):
+    """A sentence that says why nothing was made, and what to do."""
+
+
+def system() -> tuple[str, str]:
+    """This system and processor, as Mythwright's packages name them."""
+    word = {"Linux": "linux", "Darwin": "macos", "Windows": "windows"}.get(platform.system())
+    if not word:
+        raise Refused(f"there is no package for {platform.system()}: Linux, macOS and Windows have one")
+    machine = platform.machine().lower()
+    return word, {"amd64": "x86_64", "x64": "x86_64", "arm64": "aarch64"}.get(machine, machine)
+
+
+def checked_with(name: str) -> str:
+    return tomllib.loads((ROOT / "checked-with.toml").read_text()).get(name, "")
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def unpacked(given: Path, scratch: Path) -> Path:
+    """The engine's package as a folder: the one given, or the one its archive holds."""
+    if given.is_dir():
+        return given
+    if not given.is_file():
+        raise Refused(f"{given} is neither Mythwright's package nor its folder: make it with `cargo xtask package --no-window` in Mythwright")
+    into = scratch / "engine-unpacked"
+    into.mkdir()
+    if given.name.endswith(".zip"):
+        with zipfile.ZipFile(given) as archive:
+            archive.extractall(into)
+    elif given.name.endswith((".tar.gz", ".tgz")):
+        with tarfile.open(given) as archive:
+            archive.extractall(into, filter="data")
+    else:
+        raise Refused(f"{given.name} is not a package Mythwright makes (.tar.gz or .zip)")
+    folders = [one for one in into.iterdir() if one.is_dir()]
+    if len(folders) != 1:
+        raise Refused(f"{given.name} does not hold one folder, as Mythwright's package does")
+    return folders[0]
+
+
+def engine_version(folder: Path, word: str, processor: str) -> str:
+    """The Mythwright the package carries, asked of its program (`version --json`), as the panel asks it."""
+    program = folder / f"{ENGINE_CLI}{EXE}"
+    if not program.is_file():
+        raise Refused(f"{folder} has no {program.name}: it is not Mythwright's package")
+    if (folder / f"{ENGINE_WINDOW}{EXE}").exists():
+        raise Refused(f"{folder} carries Mythwright's window, which the engine never opens: make it with `cargo xtask package --no-window`")
+    if not folder.name.endswith(f"-{word}-{processor}"):
+        raise Refused(f"{folder.name} is Mythwright's package for another system: this makes the package of {word} ({processor}) alone")
+    said = subprocess.run([str(program), "version", "--json"], capture_output=True, text=True, timeout=30)
+    try:
+        version = json.loads(said.stdout)["version"]
+    except (ValueError, KeyError) as error:
+        raise Refused(f"{program} did not say its version ({error}); {said.stderr.strip()}") from None
+    tested = checked_with("mythwright")
+    if version != tested:
+        raise Refused(f"the engine's package is Mythwright {version}, and this was tested with {tested} (checked-with.toml): "
+                      f"make Mythwright's package at {tested}, or test with {version} (node test/engine.ts, node test/factory.ts) and set it there")
+    return version
+
+
+def node_modules() -> Path:
+    return Path(os.environ.get(f"{ENV}_NODE_MODULES") or ROOT.parent / "mythwright-app" / "ui" / "node_modules")
+
+
+def moonglass_beside() -> Path:
+    beside = ROOT.parent / "moonglass"
+    there = json.loads((beside / "package.json").read_text()).get("version", "")
+    if there != checked_with("moonglass"):
+        raise Refused(f"the moon glass beside this is {there}, and this was checked with {checked_with('moonglass')} (checked-with.toml): ./check says the same")
+    return beside
+
+
+def runs() -> list[str]:
+    """What git keeps of the files that run."""
+    kept = git("ls-files", "-z").split("\0")
+    return sorted(one for one in kept if one and any(one == run or (run.endswith("/") and one.startswith(run)) for run in RUNS))
+
+
+def built(dist: Path, scratch: Path) -> list[str]:
+    """The panel built into the package, and the packages of node_modules the bundle holds, by name."""
+    meta = scratch / "meta.json"
+    env = {**os.environ, f"{ENV}_DIST": str(dist), f"{ENV}_METAFILE": str(meta)}
+    if subprocess.run([str(ROOT / "build")], env=env).returncode != 0:
+        raise Refused("the panel did not build; what ./build said is above")
+    for map_file in dist.glob("*.map"):
+        map_file.unlink()
+    names = set()
+    for path in json.loads(meta.read_text())["inputs"]:
+        parts = path.replace("\\", "/").split("node_modules/")
+        if len(parts) > 1:
+            first = parts[-1].split("/")
+            names.add("/".join(first[:2]) if first[0].startswith("@") else first[0])
+    return sorted(names)
+
+
+def licences_of(folder: Path) -> list[Path]:
+    return sorted(one for one in folder.iterdir() if one.is_file() and one.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE")))
+
+
+def esbuild_platform() -> str:
+    os_word = {"linux": "linux", "darwin": "darwin", "win32": "win32"}[sys.platform if sys.platform != "cygwin" else "win32"]
+    machine = platform.machine().lower()
+    return f"{os_word}-{ {'x86_64': 'x64', 'amd64': 'x64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(machine, machine) }"
+
+
+def carried_modules(modules: Path, to: Path) -> list[str]:
+    """esbuild, its program for this system, and preact: what moon glass's template script makes a prototype with."""
+    wanted = ["esbuild", f"@esbuild/{esbuild_platform()}", "preact"]
+    for name in wanted:
+        if not (modules / name).is_dir():
+            raise Refused(f"{modules / name} is not there, and a template is made with it: npm install in Mythwright's client, or set {ENV}_NODE_MODULES")
+        shutil.copytree(modules / name, to / name, symlinks=False)
+    return wanted
+
+
+def version_of(module: Path) -> str:
+    try:
+        return json.loads((module / "package.json").read_text()).get("version", "")
+    except (OSError, ValueError):
+        return ""
+
+
+START_SH = """#!/bin/sh
+# Starts {name}: the panel, and with it the engine, in this folder. What it keeps is in {id}/data, beside the program.
+# --port P serves it on another port; --window opens it in a window where moon glass's window is on the PATH.
+here=$(cd "$(dirname "$0")" && pwd)
+if ! command -v node >/dev/null 2>&1; then
+  echo "{name} runs on Node {major}.{minor} or newer, and there is no node on the PATH: install it from nodejs.org, then this again." >&2
+  exit 1
+fi
+if ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > {major} || (a === {major} && b >= {minor}) ? 0 : 1)'; then
+  echo "{name} runs on Node {major}.{minor} or newer, and this is Node $(node -v): install a newer one from nodejs.org, then this again." >&2
+  exit 1
+fi
+{env}_NODE_MODULES="$here/modules" exec node "$here/{id}/{id}" serve --no-build "$@"
+"""
+
+START_CMD = """@echo off
+rem Starts {name}: the panel, and with it the engine, in this folder. What it keeps is in {id}\\data, beside the program.
+where node >nul 2>nul || (echo {name} runs on Node {major}.{minor} or newer, and there is no node on the PATH: install it from nodejs.org, then this again. & exit /b 1)
+set "{env}_NODE_MODULES=%~dp0modules"
+node "%~dp0{id}\\{id}" serve --no-build %*
+"""
+
+README = """# {name} {version}
+
+{name} for {system} ({processor}), made from commit {commit}. Unpack it anywhere you may write, and run `{start}` in this
+folder. It prints a link that signs your browser in to the panel; open it.
+
+- **Nothing to install, nothing installed.** No administrator's rights, no service, nothing started at sign-in, nothing
+  added to `PATH`. What it keeps is in `{id}/data` in this folder. To remove it, delete the folder.
+- **Node {major}.{minor} or newer** runs the panel, and is the one thing it needs beside it, for now.
+- **Powered by Mythwright: the open-source engine {name} builds with.** Mythwright {engine} is in `{id}/engine/`, as
+  `{id}-engine`. It runs only while {name} runs, listens on this machine alone, and keeps its data in `{id}/data/engine`.
+  Its licences and third-party notices are beside it; NOTICES.md lists everything this carries.
+- **Your agent's credential.** Your own coding agent, connected through `{id}/{id}`, keeps its credential in your
+  settings folder (`~/.config/{id}`, or where `{env}_CONFIG_DIR` says), readable by you alone. It is the one file outside
+  this folder, and only once an agent has connected.
+"""
+
+
+def notices(folder: Path, bundled: list[str], modules: Path, carried: list[str], engine: str, version: str) -> None:
+    lines = [f"# What {NAME} {version} carries", "",
+             "Each part with the licence it is offered under. The texts are in the folders named, or in `notices/`.", "",
+             "| Part | Version | Licence | Where |", "|---|---|---|---|",
+             f"| {NAME} | {version} | MIT OR Apache-2.0 | `{ID}/LICENSE-MIT`, `{ID}/LICENSE-APACHE` |",
+             f"| moon glass | {checked_with('moonglass')} | MIT OR Apache-2.0 | `moonglass/LICENSE-MIT`, `moonglass/LICENSE-APACHE` |",
+             f"| Mythwright, the engine | {engine} | MIT OR Apache-2.0 | `{ID}/engine/LICENSE-MIT`, `{ID}/engine/LICENSE-APACHE`; "
+             f"what it bundles, `{ID}/engine/THIRD-PARTY-NOTICES.md` |"]
+    (folder / "notices").mkdir()
+    for name in bundled:
+        texts = licences_of(modules / name)
+        if not texts:
+            raise Refused(f"{modules / name} has no licence file, and the panel bundles it")
+        for text in texts:
+            shutil.copyfile(text, folder / "notices" / f"{name.replace('/', '-')}-{text.name}")
+        said = json.loads((modules / name / "package.json").read_text()).get("license", "see its licence")
+        lines.append(f"| {name}, in the panel | {version_of(modules / name)} | {said} | `notices/{name.replace('/', '-')}-*` |")
+    for name in carried:
+        said = json.loads((modules / name / "package.json").read_text()).get("license", "see its licence")
+        lines.append(f"| {name}, for templates | {version_of(modules / name)} | {said} | `modules/{name}/` |")
+    lines += ["", f"Powered by Mythwright: the open-source engine {NAME} builds with.", ""]
+    (folder / "NOTICES.md").write_text("\n".join(lines))
+
+
+def archived(folder: Path, out: Path, word: str) -> Path:
+    """One file of the folder, its entries in order and nobody's in particular."""
+    if word == "windows":
+        archive = out / f"{folder.name}.zip"
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as made:
+            for path in sorted(folder.rglob("*")):
+                made.write(path, path.relative_to(out).as_posix())
+        return archive
+    archive = out / f"{folder.name}.tar.gz"
+
+    def nobody(info: tarfile.TarInfo) -> tarfile.TarInfo:
+        info.uid = info.gid = 0
+        info.uname = info.gname = ""
+        return info
+
+    with tarfile.open(archive, "w:gz") as made:
+        made.add(folder, folder.name, recursive=False, filter=nobody)
+        for path in sorted(folder.rglob("*")):
+            made.add(path, path.relative_to(out).as_posix(), recursive=False, filter=nobody)
+    return archive
+
+
+def size(path: Path) -> str:
+    total = path.stat().st_size if path.is_file() else sum(one.stat().st_size for one in path.rglob("*") if one.is_file())
+    return f"{total / 1_000_000:.0f} MB"
+
+
+def make(args: argparse.Namespace) -> None:
+    word, processor = system()
+    out = Path(args.out).resolve() if args.out else ROOT / "target" / "package"
+    out.mkdir(parents=True, exist_ok=True)
+    commit = git("describe", "--always", "--dirty", "--abbrev=7")
+    version = args.version or f"dev-{commit}"
+    beside = moonglass_beside()
+    modules = node_modules()
+    with tempfile.TemporaryDirectory(dir=out) as scratch_dir:
+        scratch = Path(scratch_dir)
+        engine_folder = unpacked(Path(args.engine).resolve(), scratch)
+        engine = engine_version(engine_folder, word, processor)
+        folder = out / f"{ID}-{version}-{word}-{processor}"
+        # New each time: a file one package held and the next does not must not be in it.
+        shutil.rmtree(folder, ignore_errors=True)
+        own = folder / ID
+        for path in runs():
+            (own / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / path, own / path)
+        bundled = built(own / "dist", scratch)
+        engine_to = own / "engine"
+        shutil.copytree(engine_folder, engine_to, symlinks=False, ignore=lambda at, names: [n for n in names if Path(at) == engine_folder and n in ENGINE_LEFT])
+        (engine_to / f"{ENGINE_CLI}{EXE}").rename(engine_to / f"{ID}-engine{EXE}")
+        for name in MOONGLASS:
+            source = beside / name
+            (shutil.copytree if source.is_dir() else shutil.copy2)(source, folder / "moonglass" / name)
+        carried = carried_modules(modules, folder / "modules")
+        notices(folder, bundled, modules, carried, engine, version)
+        values = {"name": NAME, "id": ID, "env": ENV, "major": NODE[0], "minor": NODE[1], "version": version, "system": word,
+                  "processor": processor, "commit": commit, "engine": engine, "start": "start.cmd" if word == "windows" else "./start"}
+        (folder / "README.md").write_text(README.format(**values))
+        # What About says it is: read by the server where there is no git (server/about.ts, releaseOf).
+        said = f'commit = "{commit}"\n' + (f'version = "{args.version}"\n' if args.version else "")
+        (own / "release.toml").write_text(f"# What this package was made from (./package).\n{said}")
+        start = folder / ("start.cmd" if word == "windows" else "start")
+        start.write_text((START_CMD if word == "windows" else START_SH).format(**values))
+        start.chmod(start.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    for stale in (out / f"{folder.name}.tar.gz", out / f"{folder.name}.zip"):
+        stale.unlink(missing_ok=True)
+    archive = archived(folder, out, word)
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    (out / f"{archive.name}.sha256").write_text(f"{digest}  {archive.name}\n")
+    print(f"packaged {NAME} {version} for {word} ({processor}), with Mythwright {engine} as {ID}-engine")
+    print(f"  {folder}{os.sep}   as it is unpacked, {size(folder)} (the engine {size(engine_to)})")
+    print(f"  {archive}   {size(archive)}")
+    print(f"  {archive}.sha256   {digest}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="./package", description=__doc__.split("\n\n")[0])
+    parser.add_argument("--engine", required=True, help="Mythwright's package for this system, made with --no-window")
+    parser.add_argument("--out", help="where the package goes (target/package)")
+    parser.add_argument("--version", help="what to call it (dev-<commit> until there is a release)")
+    try:
+        make(parser.parse_args())
+    except Refused as said:
+        print(f"package: {said}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

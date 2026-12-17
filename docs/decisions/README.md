@@ -97,3 +97,4 @@ that exists, and this index to every entry with its status and date.
 | [0047](0047-what-runs-is-always-framed-by-a-page-of-ours.md) | What runs is always framed by a page of ours | accepted | 2026-12-15 |
 | [0048](0048-the-engine-a-release-carries-and-the-version-it-was-tested-with.md) | The engine a release carries, and the Mythwright version it was tested with | accepted | 2026-12-16 |
 | [0049](0049-the-plan-in-layers-the-root-agent-and-developer-tools.md) | The plan in layers, the root agent to talk to, and the rest behind Developer tools | accepted | 2026-12-16 |
+| [0050](0050-the-package-one-folder-that-carries-what-it-runs.md) | The package: one folder that carries what it runs, its engine from a Mythwright release | accepted | 2026-12-16 |

@@ -6,8 +6,27 @@ import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../shared/brand.ts';
 
-/** The commit the server runs, for Help and settings' About; empty where this is no git checkout. */
+/** What a package says it was made from (`release.toml`, written by ./package): its commit, and its version once it has
+ *  one; empty where this is a checkout, or the file says none. */
+export function releaseOf(text?: string): { version: string; commit: string } {
+  const said = text ?? (() => {
+    try {
+      return readFileSync(join(ROOT, 'release.toml'), 'utf8');
+    } catch {
+      return '';
+    }
+  })();
+  const value = (name: string) => said.match(new RegExp(`^${name}\\s*=\\s*"([^"]*)"`, 'm'))?.[1] ?? '';
+  return { version: value('version'), commit: value('commit') };
+}
+
+const RELEASE = releaseOf();
+/** The version of this package, for About; empty until a release is made with one. */
+export const VERSION = RELEASE.version;
+/** The commit the server runs, for Help and settings' About: the one a package was made from, else the checkout's;
+ *  empty where neither says. A package is asked first, since it may be unpacked inside somebody else's checkout. */
 export const COMMIT = (() => {
+  if (RELEASE.commit) return RELEASE.commit;
   const said = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
   return said.status === 0 ? said.stdout.trim() : '';
 })();

@@ -283,7 +283,7 @@ function About({ meta }: { meta: Meta }) {
   return (
     <dl class="help-about">
       <dt>{meta.name}</dt>
-      <dd>No version number yet: commit {meta.commit || 'unknown (not a git checkout)'}.</dd>
+      <dd>{meta.version ? `Version ${meta.version}, commit ${meta.commit || 'unknown'}.` : `No version number yet: commit ${meta.commit || 'unknown (not a git checkout)'}.`}</dd>
       <dt>moon glass</dt>
       <dd>Checked with version {meta.moonglass || 'unknown'}.</dd>
       {engine && (

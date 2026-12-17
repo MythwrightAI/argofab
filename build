@@ -27,6 +27,8 @@ mkdir -p "$out"
 cp "$here/ui/index.html" "$out/index.html"
 mode=--minify
 [ "${1:-}" = --watch ] && mode=--watch
+# What the bundle is made of, written where ${id}_METAFILE says (./package reads it to list what the panel carries).
+eval "meta=\${${id}_METAFILE:-}"
 NODE_PATH=$modules exec "$modules/.bin/esbuild" main="$here/ui/main.tsx" main="$here/ui/panel.css" run="$here/ui/run.tsx" run="$here/ui/run.css" \
   --bundle --format=esm --target=es2022 --jsx=automatic --jsx-import-source=preact \
-  --sourcemap --outdir="$out" --log-level=warning $mode
+  --sourcemap --outdir="$out" --log-level=warning ${meta:+--metafile="$meta"} $mode

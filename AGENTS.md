@@ -226,6 +226,15 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
 The page never polls: it reads the server's events. Errors are sentences that say what to do next, for the person
 and for the agent alike.
 
+## The package
+
+`./package --engine <Mythwright's package>` makes the folder someone downloads, for the system it runs on, under
+`target/package` (decisions 0048 and 0050): `start`, the files that run with the panel built, moon glass and the
+modules a template is made with, and the engine. The engine is Mythwright's own `cargo xtask package --no-window`, made
+from a Mythwright release's commit (its tag once there is one) at the version `checked-with.toml` says, unpacked as
+`argofab/engine/` with its program named `argofab-engine`. `NOTICES.md` lists all it carries. Try one from an unpacked
+copy with a home of its own before saying it works, and never install it anywhere: nothing it carries is installed.
+
 ## The decisions ledger
 
 [docs/decisions/](docs/decisions/README.md) records each architectural decision with its reasons, the alternatives

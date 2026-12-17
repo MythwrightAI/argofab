@@ -19,7 +19,7 @@ import { begun, briefOf, FIGURE_NAME, purposeAsked, Refused, titleOf, VISUAL_NAM
 import { Answer, file, json, raw, send } from './answers.ts';
 import { Doors } from './auth.ts';
 import { prototype, VISUAL_TYPES, withShown } from './framed.ts';
-import { buildOf, COMMIT, MOONGLASS } from './about.ts';
+import { buildOf, COMMIT, MOONGLASS, VERSION } from './about.ts';
 import { blocksNote } from '../shared/blocks.ts';
 import { Hood } from './hood.ts';
 import { alone, around, aroundRun, FRAMED_HEADERS, pictured } from './policies.ts';
@@ -408,7 +408,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       response.setHeader('set-cookie', `${cookieName(brand.id, port)}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`);
       return send(response, 200, {});
     }
-    if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir, commit: COMMIT, moonglass: MOONGLASS, nudgeAfter: told().nudgeAfterMs, workingFor: settings(store.dir).workingForMs });
+    if (method === 'GET' && path === '/api/meta') return send(response, 200, { name: brand.name, id: brand.id, cli: CLI, url: `http://127.0.0.1:${port}`, data: store.dir, commit: COMMIT, version: VERSION, moonglass: MOONGLASS, nudgeAfter: told().nudgeAfterMs, workingFor: settings(store.dir).workingForMs });
     if (method === 'GET' && path === '/api/state') return send(response, 200, told());
     const keeps = path.match(/^\/api\/prototype-kept\/([0-9]{8}-[0-9]{6}-[0-9a-f]{4})$/);
     if (keeps && (method === 'GET' || method === 'POST')) {

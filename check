@@ -33,7 +33,7 @@ HISTORY = "docs/build-history.csv"
 MAX_FILE_LINES = 1_000
 MAX_CRATE_LINES = 25_000
 SOURCE = {".rs", ".wgsl", ".ts", ".tsx", ".js", ".mjs", ".css", ".html", ".py", ".sh"}
-SCRIPTS = {"check", "build-times", "build"}  # scripts with no extension; the command line, named after the id, too
+SCRIPTS = {"check", "build-times", "build", "package"}  # scripts with no extension; the command line, named after the id, too
 
 
 def files() -> list[str]:

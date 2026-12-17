@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { checkedWith, MYTHWRIGHT } from '../server/about.ts';
+import { checkedWith, MYTHWRIGHT, releaseOf } from '../server/about.ts';
 import { differsSaid, Engine, engineEnv, OWN_PROGRAM, programOf } from '../server/engine.ts';
 import { Factory, TAKES } from '../server/factory.ts';
 import { KEY_SCOPES } from '../server/mythwright.ts';
@@ -243,6 +243,13 @@ test('the Mythwright it was tested with is written once, in checked-with.toml, a
   for (const folder of ['server', 'ui', 'shared'])
     for (const name of readdirSync(join(ROOT, folder)).filter((one) => /\.tsx?$/.test(one)))
       assert.ok(!readFileSync(join(ROOT, folder, name), 'utf8').includes(`'${MYTHWRIGHT}'`), `${folder}/${name} writes no version of Mythwright's but checked-with.toml's`);
+});
+
+test('a package says what it was made from in release.toml, which a checkout has none of', () => {
+  assert.deepEqual(releaseOf('version = "0.1.0"\ncommit = "abc1234"\n'), { version: '0.1.0', commit: 'abc1234' });
+  assert.deepEqual(releaseOf('commit = "abc1234"\n'), { version: '', commit: 'abc1234' });
+  assert.deepEqual(releaseOf(''), { version: '', commit: '' });
+  assert.ok(!existsSync(join(ROOT, 'release.toml')), 'a checkout carries no release.toml: ./package writes it into the package alone');
 });
 
 test('another version of Mythwright than the one tested with is said plainly and run all the same', { timeout: 60_000 }, async () => {
