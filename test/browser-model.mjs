@@ -8,7 +8,8 @@ import { rig, settled, until } from './rig.mjs';
 
 export async function modelChosen({ page, said, shown }) {
   // A press that was lost twice in whole runs, and said nothing (argofab-110): what was pressed, what was sent and what the
-  // page then said are kept, and told where the line fails.
+  // page then said are kept, and told where the line fails. One lost since was taken by moon glass's inspector of the
+  // backdrop, over a bubble behind the menu (argofab-123): where it holds a bubble the line says so (`inspector`).
   const trail = [];
   const ours = (one) => one.url().endsWith('/api/model');
   const heard = { dialog: (one) => (trail.push(`said "${one.message()}"`), void one.dismiss()), request: (one) => ours(one) && trail.push(`sent ${one.postData()}`), requestfailed: (one) => ours(one) && trail.push(`not sent: ${one.failure()?.errorText}`), response: (one) => ours(one) && trail.push(`answered ${one.status()}`) };
@@ -38,7 +39,7 @@ export async function modelChosen({ page, said, shown }) {
     .then(() => true, () => false);
   said(
     asked?.model === 'Stand-in 2.0' && asked.was === 'Stand-in 1.0' && told.agent?.model === 'Stand-in 2.0' && told.agent.asked === null && shownNow && (await page.locator(`${shown} .agent-line-asked`).count()) === 0,
-    `choosing the other reaches the agent at wait, and the line shows it once the agent says it runs on it (${JSON.stringify({ asked, agent: told.agent && { model: told.agent.model, asked: told.agent.asked }, ...(asked ? {} : { trail, presses: await page.evaluate(() => window.presses) }) })})`,
+    `choosing the other reaches the agent at wait, and the line shows it once the agent says it runs on it (${JSON.stringify({ asked, agent: told.agent && { model: told.agent.model, asked: told.agent.asked }, ...(asked ? {} : { trail, presses: await page.evaluate(() => window.presses), inspector: await page.evaluate(() => window.__bubbles?.inspected?.()?.phase ?? null) }) })})`,
   );
   for (const [kind, hear] of Object.entries(heard)) page.off(kind, hear);
 }
