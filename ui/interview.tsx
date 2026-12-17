@@ -36,6 +36,8 @@ import { PreviewBar } from './previewbar.tsx';
 import { ofShown } from './palette.tsx';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 import { OnBody } from '../../moonglass/src/preact/onbody.tsx';
+import { DESIGN_OWN, designable } from '../shared/design.ts';
+import { DesignSlate, designedFiles } from './design.tsx';
 
 
 type Revising = { chosen: string[]; text: string; done: () => void };
@@ -68,13 +70,28 @@ export function useAnswer(question: Question, revising?: Revising, where?: () =>
   }, [question.id]);
 
   // Reworded with other choices, a choice no longer offered is let go; what was typed stays.
-  useEffect(() => setChosen((was) => was.filter((one) => question.options.includes(one))), [question.options.join('|')]);
+  useEffect(() => setChosen((was) => was.filter((one) => question.options.includes(one) || one === DESIGN_OWN)), [question.options.join('|')]);
+  // Where the choices carry pictures, a last one of the person's own drawing (argofab-40).
+  const offered = designable(question) ? [...question.options, DESIGN_OWN] : question.options;
 
   /** Sends the answer: the choices given, the words and files of the composer; false where it failed, to keep them. */
   const answer = async (picked: string[], typed: string, files: File[] = [], skipped = false): Promise<boolean> => {
     if (sending) return false;
     // What was written and done on the services' cards goes with the composer's words (services.tsx).
-    const text = skipped ? typed : [extra.current(), typed].filter((one) => one.trim()).join('\n') || (question.services && !picked.length ? 'None of these for now.' : '');
+    let text = skipped ? typed : [extra.current(), typed].filter((one) => one.trim()).join('\n') || (question.services && !picked.length ? 'None of these for now.' : '');
+    // What was drawn goes as its shapes and a picture of them, the drawing itself an answer (argofab-40).
+    const designed = !skipped && picked.includes(DESIGN_OWN);
+    if (designed) {
+      try {
+        const made = designedFiles(question.id);
+        files = [...files, ...made.files];
+        text = [made.words, text].filter(Boolean).join('\n');
+        picked = picked.filter((one) => one !== DESIGN_OWN);
+      } catch (failed) {
+        setError((failed as Error).message);
+        return false;
+      }
+    }
     setSending(true);
     try {
       const ids = await Promise.all(files.map(upload));
@@ -83,7 +100,7 @@ export function useAnswer(question: Question, revising?: Revising, where?: () =>
         await send('/api/revise', { question: question.id, chosen: picked, text, files: ids });
         setSending(false);
         revising.done();
-      } else if (!skipped && !picked.length && !question.services) {
+      } else if (!skipped && !picked.length && !question.services && !designed) {
         await send('/api/message', { text, files: ids, during: question.id, where: await where?.() });
         setSending(false);
       } else {
@@ -135,7 +152,7 @@ export function useAnswer(question: Question, revising?: Revising, where?: () =>
       // With Shift it is taken beside what is chosen already.
       const digit = /^[0-9]$/.test(event.key) ? event.key : event.code.slice(-1);
       const at = digit === '0' ? 9 : Number(digit) - 1;
-      const option = question.options[at];
+      const option = offered[at];
       if (option) {
         event.preventDefault();
         choose(option, event.shiftKey);
@@ -154,7 +171,7 @@ export function useAnswer(question: Question, revising?: Revising, where?: () =>
       to?.focus();
     }
   };
-  return { question, revising, chosen, choose, several, mayTake, takeMore, error, sending, answer, picked, onKeyDown, choices, field, extra, submit };
+  return { question, offered, revising, chosen, choose, several, mayTake, takeMore, error, sending, answer, picked, onKeyDown, choices, field, extra, submit };
 }
 
 export type Answering = ReturnType<typeof useAnswer>;
@@ -310,7 +327,7 @@ function useHeldStill(box: { current: HTMLElement | null }) {
  */
 const LEAST_ROOM = 120;
 
-export function Visuals({ showing, all, said = null, large = false, onLarge }: { showing: string | null; all: string[]; said?: string | null; large?: boolean; onLarge?: () => void }) {
+export function Visuals({ showing, all, said = null, large = false, onLarge, design = null }: { showing: string | null; all: string[]; said?: string | null; large?: boolean; onLarge?: () => void; /** The slate in the pictures' place (Design your own, argofab-40). */ design?: ComponentChildren }) {
   const told = useTold();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -392,7 +409,8 @@ export function Visuals({ showing, all, said = null, large = false, onLarge }: {
   return (
     <div class="q-preview" style={room !== null && !large ? { '--preview-h': `${Math.max(LEAST_ROOM, Math.min(previewTallest(), room))}px` } : undefined}>
       <PreviewBar box={box} showing={showing} />
-      <div class="q-visual" aria-live="polite" ref={box}>
+      <div class={`q-visual ${design ? 'is-designing' : ''}`} aria-live="polite" ref={box}>
+        {design}
         {onLarge && (
           <button type="button" class="q-visual-large" aria-pressed={large} onClick={onLarge} aria-label={large ? 'Back to the question' : 'See it large'} data-tip={large ? 'Back to the question' : 'See it large'} data-tip-key={large ? 'Esc' : 'V'}>
             <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -577,12 +595,13 @@ export function Choices({ a }: { a: Answering }) {
   const all = [...new Set([question.show, ...shows].filter((one): one is string => Boolean(one)))];
   // Beside a preview the choices are one narrow column, each on one line: one too long for it ends in an ellipsis,
   // its whole words in a tip (and, being its text, to a screen reader).
-  const list = useCutTips(all.length > 0, question.options);
+  const list = useCutTips(all.length > 0, a.offered);
+  const session = useTold()?.session;
   const options = question.options.length > 0 && (
     // A long list is a grid of compact tiles, wider than the column: one column up to four, two up to eight, three
     // past that, as the room allows (slides.css); beside a preview, always one.
     <div ref={list} class={`options cols-${all.length || question.options.length <= 4 ? 1 : question.options.length <= 8 ? 2 : 3}`} role={a.several ? 'group' : 'radiogroup'} aria-labelledby={`q-${question.id}`}>
-      {question.options.map((option, at) => {
+      {a.offered.map((option, at) => {
         const key = chosen.includes(option) ? '✓' : at < 9 ? String(at + 1) : at === 9 ? '0' : '';
         return (
           <button
@@ -591,7 +610,7 @@ export function Choices({ a }: { a: Answering }) {
             role={a.several ? 'checkbox' : 'radio'}
             aria-checked={chosen.includes(option)}
             disabled={a.sending}
-            data-shown={all.length > 0 && from === at ? 'true' : undefined}
+            data-shown={all.length > 0 && from === at && !chosen.includes(DESIGN_OWN) ? 'true' : undefined}
             onClick={(event) => a.choose(option, event.shiftKey || event.ctrlKey || event.metaKey)}
             onMouseEnter={(event) => over(at, event)}
             onMouseMove={(event) => over(at, event)}
@@ -630,7 +649,7 @@ export function Choices({ a }: { a: Answering }) {
         <ServiceCards a={a} services={question.services} />
       ) : all.length > 0 ? (
         <div class={`q-shows ${large ? 'is-large' : ''}`} ref={shown}>
-          <Visuals showing={showing} all={all} said={said} large={large} onLarge={toggle} />
+          <Visuals showing={showing} all={all} said={said} large={large} onLarge={toggle} design={chosen.includes(DESIGN_OWN) && session ? <DesignSlate question={question} session={session.id} /> : null} />
           {options}
           {hint}
         </div>

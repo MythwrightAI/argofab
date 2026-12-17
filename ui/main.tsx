@@ -29,6 +29,7 @@ import { wireKinds } from './kinds.tsx';
 import { SimulationPlayer } from './simulation.tsx';
 import { DevTools } from './devtools.tsx';
 import { wireModels } from './models.tsx';
+import { wireDesign } from './design.tsx';
 import { Interviews, NewProject } from './sessions.tsx';
 import { FrontColumn } from './column.tsx';
 import { Help } from './help.tsx';
@@ -229,6 +230,7 @@ wireKeys(app, { connecting: () => stage !== 'session', fresh, disconnect: discon
 wireVersions(app);
 wireEarlierPins(app);
 wireModels(app);
+wireDesign(app);
 wireKinds(app);
 
 // The layout follows the stage; a new spec comes forward, as does a prototype made for changes the person asked for.

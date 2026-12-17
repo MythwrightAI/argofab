@@ -799,3 +799,33 @@
   color: var(--w-dim);
   font-size: 12px;
 }
+
+/* Design your own (argofab-40): the slate in the pictures' place, the pictures under it out of sight. */
+.q-visual.is-designing > iframe,
+.q-visual.is-designing > img,
+.q-visual.is-designing > .q-visual-hint,
+.q-visual.is-designing > .q-visual-said,
+.q-visual.is-designing > .q-visual-small {
+  visibility: hidden;
+}
+
+.q-design {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  align-content: start;
+  background: var(--w-panel);
+}
+
+.q-design-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  /* Clear of See it large, in the box's top right corner. */
+  padding: 0 44px 0 8px;
+  color: var(--w-dim);
+  font-size: 12px;
+}

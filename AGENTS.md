@@ -137,6 +137,10 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   offer, which `ui/saves.tsx` asks of them and makes the file of; the kinds and what a name may be are
   `shared/saves.ts`. **It runs its own engine**: WebAssembly and workers from its own blobs (`ENGINE_POLICY` in
   `server/policies.ts`), in the prototype on show alone, at most four workers and 1 GB. `test/browser-keeps.mjs`.
+- Design your own (argofab-40): where a question's choices carry pictures, a last choice turns the preview into moon
+  glass's sketch canvas (`ui/design.tsx`; where it is offered, a page's boxes read as shapes and the files it makes in
+  `shared/design.ts`). A choice's own page may be copied in as a start: it says its boxes when asked (`BOXES` in
+  `server/framed.ts`). What is drawn goes with the answer as `design.json` and `design.png`. `test/browser-design.mjs`.
 - The services the person named (argofab-77) are one question of several choices with a card each
   (`ask --services`, `shared/services.ts`, `ui/services.tsx`); what is said on a card goes with the answer's words.
 - A comment on an area (argofab-46): in Comment mode a drag, or the arrows with Enter and Enter (the keyboard on the

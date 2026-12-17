@@ -62,7 +62,11 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   `--show prototype#timeline` the prototype at that anchor; a choice shows its own once I rest on it, which then stays so I can try it,
   `--options "Ripple::ripple.html|Free tracks::free.html"`. A page there has a wide box, about 800 px by 400: lay it
   out to fit that, side by side rather than as a tall column. One that needs more is laid out wider and shown smaller,
-  whole, until its words are hard to read, and nothing in it is scrolled to, so leave no part of it below the fold. `template:<id>{options}` in place of a file draws an
+  whole, until its words are hard to read, and nothing in it is scrolled to, so leave no part of it below the fold.
+  Where choices carry pictures I am also offered **Design your own**: a blank slate where I draw boxes, words, lines
+  and pictures' places, maybe starting from one of your pages. Drawn, it comes as my answer's files, `design.json` (the
+  slate's size and each shape: kind, x, y, w, h, words, colours) and `design.png`: read both, take it as the layout I
+  want (into the spec, with the picture as a figure), and ask about what it leaves open. `template:<id>{options}` in place of a file draws an
   editor template as that choice would make it, `--options 'Dark::template:video-editor{"look":"dark"}|Light::…'`,
   with no file of yours, carrying the project's title and the options your prototype of that template was written
   with unless its own options say otherwise. Every theme ships dark and light (`system`, `moon`, `neutral`, `calm`, `grid-iron`,

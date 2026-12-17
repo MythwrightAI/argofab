@@ -62,6 +62,13 @@ export const SHOWN_SIZED = `<script>(()=>{let last='',later=0;const size=()=>{co
  *  kept, and Start over is then offered over it (decision 0046). */
 const BLANK = `<script>addEventListener('load',()=>setTimeout(()=>{const b=document.body;if(!b)return;const seen=[...b.querySelectorAll('*')].some((e)=>{const r=e.getBoundingClientRect();if(r.width<2||r.height<2||e.matches('script,style'))return false;const s=getComputedStyle(e);return e.matches('canvas,svg,img,video,input,button,select,textarea')||s.backgroundImage!=='none'||!/^rgba\\(0, 0, 0, 0\\)$|^transparent$/.test(s.backgroundColor)||[...e.childNodes].some((n)=>n.nodeType===3&&n.data.trim())});if(!seen&&!b.innerText.trim())parent.postMessage({type:'argofab:blank'},'*')},1500))</script>`;
 
+/**
+ * What a visual's page says of its boxes when the panel asks (`argofab:boxes`, Design your own, argofab-40): its size, and
+ * each element of its own that is seen and takes a share of it, with its ground's colour, and its words where it holds
+ * words of its own and is small, from the back to the front, at most sixty. Nothing else, and nothing kept.
+ */
+export const BOXES = `<script>addEventListener('message',(m)=>{const q=m.data;if(!q||q.type!=='argofab:boxes'||!document.body)return;const d=document.documentElement,W=Math.max(d.scrollWidth,innerWidth),H=Math.max(d.scrollHeight,innerHeight),out=[];for(const e of document.body.querySelectorAll('*')){if(out.length>=60)break;if(e.matches('script,style,br'))continue;const r=e.getBoundingClientRect(),s=getComputedStyle(e);if(r.width<4||r.height<4||s.visibility==='hidden'||s.display==='none')continue;const words=[...e.childNodes].filter((n)=>n.nodeType===3).map((n)=>n.data).join(' ').replace(/\\s+/g,' ').trim(),ground=/^rgba\\(0, 0, 0, 0\\)$|^transparent$/.test(s.backgroundColor)?'':s.backgroundColor,x=r.left+scrollX,y=r.top+scrollY;if(ground&&r.width*r.height>=W*H*0.004)out.push({kind:'box',x,y,w:r.width,h:r.height,fill:ground});if(words&&r.height<H*0.3)out.push({kind:'text',x,y,w:r.width,h:r.height,text:words.slice(0,200),fill:'#00000000',stroke:s.color})}parent.postMessage({type:'argofab:boxes',id:q.id,size:[W,H],boxes:out},'*')})</script>`;
+
 /** A visual as it is served: an HTML page or an SVG (both drawn in a frame) with the line that says it loaded, the only
  *  script of an SVG that runs (`nonce`). */
 export function withShown(name: string, bytes: Buffer, whole = false, nonce = ''): Buffer {
@@ -77,7 +84,7 @@ export function withShown(name: string, bytes: Buffer, whole = false, nonce = ''
   // A page that says its palette is given moon glass's page's side of it, as a prototype is (decision 0040).
   const text = servedPalette(bytes.toString('utf8'), brand.id);
   const at = text.toLowerCase().lastIndexOf('</body>');
-  const line = whole ? SHOWN : SHOWN_SIZED;
+  const line = (whole ? SHOWN : SHOWN_SIZED) + BOXES;
   return Buffer.from(locked(at < 0 ? text + line : text.slice(0, at) + line + text.slice(at)));
 }
 

@@ -12,6 +12,7 @@ import { prototypeKeeps } from './browser-keeps.mjs';
 import { chatBeside } from './browser-side.mjs';
 import { teamOfTwo } from './browser-team.mjs';
 import { waitsShown } from './waiting.mjs';
+import { designOwn } from './browser-design.mjs';
 
 export async function onTheirOwn({ said, shots }) {
   await runOneForMe({ said, shots });
@@ -24,5 +25,6 @@ export async function onTheirOwn({ said, shots }) {
   await chatBeside({ said, shots });
   await agentAway({ said, shots });
   await teamOfTwo({ said, shots });
+  await designOwn({ said, shots });
   await waitsShown(said, join(shots, 'waiting'));
 }

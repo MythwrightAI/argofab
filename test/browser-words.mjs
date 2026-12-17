@@ -17,6 +17,7 @@ export async function wordsJudged({ page, said, shown, data }) {
   const one = await on();
   await page.keyboard.press('Shift+Digit3');
   const two = await on();
+  // Its three, and Design your own beside them, its choices carrying pictures (argofab-40).
   const roles = await page.locator(`${shown} .slide.stage .option[role="checkbox"]`).count();
   await page.keyboard.press('Shift+Digit1');
   const alone = await on();
@@ -26,7 +27,7 @@ export async function wordsJudged({ page, said, shown, data }) {
   await page.click(`${shown} .card-more`);
   const back = [await on(), await page.textContent(`${shown} .card-more`)];
   said(
-    one.length === 1 && two.length === 2 && roles === 3 && alone.join() === 'Keep both as they are' && after.join() === 'Change the light look' && back[0].length === 1 && back[1] === 'Pick more than one',
+    one.length === 1 && two.length === 2 && roles === 4 && alone.join() === 'Keep both as they are' && after.join() === 'Change the light look' && back[0].length === 1 && back[1] === 'Pick more than one',
     `on a question of one answer several may be taken, and the choice that stands alone is alone (${JSON.stringify({ one, two, roles, alone, after, back })})`,
   );
   // Nothing pressed: the choices the keys selected are let go, so the words go alone.
