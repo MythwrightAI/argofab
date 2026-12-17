@@ -15,7 +15,7 @@ test('the lines are made of plain names, each quoted where a shell reads it', ()
   assert.equal(lines[3], "Then read everything you are told: mw --as 'a-sound-editor-interviewer' page show 'p-12' --url 'http://127.0.0.1:7600'");
   assert.equal(lines[4], "Between messages keep mw --as 'a-sound-editor-interviewer' agent connect --wait 110 --url 'http://127.0.0.1:7600' running in the background, so my messages wake you; never end your turn without it.");
   // An mw of its own, at a path with a space: quoted as one word, and named as the one to run.
-  assert.match(pastedLines({ ...plain, mw: '/home/a b/engine/mw' }), /run '\/home\/a b\/engine\/mw': no other mw reaches this project/);
+  assert.match(pastedLines({ ...plain, mw: '/opt/a b/engine/mw' }), /run '\/opt\/a b\/engine\/mw': no other mw reaches this project/);
 });
 
 test('a name, an invitation, a page or an address that is not plain makes no lines', () => {
