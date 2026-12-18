@@ -35,6 +35,7 @@ import { Folded as FoldedColumn, useFolded } from './fold.tsx';
 import { PreviewBar } from './previewbar.tsx';
 import { ofShown } from './palette.tsx';
 import { isDesktop } from '../../moonglass/src/core/desktop.ts';
+import { typesText } from '../../moonglass/src/core/keyboard.ts';
 import { OnBody } from '../../moonglass/src/preact/onbody.tsx';
 import { DESIGN_OWN, designable } from '../shared/design.ts';
 import { DesignSlate, designedFiles } from './design.tsx';
@@ -137,7 +138,7 @@ export function useAnswer(question: Question, revising?: Revising, where?: () =>
   const submit = () => field.current?.querySelector<HTMLButtonElement>('.mg-composer-send:not(:disabled, [aria-disabled="true"])')?.click();
   const onKeyDown = (event: KeyboardEvent) => {
     if (longKeys(event, choices.current, chosen, choose, submit)) return;
-    const typing = ['TEXTAREA', 'INPUT'].includes((event.target as Element).tagName);
+    const typing = typesText(event.target as Element);
     if (event.altKey && event.shiftKey && event.code === 'KeyS') {
       event.preventDefault();
       void answer([], '', [], true);

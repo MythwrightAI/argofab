@@ -311,6 +311,13 @@ export async function planAndTeam({ page, said, shown, url, shots, agent, agentE
   said((await page.locator(`${shown} .setup-item .setup-command input`).first().inputValue()) === 'project environment {project} dev add', 'Ctrl+5 shows what Mythwright sets up, each with the mw command that does it');
   const design = await page.evaluate(() => [...document.querySelectorAll('.pane:not([hidden]) .setup-item .setup-name')].findIndex((one) => one.value === 'Design library'));
   await page.locator(`${shown} .setup-item`).nth(design).locator('input[type="checkbox"]').uncheck();
+  // A box just ticked has the keyboard, and the one-letter keys are heard all the same, as in moon glass since its 0.253
+  // (argofab-133): A adds a row. It is taken away again by its own ✕.
+  const ticked = await page.evaluate(() => document.activeElement?.matches('input[type="checkbox"]'));
+  await page.keyboard.press('a');
+  const added = await page.waitForFunction(() => document.querySelectorAll('.pane:not([hidden]) .setup-item').length === 5, null, { timeout: 5_000 }).then(() => true, () => false);
+  if (added) await page.locator(`${shown} .setup-item`).last().locator('button[aria-label^="Take"]').click();
+  said(ticked && added && (await page.locator(`${shown} .setup-item`).count()) === 4, `with a box just ticked holding the keyboard, A still adds a row (${JSON.stringify({ ticked, added })})`);
   await page.keyboard.press('Control+s');
   await until(page, async () => (await window.panelState()).session.state.setup.find((one) => one.name === 'Design library')?.keep === false);
   said(true, 'one is left out, and Ctrl+S saves the setup');

@@ -11,6 +11,7 @@ import { isListed, keysOf } from '../../moonglass/src/core/commands.ts';
 import { TABLE_BINDINGS, tableKeysSaid } from '../../moonglass/src/core/cells.ts';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { now } from './live.ts';
+import { typesText } from '../../moonglass/src/core/keyboard.ts';
 import { chatShown } from './side.ts';
 import type { ViewId } from './views.ts';
 import { choose, chosenView } from './views.ts';
@@ -43,9 +44,11 @@ export interface Actions {
   reconnect: () => void;
 }
 
+/** Whether a key goes to what has the keyboard rather than to a command: text typed (moon glass's one rule, `typesText`,
+ *  so a box ticked or a slider moved leaves the one-letter keys heard, argofab-133), or a list chosen from by typing. */
 const typing = () => {
   const at = document.activeElement;
-  return at instanceof HTMLElement && (at.tagName === 'TEXTAREA' || at.tagName === 'INPUT' || at.tagName === 'SELECT' || at.isContentEditable);
+  return typesText(at) || at?.tagName === 'SELECT';
 };
 const later = (work: () => void) => requestAnimationFrame(() => requestAnimationFrame(work));
 

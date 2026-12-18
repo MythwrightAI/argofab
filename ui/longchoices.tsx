@@ -7,6 +7,7 @@
 import { useMemo, useRef } from 'preact/hooks';
 import { ChoiceList } from '../../moonglass/src/preact/index.ts';
 import { chosenSaid } from '../shared/choices.ts';
+import { typesText } from '../../moonglass/src/core/keyboard.ts';
 import type { Question } from '../shared/session.ts';
 
 /** Any choice of a question, a tile or one of the long list's: what takes the keyboard as the question comes. */
@@ -66,7 +67,7 @@ export function longKeys(event: KeyboardEvent, at: HTMLElement | null, chosen: r
   const on = event.target as Element;
   if (!list || event.ctrlKey || event.metaKey || event.altKey) return false;
   if (event.defaultPrevented) return list.contains(on);
-  if (['TEXTAREA', 'INPUT'].includes(on.tagName)) return false;
+  if (typesText(on)) return false;
   const digit = /^[0-9]$/.test(event.key) ? event.key : event.shiftKey ? (/^Digit([0-9])$/.exec(event.code)?.[1] ?? null) : null;
   if (digit !== null) {
     const pill = list.querySelector<HTMLElement>(`.mg-choice-pill[data-at="${digit === '0' ? 9 : Number(digit) - 1}"]`);
