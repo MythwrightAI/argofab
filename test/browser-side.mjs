@@ -120,12 +120,21 @@ export async function chatBeside({ said, shots }) {
       return now.words && now.chosen ? now : null;
     }, null, { timeout: 5_000 }).catch(() => null);
     await page.fill('.pane:not([hidden]) .slides-field-home .mg-composer-field', 'with small numbers first');
+    // Played as on a crowded machine, each frame late: the view's tab takes the keyboard two frames after the key, and Enter
+    // pressed in the box before that went to the tab instead (argofab-129).
+    await page.evaluate(() => {
+      const frame = window.requestAnimationFrame;
+      window.requestAnimationFrame = (run) => window.setTimeout(() => frame.call(window, run), 150);
+      window.framesAsTheyWere = () => void (window.requestAnimationFrame = frame);
+    });
     await page.keyboard.press('Control+4');
     await page.waitForSelector(`${CHAT} .side-question .option[aria-checked="true"]`);
     const again = await until(page, (at) => document.querySelector(at)?.value === 'with small numbers first', FIELD, { timeout: 5_000 }).then(() => true, () => false);
     said(Boolean(there) && /Matrix multiply/.test(there.chosen) && there.words === 'with small numbers' && again, `a choice pressed and words half written beside the plan are there in the Chat view, and back again (${JSON.stringify({ there, again })})`);
     await page.focus(FIELD);
+    await page.waitForTimeout(400);
     await page.keyboard.press('Enter');
+    await page.evaluate(() => window.framesAsTheyWere());
     const answered = await until(page, async () => (await window.panelState()).session.state.questions.find((one) => one.answer)?.answer);
     said(answered.chosen.join() === 'Matrix multiply' && answered.text === 'with small numbers first', `the question is answered from beside the plan (${JSON.stringify(answered)})`);
 

@@ -35,6 +35,22 @@ export function windowAt(scratch) {
   return join(scratch, 'window', 'moonglass-window');
 }
 
+/**
+ * A key with Ctrl or Alt is a command, and what it does to the keyboard it does two frames later (`later` in ui/keys.tsx:
+ * the tab of the view it shows, the box it opens). It counts as pressed here once those frames are drawn, however late
+ * they come, so what a check gives the keyboard to next keeps it (argofab-129). A page that draws no frames is let be.
+ */
+function afterKeys(page) {
+  const press = page.keyboard.press.bind(page.keyboard);
+  page.keyboard.press = async (key, options) => {
+    await press(key, options);
+    if (!/^(Control|Alt|Meta)\+/.test(key)) return;
+    const drawn = () => new Promise((done) => (requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))), setTimeout(done, 2_000)));
+    // Gone with the page, where the key took it elsewhere.
+    await page.evaluate(drawn).catch(() => undefined);
+  };
+}
+
 /** Builds the panel, starts a server and a browser; `end()` stops everything it started. */
 /** `prepare`: given the data folder before the server starts, to write a session into it. */
 /** `interview`: where its interviews are held, written into its settings before it starts ("files" unless said). */
@@ -96,6 +112,7 @@ export async function rig({ interview = 'files', prepare = null } = {}) {
       const [opened] = await Promise.all([page.waitForResponse((one) => one.url().endsWith('/api/open'), { timeout: 15_000 }), page.goto(link())]);
       const { key } = await opened.json();
       await page.waitForFunction((key) => !location.hash && localStorage.getItem('page-key') === key, key, { timeout: 15_000 });
+      afterKeys(page);
       return page;
     };
     return context;
