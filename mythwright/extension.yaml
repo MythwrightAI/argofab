@@ -1,7 +1,7 @@
 # ArgoFab: make an editor from an interview with your own agent.
 #
 # A skeleton. It names the package and brings nothing yet: no program, no
-# actions, no blueprints. What it will bring is in README.md beside it.
+# actions, no blueprints. Decision 0041 (docs/decisions/) says what it will.
 #
 # It is installed locally from this folder (`mw package add <folder>`) and
 # never ships with Mythwright.

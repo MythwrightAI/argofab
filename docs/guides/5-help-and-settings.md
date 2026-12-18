@@ -18,3 +18,7 @@ F1 (or Alt+, or Help and settings at the foot of the column) opens Help and sett
 
 The profile is kept in the data folder's `profile.toml`, and how the panel looks and feels in its `look.toml`: a
 change made in either file is taken up at once, with no reload.
+
+Each interview is a folder of plain files in the data folder's `sessions`, which you may read, keep or delete. With
+`interview = "channel"` in `settings.toml`, new interviews are held in a channel of their own Mythwright project instead,
+where Mythwright can also start an agent for you.

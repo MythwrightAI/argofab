@@ -1,45 +1,15 @@
 # The ArgoFab package for Mythwright
 
-A Mythwright package that runs ArgoFab's interview and build inside
-a factory. It is installed locally from this folder:
+The place of ArgoFab's own package for Mythwright. You do not need it to use ArgoFab, and it does not ship with
+Mythwright.
+
+It is a skeleton: `extension.yaml` names the package and brings nothing. Mythwright refuses a package that brings
+nothing, so it cannot be added yet. With Mythwright installed, from the repository's folder:
 
 ```sh
-mw package check path/to/argofab/mythwright
-mw package add path/to/argofab/mythwright
+mw package check mythwright
 ```
 
-It never ships with Mythwright, and Mythwright's core does not depend on
-it. Everything it does goes through features any package has: blueprints,
-forms, channels, pages, projects and the Design library.
+It says that `the manifest` brings nothing.
 
-## How far it has come
-
-A skeleton. `extension.yaml` names the package and brings nothing: no
-program, no actions, no blueprints. A package that brings nothing is
-refused, so `mw package check` refuses this one, and `mw package add`
-would too, until its first blueprint is written. That is expected for now.
-
-## What it will offer
-
-Which of these come first is still to be decided.
-
-- **The interview blueprint.** It opens a channel for the new editor
-  (`editor-<name>`) with the person, their own agent and the factory's
-  conductor, the way Mythwright's **Create extension › With an agent**
-  does for packages. There the agent asks its sharpening questions,
-  recommends a stack by its own judgment and pushes back where it sees a
-  poor fit. When the person agrees to the brief, the blueprint writes
-  `carmack.toml` and a spec page, runs the generator (the package's
-  program, once there is one), makes the project and seeds its board in
-  build order.
-- **A form** for the open prompt and the choice of a starting template.
-  Each send is one row, and the interview blueprint hears it.
-- **Design hooks**, using the project's Design library:
-  - the screens are the mockups the interview reads and the build follows;
-  - the design tokens, light and dark, become the generated editor's theme
-    (CSS variables, an ImGui style, or a VS Code or Theia theme);
-  - later, a layout file (`layout.json`: panels, docks and windows) is
-    written from a screen whose frames are named by a convention, and the
-    generated editor reads it at start;
-  - for web editors, live tweaking: a change in the designer reaches the
-    running editor as it is made.
+[Decision 0041](../docs/decisions/0041-a-process-is-a-blueprint-small-ones-composed.md) says what it will hold.
