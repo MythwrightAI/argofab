@@ -16,6 +16,7 @@ import { useAtWork } from './atwork.ts';
 import { keepWords, useWordsKept, wordsOf } from './drafts.ts';
 import { FilesOf } from './filesof.tsx';
 import type { Told } from './live.ts';
+import { goingOn, GoOnButton } from './build.tsx';
 import { get, send, upload } from './live.ts';
 import type { Marks } from './plan.tsx';
 import { columnName } from './plan.tsx';
@@ -162,6 +163,7 @@ export function Card({ told, board, id, marks, edit, act }: CardProps) {
         <button class="mg-button quiet" onClick={() => edit(card.id)}>
           Edit
         </button>
+        {goingOn(told)?.id === `card:${card.id}` && <GoOnButton told={told} />}
       </div>
       {refused && (
         <p class="error" role="alert">

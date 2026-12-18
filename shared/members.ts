@@ -4,8 +4,9 @@
 
 import type { Board, PlanCard } from './plan.ts';
 import { CHECKPOINT, readyNow } from './plan.ts';
+import { gatesOf } from './gates.ts';
 import type { Member, Program, Team } from './team.ts';
-import { doing, kept, resolved, teamOf, whoTakes } from './team.ts';
+import { doing, holdsMilestones, kept, resolved, teamOf, whoTakes } from './team.ts';
 import { packageOf } from './offered.ts';
 
 /** The agent of the interview as the panel knows it: `program` where Mythwright started it, `using` the model of those
@@ -130,6 +131,11 @@ export function buildSteps(given: Team | null, as: Connected | null, board: Boar
         const taker = several ? whoTakes(one, { ...team, members: kept(team) }) : null;
         return { says: one.title, ...(taker ? { note: called(taker, as, names) } : {}) };
       }),
+    },
+    {
+      id: 'waits',
+      title: 'Where it waits for you',
+      lines: gatesOf(board, [], holdsMilestones(given)).map((one) => ({ says: one.kind === 'checkpoint' ? one.name : `The end of ${one.name}`, note: `${one.holds.length} card${one.holds.length === 1 ? '' : 's'} after it` })),
     },
   ];
   return steps.filter((one) => one.lines.length);

@@ -4,11 +4,12 @@
 // on disk here but the transcript's record of each change.
 
 import type { Board, PlanCard } from '../shared/plan.ts';
-import { checkKinds, checkPlan, planChange, PlanRefused, PRIORITIES, readyNow, wouldCircle } from '../shared/plan.ts';
+import { checkKinds, checkPlan, doneColumn, planChange, PlanRefused, PRIORITIES, wouldCircle } from '../shared/plan.ts';
+import { epicsDone, gatesOf, released, toRelease, waiting } from '../shared/gates.ts';
 import type { Program } from '../shared/team.ts';
 import type { Interviewing } from '../shared/members.ts';
 import { connected, lacking } from '../shared/members.ts';
-import { agentName, asRows, missingFrom, mythwrightTeam, resolved, routing, teamOf } from '../shared/team.ts';
+import { agentName, asRows, missingFrom, mythwrightTeam, resolved, routing, teamOf, holdsMilestones } from '../shared/team.ts';
 import { argv } from '../shared/setup.ts';
 import { brand } from '../shared/brand.ts';
 import type { Attached, Entry } from '../shared/session.ts';
@@ -67,6 +68,9 @@ export class Building {
   private busy = new Set<Promise<unknown>>();
   private making: Promise<string> | null = null;
   private programs: Program[] | null = null;
+  /** A settling under way, and whether another was asked for meanwhile. */
+  private settling: Promise<void> | null = null;
+  private again = false;
 
   constructor(store: Store, factory: Factory, changed: () => void) {
     this.store = store;
@@ -140,6 +144,7 @@ export class Building {
       // session follows the new one.
       const open = this.store.open();
       if (this.board.project !== project && open?.state.project === project) this.store.add(open, { kind: 'renamed', was: project, project: this.board.project });
+      if (open?.state.building && open.state.project === this.board.project) this.track(this.settle(open));
     } catch (error) {
       this.gone = error instanceof FactoryRefused && error.status === 404;
       this.error = this.gone ? (this.factory.own ? elsewhere(project) : gone(project)) : said(error);
@@ -322,7 +327,8 @@ export class Building {
   /**
    * Build: the team made in Mythwright (its rows applied as one write, the work stage routing cards by
    * workstream, the review stage's seats), agents the person brings invited, the team checked to be there, and only
-   * then the cards that wait on nothing moved to where the fleet takes them. Every other card stays in Backlog. The
+   * then the whole plan set going (decision 0052): every card but the epics and what a gate holds moved to where the fleet
+   * takes them, where Mythwright holds each until what it waits on is done. The
    * invitations are handed back once, for the person, and kept nowhere.
    */
   async start(session: Session, agent: Interviewing | null): Promise<{ entry: Entry; invitations: { name: string; invitation: string }[]; said: string[] }> {
@@ -379,12 +385,60 @@ export class Building {
     const now = await this.mythwright(() => this.factory.agents(project));
     const missing = missingFrom(team, project, now);
     if (missing.length) throw new BuildRefused(409, `The team is not in place in Mythwright: ${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} not there. No card was moved; look at the project's Team settings, then start again.`);
-    const first = board.columns[0];
-    const cards = readyNow(board).filter((id) => board.cards.find((card) => card.id === id)?.status === first);
+    // The whole plan set going (argofab-130, decision 0052): Mythwright holds each card in that column until what it waits
+    // on is done; the epics, and what a checkpoint or the end of a milestone holds, stay in Backlog.
+    const cards = toRelease(board, { passed: state.passed, milestones: holdsMilestones(state.team), released: [] });
     for (const id of cards) await this.mythwright(() => this.factory.move(id, work.column));
-    const entry = this.store.add(session, { kind: 'building', agents: now.map((agent) => agent.name), cards });
+    const waits = gatesOf(board, [], holdsMilestones(state.team)).map((one) => (one.kind === 'milestone' ? `the end of ${one.name}` : `the checkpoint ${one.name}`));
+    const entry = this.store.add(session, { kind: 'building', agents: now.map((agent) => agent.name), cards, waits });
     if (this.following) this.track(this.read(this.following.project));
     return { entry, invitations, said };
+  }
+
+  /**
+   * A build under way brought up to the board as it is now: an epic whose parts are done moved to Done, which Mythwright
+   * does not do yet (mythwright-1661), and each card no gate holds and the panel never moved before sent to where the team
+   * takes cards. Once at a time; one asked for meanwhile follows it. Holds only while the panel is open.
+   */
+  private settle(session: Session): Promise<void> {
+    if (this.settling) {
+      this.again = true;
+      return this.settling;
+    }
+    this.settling = (async () => {
+      do {
+        this.again = false;
+        const board = this.board;
+        if (!board || this.closed) return;
+        const done = epicsDone(board);
+        const cards = toRelease(board, { passed: session.state.passed, milestones: holdsMilestones(session.state.team), released: released(session.entries) });
+        if (!done.length && !cards.length) continue;
+        for (const id of done) await this.factory.move(id, doneColumn(board));
+        if (cards.length) {
+          const work = (await this.factory.stages(board.project)).find((one) => one.does === 'work');
+          if (!work) return;
+          for (const id of cards) await this.factory.move(id, work.column);
+        }
+        this.store.add(session, { kind: 'released', cards, done });
+      } while (this.again);
+    })().finally(() => (this.settling = null));
+    return this.settling;
+  }
+
+  /** The person goes on from a gate that is done: what it held is set going. */
+  async goOn(session: Session, gate: string): Promise<Entry> {
+    const board = await this.current(session);
+    const found = waiting(board, session.state.passed, holdsMilestones(session.state.team)).find((one) => one.id === gate);
+    if (!found) throw new BuildRefused(409, 'Nothing waits for you there now: it is not done yet, or you went on from it already.');
+    let entry: Entry;
+    try {
+      entry = this.store.add(session, { kind: 'went-on', gate, name: found.name });
+    } catch (error) {
+      if (error instanceof Refused) throw new BuildRefused(409, error.message);
+      throw error;
+    }
+    await this.mythwright(() => this.settle(session));
+    return entry;
   }
 
   /** The project given the id the agent named the application by; the session follows the new id. */

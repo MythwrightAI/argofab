@@ -60,7 +60,7 @@ export async function teamKept({ page, said, shown, shots, agentEnded }) {
   await page.keyboard.press('Alt+b');
   await page.waitForSelector('.build-window');
   const window_ = await page.locator('.build-window').evaluate((one) => ({ first: one.querySelector('.build-body > p').textContent, steps: [...one.querySelectorAll('section')].map((each) => `${each.querySelector('h3').textContent}: ${[...each.querySelectorAll('li > span:first-child')].map((line) => line.textContent).join(', ')}`), short: one.querySelectorAll('.build-short').length }));
-  said(/^Your agents start working on the cards that can start now, using your own accounts\./.test(window_.first) && /^Set up first: dev, Build times, How it is built$/.test(window_.steps[0]) && /^Who: /.test(window_.steps[1]) && /^Cards that can start now · 1 of 11: Keys for every command/.test(window_.steps[2]) && !window_.short, `its window says in a line what it does, then what is set up, who, and which cards (${JSON.stringify(window_)})`);
+  said(/^Your agents work through the whole plan in its order, using your own accounts, and wait for you where it says\./.test(window_.first) && /^Set up first: dev, Build times, How it is built$/.test(window_.steps[0]) && /^Who: /.test(window_.steps[1]) && /^Cards that can start now · 1 of 11: Keys for every command/.test(window_.steps[2]) && !window_.short, `its window says in a line what it does, then what is set up, who, and which cards (${JSON.stringify(window_)})`);
   await settled(page);
   await page.screenshot({ path: join(shots, '10-build.png') });
   await page.keyboard.press('Control+Enter');
@@ -140,7 +140,7 @@ export async function teamOfTwo({ said, shots }) {
     await page.screenshot({ path: join(shots, '23-build.png') });
     await page.click('.build-window .primary');
     const begun = await until(page, async () => (await window.panelState()).session.state.building, null, { timeout: 30_000 }).catch(async () => ({ refused: await page.locator('.build-window .error').textContent().catch(() => '') }));
-    said(who.length === 1 && /Claude/.test(who[0]) && begun.cards?.length === 2, `Build works with just these two: the agent is who builds (${JSON.stringify({ who, begun })})`);
+    said(who.length === 1 && /Claude/.test(who[0]) && begun.cards?.length === 3, `Build works with just these two: the agent is who builds, and the whole plan but its two epics is set going (${JSON.stringify({ who, begun })})`);
   } finally {
     await end();
   }

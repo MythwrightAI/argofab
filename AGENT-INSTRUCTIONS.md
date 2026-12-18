@@ -536,8 +536,8 @@ waits on what. So give a large plan levels: a few epics on top, their cards unde
 own parts where it has them (`part_of` on a part of a part).
 
 A card the person labels `checkpoint` is where they want to see a prototype before work goes past it. Plan for it:
-make the cards after it wait on it, and when you propose the team, the lead is told to stop at each checkpoint, show
-the person a prototype in the channel and hold the cards after it until they say go on. What the person says about a
+make the cards after it wait on it. The build stops there, and at the end of each milestone where I approve
+milestones: what comes after it is held until I press Go on, and the lead is told to show me a prototype there. What the person says about a
 card, in the one box its details have, goes on the card in Mythwright, where whoever works it reads it, and to you:
 `wait` tells you, and you answer there (`argofab reply`). Your answer is kept in this interview, not on the card.
 
@@ -643,7 +643,8 @@ keep, as me, before the team takes a card.
 Then `argofab wait`. I may move cards, add or change them, make one wait on another, say things about cards, and change
 the team or the setup: `wait` tells you, and what I say about a card is answered there (`argofab reply`) and taken into the plan.
 **Do not start the build**, and do not move cards out of the backlog: starting the build is mine to say. When I start
-it, the team is made in Mythwright and the first cards go to Ready, where the team takes them; your part is done.
+it, the team is made in Mythwright and the whole plan goes to Ready, each card taken in its turn, waiting for me at
+each checkpoint and milestone; your part is done.
 Thank me in one line, and answer what I ask.
 
 ## More than one device, or more than one person

@@ -8,6 +8,9 @@ import { mac } from '../../moonglass/src/preact/index.ts';
 import { buildSteps, lacking } from '../shared/members.ts';
 import { progressOf } from '../shared/after.ts';
 import { buildSaid } from '../shared/work.ts';
+import type { Gate } from '../shared/gates.ts';
+import { waiting } from '../shared/gates.ts';
+import { holdsMilestones } from '../shared/team.ts';
 import { ask, useAsked } from './keys.tsx';
 import type { Told } from './live.ts';
 import { send } from './live.ts';
@@ -16,6 +19,34 @@ import { giveInvitations, sendTeam, teamRefused, useTeam, whoIs } from './teamst
 import { choose } from './views.ts';
 
 const KEY = mac ? '⌥B' : 'Alt+B';
+const GO_KEY = mac ? '⌥G' : 'Alt+G';
+
+/** The gate that waits for the person to go on, where the build has reached one (argofab-130). */
+export function goingOn(told: Told | null): Gate | null {
+  const state = told?.session?.state;
+  const board = told?.making?.board;
+  return state?.building && board ? (waiting(board, state.passed ?? [], holdsMilestones(state.team))[0] ?? null) : null;
+}
+
+/** Go on from the gate that waits, once for a press. */
+let going = false;
+async function goOn(told: Told): Promise<void> {
+  const gate = goingOn(told);
+  if (!gate || going) return;
+  going = true;
+  await send('/api/goon', { gate: gate.id }).catch((failed: Error) => alert(failed.message));
+  going = false;
+}
+
+/** Go on, where a gate waits for the person. */
+export function GoOnButton({ told }: { told: Told }) {
+  const gate = goingOn(told);
+  return gate ? (
+    <button class="mg-button primary go-on" onClick={() => ask('go-on')} data-tip={`What ${gate.kind === 'checkpoint' ? 'waits on it' : 'comes after it'} is built next`} data-tip-key={GO_KEY}>
+      Go on
+    </button>
+  ) : null;
+}
 
 /** In the bar of Team and of Plan, once the plan is approved; once pressed, how it stands and Stop or Start. `bare`: the
  *  button alone, where how it stands is said in words already. */
@@ -30,9 +61,10 @@ export function BuildButton({ told, bare = false }: { told: Told; bare?: boolean
         {!bare && (
           <span class="build-now" role="status" data-tip={`Since ${new Date(state.building.at).toLocaleString()}`}>
             <span class={`team-dot ${!stands || stands.atWork ? 'is-lit' : ''}`} aria-hidden="true" />
-            {buildSaid(stands, board ? progressOf(board) : null)}
+            {goingOn(told) ? `Waiting for you: ${goingOn(told)!.name}` : buildSaid(stands, board ? progressOf(board) : null)}
           </span>
         )}
+        {!bare && <GoOnButton told={told} />}
         {stands && (
           <button class={`mg-button ${stands.stopped ? 'primary' : ''}`} onClick={() => ask('team-start')} data-tip={stands.stopped ? 'Your agents go on from where they were' : 'What is in hand is cut short and kept, and Start goes on from there'} data-tip-key={KEY}>
             {stands.stopped ? 'Start' : 'Stop'}
@@ -62,6 +94,7 @@ export function BuildWindow({ told }: { told: Told }) {
   const [open, setOpen] = useState(false);
   const state = told.session?.state;
   useAsked('team-start', () => (state?.building ? void stopOrStart(told) : setOpen(true)));
+  useAsked('go-on', () => void goOn(told));
   return open && state?.phase === 'approved' && !state.building && told.making?.board ? <Window told={told} close={() => setOpen(false)} /> : null;
 }
 
@@ -119,7 +152,7 @@ function Window({ told, close }: { told: Told; close: () => void }) {
           <h2>Build</h2>
         </div>
         <div class="build-body">
-          <p>Your agents start working on the cards that can start now, using your own accounts.</p>
+          <p>Your agents work through the whole plan in its order, using your own accounts, and wait for you where it says.</p>
           {short.length > 0 && (
             <ul class="build-short" role="alert">
               {short.map((one) => (

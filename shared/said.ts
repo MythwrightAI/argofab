@@ -172,8 +172,13 @@ export type Said =
   | { kind: 'setup'; from: 'person' | 'agent'; items: SetupItem[]; change: string }
   /** One thing of the setup set up in Mythwright, as the build starts; not set up again. */
   | { kind: 'set-up'; from: 'system'; name: string }
-  /** The build started: the team made in Mythwright and checked there, then the cards that wait on nothing moved to Ready. */
-  | { kind: 'building'; from: 'person'; agents: string[]; cards: string[] }
+  /** The build started: the team made in Mythwright and checked there, then the whole plan set going (argofab-130): each
+   *  card moved to where the team takes it but the epics and what a gate holds. */
+  | { kind: 'building'; from: 'person'; agents: string[]; cards: string[]; /** Where it waits for the person, said in words: `the checkpoint X`, `the end of Y`. */ waits?: string[] }
+  /** Cards the panel moved to be worked after the build started: added since, let go by a gate, or an epic done. */
+  | { kind: 'released'; from: 'system'; cards: string[]; done?: string[] }
+  /** The person went on from a gate, a checkpoint (`card:<id>`) or the end of a milestone (`milestone:<name>`). */
+  | { kind: 'went-on'; from: 'person'; gate: string; name: string }
   /** The spec approved, and the prototype shown beside it with it (none in a session from before prototypes). */
   | { kind: 'approved'; from: 'person'; version: number; prototype?: number | null }
   /** Changes asked for, a list of one or more (`items`; `text` says them whole); `parts` says what they are about, or
@@ -289,6 +294,8 @@ export interface Folded {
   setUp: string[];
   /** When the build was started, and what it started with; none until then. */
   building: { seq: number; at: string; agents: string[]; cards: string[] } | null;
+  /** The gates the person went on from (argofab-130). */
+  passed: string[];
   /** The agent's messages, numbered m1, m2, … by their entries' numbers. */
   says: { id: string; seq: number; text: string }[];
   /** The ids of the agent's messages taken back. */

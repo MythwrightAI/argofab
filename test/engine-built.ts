@@ -1,4 +1,5 @@
-// A card built for real by the panel's own Mythwright (argofab-125): Build pressed, and one card played from Ready to Done
+// A plan built for real by the panel's own Mythwright (argofab-125, argofab-130): Build pressed, and a plan of an epic of two
+// cards, a checkpoint after it and a card after that played to its end, Go on pressed once the checkpoint is done
 // by a team whose agents are a script, on an engine and data of its own under target/. Called by test/engine.ts, and run
 // alone with `node test/engine-built.ts`. No real agent is started.
 //
@@ -31,11 +32,11 @@ printf '{"type":"done","text":"%s"}\n' "$text"
 const PACKAGE = 'extension: builder\ntitle: Builder\ndescription: A stand-in agent.\nagent:\n  program: builder\n  permissions: [read, edit, full]\n  args: []\n  input: ${ turn.prompt }\n  output:\n    - when: ${ event.type == "done" }\n      reply: ${ event.text }\n';
 
 /** Whether the card reached Done, the columns it went through, what failed as the team worked, and its agents' turns. */
-export type Played = { done: boolean; went: string[]; refused: string[]; turns: number };
+export type Played = { done: boolean; went: string[]; refused: string[]; turns: number; wentOn?: boolean };
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** Build pressed with one card that waits on nothing, until it is Done, or `within` ms have gone, or the engine has
+/** Build pressed with the plan, Go on at its checkpoint, until its last card is Done, or `within` ms have gone, or the engine has
  *  refused the team something and said nothing more of the card for five seconds. */
 export async function cardPlayed(within = 60_000): Promise<Played> {
   mkdirSync(join(ROOT, 'target'), { recursive: true });
@@ -82,7 +83,14 @@ export async function cardPlayed(within = 60_000): Promise<Played> {
 
     const { code } = await post('/api/invitation');
     const { credential } = await post('/api/agent/join', { invitation: code, name: 'Check' });
-    await post('/api/agent/plan', { cards: [{ id: 'crop', title: 'Crop' }], project: { name: 'tile-forge', title: 'Tile Forge' } }, credential);
+    const plan = [
+      { id: 'editing', title: 'Editing', kind: 'epic' },
+      { id: 'crop', title: 'Crop', part_of: 'editing' },
+      { id: 'turn', title: 'Turn', part_of: 'editing', after: ['crop'] },
+      { id: 'look', title: 'Look at it', labels: ['checkpoint'], after: ['editing'] },
+      { id: 'share', title: 'Share', after: ['look'] },
+    ];
+    await post('/api/agent/plan', { kinds: [{ name: 'epic', description: 'A large piece', colour: 'accent' }], cards: plan, project: { name: 'tile-forge', title: 'Tile Forge' } }, credential);
     const stands = { program: 'builder', model: 'script', count: 1 };
     await post('/api/agent/team', { members: [{ name: 'me', interviewer: true, does: 'discuss' }, { name: 'maker', does: 'work', ...stands }, { name: 'looker', does: 'review', ...stands }] }, credential);
     await post('/api/team', { members: (await told()).session.state.team.members.map((one: any) => ({ ...one, proposed: false })), review: { approves: 'another' } });
@@ -109,7 +117,10 @@ export async function cardPlayed(within = 60_000): Promise<Played> {
     await post('/api/start');
     for (const end = Date.now() + within; Date.now() < end && !played.done; await pause(200)) {
       // Done as the panel shows it, not only as the engine says.
-      played.done = (await told()).making?.board?.cards[0]?.status === 'done';
+      const cards = (await told()).making?.board?.cards ?? [];
+      const look = cards.find((one: any) => one.title === 'Look at it');
+      if (look?.status === 'done' && !played.wentOn) played.wentOn = (await post('/api/goon', { gate: `card:${look.id}` }), true);
+      played.done = cards.find((one: any) => one.title === 'Share')?.status === 'done';
       if (played.refused.some((one) => DENIED.test(one)) && Date.now() - heard > 5_000) break;
     }
     return played;
@@ -125,10 +136,10 @@ export async function cardPlayed(within = 60_000): Promise<Played> {
 
 /** What came of a card played, as a line of the check; an error where it is not what is to be. */
 export function builtSaid({ done, went, refused, turns }: Played, waits: string | null = WAITS_ON): string {
-  const seen = `it went ${['backlog', ...went].join(' → ')}, with ${turns} turn${turns === 1 ? '' : 's'} of the team's agents`;
+  const seen = `its cards went ${went.join(', ')}, with ${turns} turn${turns === 1 ? '' : 's'} of the team's agents`;
   if (done) {
     if (waits) throw new Error(`A card is built and reaches Done (${seen}), and this check still expects it not to: ${waits} has landed. Set WAITS_ON to null in test/engine-built.ts.`);
-    return `ok     Build has a card worked, reviewed and Done by a team of stand-in agents: ${seen}`;
+    return `ok     Build has a plan worked, reviewed and Done by a team of stand-in agents, an epic done as its parts were and Go on pressed at its checkpoint: ${seen}`;
   }
   const denied = refused.find((one) => DENIED.test(one));
   if (waits && denied) return `FAILS  as it will until ${waits} lands: Build starts no work (argofab-125). ${seen}; Mythwright said: ${denied}`;

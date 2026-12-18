@@ -20,6 +20,7 @@ import { signIn } from './signed.ts';
 import { Store } from '../server/store.ts';
 import { brand, ROOT } from '../shared/brand.ts';
 import { channelled } from './factory-channel.ts';
+import { toRelease } from '../shared/gates.ts';
 
 const which = spawnSync('sh', ['-c', 'command -v mw'], { encoding: 'utf8' }).stdout.trim();
 const program = process.env.MW_PROGRAM ?? (which ? realpathSync(which) : '');
@@ -186,7 +187,7 @@ try {
   assert.deepEqual(drawn.making.board.cards.find((one: any) => one.id === ids.save).after, [ids.tiles]);
   assert.ok(!drawn.making.board.cards.some((one: any) => one.id === ids.zoom));
   said('a card the plan takes away goes to Mythwright\'s Trash; what still names it there is drawn as waiting on nothing');
-  // The team, and Build: made in Mythwright and checked, then only the card that waits on nothing to Ready.
+  // The team, and Build: made in Mythwright and checked, then the whole plan set going (argofab-130).
   // Every member the factory runs is on the built-in program, so no agent's real program is started.
   const keys = await call('/api/agent/plan', { cards: [{ id: 'keys', title: 'Keys and the ? sheet', kind: 'task', labels: ['ui'] }] }, credential);
   assert.equal(keys.status, 200, JSON.stringify(keys.body));
@@ -210,6 +211,8 @@ try {
   ];
   assert.equal((await call('/api/agent/setup', { items }, credential)).status, 200);
   const before = mw('board', 'tile-forge').items.filter((one: any) => one.status === 'backlog').map((one: any) => one.id);
+  // The whole plan is set going (argofab-130): every card but the epics, the next milestone held for the person.
+  const going = toRelease((await state()).making.board, { passed: [], milestones: true, released: [] });
   // An environment takes `shell`, which the key does not hold: the person is told to run it as themselves, does, and
   // leaves it out; nothing was moved meanwhile.
   const held = await call('/api/start', {});
@@ -229,17 +232,18 @@ try {
   assert.deepEqual(start.body.said, [], 'the brought agent is added to the project\'s channel');
   assert.equal(start.body.invitations[0].name, 'tile-forge-guest');
   const keysCard = written.body.ids.keys ?? keys.body.ids.keys;
-  assert.deepEqual((await state()).session.state.building.cards, [keysCard]);
+  assert.ok(going.length > 1 && going.includes(keysCard), JSON.stringify(going));
+  assert.deepEqual((await state()).session.state.building.cards, going);
   const after = mw('board', 'tile-forge').items;
-  assert.notEqual(after.find((one: any) => one.id === keysCard).status, 'backlog', 'the card that waits on nothing went to Ready (and the fleet may have taken it)');
-  assert.deepEqual(after.filter((one: any) => one.status === 'backlog').map((one: any) => one.id).sort(), before.filter((id: string) => id !== keysCard).sort(), 'every other card stays in Backlog');
+  assert.ok(going.every((id) => after.find((one: any) => one.id === id).status !== 'backlog'), 'each went to Ready (and the fleet may have taken one)');
+  assert.deepEqual(after.filter((one: any) => one.status === 'backlog').map((one: any) => one.id).sort(), before.filter((id: string) => !going.includes(id)).sort(), 'the epics stay in Backlog');
   assert.ok(mw('project', 'environment', 'tile-forge').environments?.some?.((one: any) => one.name === 'staging') ?? JSON.stringify(mw('project', 'environment', 'tile-forge')).includes('staging'), 'the environment is made');
   const channels = JSON.stringify(mw('channel', 'list'));
   assert.ok(channels.includes('tile-forge-builds') && !channels.includes('tile-forge-left'), 'what the person kept is set up, and only that');
   assert.ok(JSON.stringify(mw('page', 'list')).includes('Tile Forge: how it is built'));
   assert.deepEqual((await state()).session.state.setUp, ['Builds', 'How it is built']);
   said('Build sets up what the person kept (a channel, a page) before the team and the cards; an environment, which takes more than the key holds, is the person\'s to run as themselves');
-  said('Build makes the team in Mythwright (rows, routing by workstream, a brought agent invited), checks it, then moves only the card that waits on nothing');
+  said('Build makes the team in Mythwright (rows, routing by workstream, a brought agent invited), checks it, then sets the whole plan going but the epics');
   // Another session's draft: named by its spec's title, renamed from the panel to the name its plan then gives (the
   // factory starts again to carry the new id; the old answers as an alias), then forgotten from the panel.
   // A new interview, begun from the front screen (a spec comes after what the person wants made).

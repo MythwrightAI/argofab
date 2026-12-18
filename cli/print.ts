@@ -146,7 +146,9 @@ export function describe(entry: Entry, state: Folded, name: string): string {
     case 'forgotten':
       return `The person forgot the draft project ${entry.project}: it is in Mythwright's Trash, and the plan with it. Write the plan again only if they ask you to.`;
     case 'building':
-      return `The person started the build: the team is in Mythwright, and ${entry.cards.length === 1 ? '1 card that waits' : `${entry.cards.length} cards that wait`} on nothing went to Ready, where the team takes them. Your part is done: thank them in one line (${name} say "..."), answer what they ask, and end when they are done with you.`;
+      return `The person started the build: the team is in Mythwright, and ${entry.cards.length === 1 ? '1 card' : `${entry.cards.length} cards`} went to Ready, each taken in its turn${entry.waits?.length ? `; it waits for the person at ${entry.waits.join(', then ')}` : ''}. Your part is done: thank them in one line (${name} say "..."), answer what they ask, and end when they are done with you.`;
+    case 'went-on':
+      return `The person went on from ${entry.gate.startsWith('milestone:') ? `the end of ${entry.name}` : `the checkpoint ${entry.name}`}: what it held back is being built.`;
     case 'changes': {
       const parts = aboutParts(entry);
       const what = partsSaid(parts, { spec: entry.version, prototype: state.prototype?.version ?? null });

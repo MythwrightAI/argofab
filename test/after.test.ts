@@ -32,6 +32,13 @@ test('after Build: how many are done and under way, an epic counted by its parts
   assert.equal(said({ building: true }).sub, 'Reading its board…');
 });
 
+test('where a checkpoint or a milestone is done and holds cards, Chat says it waits for the person and offers Go on (argofab-130)', () => {
+  const cards = board(card('a', 'done'), card('b', 'backlog'));
+  const running = { stopped: false, ending: false, atWork: 0 };
+  assert.deepEqual(said({ building: true, board: cards, work: running, waits: { id: 'card:a', kind: 'checkpoint', name: 'A', done: true, passed: false, holds: ['b'] } }), { title: 'Waiting for you: A.', sub: 'The checkpoint is done, and 1 card waits for you. Look at what was made, then go on.', build: true, plan: true, goOn: true });
+  assert.match(said({ building: true, board: cards, waits: { id: 'milestone:First', kind: 'milestone', name: 'First', done: true, passed: false, holds: ['b', 'c'] } }).sub, /^Every card of First is done, and 2 cards wait for you\./);
+});
+
 test('where Mythwright can pause it, Stop is offered while it builds and Start once it is stopped (argofab-101)', () => {
   const cards = board(card('a', 'done'), card('b', 'doing'), card('c', 'ready'));
   const running = { stopped: false, ending: false, atWork: 1 };

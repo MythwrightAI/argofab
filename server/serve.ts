@@ -722,6 +722,10 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       await built(() => work.build(to));
       return send(response, 200, { work: work.told() });
     }
+    if (path === '/api/goon') {
+      await built(() => building.goOn(openSession(), String(body.gate ?? '')));
+      return send(response, 200, { state: openSession().state });
+    }
     if (path === '/api/work/using') {
       await work.using();
       return send(response, 200, {});

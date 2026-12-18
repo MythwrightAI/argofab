@@ -279,10 +279,13 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.equal(by('Editing levels').more.kind, `tile-forge-kinds-5`);
     assert.deepEqual(by('Save levels').more.after, [by('Place and move').id, by('Layers panel').id]);
     assert.equal(by('Minimap').more.priority, 'normal');
-    // Build: the team made first, then only the card that waits on nothing moved to Ready.
-    assert.equal(by('Tile canvas').status, 'ready');
-    assert.deepEqual(state.building!.cards, [by('Tile canvas').id]);
-    assert.equal(mw.items.filter((one: { status: string }) => one.status === 'ready').length, 1, 'every other card stays in Backlog');
+    // Build: the team made first, then the whole plan set going (argofab-130), Mythwright holding each card where it waits:
+    // every card of the first milestone and the one of none, never the epic, and the next milestone held for the person,
+    // since the agents review and the person approves each milestone.
+    const going = ['Tile canvas', 'Place and move', 'Layers panel', 'Undo and redo', 'Save levels', 'Zoom jumps', 'Tile palette'];
+    assert.deepEqual(state.building!.cards.map((one) => mw.items.find((each: { id: string }) => each.id === one).title.split(' ')[0]).sort(), going.map((one) => one.split(' ')[0]).sort());
+    assert.ok(going.every((one) => by(one).status === 'ready'), 'each in Ready');
+    assert.deepEqual(['Minimap', 'Keys for', 'Google Drive', 'Editing levels'].map((one) => by(one).status), ['backlog', 'backlog', 'backlog', 'backlog'], 'the next milestone and the epic stay in Backlog');
     const fleet = JSON.parse(readFileSync(join(scratch, 'mw.json'), 'utf8')).agents.filter((one: { project: string; active: boolean }) => one.project === 'tile-forge' && one.active).map((one: { name: string }) => one.name);
     const p = 'tile-forge';
     assert.deepEqual(fleet.sort(), [`${p}-canvas-1`, `${p}-files-1`, `${p}-gemini`, `${p}-lead-1`, `${p}-panels-1`, `${p}-panels-2`, `${p}-review-1`].sort());
@@ -303,7 +306,7 @@ test('a stand-in agent connects, interviews the person, answers their question a
     assert.match(printed, /argofab offers → What Mythwright offers, as its help says it now/);
     assert.match(printed, /argofab setup → The setup is shown to the person as a list they keep, leave or change: proposed dev, Build times, How it is built, Design library/);
     assert.match(printed, /The person changed what Mythwright sets up: left out Design library/);
-    assert.match(printed, /The person started the build: the team is in Mythwright, and 1 card that waits on nothing went to Ready/);
+    assert.match(printed, /The person started the build: the team is in Mythwright, and 7 cards went to Ready, each taken in its turn; it waits for the person at the end of First playable/);
     assert.deepEqual(by('Keys for').more.after, [by('Tile canvas').id]);
     assert.equal(by('Zoom jumps').more.kind, 'tile-forge-kinds-3', 'a bug is the board\'s Bug');
     assert.deepEqual(mw.releases.map((one: { data: { title: string } }) => one.data.title), ['First playable', 'Polish']);

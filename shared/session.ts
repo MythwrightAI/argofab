@@ -32,7 +32,7 @@ function nextAsked(state: Folded): Question | null {
 
 /** What a session's entries come to. */
 export function fold(entries: readonly Entry[]): Folded {
-  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, briefBefore: [], queue: [], reopened: [], prototype: null, simulations: {}, tries: {}, pressed: {}, played: [], removedFixed: [], layout: null, palettes: {}, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, says: [], unsaid: [], last: 0 };
+  const state: Folded = { steps: [...DEFAULT_STEPS], step: DEFAULT_STEPS[0]!.id, done: [], aliases: {}, phase: 'interview', questions: [], open: null, notes: [], spec: null, brief: null, briefBefore: [], queue: [], reopened: [], prototype: null, simulations: {}, tries: {}, pressed: {}, played: [], removedFixed: [], layout: null, palettes: {}, approved: null, approvedPrototype: null, extensions: [], pins: [], project: null, naming: null, plan: null, team: null, setup: null, setUp: [], building: null, passed: [], says: [], unsaid: [], last: 0 };
   // Every name an objective's id has had, so what was done under an id a revision later changed still counts.
   const names = new Map<string, string>(DEFAULT_STEPS.map((one) => [one.id, one.name.toLowerCase()]));
   const left: string[] = [];
@@ -242,6 +242,9 @@ export function fold(entries: readonly Entry[]): Folded {
       case 'building':
         state.building = { seq: entry.seq, at: entry.at, agents: entry.agents, cards: entry.cards };
         break;
+      case 'went-on':
+        state.passed.push(entry.gate);
+        break;
       case 'approved': {
         state.approved = entry.version;
         state.approvedPrototype = entry.prototype ?? null;
@@ -308,7 +311,9 @@ export type Asked =
   | { kind: 'forgotten' }
   | { kind: 'plan'; change: string; cards: string[]; by?: 'person' | 'agent' }
   | { kind: 'team'; members: unknown[]; review?: Record<string, unknown>; by?: 'person' | 'agent' }
-  | { kind: 'building'; agents: string[]; cards: string[] }
+  | { kind: 'building'; agents: string[]; cards: string[]; waits?: string[] }
+  | { kind: 'released'; cards: string[]; done?: string[] }
+  | { kind: 'went-on'; gate: string; name: string }
   | { kind: 'setup'; items: unknown[]; by?: 'person' | 'agent' }
   | { kind: 'set-up'; name: string }
   | { kind: 'approved'; version: number; prototype?: number | null }
@@ -752,7 +757,17 @@ export function admit(state: Folded, asked: Asked, most = MOST_CHOICES): Said {
     case 'building':
       planning(state);
       if (state.building) throw new Refused('The build has started already.');
-      return { kind: 'building', from: 'person', agents: asked.agents.map(String), cards: asked.cards.map(String) };
+      return { kind: 'building', from: 'person', agents: asked.agents.map(String), cards: asked.cards.map(String), ...(asked.waits?.length ? { waits: asked.waits.map(String) } : {}) };
+    case 'released':
+      if (!state.building) throw new Refused('The build has not started: nothing is moved before it.');
+      return { kind: 'released', from: 'system', cards: asked.cards.map(String), ...(asked.done?.length ? { done: asked.done.map(String) } : {}) };
+    case 'went-on': {
+      if (!state.building) throw new Refused('The build has not started yet: there is nothing to go on from.');
+      const gate = String(asked.gate ?? '');
+      if (!/^(card|milestone):./.test(gate)) throw new Refused('Say which checkpoint or milestone to go on from.');
+      if (state.passed.includes(gate)) throw new Refused(`You went on from ${asked.name || gate} already.`);
+      return { kind: 'went-on', from: 'person', gate, name: words(asked.name, 'Its name', 200) };
+    }
     case 'approved':
     case 'changes': {
       if (!state.spec) throw new Refused('There is no spec yet to answer.');

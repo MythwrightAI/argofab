@@ -4,6 +4,7 @@
 // the next binding of its keys is tried.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { goingOn } from './build.tsx';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Binding } from '../../moonglass/src/core/commands.ts';
 import { isListed, keysOf } from '../../moonglass/src/core/commands.ts';
@@ -17,7 +18,7 @@ import { goAlong } from './along.ts';
 import { toggleAnimations } from './motion.ts';
 
 /** Something a key asks of a component that holds the state for it (a form, the instructions). */
-export type Asked = 'chat' | 'connect' | 'edit' | 'approve' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'plan-kinds' | 'plan-start' | 'team-add' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'tries' | 'start-over' | 'save-file' | 'leave-file' | 'preview' | 'work';
+export type Asked = 'chat' | 'connect' | 'edit' | 'approve' | 'copy' | 'invite' | 'keys' | 'say' | 'steps' | 'comment' | 'plan-board' | 'plan-graph' | 'plan-add' | 'plan-filter' | 'plan-kinds' | 'plan-start' | 'team-add' | 'team-start' | 'setup-add' | 'setup-save' | 'plan-rename' | 'plan-forget' | 'plan-checkpoint' | 'plan-levels' | 'interviews' | 'new' | 'help' | 'switch' | 'run' | 'simulation' | 'tries' | 'start-over' | 'save-file' | 'leave-file' | 'preview' | 'work' | 'go-on';
 
 export function ask(what: Asked): void {
   window.dispatchEvent(new CustomEvent<Asked>('wizard', { detail: what }));
@@ -187,6 +188,8 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   add('view.before', 'Show the view before, round to the last before the first', () => (switching() ? goAlong(-1) : false), switching);
   const building = () => !actions.connecting() && state()?.phase === 'approved' && (!state()?.building || Boolean(now()?.work?.build));
   add('team.start', 'Build: your agents start working on the cards that can start now; then Stop, and Start again', () => (building() ? ask('team-start') : false), building);
+  const goes = () => !actions.connecting() && Boolean(goingOn(now()));
+  add('build.goon', 'Go on: build what a checkpoint or the end of a milestone held back for you', () => (goes() ? ask('go-on') : false), goes);
   add('spec.approve', 'Approve the spec and its prototype', () => {
     if (typing() || state()?.phase !== 'spec') return false;
     ask('approve');
@@ -292,6 +295,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
         a: 'row.add',
         'mod+s': 'view.save',
         'alt+b': 'team.start',
+        'alt+g': 'build.goon',
         b: 'plan.board',
         g: 'plan.graph',
         l: 'plan.levels',

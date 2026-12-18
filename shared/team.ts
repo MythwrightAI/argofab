@@ -58,6 +58,10 @@ export interface Team {
 export const INTERVIEWER: Member = { name: 'interviewer', does: 'work', workstreams: [], program: '', model: '', count: 1, may: 'edit', brought: false, told: '', also: ['lead', 'review'], interviewer: true };
 
 /** The team as it stands: the agent of the interview is always on it, first. */
+/** Whether the end of a milestone holds what comes after it for the person (argofab-130): where the person approves each
+ *  milestone, not each card. */
+export const holdsMilestones = (team: Team | null): boolean => teamOf(team).approves !== 'card';
+
 export function teamOf(team: Team | null): Team {
   if (!team) return { members: [INTERVIEWER], seats: 1, needed: 1, approves: 'milestone' };
   const others = team.members.filter((one) => !one.interviewer);
@@ -331,7 +335,7 @@ export function mythwrightTeam(team: Team, project: string, version: number): st
 }
 
 const WORDS: Record<Does, string> = {
-  lead: "You lead this build: keep its plan in docs/plans/, true to the approved spec, and answer the workers' questions in the channel. Propose a change to the team as an ask; take no cards yourself. A card labelled checkpoint is where the person wants to see a prototype: when it is done, show them one in the channel and hold the cards after it until they say go on.",
+  lead: "You lead this build: keep its plan in docs/plans/, true to the approved spec, and answer the workers' questions in the channel. Propose a change to the team as an ask; take no cards yourself. A card labelled checkpoint, and the end of each milestone, is where the person wants to see a prototype: when it is done, show them one in the channel. The cards after it are held until they press Go on.",
   work: "You work this project's cards, one at a time: do what the card asks and no more, and say plainly what you did and what is left.",
   review: 'You look over work others did on the cards of this project. You change nothing yourself. You say what is wrong exactly enough for whoever did the work to put it right, or that nothing is.',
   discuss: '',

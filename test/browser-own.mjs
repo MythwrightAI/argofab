@@ -13,6 +13,7 @@ import { chatBeside } from './browser-side.mjs';
 import { longChoices } from './browser-long.mjs';
 import { afterApproved } from './browser-after.mjs';
 import { buildStopped } from './browser-stopped.mjs';
+import { buildWaits } from './browser-gates.mjs';
 import { teamOfTwo } from './browser-team.mjs';
 import { waitsShown } from './waiting.mjs';
 import { designOwn } from './browser-design.mjs';
@@ -31,6 +32,7 @@ export async function onTheirOwn({ said, shots }) {
   await longChoices({ said, shots });
   await afterApproved({ said, shots });
   await buildStopped({ said, shots });
+  await buildWaits({ said, shots });
   await agentAway({ said, shots });
   await teamOfTwo({ said, shots });
   await designOwn({ said, shots });
