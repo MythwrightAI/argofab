@@ -1,0 +1,16 @@
+/* Where the mark of background work stands (argofab-69): the window's foot, at its left, over nothing that is pressed. How
+   it looks is moon glass's. */
+.work-foot {
+  position: fixed;
+  left: 10px;
+  bottom: 6px;
+  z-index: 20;
+  max-width: calc(100vw - 20px);
+}
+
+/* A prototype may have a foot of its own: from approval on its view leaves the mark a strip, whether or not something runs
+   just then, so the prototype does not jump as an agent begins. */
+:root[data-work] #pane-prototype {
+  box-sizing: border-box;
+  padding-bottom: 34px;
+}

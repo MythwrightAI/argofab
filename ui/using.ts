@@ -16,7 +16,11 @@ const keep = () => {
 };
 const shown = () => document.querySelector<HTMLIFrameElement>(SHOWN);
 
-const used = () => void (last = Date.now());
+const heard = new Set<() => void>();
+const used = () => {
+  last = Date.now();
+  for (const one of heard) one();
+};
 addEventListener('keydown', used, { capture: true, passive: true });
 addEventListener('pointerdown', used, { capture: true, passive: true });
 addEventListener('focusin', keep, true);
@@ -27,6 +31,12 @@ addEventListener('message', (event) => {
   used();
   keep();
 });
+
+/** Calls `act` at each key or press of the person's, in the panel or in the prototype on show; what it gives back stops it. */
+export function listenUsed(act: () => void): () => void {
+  heard.add(act);
+  return () => void heard.delete(act);
+}
 
 /** Quiet now: the keyboard is not in the prototype on show, and nothing was pressed for a few seconds, there or here. */
 export function quiet(): boolean {

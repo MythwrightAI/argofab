@@ -4,11 +4,13 @@
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { ROOT } from '../shared/brand.ts';
 import { unsavedSaid } from '../cli/grant.ts';
+import { KEY_SCOPES } from '../server/mythwright.ts';
 // @ts-expect-error: a plain module of the checks, with no types of its own
 import { standinFactory } from './standin-factory.mjs';
 
@@ -21,11 +23,11 @@ after(async () => {
 });
 
 /** `grant` run as the person runs it, against the stand-in factory with the stand-in mw. */
-const grant = (config: string, more: Record<string, string> = {}) =>
+const grant = (config: string, more: Record<string, string> = {}, at: string = factory.url) =>
   new Promise<{ status: number | null; stdout: string; stderr: string }>((done) => {
     const env: Record<string, string | undefined> = { ...process.env, ARGOFAB_CONFIG_DIR: join(scratch, config), ARGOFAB_MW: join(ROOT, 'test', 'standin-mw.mjs'), STANDIN_MW_STATE: join(scratch, `${config}.json`), STANDIN_MW_KEY: 'standin-token', ...more };
     for (const name of ['MW_TOKEN', 'MW_TOKEN_FILE', 'ARGOFAB_MW_URL']) delete env[name];
-    const child = spawn(process.execPath, [join(ROOT, 'cli', 'main.ts'), 'grant', '--factory', factory.url, '--data', join(scratch, `${config}-data`)], { env });
+    const child = spawn(process.execPath, [join(ROOT, 'cli', 'main.ts'), 'grant', '--factory', at, '--data', join(scratch, `${config}-data`)], { env });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => (stdout += chunk));
@@ -58,6 +60,31 @@ test('where mw makes no key, what it said is passed on with what to do', async (
   assert.equal(said.status, 1);
   assert.match(said.stderr, /the stand-in does not do `key/);
   assert.match(said.stderr, /grant: Mythwright made no key at .* \(it said why above\)\. Sign in there as yourself first/);
+});
+
+test('a key from before the panel needed more is replaced, saying which to take away; one that holds it all is kept', async () => {
+  const holds: Record<string, readonly string[]> = { old: KEY_SCOPES.filter((one) => !/^projects:/.test(one)), whole: KEY_SCOPES };
+  const server = createServer((request, response) => {
+    const key = String(request.headers.authorization ?? '').replace('Bearer ', '');
+    response.statusCode = request.url === '/api/me' && holds[key] ? 200 : 404;
+    response.end(JSON.stringify(holds[key] ? { principal: { key: `cred_${key}`, scopes: holds[key] } } : { error: { message: 'there is none' } }));
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const at = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const file = join(scratch, 'older', 'mythwright', `${at.replace('://', '-').replace(':', '-')}.key`);
+  try {
+    mkdirSync(join(scratch, 'older', 'mythwright'), { recursive: true });
+    writeFileSync(file, 'old\n', { mode: 0o600 });
+    const said = await grant('older', { STANDIN_MW_KEY: 'whole', STANDIN_MW_APPLICATION: '1' }, at);
+    assert.equal(said.status, 0, said.stderr);
+    assert.equal(readFileSync(file, 'utf8').trim(), 'whole');
+    assert.match(said.stdout, /lacked projects:stop, projects:start, projects:quiet: take it away with mw key revoke cred_old\./);
+    const again = await grant('older', { STANDIN_MW_KEY: 'another', STANDIN_MW_APPLICATION: '1' }, at);
+    assert.match(again.stdout, /holds its own key for .* already/);
+    assert.equal(readFileSync(file, 'utf8').trim(), 'whole');
+  } finally {
+    server.close();
+  }
 });
 
 test('any other refusal of the template is said in the same one sentence, with why', () => {

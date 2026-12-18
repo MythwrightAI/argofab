@@ -279,7 +279,8 @@ function Guides() {
 }
 
 function About({ meta }: { meta: Meta }) {
-  const engine = useTold()?.engine;
+  const told = useTold();
+  const engine = told?.engine;
   return (
     <dl class="help-about">
       <dt>{meta.name}</dt>
@@ -291,6 +292,12 @@ function About({ meta }: { meta: Meta }) {
           <dt>Powered by Mythwright</dt>
           <dd class="help-engine">{engine.trouble ?? (engine.running ? `The open-source engine ${meta.name} builds with, version ${engine.version}, inside this app.` : 'Starting.')}</dd>
           {engine.differs && <dd class="help-engine-differs">{engine.differs}</dd>}
+        </>
+      )}
+      {told?.work && !told.work.can && (
+        <>
+          <dt>Background work</dt>
+          <dd class="help-work">Pausing it, or having it quiet while you work, needs a newer Mythwright than this one.</dd>
         </>
       )}
       <dt>Repository</dt>

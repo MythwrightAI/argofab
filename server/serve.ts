@@ -31,6 +31,7 @@ import { Progress } from './progress.ts';
 import { approvalWait, figuresIn, sectionsIn } from '../shared/shaping.ts';
 import type { Told } from './told.ts';
 import { tasksOf, TasksRefused } from '../shared/waiting.ts';
+import { WORK_CHOICES } from '../shared/work.ts';
 import { BuildRefused, Building } from './building.ts';
 import { ChannelInterview, interviewerPage, LOOK_FILE } from './channelled.ts';
 import { Engine } from './engine.ts';
@@ -38,7 +39,8 @@ import { Factory } from './factory.ts';
 import { connected, connectionTold, either } from './mythwright.ts';
 import { Offered } from './offered.ts';
 import { cannotSwitch, inUse } from '../shared/offered.ts';
-import { isPicture, keep, kept, PICTURES, setDuration, settings } from './uploads.ts';
+import { isPicture, keep, kept, PICTURES, setBackground, setDuration, settings } from './uploads.ts';
+import { Work } from './work.ts';
 import type { Session } from './store.ts';
 import { Store } from './store.ts';
 import { Watched } from './watched.ts';
@@ -122,6 +124,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   const offered = new Offered(factory, () => changed());
   const building = new Building(store, factory, () => changed());
   const channelled = new ChannelInterview(store, factory, () => changed(), () => profile.value);
+  const work = new Work({ factory, reached: () => Boolean(connection.where() || engine?.told().running), kept: () => settings(store.dir).background, keep: (choice) => setBackground(store.dir, choice), changed: () => changed(), now: options.now });
   const hood = new Hood({ store, factory, developer: () => profile.value.developer, commands: () => commands.lines(), channelLines: (session) => channelled.hood(session), changed: () => changed() });
   // The page is told when the panel is built again with the server running (a change to the page alone): it reloads
   // itself at once rather than at the next thing that happens. The system says so; nothing looks.
@@ -163,16 +166,21 @@ export async function serve(options: Options): Promise<{ port: number; server: S
     // In an interview held in a channel the agent is the factory's (decision 0031): started by it, or the person's own,
     // connected or away as the factory says.
     const theirs = held?.agents.find((one) => one.how === 'started' || one.joined);
-    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), program: theirs.adapter ?? null, asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null, offered: null, asking: false, cannot: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt, progress: makingTold(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, planBlocks: said.planBlocks, channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
+    if (session && held) return { agent: theirs ? { name: theirs.name, joined: theirs.joined ?? theirs.since, model: theirs.model ?? theirs.adapter ?? '', models: channelled.modelsOf(theirs), program: theirs.adapter ?? null, asked: null, askedList: false, lastListening: theirs.connected ? null : (theirs.left ?? null), tookOver: null, lists: theirs.how === 'started' ? 'mythwright' : null, offered: null, asking: false, cannot: null } : null, build: buildOf(dist), waiting: false, listening: Boolean(theirs?.connected), working: Boolean(channelled.atWork(session, theirs)?.length), nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: store.readOf(session), readAt, progress: makingTold(session), atWork: channelled.atWork(session, theirs), session: { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, planBlocks: said.planBlocks, work: work.told(), channel: { project: held.project, channel: held.channel, held: Boolean(held.held) }, profile: profileTold(), look: lookNow };
     const own = doors.agent();
     // Its own list stands; where it named none, what Mythwright lists for its program.
     const listed = own && !own.models.length ? offered.of(own) : null;
-    return { agent: own && { ...own, program: null, lists: 'agent', models: listed ? listed.models.map((one) => one.id) : own.models, offered: listed && { by: listed.by, labels: Object.fromEntries(listed.models.map((one) => [one.id, one.label])), using: inUse(own.model, listed.models) }, asking: offered.isAsking(own), cannot: own.asked ? null : cannotSwitch(session?.entries ?? [], own.model) }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt, progress: makingTold(session), atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, planBlocks: said.planBlocks, channel: null, profile: profileTold(), look: lookNow };
+    return { agent: own && { ...own, program: null, lists: 'agent', models: listed ? listed.models.map((one) => one.id) : own.models, offered: listed && { by: listed.by, labels: Object.fromEntries(listed.models.map((one) => [one.id, one.label])), using: inUse(own.model, listed.models) }, asking: offered.isAsking(own), cannot: own.asked ? null : cannotSwitch(session?.entries ?? [], own.model) }, build: buildOf(dist), waiting: waiters.size > 0, listening: agentState.listening, working: agentState.working, nudgeAfterMs: said.nudgeAfterMs, front: { line: said.frontLine, examples: said.frontExamples }, read: session ? store.readOf(session) : 0, readAt, progress: makingTold(session), atWork: null, session: session && { ...slim(session), brief: briefOf(session.state) }, making: building.told(session), engine: engine && !connection.where() ? engine.told() : null, figured: figuredOf(session?.id), interview: said.interview, planBlocks: said.planBlocks, work: work.told(), channel: null, profile: profileTold(), look: lookNow };
   };
 
+  const watchWork = () => {
+    const open = store.open();
+    work.watch(open ? (store.channelOf(open)?.project ?? open.state.project ?? null) : null);
+  };
   const changed = () => {
     building.watch(store.open());
     channelled.watch(store.open());
+    watchWork();
     const data = `event: state\ndata: ${JSON.stringify(told())}\n\n`;
     for (const stream of streams) stream.write(data);
     for (const wake of [...waiters]) wake();
@@ -699,6 +707,17 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         throw new Answer(409, (error as Error).message);
       }
     }
+    // Background work (argofab-69): one of its three choices pressed, and that the person is using the panel.
+    if (path === '/api/work') {
+      const choice = WORK_CHOICES.find((one) => one === body.choice);
+      if (!choice) throw new Answer(400, `Say which: ${WORK_CHOICES.join(', ')}.`);
+      await built(() => work.choose(choice));
+      return send(response, 200, { work: work.told() });
+    }
+    if (path === '/api/work/using') {
+      await work.using();
+      return send(response, 200, {});
+    }
     if (path === '/api/settings') {
       // The panel's Help and settings: the nudge's wait and how long an agent may work unheard, written to <data>/settings.toml.
       try {
@@ -915,6 +934,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
   const address = server.address();
   port = typeof address === 'object' && address ? address.port : options.port;
   building.watch(store.open());
+  watchWork();
   // With the panel, never holding its first page up.
   if (engine && !connection.where()) void engine.start();
   return {
@@ -929,6 +949,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
         rebuilt?.close();
         profile.stop();
         look.stop();
+        work.stop();
         clearTimeout(settle);
         // Listening as it stops (a wait held, or within the grace): kept as when it last listened, as it stops.
         const listened = agentState.stop();

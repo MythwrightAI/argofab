@@ -6,7 +6,8 @@
 // which Mythwright factory the spec is built in (`factory_url`), and how long what the person sent may sit unread
 // before the panel offers a nudge for their agent (`nudge_after`, 45 seconds to start), how long the agent may
 // work unheard before it reads as inactive (`working_for`, 10 minutes to start), and where an interview is held
-// (`interview`: `files`, the default, or `channel`, decision 0030).
+// (`interview`: `files`, the default, or `channel`, decision 0030), and whether background work is turned down while the
+// panel is in use (`background`: `quiet`, the default, or `on`, argofab-69).
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
@@ -14,6 +15,7 @@ import type { Attached } from '../shared/session.ts';
 import { EXAMPLES } from '../shared/examples.ts';
 import type { BlocksRange } from '../shared/blocks.ts';
 import { BLOCKS_USUAL, readBlocks } from '../shared/blocks.ts';
+import type { WorkKept } from '../shared/work.ts';
 import { writeWhole } from './files.ts';
 
 export interface Settings {
@@ -33,6 +35,8 @@ export interface Settings {
   /** How many building blocks the plan's top should have (`plan_blocks`, decision 0049): the agent is told where its
    *  plan has another number, and a plan with none is shown one for each workstream past the most. Null: off. */
   planBlocks: BlocksRange | null;
+  /** Whether background work is turned down while the panel is in use (argofab-69). Paused is never here: it is Mythwright's. */
+  background: WorkKept;
 }
 
 export const FRONT_LINE = 'Describe your next workspace';
@@ -52,8 +56,8 @@ export function durationMs(said: string): number | null {
 export function settings(data: string): Settings {
   const file = join(data, 'settings.toml');
   if (!existsSync(file)) {
-    writeWhole(file, `# What the panel's server holds to. Read each time it is needed, so a change holds at once.\n\n# How large one attached file may be, in megabytes.\nmax_file_mb = 20\n\n# A Mythwright of your own to build in, as http://127.0.0.1:7700, in place of the one inside this app; grant it\n# a key first (grant --factory <its address>). Empty: the one inside.\nfactory_url = ""\n\n# How long what you sent may sit unread by your agent before the panel offers a nudge to paste to it.\nnudge_after = "45s"\n\n# How long your agent may work on what you sent, saying nothing, before the panel calls it inactive. The nudge\n# waits for that too.\nworking_for = "10m"\n\n# The front screen's line, and the examples its field types out in turn (one a line in the list).\nfront_line = "${FRONT_LINE}"\nfront_examples = [\n${FRONT_EXAMPLES.map((one) => `  "${one}",`).join('\n')}\n]\n\n# Where an interview is held: "files", in its own files here, needing no Mythwright; "channel", in a Mythwright\n# project's channel from its first message (at factory_url above). A session keeps where it began.\ninterview = "files"\n\n# How many building blocks the plan's top should have, the big parts of the editor each with its own parts: the least\n# and the most, or "off". Your agent is told where its plan has another number, and keeps it if it has a reason.\nplan_blocks = "${BLOCKS_USUAL}"\n`);
-    return { maxFileMb: 20, factoryUrl: '', nudgeAfterMs: NUDGE_AFTER_MS, workingForMs: WORKING_FOR_MS, frontLine: FRONT_LINE, frontExamples: FRONT_EXAMPLES, interview: 'files', planBlocks: readBlocks(BLOCKS_USUAL) };
+    writeWhole(file, `# What the panel's server holds to. Read each time it is needed, so a change holds at once.\n\n# How large one attached file may be, in megabytes.\nmax_file_mb = 20\n\n# A Mythwright of your own to build in, as http://127.0.0.1:7700, in place of the one inside this app; grant it\n# a key first (grant --factory <its address>). Empty: the one inside.\nfactory_url = ""\n\n# How long what you sent may sit unread by your agent before the panel offers a nudge to paste to it.\nnudge_after = "45s"\n\n# How long your agent may work on what you sent, saying nothing, before the panel calls it inactive. The nudge\n# waits for that too.\nworking_for = "10m"\n\n# The front screen's line, and the examples its field types out in turn (one a line in the list).\nfront_line = "${FRONT_LINE}"\nfront_examples = [\n${FRONT_EXAMPLES.map((one) => `  "${one}",`).join('\n')}\n]\n\n# Where an interview is held: "files", in its own files here, needing no Mythwright; "channel", in a Mythwright\n# project's channel from its first message (at factory_url above). A session keeps where it began.\ninterview = "files"\n\n# How many building blocks the plan's top should have, the big parts of the editor each with its own parts: the least\n# and the most, or "off". Your agent is told where its plan has another number, and keeps it if it has a reason.\nplan_blocks = "${BLOCKS_USUAL}"\n\n# What your agents do in the background: "quiet", turned down while you are using this; "on", never turned down.\nbackground = "quiet"\n`);
+    return { maxFileMb: 20, factoryUrl: '', nudgeAfterMs: NUDGE_AFTER_MS, workingForMs: WORKING_FOR_MS, frontLine: FRONT_LINE, frontExamples: FRONT_EXAMPLES, interview: 'files', planBlocks: readBlocks(BLOCKS_USUAL), background: 'quiet' };
   }
   const text = readFileSync(file, 'utf8');
   const found = text.match(/^\s*max_file_mb\s*=\s*(\d+(?:\.\d+)?)/m);
@@ -65,13 +69,14 @@ export function settings(data: string): Settings {
   const listed = text.match(/^\s*front_examples\s*=\s*\[([\s\S]*?)\]/m)?.[1];
   const examples = (listed !== undefined ? [...listed.matchAll(/"([^"]*)"/g)].map((one) => one[1]!) : text.match(/^\s*front_examples\s*=\s*"([^"]*)"/m)?.[1]?.split('|'))?.map((one) => one.trim()).filter(Boolean);
   const interview = text.match(/^\s*interview\s*=\s*"([^"]*)"/m)?.[1]?.trim() === 'channel' ? 'channel' : 'files';
+  const background = text.match(/^\s*background\s*=\s*"([^"]*)"/m)?.[1]?.trim() === 'on' ? 'on' : 'quiet';
   let planBlocks: BlocksRange | null;
   try {
     planBlocks = readBlocks(text.match(/^\s*plan_blocks\s*=\s*"([^"]*)"/m)?.[1] ?? BLOCKS_USUAL);
   } catch {
     planBlocks = readBlocks(BLOCKS_USUAL);
   }
-  return { maxFileMb: found ? Number(found[1]) : 20, factoryUrl: factory?.[1]?.trim() ?? '', nudgeAfterMs: (nudge && durationMs(nudge[1]!)) ?? NUDGE_AFTER_MS, workingForMs: (working && durationMs(working[1]!)) ?? WORKING_FOR_MS, frontLine: line || FRONT_LINE, frontExamples: examples?.length ? examples : FRONT_EXAMPLES, interview, planBlocks };
+  return { maxFileMb: found ? Number(found[1]) : 20, factoryUrl: factory?.[1]?.trim() ?? '', nudgeAfterMs: (nudge && durationMs(nudge[1]!)) ?? NUDGE_AFTER_MS, workingForMs: (working && durationMs(working[1]!)) ?? WORKING_FOR_MS, frontLine: line || FRONT_LINE, frontExamples: examples?.length ? examples : FRONT_EXAMPLES, interview, planBlocks, background };
 }
 
 /** The durations Help and settings sets, each with its bounds and what it is, as a refusal says it. */
@@ -80,18 +85,25 @@ const DURATIONS = {
   working_for: { least: 10_000, most: 7_200_000, refused: 'is not how long an agent may work unheard: say it as 90s, 10m or 30m, between ten seconds and two hours' },
 };
 
-/** One of them set from the panel's Help and settings: its line in `<data>/settings.toml` written in place (or added),
- *  the rest of the file as it was. */
+/** A line of `<data>/settings.toml` written in place (or added), the rest of the file as it was. */
+function setLine(data: string, key: string, said: string): void {
+  settings(data);
+  const file = join(data, 'settings.toml');
+  const text = readFileSync(file, 'utf8');
+  const line = `${key} = "${said}"`;
+  const there = new RegExp(`^\\s*${key}\\s*=.*$`, 'm');
+  writeWhole(file, there.test(text) ? text.replace(there, line) : `${text.replace(/\n*$/, '\n')}\n${line}\n`);
+}
+
+/** Whether background work is turned down while the panel is in use, as the person chose it. */
+export const setBackground = (data: string, choice: WorkKept): void => setLine(data, 'background', choice);
+
+/** One of them set from the panel's Help and settings. */
 export function setDuration(data: string, key: keyof typeof DURATIONS, said: string): number {
   const { least, most, refused } = DURATIONS[key];
   const ms = durationMs(said);
   if (ms === null || ms < least || ms > most) throw new Error(`"${said}" ${refused}.`);
-  settings(data);
-  const file = join(data, 'settings.toml');
-  const text = readFileSync(file, 'utf8');
-  const line = `${key} = "${said.trim()}"`;
-  const there = new RegExp(`^\\s*${key}\\s*=.*$`, 'm');
-  writeWhole(file, there.test(text) ? text.replace(there, line) : `${text.replace(/\n*$/, '\n')}\n${line}\n`);
+  setLine(data, key, said.trim());
   return ms;
 }
 

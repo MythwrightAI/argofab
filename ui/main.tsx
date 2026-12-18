@@ -48,6 +48,7 @@ import type { ViewId } from './views.ts';
 import { readyNow, sayReady } from './ready.ts';
 import { stillMaking } from './shaping.tsx';
 import { choose, chosenView, seenAll, track } from './views.ts';
+import { WorkFoot } from './work.tsx';
 
 type Stage = 'loading' | 'front' | 'connect' | 'session';
 
@@ -371,6 +372,7 @@ function Shell() {
         <Sheet app={app} />
         <Interviews />
         <NewProject start={() => void startNew()} />
+        {stage !== 'loading' && <WorkFoot meta={meta} />}
         <Help app={app} meta={meta} />
           {told && <StepsTable told={told} />}
       </Guard>

@@ -26,6 +26,7 @@ const CONTENT = [
   '.steprail .column-name',
   '.steprail .mg-outline-line:not(.mg-outline-line-section)',
   '.column-foot',
+  '.work-foot .mg-background-mark',
   '.front-column .column-item',
   '.mg-stage-slide[data-place="here"] .card-question',
   '.mg-stage-slide[data-place="here"] .card-why',

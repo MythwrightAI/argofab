@@ -98,3 +98,4 @@ that exists, and this index to every entry with its status and date.
 | [0048](0048-the-engine-a-release-carries-and-the-version-it-was-tested-with.md) | The engine a release carries, and the Mythwright version it was tested with | accepted | 2026-12-16 |
 | [0049](0049-the-plan-in-layers-the-root-agent-and-developer-tools.md) | The plan in layers, the root agent to talk to, and the rest behind Developer tools | accepted | 2026-12-16 |
 | [0050](0050-the-package-one-folder-that-carries-what-it-runs.md) | The package: one folder that carries what it runs, its engine from a Mythwright release | accepted | 2026-12-16 |
+| [0051](0051-background-work-read-of-mythwright-and-pressed-there.md) | Background work is read of Mythwright and pressed there, and the panel's key may do so | proposed | 2026-12-18 |

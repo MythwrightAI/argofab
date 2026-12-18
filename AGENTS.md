@@ -172,6 +172,12 @@ The first half, the interview, is README.md's *The wizard*. Where things are:
   the project's title and the prototype's own options unless its options say otherwise, `pictureOf`, argofab-35); the panel hears the template's layout from
   its frame (`ui/layout.tsx`) and the person's changes go to the agent as the entry `layout`, said in words by
   `shared/layout.ts`. `test/standin-template.mjs` is the stand-in that does so, driven by `test/browser-template.mjs`.
+- Background work (argofab-69, decision 0051): moon glass's `BackgroundWork` at the window's foot (`ui/work.tsx`; Alt+Shift+P),
+  over Mythwright's `/api/work` (`server/work.ts`, followed by its events; the words and choices `shared/work.ts`). Paused is
+  Mythwright's alone, asked as a safe stop; On or Quiet while I work is kept as `background` in `<data>/settings.toml`, and
+  Quiet, a lease of ten minutes there, is asked for again while the panel is in use. It reaches all of the panel's own
+  engine, or this interview's project alone in a Mythwright the person connected. One without the route (asked, never told by
+  its version) has no mark, key or line, and About says why. `test/browser-work.mjs`; the stand-in is `test/standin-work.mjs`.
 - While the agent works the stage says what it heard, what it is at, for how long and what is settled so far
   (argofab-76): `ui/waiting.tsx`, its plain values `shared/waiting.ts`; `server/progress.ts` holds what the agent last
   did at the panel's door and the list it says with `argofab doing`, in memory, in the shape of Mythwright's

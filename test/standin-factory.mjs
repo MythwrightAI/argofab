@@ -14,6 +14,7 @@ import { createServer } from 'node:http';
 import { readToml } from '../shared/toml.ts';
 import { channelRoutes } from './standin-channels.mjs';
 import { partRoutes } from './standin-parts.mjs';
+import { workRoutes, workTakes } from './standin-work.mjs';
 
 const KINDS = [
   { title: 'Feature', colour: 'purple', description: 'A new capability or request' },
@@ -32,7 +33,7 @@ class Refused extends Error {
   }
 }
 
-export async function standinFactory({ file, token, port = 0, engine = null }) {
+export async function standinFactory({ file, token, port = 0, engine = null, work = true }) {
   const state = { projects: {}, agents: [], aliases: {}, forgotten: [], seq: 0 };
   const streams = new Set();
   /** The agents it does not start with a stream of their own open (since when, how many), and when each last left. */
@@ -108,6 +109,7 @@ export async function standinFactory({ file, token, port = 0, engine = null }) {
   }
   /** What a request takes beyond the panel's everyday key, as Mythwright 0.5 asks it. */
   const takes = (method, path, body) => {
+    if (method === 'POST' && path === '/api/work') return workTakes(body);
     if (method === 'POST' && (path === '/api/packages' || path === '/api/parts/workspace')) return ['admin'];
     if (method === 'PUT' && path.startsWith('/api/agent/templates/')) return ['admin'];
     if (method === 'POST' && path.endsWith('/environments')) return ['shell', 'secrets:use'];
@@ -117,6 +119,8 @@ export async function standinFactory({ file, token, port = 0, engine = null }) {
     return [];
   };
   const keyed = (method, path, body, secret) => {
+    const mine = scoped.get(secret);
+    if (method === 'GET' && path === '/api/me' && mine) return { actor: 'user:standin', account: { id: 'standin', name: 'Stand-in', role: 'owner' }, principal: { kind: 'user', key: mine.id, name: mine.name, scopes: mine.scopes } };
     if (method === 'POST' && path === '/api/credentials') {
       const made = { id: `key_${(state.keys ?? []).length + 1}`, name: body.name, scopes: body.scopes, secret: `standin_key_${Math.random().toString(36).slice(2)}`, revoked: false };
       state.keys = [...(state.keys ?? []), made];
@@ -140,8 +144,12 @@ export async function standinFactory({ file, token, port = 0, engine = null }) {
   state.pages = [];
   const channels = channelRoutes({ state, emit: (topic, data) => emit(topic, data), Refused, projectOf, idOf });
   const parts = partRoutes({ state, emit: (topic, data) => emit(topic, data), Refused, projectOf, idOf });
+  // `work: false` is a Mythwright from before it could turn background work down.
+  const worked = work ? workRoutes({ state, emit: (topic, data) => emit(topic, data), Refused }) : null;
   const route = async (method, path, query, body, who) => {
     let found;
+    const stands = worked?.route(method, path, query, body);
+    if (stands !== undefined) return stands;
     const said = channels(method, path, query, body, who) ?? parts(method, path, query, body, who);
     if (said !== undefined) return said;
     if (method === 'GET' && path === '/api/me') return { actor: who, account: { id: who.split(':')[1], name: 'Stand-in', role: 'owner' } };
@@ -460,6 +468,9 @@ export async function standinFactory({ file, token, port = 0, engine = null }) {
   return {
     url: `http://127.0.0.1:${server.address().port}`,
     state,
+    /** What a project has at work, and its work stopped by somebody else: a check's. */
+    working: worked?.working,
+    hold: worked?.hold,
     /** A credential an agent of that name signs in with, as an external agent's join gives one. */
     agentToken: (name) => {
       const made = `standin_agent_${name}_${tokens.size}`;

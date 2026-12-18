@@ -151,6 +151,26 @@ try {
   await panel.post('/api/profile', { developer: false });
   said(`a card's build is read whole with the panel's key, and with Developer tools on the project's ${hood.body.channels.length} channels, ${hood.body.tables.length} tables and ${hood.body.processes.length} processes, and its runs`);
 
+  // Background work (argofab-69): its three choices pressed in the panel, as the engine then says the work stands; on one
+  // without the route, that the panel knows it.
+  const work = (await panel.until('how background work stands', (now) => Boolean(now.work))).work;
+  if (work.can) {
+    const stands = async (state: string) => {
+      let now = '';
+      for (const end = Date.now() + 15_000; Date.now() < end && now !== state; await new Promise((done) => setTimeout(done, 50))) now = (await asKey('GET', '/api/work?project=tile-forge')).body.state;
+      assert.equal(now, state);
+    };
+    assert.equal(work.choice, 'quiet', 'a new engine begins at Quiet while I work');
+    await panel.post('/api/work/using');
+    await stands('quiet');
+    await panel.post('/api/work', { choice: 'paused' });
+    await stands('stopped');
+    await panel.until('paused, as the panel shows it', (now) => now.work.choice === 'paused' && !now.work.finishing);
+    await panel.post('/api/work', { choice: 'on' });
+    await stands('on');
+    said('background work is quiet while the panel is used, paused and on again, with the panel’s own key');
+  } else said(`this Mythwright (${up.engine.version}) cannot turn background work down, and the panel knows it`);
+
   // An agent the engine starts, on the stand-in's package: where its mw goes, and as whom. Added as the owner would,
   // through the one door the panel has for it, with a manifest of the check's own.
   await served.engine!.raised(['admin'], async (way) => {

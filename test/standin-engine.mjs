@@ -36,7 +36,7 @@ if (args[0] === 'version') {
     rmSync(serving, { force: true });
     process.exit(0);
   };
-  const factory = await standinFactory({ file: process.env.STANDIN_FACTORY ?? join(data, '..', 'standin.json'), port: Number(flag('listen').split(':')[1]), engine: { data, end, version } }).catch((error) => fail(3, `the address ${flag('listen')} is something else's (${error.code}).`));
+  const factory = await standinFactory({ file: process.env.STANDIN_FACTORY ?? join(data, '..', 'standin.json'), port: Number(flag('listen').split(':')[1]), engine: { data, end, version }, work: process.env.STANDIN_ENGINE_WORK !== 'none' }).catch((error) => fail(3, `the address ${flag('listen')} is something else's (${error.code}).`));
   writeFileSync(serving, `${flag('listen')}\n`);
   process.once('SIGTERM', end);
   console.log(`Mythwright is running at ${factory.url}`);

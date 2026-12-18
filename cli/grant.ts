@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { brand, dataDir, env } from '../shared/brand.ts';
-import { KEY_SCOPES, keyFile, trim } from '../server/mythwright.ts';
+import { KEY_SCOPES, keyFile, lacking, trim } from '../server/mythwright.ts';
 import { TEMPLATE, templateText, templateWanted } from '../server/channelled.ts';
 import { settings } from '../server/uploads.ts';
 
@@ -27,16 +27,19 @@ export async function grantCommand(flags: Record<string, string | boolean | unde
   }
   const program = env('MW') ?? 'mw';
   const file = keyFile(url);
-  // A key granted before that the factory still takes is kept (a second would be one more to revoke); only the
-  // template is seen to again.
+  // A key granted before that the factory still takes, and that holds what the panel needs now, is kept (a second
+  // would be one more to revoke); only the template is seen to again.
   const held = existsSync(file) ? readFileSync(file, 'utf8').trim() : '';
-  const takes = held && (await fetch(`${url}/api/me`, { headers: { authorization: `Bearer ${held}` }, signal: AbortSignal.timeout(30_000) }).then((answer) => answer.ok, () => false));
+  const me = held ? await fetch(`${url}/api/me`, { headers: { authorization: `Bearer ${held}` }, signal: AbortSignal.timeout(30_000) }).then((answer) => (answer.ok ? answer.json() : null), () => null) : null;
+  const lacks = me ? lacking(me) : [];
+  const takes = Boolean(me) && !lacks.length;
   const key = takes ? held : make(program, url);
   if (!key) return 1;
   if (!takes) keep(file, key);
   const unsaved = await template(program, url, file, key);
   console.log(takes ? `${brand.name} holds its own key for ${url} already, in ${file}: ${KEY_SCOPES.join(', ')}.` : `${brand.name} holds its own key for ${url} now, kept in ${file} for you alone: ${KEY_SCOPES.join(', ')}.`);
   console.log(`Mythwright names what it does as the key ${brand.id}. mw keys lists it; mw key revoke <id> takes it away, and ${brand.name} stops at once.`);
+  if (lacks.length) console.log(`The one it held before lacked ${lacks.join(', ')}: take it away with mw key revoke ${me.principal?.key ?? '<id>'}.`);
   // The key is granted all the same: what the template's absence costs is said once, as what is so, never as an error.
   if (unsaved) console.log(unsaved);
   return 0;

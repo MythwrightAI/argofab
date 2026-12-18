@@ -29,7 +29,7 @@ import { join } from 'node:path';
 import { brand, env, ROOT } from '../shared/brand.ts';
 import { MYTHWRIGHT } from './about.ts';
 import type { Reached, Way } from './mythwright.ts';
-import { KEY_SCOPES, MythwrightRefused } from './mythwright.ts';
+import { KEY_SCOPES, lacking, MythwrightRefused } from './mythwright.ts';
 
 const EXE = process.platform === 'win32' ? '.exe' : '';
 
@@ -318,15 +318,19 @@ export class Engine implements Way {
     });
   }
 
-  /** The kept key: the one there is while the engine takes it, else a new one. */
+  /** The kept key: the one there is while the engine takes it and it holds what the panel needs, else a new one. One
+   *  from an earlier panel that holds less is revoked after, and the teams it set up go on. */
   private async keyed(): Promise<void> {
     const kept = this.read('key');
-    if (kept && (await this.takes(kept))) this.token = kept;
+    const me = kept ? await this.takes(kept) : null;
+    if (me && !lacking(me).length) this.token = kept;
     else {
       await this.asOwner(async (owner) => {
         const made = await this.ask(owner, 'POST', '/api/credentials', { name: brand.id, scopes: [...KEY_SCOPES] });
         this.token = String(made.token);
         this.keep('key', this.token);
+        const old = me?.principal?.key;
+        if (old) this.keep('unrevoked', [...this.read('unrevoked').split('\n').filter(Boolean), old].join('\n'));
       });
     }
     // The sign-in the program keeps for its first owner as it starts is not left there.
@@ -336,14 +340,14 @@ export class Engine implements Way {
     if (left.length) await this.asOwner((owner) => this.revoke(owner, left));
   }
 
-  /** Whether the engine takes a key: refused by it only where it says so. No answer says nothing of the key (a request
+  /** Whose key the engine takes it for, null where it does not: refused by it only where it says so. No answer says nothing of the key (a request
    *  sent down a connection to the one before it, on the same port, fails once), and is asked again. */
-  private async takes(key: string): Promise<boolean> {
+  private async takes(key: string): Promise<{ principal?: { key?: string } } | null> {
     for (let tried = 0; ; tried += 1) {
       try {
         const answer = await fetch(`${this.where()}/api/me`, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10_000) });
-        if (answer.ok) return true;
-        if (answer.status === 401 || answer.status === 403) return false;
+        if (answer.ok) return (await answer.json()) as { principal?: { key?: string } };
+        if (answer.status === 401 || answer.status === 403) return null;
       } catch (error) {
         if (tried >= 50) throw error;
       }

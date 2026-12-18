@@ -36,9 +36,13 @@ export const trim = (url: string) => url.replace(/\/+$/, '');
  * the interview's channel, pages and tables, the plan's cards, the interviewer's template and slot. A fleet's agents
  * hold `projects`, `channels`, `board`, `records` and `search`, and nobody gives what they do not hold, so the key holds
  * those areas whole; and each blueprint a project's setup applies is named (`run:<name>`), never every blueprint.
+ * Turning background work down, stopping it and starting it (argofab-69) are each held by their name alone.
  */
 export const KEY_SCOPES = [
   'projects',
+  'projects:stop',
+  'projects:start',
+  'projects:quiet',
   'channels',
   'board',
   'records',
@@ -52,6 +56,12 @@ export const KEY_SCOPES = [
   'emit:fleet.arranged',
   ...['project', 'agent', 'board', 'docs', 'fleet', 'cards', 'told', 'chain', 'arrangement', 'role', 'agent-reactions', 'pool', 'working', 'reviewing', 'table'].map((name) => `run:std/${name}`),
 ] as const;
+
+/** The scopes the panel needs that a key lacks, as `/api/me` says what it holds; none where it does not say. */
+export function lacking(me: unknown): string[] {
+  const held = (me as { principal?: { scopes?: unknown } } | null)?.principal?.scopes;
+  return Array.isArray(held) ? KEY_SCOPES.filter((one) => !held.includes(one)) : [];
+}
 
 /** Where the panel's key for a factory is kept: its own settings folder, one file an address. */
 export function keyFile(url: string): string {

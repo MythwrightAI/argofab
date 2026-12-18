@@ -14,6 +14,7 @@ import { teamOfTwo } from './browser-team.mjs';
 import { waitsShown } from './waiting.mjs';
 import { designOwn } from './browser-design.mjs';
 import { goneServer } from './browser-gone.mjs';
+import { workAtTheFoot, workNotThere } from './browser-work.mjs';
 
 export async function onTheirOwn({ said, shots }) {
   await runOneForMe({ said, shots });
@@ -28,5 +29,7 @@ export async function onTheirOwn({ said, shots }) {
   await teamOfTwo({ said, shots });
   await designOwn({ said, shots });
   await goneServer({ said });
+  await workAtTheFoot({ said, shots });
+  await workNotThere({ said });
   await waitsShown(said, join(shots, 'waiting'));
 }
