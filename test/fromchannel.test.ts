@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ChannelMessage } from '../shared/fromchannel.ts';
-import { askedIn, chosenIn, decideRefusal, entriesFromChannel, merged, questionBody, SKIPPED, whenOf } from '../shared/fromchannel.ts';
+import { askedIn, chosenIn, entriesFromChannel, merged, questionBody, SKIPPED, whenOf } from '../shared/fromchannel.ts';
 import type { Entry } from '../shared/session.ts';
 import { fold } from '../shared/session.ts';
 
@@ -17,19 +17,36 @@ const message = (id: string, author: string, body: string, second: number, more:
 test('a question with two to four choices is posted as a decide block and read back whole', () => {
   const body = questionBody('Who will use it most?', ['Me alone', 'A small team', 'Anyone'], { name: 'q1', why: 'So the sign-in fits.' });
   assert.match(body, /```decide\nMe alone \| A small team \| Anyone\nname: q1\n```/);
-  assert.deepEqual(askedIn(body), { question: 'Who will use it most?', options: ['Me alone', 'A small team', 'Anyone'], multi: false, name: 'q1', why: 'So the sign-in fits.', by: 'decide' });
+  assert.deepEqual(askedIn(body), { question: 'Who will use it most?', options: ['Me alone', 'A small team', 'Anyone'], groups: [], multi: false, name: 'q1', why: 'So the sign-in fits.', by: 'decide' });
 });
 
-test('a question of up to sixteen choices is a decide block, as Mythwright allows; more is refused as it refuses it', () => {
+test('a question of any number of choices is a decide block: how many is Mythwright\'s to say (argofab-14)', () => {
   const ten = Array.from({ length: 10 }, (_, at) => `Tool ${at + 1}`);
   const body = questionBody('Which tools first?', ten, { name: 'q2', multi: true });
   assert.match(body, /```decide\nTool 1 \| Tool 2 \| .* \| Tool 10\nname: q2\nmany: yes\n```/);
-  assert.deepEqual(askedIn(body), { question: 'Which tools first?', options: ten, multi: true, name: 'q2', why: '', by: 'decide' });
-  const sixteen = Array.from({ length: 16 }, (_, at) => `T${at + 1}`);
-  assert.equal(askedIn(questionBody('Which?', sixteen, { name: 'q3' }))!.by, 'decide');
-  assert.equal(decideRefusal(16), null);
-  assert.equal(decideRefusal(17), 'a `decide` block offers 2 to 16 choices, split by `|`; this one offers 17');
-  assert.throws(() => questionBody('Which?', [...sixteen, 'T17'], { name: 'q3' }), /offers 2 to 16 choices, split by `\|`; this one offers 17: keep the question to 16 choices/);
+  assert.deepEqual(askedIn(body), { question: 'Which tools first?', options: ten, groups: [], multi: true, name: 'q2', why: '', by: 'decide' });
+  assert.equal(askedIn(questionBody('Which?', Array.from({ length: 101 }, (_, at) => `T${at + 1}`), { name: 'q3' }))!.options.length, 101);
+});
+
+test('the choices after a `group:` line stand under its heading, and the line is no choice', () => {
+  const groups = [{ name: 'Colour', choices: ['Red', 'Green'] }, { name: 'Size', choices: ['Small', 'Large'] }];
+  const body = questionBody('Which?', ['None', 'Red', 'Green', 'Small', 'Large'], { name: 'q1', groups });
+  assert.match(body, /```decide\nNone\ngroup: Colour\nRed \| Green\ngroup: Size\nSmall \| Large\nname: q1\n```/);
+  assert.deepEqual([askedIn(body)!.options, askedIn(body)!.groups], [['None', 'Red', 'Green', 'Small', 'Large'], groups]);
+});
+
+test('said again in the channel, a question takes one or several as it now says, reworded or asked once more', () => {
+  const ask = (id: string, multi: boolean, at: number, history: object[] = []) => message(id, AGENT, questionBody('Which?', ['A', 'B'], { name: 'q1', multi }), at, { decided: [{ block: 'q1', history }] });
+  const of = (...messages: ChannelMessage[]) => fold(merged([], entriesFromChannel([message('m1', ME, 'An editor', 0), ...messages], ME))).questions[0]!.multi;
+  assert.equal(of(ask('m2', false, 5), ask('m3', true, 9)), true);
+  assert.equal(of(ask('m2', true, 5, [{ nth: 1, choice: 'A', by: ME, at: T + 7000 }]), ask('m3', false, 9)), false);
+});
+
+test('where Mythwright says how it read a question, that is how it is drawn', () => {
+  const read = { block: 'q1', choices: ['None', 'Red', 'Green', 'Last'], groups: [{ name: 'Colour', choices: ['Red', 'Green'] }, { name: '', choices: ['Last'] }], many: true };
+  const said = entriesFromChannel([message('m1', ME, 'An editor', 0), message('m2', AGENT, 'Which?\n\n```decide\nsomething written another way\nname: q1\n```', 5, { decided: [read] })], ME);
+  const asked = said[1] as { options: string[]; groups?: unknown; multi: boolean };
+  assert.deepEqual([asked.options, asked.groups, asked.multi], [read.choices, [{ name: 'Colour', choices: ['Red', 'Green'] }], true], 'its group of no heading is of none');
 });
 
 test('a choices block, as a channel from before says one, is still read and answered in its thread', () => {

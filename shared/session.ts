@@ -2,6 +2,7 @@
 // comes to (`fold`), with the checks each new entry is held to. Pure, so the store, the server, the command line and
 // the panel share it, and its cases are tested with no files and no server.
 
+import { besidePicture, choicesKept, MOST_CHOICES } from './choices.ts';
 import { choicesOfServices, servicesOf } from './services.ts';
 import { deadOf, triesOf } from './tries.ts';
 import { changesText, MOST_CHANGES, PARTS } from './changes.ts';
@@ -39,7 +40,7 @@ export function fold(entries: readonly Entry[]): Folded {
     state.last = entry.seq;
     switch (entry.kind) {
       case 'ask': {
-        const asked: Question = { id: entry.id, question: entry.question, options: entry.options, why: entry.why, multi: entry.multi, alone: entry.alone ?? [], step: state.step, asked: entry.seq, answer: null, before: [], reasked: null, show: entry.show ?? null, shows: entry.shows ?? null, services: entry.services ?? null };
+        const asked: Question = { id: entry.id, question: entry.question, options: entry.options, groups: entry.groups ?? null, why: entry.why, multi: entry.multi, alone: entry.alone ?? [], step: state.step, asked: entry.seq, answer: null, before: [], reasked: null, show: entry.show ?? null, shows: entry.shows ?? null, services: entry.services ?? null };
         state.questions.push(asked);
         state.open = asked;
         break;
@@ -50,6 +51,7 @@ export function fold(entries: readonly Entry[]): Folded {
           asked.question = entry.text;
           // Other choices let go of the visuals the old ones had; the question's own stays, unless new ones are said.
           if (entry.options && entry.options.join('|') !== asked.options.join('|')) asked.shows = asked.services = null;
+          if (entry.options) asked.groups = entry.groups ?? null;
           if (entry.options) asked.options = [...entry.options, ...(asked.themes ?? []).filter((one) => !entry.options!.includes(one))];
           if (entry.why !== null) asked.why = entry.why;
           if (entry.multi !== undefined) asked.multi = entry.multi;
@@ -73,7 +75,8 @@ export function fold(entries: readonly Entry[]): Folded {
         asked.reasked = entry.why;
         if (entry.text) asked.question = entry.text;
         if (entry.options && entry.options.join('|') !== asked.options.join('|')) asked.shows = asked.services = null;
-        if (entry.options) asked.options = entry.options;
+        if (entry.options) [asked.options, asked.groups] = [entry.options, entry.groups ?? null];
+        if (entry.multi !== undefined) asked.multi = entry.multi;
         if (entry.show) asked.show = entry.show;
         if (entry.shows) asked.shows = entry.shows;
         if (!state.open) state.open = asked;
@@ -269,13 +272,13 @@ export function fold(entries: readonly Entry[]): Folded {
 
 /** What may be asked to be added, before the store gives it its number, time and id. */
 export type Asked =
-  | { kind: 'ask'; question: string; services?: unknown; options?: string[]; why?: string; multi?: boolean; alone?: string[]; show?: string; shows?: (string | null)[] }
-  | { kind: 'reword'; question: string; text: string; options?: string[]; why?: string; multi?: boolean; alone?: string[]; show?: string; shows?: (string | null)[] }
+  | { kind: 'ask'; question: string; services?: unknown; options?: string[]; groups?: unknown; why?: string; multi?: boolean; alone?: string[]; show?: string; shows?: (string | null)[] }
+  | { kind: 'reword'; question: string; text: string; options?: string[]; groups?: unknown; why?: string; multi?: boolean; alone?: string[]; show?: string; shows?: (string | null)[] }
   | { kind: 'answer'; question: string; chosen?: string[]; text?: string; skipped?: boolean; files?: Attached[] }
   | { kind: 'revise'; question: string; chosen?: string[]; text?: string; files?: Attached[] }
   | { kind: 'brief'; text: string; files?: Attached[]; profile?: { name?: unknown; about?: unknown } }
   | { kind: 'rebrief'; text: string; files?: Attached[] }
-  | { kind: 'reask'; question: string; why: string; text?: string; options?: string[]; show?: string; shows?: (string | null)[] }
+  | { kind: 'reask'; question: string; why: string; text?: string; options?: string[]; groups?: unknown; show?: string; shows?: (string | null)[] }
   | { kind: 'drop'; question: string; why: string }
   | { kind: 'steps'; steps: { id?: string; name: string; learn?: string; group?: string }[]; by?: 'person' | 'agent'; clear?: boolean }
   | { kind: 'message'; text: string; files?: Attached[]; during?: string; where?: string }
@@ -326,7 +329,8 @@ function refusing<T>(work: () => T): T {
   }
 }
 
-const MAX_OPTIONS = 12;
+/** The most extensions an editor connects to. */
+const MAX_EXTENSIONS = 12;
 const MAX_TEXT = 4_000;
 const MAX_SPEC = 200_000;
 /** A figure's name: a plain file name of a picture the panel draws. */
@@ -378,9 +382,9 @@ function together(chosen: readonly string[], question: Question): void {
 
 /**
  * The entry an ask comes to in a session that has folded to `state`, with its id given, or a refusal saying why it
- * cannot be added and what to do instead.
+ * cannot be added and what to do instead. `most` is how many choices a question offers.
  */
-export function admit(state: Folded, asked: Asked): Said {
+export function admit(state: Folded, asked: Asked, most = MOST_CHOICES): Said {
   const stopped = () => {
     if (state.phase === 'approved') throw new Refused('The person approved the spec: the interview is over and nothing more is asked of it. What comes next is the build plan, on the Mythwright board (plan write).');
   };
@@ -403,25 +407,26 @@ export function admit(state: Folded, asked: Asked): Said {
         const services = refusing(() => servicesOf(asked.services));
         return { kind: 'ask', from: 'agent', id: `q${state.questions.length + 1}`, question, options: choicesOfServices(services), why: (asked.why ?? '').trim(), multi: true, services };
       }
-      const options = (asked.options ?? []).map((one) => one.trim()).filter(Boolean);
-      if (options.length > MAX_OPTIONS) throw new Refused(`That is ${options.length} choices; give at most ${MAX_OPTIONS}, and let the person say the rest in their own words.`);
-      if (new Set(options).size !== options.length) throw new Refused('Two choices say the same thing; give each once.');
+      const offered = refusing(() => choicesKept(asked.options ?? [], asked.groups, most));
+      const options = offered.options;
       if (asked.multi && options.length < 2) throw new Refused('A question where several may be chosen needs at least two choices.');
       const show = shown(asked.show);
       const shows = asked.shows?.length ? asked.shows.map((one) => shown(one ?? undefined)) : null;
       if (shows && shows.length !== options.length) throw new Refused(`${shows.length} visuals for ${options.length} choices: give one for each choice, or none.`);
-      return { kind: 'ask', from: 'agent', id: `q${state.questions.length + 1}`, question, options, why: (asked.why ?? '').trim(), multi: Boolean(asked.multi), ...aloneOf(asked.alone, options), ...(show ? { show } : {}), ...(shows && shows.some(Boolean) ? { shows } : {}) };
+      refusing(() => besidePicture({ ...offered, show, shows }));
+      return { kind: 'ask', from: 'agent', id: `q${state.questions.length + 1}`, question, ...offered, why: (asked.why ?? '').trim(), multi: Boolean(asked.multi), ...aloneOf(asked.alone, options), ...(show ? { show } : {}), ...(shows && shows.some(Boolean) ? { shows } : {}) };
     }
     case 'reword': {
       asking();
       const open = state.open;
       if (!open || open.id !== String(asked.question ?? '').trim()) throw new Refused(`Only the open question can be reworded${open ? `, which is ${open.id}` : '; none is open'}.`);
       const text = words(asked.text, 'The question');
-      const options = asked.options?.length ? asked.options.map((one) => one.trim()).filter(Boolean) : null;
-      if (options && options.length > MAX_OPTIONS) throw new Refused(`That is ${options.length} choices; give at most ${MAX_OPTIONS}.`);
+      const offered = asked.options?.length ? refusing(() => choicesKept(asked.options!, asked.groups, most)) : null;
+      const options = offered?.options ?? null;
       if (options && open.multi && options.length < 2) throw new Refused('A question where several may be chosen needs at least two choices.');
       const visuals = visualsOf(asked.show, asked.shows, (options ?? open.options).length);
-      return { kind: 'reword', from: 'agent', question: open.id, text, options, why: asked.why === undefined ? null : asked.why.trim(), ...(asked.multi ? { multi: true } : {}), ...aloneOf(asked.alone, options ?? open.options), ...visuals };
+      if (offered || visuals.show || visuals.shows) refusing(() => besidePicture({ ...(offered ?? open), show: visuals.show ?? open.show, shows: visuals.shows }));
+      return { kind: 'reword', from: 'agent', question: open.id, text, options, ...(offered?.groups ? { groups: offered.groups } : {}), why: asked.why === undefined ? null : asked.why.trim(), ...(asked.multi ? { multi: true } : {}), ...aloneOf(asked.alone, options ?? open.options), ...visuals };
     }
     case 'revise': {
       const given = asked;
@@ -454,13 +459,13 @@ export function admit(state: Folded, asked: Asked): Said {
       const why = words(given.why, 'Why it no longer fits (--why)', 300);
       const text = String(given.text ?? '').trim() || null;
       if (text && text.length > MAX_TEXT) throw new Refused(`The question is ${text.length} characters long; keep it under ${MAX_TEXT}.`);
-      const options = given.options?.length ? given.options.map((one) => one.trim()).filter(Boolean) : null;
-      if (options && options.length > MAX_OPTIONS) throw new Refused(`That is ${options.length} choices; give at most ${MAX_OPTIONS}.`);
-      if (options && new Set(options).size !== options.length) throw new Refused('Two choices say the same thing; give each once.');
+      const offered = given.options?.length ? refusing(() => choicesKept(given.options!, given.groups, most)) : null;
+      const options = offered?.options ?? null;
       if (options && question.multi && options.length < 2) throw new Refused('A question where several may be chosen needs at least two choices.');
       const was = { chosen: question.answer.chosen, text: question.answer.text, skipped: question.answer.skipped };
       const visuals = visualsOf(given.show, given.shows, (options ?? question.options).length);
-      return { kind: 'reask', from: 'agent', question: question.id, why, text, options, was, ...visuals };
+      if (offered || visuals.show || visuals.shows) refusing(() => besidePicture({ ...(offered ?? question), show: visuals.show ?? question.show, shows: visuals.shows }));
+      return { kind: 'reask', from: 'agent', question: question.id, why, text, options, ...(offered?.groups ? { groups: offered.groups } : {}), was, ...visuals };
     }
     case 'drop': {
       asking();
@@ -578,7 +583,7 @@ export function admit(state: Folded, asked: Asked): Said {
     case 'extensions': {
       stopped();
       const given = Array.isArray(asked.extensions) ? asked.extensions : [];
-      if (given.length > MAX_OPTIONS) throw new Refused(`That is ${given.length} extensions; keep them to ${MAX_OPTIONS}.`);
+      if (given.length > MAX_EXTENSIONS) throw new Refused(`That is ${given.length} extensions; keep them to ${MAX_EXTENSIONS}.`);
       const extensions: Extension[] = [];
       for (const one of given) {
         const name = words(one.name, 'An extension\'s name', 60);

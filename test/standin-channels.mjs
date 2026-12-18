@@ -3,9 +3,9 @@
 // answered beside it, as Mythwright's own routes answer (`channelled` in its repository: channels.rs, decided.rs).
 // Each said as Mythwright says it on its event stream: `channel.message`, `channel.decided`.
 
-// As Mythwright's decide.rs: two to sixteen choices.
+// As Mythwright's `mw help decide`: two to its `decide.most`, a hundred where nobody says.
 const FEWEST = 2;
-const MOST = 16;
+const MOST = 100;
 const WHO = ['people', 'agents', 'anyone'];
 
 /** A question's id made of its words, as Mythwright makes it: its first eight words of letters and digits. */
@@ -33,21 +33,30 @@ export function decides(markdown) {
     if (open[2].toLowerCase() === 'decide') {
       const above = lines.slice(0, at).join('\n').trim().split(/\n\s*\n/).at(-1) ?? '';
       const question = above.replace(/^#+\s*/, '').trim();
-      const block = { question, choices: [], asks: [], who: 'people', many: false, wrong: null, name: null };
+      const block = { question, choices: [], groups: [], asks: [], who: 'people', many: false, wrong: null, name: null };
       for (const line of lines.slice(at + 1, end).map((one) => one.trim()).filter(Boolean)) {
-        const key = line.match(/^(name|asks|who|many)\s*:\s*(.*)$/);
+        const key = line.match(/^(name|asks|who|many|group)\s*:\s*(.*)$/);
         if (key?.[1] === 'name') block.name = key[2];
         else if (key?.[1] === 'asks') block.asks.push(...key[2].split(',').map((one) => one.trim()).filter(Boolean));
         else if (key?.[1] === 'who') block.who = key[2];
         else if (key?.[1] === 'many') block.many = key[2] === 'yes' || key[2] === '';
-        else block.choices.push(...line.split('|').map((one) => one.trim()).filter(Boolean));
+        else if (key?.[1] === 'group') {
+          block.groups.push({ name: key[2], choices: [] });
+          if (!key[2]) block.wrong = 'a `group:` names its heading, such as `group: Colour`';
+        } else {
+          const choices = line.split('|').map((one) => one.trim()).filter(Boolean);
+          block.choices.push(...choices);
+          block.groups.at(-1)?.choices.push(...choices);
+        }
       }
       if (!WHO.includes(block.who)) block.wrong = `\`who: ${block.who}\` is none of ${WHO.join(', ')}`;
-      if (block.choices.length < FEWEST || block.choices.length > MOST) block.wrong = `a \`decide\` block offers ${FEWEST} to ${MOST} choices, split by \`|\`; this one offers ${block.choices.length}`;
+      if (block.choices.length < FEWEST || block.choices.length > MOST) block.wrong = `a \`decide\` block offers ${FEWEST} to ${MOST} choices, split by \`|\`; this one offers ${block.choices.length}. The most is the factory's setting \`decide.most\``;
+      const twice = block.choices.find((one, at) => block.choices.indexOf(one) !== at);
+      if (twice) block.wrong = `\`${twice}\` is offered twice: each choice is offered once, whatever group it is under`;
       let id = block.name && /^[A-Za-z0-9_-]{1,40}$/.test(block.name) ? block.name : slug(question);
       const taken = found.filter((one) => one.block === id || one.block.startsWith(`${id}-`)).length;
       if (taken) id = `${id}-${taken + 1}`;
-      found.push({ block: id, question, choices: block.choices, who: block.who, asks: block.asks, many: block.many, wrong: block.wrong });
+      found.push({ block: id, question, choices: block.choices, groups: block.groups, who: block.who, asks: block.asks, many: block.many, wrong: block.wrong });
     }
     at = end + 1;
   }

@@ -158,8 +158,24 @@
   margin: 0 0 8px;
 }
 
-.side-question .options {
+.side-question .options,
+.side-question .long-choices {
   margin: 0 0 8px;
+}
+
+/* The drawer is narrow: one to a row, as its other questions'. */
+.side-question .long-choices .mg-choice-pills[data-columns] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* What is chosen stays at the top as the question is scrolled through. */
+.side-question .long-said {
+  position: sticky;
+  top: -12px;
+  z-index: 1;
+  margin: 0 -16px;
+  padding: 8px 16px;
+  background: var(--w-panel);
 }
 
 .side-box {

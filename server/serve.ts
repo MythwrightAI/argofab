@@ -195,7 +195,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
 
   const add = (asked: Asked): Entry => {
     try {
-      const entry = store.add(openSession(), asked);
+      const entry = store.add(openSession(), asked, settings(store.dir).mostChoices);
       if (entry.kind === 'spec') draft.done(openSession().id);
       return entry;
     } catch (error) {
@@ -601,7 +601,7 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       if (!kind) throw new Answer(404, `There is no ${what} for an agent to do.`);
       const held = store.channelOf(openSession());
       if (held && (kind === 'ask' || kind === 'reword' || kind === 'reask' || kind === 'taken' || kind === 'say' || kind === 'unsay')) {
-        throw new Answer(409, `This interview is held in the Mythwright channel ${held.channel} of project ${held.project} (decision 0030): ask and say things there, as yourself, with a question's choices in a \`decide\` block (two to sixteen of them). ${CLI} instructions says how.`);
+        throw new Answer(409, `This interview is held in the Mythwright channel ${held.channel} of project ${held.project} (decision 0030): ask and say things there, as yourself, with a question's choices in a \`decide\` block (many under \`group:\` headings). ${CLI} instructions says how.`);
       }
       if (held && kind === 'prototype' && typeof body.template === 'string' && typeof body.html === 'string') {
         // From an editor template (prototype from): the project's file, written as the agent with its own credential.

@@ -44,7 +44,7 @@ out `--as` and `--url`, which are the tool's own. Otherwise run the commands as 
 ## Asking
 
 A question is one message: the question as the last paragraph, then its block, then one short line of why (only
-where it helps me answer). The block is a `decide` block of two to sixteen choices, which I answer beside it:
+where it helps me answer). The block is a `decide` block of two choices or more, which I answer beside it:
 
 ````text
 Who will use it most?
@@ -55,7 +55,9 @@ name: q1
 ```
 ````
 
-Mythwright answers no decide of more than sixteen choices: keep to that, and let me say the rest in my own words.
+Past ten choices, put them under headings: a line `group: Colour`, then its choices, each choice once in the whole
+question. I find one among many by typing. Mythwright has its own limit (a hundred where nobody changed it) and says so
+where a question passes it: ask first what would narrow it.
 `name:` is the question's id: q1, q2, … in order; `many: yes` when several may be chosen, which is wherever any two could both be wanted: look at each pair before you ask. The last
 thing you ask before the spec is open, with no service of your own offered: "What should it connect to?"; then for each
 service I name, what it could do here, several at once. Posting the

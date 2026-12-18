@@ -49,7 +49,8 @@ what you know; never guess.`,
     line: 'ask the person a question, with choices and room for their own answer',
     usage: `ask "<question>" [--options "a|b|c"] [--why "<why it matters>"] [--multi [--alone "<choice>"]] [--show <file>|prototype[#anchor]] [--wait [--timeout <seconds>]]
 
-Shows a question in the panel, one at a time: choices split at |, and a free answer always. --multi lets several
+Shows a question in the panel, one at a time: choices split at |, and a free answer always. Many choices stand under
+headings, each before its own: --options "None|group: Colour|Red|Green|group: Size|Small|Large". --multi lets several
 choices be taken: say it wherever any two could both be wanted. --alone names a choice that leaves the others out
 ("Keep both as they are"), several split at |. --why says in a line why it matters. --show draws something beside the choices: an .html page (a
 small simulation), an .svg or a picture, or the prototype (prototype#timeline opens it at that anchor). A choice may

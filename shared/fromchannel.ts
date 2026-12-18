@@ -5,12 +5,15 @@
 // - The person's first message is what they want to build (the brief); their later ones are messages to the agent.
 // - The agent's message with a `decide` block is a question: the paragraph above the block is the question, what
 //   follows it the line of why, the block's choices its options (`many: yes` where several may be chosen), its `name:`
-//   its id (q1, q2, …). Mythwright's decide takes two to sixteen choices (its `decide.rs`; card argofab-3), and
-//   refuses to answer one that offers more. A `choices` block of the same shape, answered by a reply in its thread
-//   ("Chose: A | B", then the person's own words), is still read, as a channel from before says it.
+//   its id (q1, q2, …), a `group: <heading>` line the heading of the choices after it. How it reads the block Mythwright
+//   says beside the message (`decided`), and that is what is drawn; how many choices it takes is its own setting
+//   (`decide.most`), and one past it, it refuses to have answered, in its own words (argofab-14). A `choices` block of
+//   the same shape, answered by a reply in its thread ("Chose: A | B", then the person's own words), is still read, as a
+//   channel from before says it.
 // - Each answer kept beside a question (its history) is the person's answer, the later ones changes of it.
 // - Anything else the agent says is a remark.
 
+import { type ChoiceGroup, groupedOf, groupsNamed } from './choices.ts';
 import type { Attached, Entry, Said } from './session.ts';
 
 /** A question as Mythwright keeps its answers beside a message (`decided`). */
@@ -18,6 +21,8 @@ export interface Decided {
   block: string;
   question?: string;
   choices?: string[];
+  /** Its choices under headings, where it has any; those of no name stand in no group. */
+  groups?: ChoiceGroup[];
   many?: boolean;
   history?: { nth?: number; choice?: string | null; chosen?: string[] | null; comment?: string | null; by?: string; who?: string; at?: number | string }[];
 }
@@ -54,10 +59,11 @@ export function whenOf(at: number | string | undefined): string {
 export interface Asked {
   question: string;
   options: string[];
+  groups: ChoiceGroup[];
   multi: boolean;
   name: string;
   why: string;
-  /** Answered by a decide (two to sixteen choices) or by a reply in its thread (a `choices` block). */
+  /** Answered by a decide or by a reply in its thread (a `choices` block). */
   by: 'decide' | 'reply';
 }
 
@@ -69,7 +75,7 @@ export function askedIn(body: string): Asked | null {
   const question = before.split(/\n\s*\n/).filter((one) => one.trim()).at(-1)?.trim().replace(/^#+\s*/, '') ?? '';
   let name = '';
   let multi = false;
-  const options: string[] = [];
+  const choices: string[] = [];
   for (const line of (found[3] ?? '').split('\n')) {
     const key = line.match(/^\s*(name|asks|who|many):\s*(.*)$/);
     if (key) {
@@ -77,9 +83,10 @@ export function askedIn(body: string): Asked | null {
       if (key[1] === 'many') multi = /^(yes|true)$/i.test(key[2]!.trim());
       continue;
     }
-    for (const one of line.split('|')) if (one.trim()) options.push(one.trim());
+    // A heading is its whole line; choices are split by |.
+    for (const one of /^\s*group\s*:/.test(line) ? [line] : line.split('|')) if (one.trim()) choices.push(one.trim());
   }
-  return { question, options, multi, name, why: (found[4] ?? '').trim(), by: found[2] === 'decide' ? 'decide' : 'reply' };
+  return { question, ...groupedOf(choices), multi, name, why: (found[4] ?? '').trim(), by: found[2] === 'decide' ? 'decide' : 'reply' };
 }
 
 /** What a reply in a question's thread chose and said: "Chose: A | B" on its first line, the person's words after. */
@@ -124,6 +131,10 @@ export function entriesFromChannel(messages: readonly ChannelMessage[], person: 
     if (!agent) continue;
     const asked = askedIn(message.body);
     if (asked) {
+      // As Mythwright read its block, where it says: what it takes as an answer is what is drawn.
+      const read = asked.by === 'decide' ? message.decided?.[0] : undefined;
+      if (read?.choices?.length) Object.assign(asked, { options: read.choices, groups: groupsNamed(read.groups ?? []), multi: read.many ?? asked.multi });
+      const groups = asked.groups.length ? { groups: asked.groups } : {};
       const named = /^q\d+$/.test(asked.name) ? asked.name : '';
       const again = named && seen.has(named);
       let free = seen.size + 1;
@@ -134,8 +145,8 @@ export function entriesFromChannel(messages: readonly ChannelMessage[], person: 
       if (again) {
         // The same question asked again in a new message: its words changed, or (answered) asked once more.
         const answered = said.some((one) => (one.kind === 'answer' || one.kind === 'revise') && one.question === id);
-        said.push(answered ? { kind: 'reask', from: 'agent', question: id, why: asked.why, text: asked.question, options: asked.options, was: { chosen: [], text: '', skipped: false }, at, message: message.id, block, by: asked.by } : { kind: 'reword', from: 'agent', question: id, text: asked.question, options: asked.options, why: asked.why, at, message: message.id, block, by: asked.by });
-      } else said.push({ kind: 'ask', from: 'agent', id, question: asked.question, options: asked.options, why: asked.why, multi: asked.multi, at, message: message.id, block, by: asked.by });
+        said.push(answered ? { kind: 'reask', from: 'agent', question: id, why: asked.why, text: asked.question, options: asked.options, ...groups, multi: asked.multi, was: { chosen: [], text: '', skipped: false }, at, message: message.id, block, by: asked.by } : { kind: 'reword', from: 'agent', question: id, text: asked.question, options: asked.options, ...groups, multi: asked.multi, why: asked.why, at, message: message.id, block, by: asked.by });
+      } else said.push({ kind: 'ask', from: 'agent', id, question: asked.question, options: asked.options, ...groups, why: asked.why, multi: asked.multi, at, message: message.id, block, by: asked.by });
       seen.add(id);
       // Its answers, kept beside it: the first the answer, each after a change of it.
       const history = (message.decided ?? []).flatMap((one) => one.history ?? []).filter((one) => one.by === person);
@@ -156,24 +167,20 @@ export function entriesFromChannel(messages: readonly ChannelMessage[], person: 
   return said.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
-/** The fewest and most choices Mythwright's `decide` block offers. */
-export const DECIDE_FEWEST = 2;
-export const DECIDE_MOST = 16;
-
-/** Why a decide block of that many choices cannot be answered, in Mythwright's words; null where it can. */
-export function decideRefusal(count: number): string | null {
-  return count < DECIDE_FEWEST || count > DECIDE_MOST ? `a \`decide\` block offers ${DECIDE_FEWEST} to ${DECIDE_MOST} choices, split by \`|\`; this one offers ${count}` : null;
-}
+/** The fewest choices a `decide` block offers; a question of fewer is open. */
+const DECIDE_FEWEST = 2;
 
 /**
- * A question as the agent posts it in the channel: the question, the line of why, and its choices as a `decide` block
- * (two to sixteen). More than sixteen is refused, as Mythwright refuses to answer it; fewer than two (an open question)
- * is a `choices` block, answered in its thread.
+ * A question as the agent posts it in the channel: the question, the line of why, and its choices as a `decide` block,
+ * those in no group first and the rest under their headings. Fewer than two (an open question) is a `choices` block,
+ * answered in its thread. How many it may offer is Mythwright's to say.
  */
-export function questionBody(question: string, options: readonly string[], ask: { name: string; multi?: boolean; why?: string }): string {
-  if (options.length > DECIDE_MOST) throw new Error(`${decideRefusal(options.length)}: keep the question to ${DECIDE_MOST} choices, and let the person say the rest in their own words.`);
+export function questionBody(question: string, options: readonly string[], ask: { name: string; groups?: readonly ChoiceGroup[]; multi?: boolean; why?: string }): string {
   const fence = options.length >= DECIDE_FEWEST ? 'decide' : 'choices';
-  const block = [`\`\`\`${fence}`, options.join(' | '), `name: ${ask.name}`, ...(ask.multi ? ['many: yes'] : []), '```'].join('\n');
+  const groups = ask.groups ?? [];
+  const alone = options.filter((one) => !groups.some((group) => group.choices.includes(one)));
+  const choices = [...(alone.length || !groups.length ? [alone.join(' | ')] : []), ...groups.flatMap((one) => [`group: ${one.name}`, one.choices.join(' | ')])];
+  const block = [`\`\`\`${fence}`, ...choices, `name: ${ask.name}`, ...(ask.multi ? ['many: yes'] : []), '```'].join('\n');
   return [question, '', block, ...(ask.why ? ['', ask.why] : [])].join('\n');
 }
 

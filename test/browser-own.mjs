@@ -10,6 +10,7 @@ import { kitsColours } from './browser-kit.mjs';
 import { pressHeld } from './browser-model.mjs';
 import { prototypeKeeps } from './browser-keeps.mjs';
 import { chatBeside } from './browser-side.mjs';
+import { longChoices } from './browser-long.mjs';
 import { teamOfTwo } from './browser-team.mjs';
 import { waitsShown } from './waiting.mjs';
 import { designOwn } from './browser-design.mjs';
@@ -25,6 +26,7 @@ export async function onTheirOwn({ said, shots }) {
   await wordsCommented({ said, shots });
   await kitsColours({ said, shots });
   await chatBeside({ said, shots });
+  await longChoices({ said, shots });
   await agentAway({ said, shots });
   await teamOfTwo({ said, shots });
   await designOwn({ said, shots });

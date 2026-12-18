@@ -3,6 +3,7 @@
 // by them alone and never printed.
 
 import type { Try } from '../shared/tries.ts';
+import { type ChoiceGroup, GROUP_PAST, groupedOf } from '../shared/choices.ts';
 import { deadSaid, leftOut, triesIn, TriesRefused } from '../shared/tries.ts';
 import type { Task } from '../shared/waiting.ts';
 import { atHand, tasksIn, TasksRefused } from '../shared/waiting.ts';
@@ -118,13 +119,15 @@ function printWaited(answer: { entries: Entry[]; state: Folded }, _seconds: numb
   if (then) console.log(then);
 }
 
-/** The choices as said, each one's visual after `::` ("Ripple::ripple.html") sent first, and what --show names. */
-async function choicesOf(url: string, flags: Record<string, string | boolean | undefined>): Promise<{ options: string[]; shows: (string | null)[]; show: string | undefined }> {
-  const said = optionsOf(flags.options);
-  const options = said.map((one) => one.split('::')[0]!.trim());
+/** The choices as said, under their headings (`group: Colour`), each one's visual after `::` ("Ripple::ripple.html") sent
+ *  first, and what --show names. */
+async function choicesOf(url: string, flags: Record<string, string | boolean | undefined>): Promise<{ options: string[]; groups: { groups?: ChoiceGroup[] }; shows: (string | null)[]; show: string | undefined }> {
+  const { options: said, groups } = groupedOf(optionsOf(flags.options));
+  const plain = (one: string) => one.split('::')[0]!.trim();
+  const options = said.map(plain);
   const shows = await Promise.all(said.map((one) => (one.includes('::') ? visualOf(url, one.slice(one.indexOf('::') + 2).trim()) : null)));
   const show = typeof flags.show === 'string' ? await visualOf(url, flags.show) : undefined;
-  return { options, shows, show };
+  return { options, groups: groups.length ? { groups: groups.map((one) => ({ name: one.name, choices: one.choices.map(plain) })) } : {}, shows, show };
 }
 
 /**
@@ -386,10 +389,11 @@ async function run(argv: string[]): Promise<void> {
         console.log(`Next: ${NAME} wait for the answer; then ${NAME} extensions set with what they ticked.`);
         return;
       }
-      const { options, shows, show } = await choicesOf(url, flags);
-      const answer = await call(url, 'POST', '/api/agent/ask', { question: words, options, why: typeof flags.why === 'string' ? flags.why : '', multi: Boolean(flags.multi), ...aloneIn(flags), ...(show ? { show } : {}), ...(shows.some(Boolean) ? { shows } : {}) });
+      const { options, groups, shows, show } = await choicesOf(url, flags);
+      const answer = await call(url, 'POST', '/api/agent/ask', { question: words, options, ...groups, why: typeof flags.why === 'string' ? flags.why : '', multi: Boolean(flags.multi), ...aloneIn(flags), ...(show ? { show } : {}), ...(shows.some(Boolean) ? { shows } : {}) });
       const visuals = [show, ...shows].filter(Boolean).length;
       console.log(`Asked ${answer.entry.id}; the panel shows it${options.length ? ` with ${options.length} choices` : ''}${visuals ? `, ${visuals === 1 ? 'a visual' : `${visuals} visuals`} beside them` : ''} and room for the person's own answer.`);
+      if (options.length > GROUP_PAST && !groups.groups) console.log(`${options.length} choices are many to read in one list: next time put them under headings, as "group: Colour|Red|Green|group: Size|Small" in --options.`);
       const word = !flags.multi && alike(options);
       if (word) console.log(`Several choices begin with "${word}": could any two of them be wanted together? The person may take several all the same; next time ask with --multi (now: ${NAME} reword ${answer.entry.id} "<the question>" --multi).`);
       if (flags.wait) return waitFor(url, secondsOf(flags.timeout, WAIT_S, MOST_WAIT_S));
@@ -401,8 +405,8 @@ async function run(argv: string[]): Promise<void> {
       const text = rest.join(' ').trim();
       if (!id || !text) throw new Said(`Name the question and say it again: ${NAME} reword q1 "What kind of editor do you need?"`);
       const body: Record<string, unknown> = { question: id, text };
-      const { options, shows, show } = await choicesOf(url, flags);
-      if (typeof flags.options === 'string') body.options = options;
+      const { options, groups, shows, show } = await choicesOf(url, flags);
+      if (typeof flags.options === 'string') Object.assign(body, { options }, groups);
       if (shows.some(Boolean)) body.shows = shows;
       if (show) body.show = show;
       if (typeof flags.why === 'string') body.why = flags.why;
@@ -421,8 +425,8 @@ async function run(argv: string[]): Promise<void> {
       if (!/^q\d+$/.test(id) || typeof flags.why !== 'string') throw new Said(`Name the question and say why it no longer fits: ${NAME} reask q3 --why "they now want video, not photos"`);
       const body: Record<string, unknown> = { question: id, why: flags.why };
       if (typeof flags.question === 'string') body.text = flags.question;
-      const { options, shows, show } = await choicesOf(url, flags);
-      if (typeof flags.options === 'string') body.options = options;
+      const { options, groups, shows, show } = await choicesOf(url, flags);
+      if (typeof flags.options === 'string') Object.assign(body, { options }, groups);
       if (shows.some(Boolean)) body.shows = shows;
       if (show) body.show = show;
       const answer = await call(url, 'POST', '/api/agent/reask', body);

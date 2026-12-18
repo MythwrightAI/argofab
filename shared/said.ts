@@ -1,6 +1,7 @@
 // What is said in an interview session (its entries, as its transcript keeps them) and what they come to, as types:
 // session.ts folds the one into the other and checks each new one.
 
+import type { ChoiceGroup } from './choices.ts';
 import type { Service } from './services.ts';
 import type { Dead, Try } from './tries.ts';
 import type { Step } from './steps.ts';
@@ -93,9 +94,9 @@ export type Said =
    * (`visual:<name>`) or its prototype (`prototype`, or `prototype#<anchor>`); `shows`, one for each choice (or
    * null), what that choice shows while it is hovered, focused or chosen.
    */
-  | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean; /** The choices that stand alone, taken without the others (argofab-75). */ alone?: string[]; show?: string | null; shows?: (string | null)[] | null; /** A card for each service the person named, its choices what each could do (argofab-77). */ services?: Service[] }
+  | { kind: 'ask'; from: 'agent'; id: string; question: string; options: string[]; why: string; multi: boolean; /** Its choices under headings, where they are (argofab-14). */ groups?: ChoiceGroup[]; /** The choices that stand alone, taken without the others (argofab-75). */ alone?: string[]; show?: string | null; shows?: (string | null)[] | null; /** A card for each service the person named, its choices what each could do (argofab-77). */ services?: Service[] }
   /** An open question reworded in place: it keeps its number, and the person's half-written answer. */
-  | { kind: 'reword'; from: 'agent'; question: string; text: string; options: string[] | null; why: string | null; /** Asked of several from now on; left out where that is as it was. */ multi?: boolean; alone?: string[]; show?: string | null; shows?: (string | null)[] | null }
+  | { kind: 'reword'; from: 'agent'; question: string; text: string; options: string[] | null; groups?: ChoiceGroup[]; why: string | null; /** Asked of several from now on; left out where that is as it was. */ multi?: boolean; alone?: string[]; show?: string | null; shows?: (string | null)[] | null }
   | { kind: 'answer'; from: 'person'; question: string; chosen: string[]; text: string; skipped: boolean; files?: Attached[] }
   /** An answer the person changed later, from the objective it was asked under; `was` is what it said before. */
   | { kind: 'revise'; from: 'person'; question: string; chosen: string[]; text: string; files?: Attached[]; was: { chosen: string[]; text: string; skipped: boolean } }
@@ -103,7 +104,7 @@ export type Said =
    * An answer the agent finds no longer fits, after the person changed an earlier one: asked again (reworded where
    * `text` or `options` say), its earlier answer kept with the agent's reason. It comes up once no other is open.
    */
-  | { kind: 'reask'; from: 'agent'; question: string; why: string; text: string | null; options: string[] | null; was: { chosen: string[]; text: string; skipped: boolean }; show?: string | null; shows?: (string | null)[] | null }
+  | { kind: 'reask'; from: 'agent'; question: string; why: string; text: string | null; options: string[] | null; groups?: ChoiceGroup[]; /** As of `reword`. */ multi?: boolean; was: { chosen: string[]; text: string; skipped: boolean }; show?: string | null; shows?: (string | null)[] | null }
   /** The open question (or one waiting to be asked again) taken back by the agent, with why: it is asked no more. */
   | { kind: 'drop'; from: 'agent'; question: string; why: string }
   /**
@@ -197,6 +198,8 @@ export interface Question {
   options: string[];
   why: string;
   multi: boolean;
+  /** Its choices under headings (argofab-14); those in none stand in no group. None where none are. */
+  groups?: ChoiceGroup[] | null;
   /** Its choices that stand alone (argofab-75). */
   alone?: string[];
   step: string;

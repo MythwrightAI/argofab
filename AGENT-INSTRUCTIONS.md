@@ -56,7 +56,8 @@ until it comes, any question or step is refused, and `wait` only tells you to wa
   `wait` prints "The person asks which models you offer", and this command answers it.
 - `argofab ask "<question>" --options "a|b|c" --why "<why it matters>"`: a question shown to me as a card with
   choices, and room for my own words always. `--multi` when several may be chosen, which is wherever two could both be wanted; leave out `--options` for an open
-  question. One question at a time: ask the next only once I have answered. `--wait` waits for my answer at once.
+  question. Past ten choices, put them under headings, each before its own: `--options "None|group: Colour|Red|Green|group: Size|Small"`.
+  I find one among many by typing; a question with pictures keeps to twelve, in no groups. One question at a time: ask the next only once I have answered. `--wait` waits for my answer at once.
   `--why` is a line under the question: use it only where the reason helps me answer, never on the first question.
   `--show <file>` draws something beside the choices (a small `.html` simulation, an `.svg` or a picture) and
   `--show prototype#timeline` the prototype at that anchor; a choice shows its own once I rest on it, which then stays so I can try it,
@@ -145,7 +146,7 @@ and post there with a sign-in of your own in Mythwright, never mine, and `argofa
 refuse. `mw read <channel>` reads it (`--thread <message>` a thread), and `mw post <channel> "<words>"` says something.
 
 - A question is one message: the question as the last paragraph before its block, then the block, then the line of
-  why. The block is a `decide` block of two to sixteen choices, which I answer beside the message:
+  why. The block is a `decide` block of two choices or more, which I answer beside the message:
 
   ````text
   Who will use it most?
@@ -158,7 +159,9 @@ refuse. `mw read <channel>` reads it (`--thread <message>` a thread), and `mw po
   So the sign-in fits.
   ````
 
-  Mythwright answers no decide of more than sixteen choices: keep to that, and let me say the rest in my own words.
+  Past ten choices, put them under headings: a line `group: Colour`, then its choices, each choice once in the whole
+  question. I find one among many by typing. Mythwright has its own limit (a hundred where nobody changed it) and says
+  so where a question passes it: ask first what would narrow it.
   `name:` is the question's id (q1, q2, … in order); `many: yes` when several may be chosen. Posting the same name again changes its words, or asks it once more where I answered it.
 - Anything else you post there is a remark I read in the panel. Keep it as short as *How you speak to me* says.
 - Notes, objectives, steps, the spec, the prototype, pins, the plan and the team still go through `argofab`, and

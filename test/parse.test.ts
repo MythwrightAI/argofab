@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { describe, extensionsSection, standing, stepsTable } from '../cli/print.ts';
 import { COMMANDS, help, Misread, optionsOf, parse, secondsOf } from '../cli/parse.ts';
 import type { Entry } from '../shared/session.ts';
+import { groupedOf } from '../shared/choices.ts';
 import { fold } from '../shared/session.ts';
 import { blocks } from '../ui/blocks.ts';
 
@@ -23,6 +24,11 @@ test('a question with its choices, why and several to choose', () => {
   assert.deepEqual(optionsOf(asked.flags.options), ['Me', 'My team']);
   assert.deepEqual(optionsOf(' a | |b '), ['a', 'b']);
   assert.deepEqual(optionsOf(undefined), []);
+});
+
+test('choices are said under headings as Mythwright\'s decide takes them, and how is in the command\'s help (argofab-14)', () => {
+  assert.deepEqual(groupedOf(optionsOf('None|group: Colour|Red|Green|group: Size|Small')), { options: ['None', 'Red', 'Green', 'Small'], groups: [{ name: 'Colour', choices: ['Red', 'Green'] }, { name: 'Size', choices: ['Small'] }] });
+  assert.match(COMMANDS.ask!.usage, /group: Colour\|/);
 });
 
 test('words not quoted are joined, and -- ends the flags', () => {

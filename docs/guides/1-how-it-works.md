@@ -17,5 +17,5 @@ ArgoFab turns what you want an editor for into a project to build, with your own
 What you pick is in scope: the plan breaks large work into steps, so you are never asked to cut it down.
 
 Every action has a key, and ? shows them all. The panel's settings that Help and settings does not show are plain
-values in the data folder's `settings.toml`: among them the front screen's line (`front_line`) and the examples its
-field types out (`front_examples`, one a line).
+values in the data folder's `settings.toml`: among them the front screen's line (`front_line`), the examples its
+field types out (`front_examples`, one a line) and the most choices your agent may offer in one question (`most_choices`).

@@ -19,6 +19,8 @@ import { Card, CardFoot } from './details.tsx';
 import { keepWords, TALK, useWordsKept, wordsOf } from './drafts.ts';
 import { FilesOf } from './filesof.tsx';
 import { AnswerField, useAnswer } from './interview.tsx';
+import { isLong } from '../shared/choices.ts';
+import { LongChoices } from './longchoices.tsx';
 import { useAsked } from './keys.tsx';
 import type { Told } from './live.ts';
 import { send, upload, useTold } from './live.ts';
@@ -266,6 +268,8 @@ function QuestionHere({ question, points }: { question: Question; points: boolea
         {question.reasked && <p class="dim">Asked again: {question.reasked}</p>}
         {question.services ? (
           <p class="dim">Each of these has a card of its own in the Chat view.</p>
+        ) : isLong(question) ? (
+          <LongChoices question={question} chosen={a.chosen} several={a.several} onChoose={a.choose} disabled={a.sending} />
         ) : (
           question.options.length > 0 && (
             <div class="options cols-1" role={a.several ? 'group' : 'radiogroup'} aria-labelledby={`side-${question.id}`}>

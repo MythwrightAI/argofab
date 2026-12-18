@@ -171,9 +171,10 @@ export class Store {
       }));
   }
 
-  /** Adds what was asked to a session, held to its checks; the entry written, or a refusal. */
-  add(session: Session, asked: Asked): Entry {
-    return this.write(session, admit(session.state, asked));
+  /** Adds what was asked to a session, held to its checks; the entry written, or a refusal. `most` is how many choices a
+   *  question offers (settings.toml's `most_choices`). */
+  add(session: Session, asked: Asked, most?: number): Entry {
+    return this.write(session, admit(session.state, asked, most));
   }
 
   /** Writes an entry already admitted (or one the system says) and everything read from the transcript. */

@@ -18,6 +18,8 @@ import { AgentLine } from './agentline.tsx';
 import { Editing, InField } from './carousel.tsx';
 import { AnswerField, Choices, useAnswer, useCutTips, Visuals } from './interview.tsx';
 import { FitText } from '../../moonglass/src/preact/index.ts';
+import { isLong } from '../shared/choices.ts';
+import { LongChoices } from './longchoices.tsx';
 
 /** Whether something asked under `id` (an id its objective may have had before) belongs to `objective`. */
 export function under(state: Folded, objective: { id: string; name: string }, id: string): boolean {
@@ -112,7 +114,9 @@ function PastQuestion({ question }: { question: Question }) {
   const showing = chosen.map((one) => shows[question.options.indexOf(one)]).filter(Boolean).at(-1) ?? question.show ?? null;
   // Beside a preview, one column, each choice on a line (interview.tsx's useCutTips).
   const columns = all.length || question.options.length <= 4 ? 1 : question.options.length <= 8 ? 2 : 3;
-  const options = question.options.length > 0 && (
+  const options = isLong(question) ? (
+    <LongChoices question={question} chosen={chosen} several={question.multi || chosen.length > 1} />
+  ) : question.options.length > 0 && (
     <div ref={list} class={`options cols-${columns} is-past`} role="list" aria-label="Its choices">
       {question.options.map((option, at) => (
         <div key={option} class="option" role="listitem" aria-checked={chosen.includes(option)} data-chosen={chosen.includes(option) ? 'true' : undefined}>

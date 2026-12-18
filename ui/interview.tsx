@@ -38,7 +38,8 @@ import { isDesktop } from '../../moonglass/src/core/desktop.ts';
 import { OnBody } from '../../moonglass/src/preact/onbody.tsx';
 import { DESIGN_OWN, designable } from '../shared/design.ts';
 import { DesignSlate, designedFiles } from './design.tsx';
-
+import { isLong } from '../shared/choices.ts';
+import { CHOICE, LongChoices, longKeys } from './longchoices.tsx';
 
 type Revising = { chosen: string[]; text: string; done: () => void };
 
@@ -66,7 +67,7 @@ export function useAnswer(question: Question, revising?: Revising, where?: () =>
     const here = Boolean(at && (choices.current?.closest('.interview, .card, .side-chat')?.contains(at) || field.current?.contains(at)));
     if (where && !here && at !== document.body) return;
     if (!revising && (!at || at === document.body) && words) words.focus({ preventScroll: true });
-    else if (revising || !at || at === document.body || here) (choices.current?.querySelector<HTMLElement>('.option[aria-checked="true"]') ?? choices.current?.querySelector<HTMLElement>('.option') ?? words)?.focus({ preventScroll: true });
+    else if (revising || !at || at === document.body || here) (choices.current?.querySelector<HTMLElement>(`${CHOICE}[aria-checked="true"]`) ?? choices.current?.querySelector<HTMLElement>(CHOICE) ?? words)?.focus({ preventScroll: true });
   }, [question.id]);
 
   // Reworded with other choices, a choice no longer offered is let go; what was typed stays.
@@ -134,6 +135,7 @@ export function useAnswer(question: Question, revising?: Revising, where?: () =>
   /** Sends what is selected with the composer's words and files, through its send. */
   const submit = () => field.current?.querySelector<HTMLButtonElement>('.mg-composer-send:not(:disabled, [aria-disabled="true"])')?.click();
   const onKeyDown = (event: KeyboardEvent) => {
+    if (longKeys(event, choices.current, chosen, choose, submit)) return;
     const typing = ['TEXTAREA', 'INPUT'].includes((event.target as Element).tagName);
     if (event.altKey && event.shiftKey && event.code === 'KeyS') {
       event.preventDefault();
@@ -653,10 +655,12 @@ export function Choices({ a }: { a: Answering }) {
           {options}
           {hint}
         </div>
+      ) : isLong(question) ? (
+        <LongChoices question={question} chosen={chosen} several={a.several} onChoose={a.choose} onSeveral={!question.multi && a.mayTake ? a.takeMore : undefined} disabled={a.sending} />
       ) : (
         options
       )}
-      {!all.length && !question.services && hint}
+      {!all.length && !question.services && !isLong(question) && hint}
     </div>
   );
 }

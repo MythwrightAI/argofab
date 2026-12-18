@@ -33,6 +33,7 @@ const CONTENT = [
   '.mg-stage-slide[data-place="here"] .card-reasked',
   '.mg-stage-slide[data-place="here"] .card-hint',
   '.mg-stage-slide[data-place="here"] .options',
+  '.mg-stage-slide[data-place="here"] .long-choices',
   '.mg-stage-slide[data-place="here"] .q-visual',
   '.slides-foot .remark',
   '.mg-stage-slide[data-place="here"] .stage-title',

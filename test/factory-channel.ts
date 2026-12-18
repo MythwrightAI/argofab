@@ -1,6 +1,6 @@
 // An interview held in a channel (decision 0030) against the real factory test/factory.ts starts, never one in use:
 // the first message makes the project with no fleet and a channel in it, said there as the person; an agent brought in
-// by an invitation of the project's asks there as itself, by decide blocks of three and of ten choices; the person's
+// by an invitation of the project's asks there as itself, by decide blocks of three, of ten and of thirty choices in groups; the person's
 // answers go by each decide; and the panel is told each as the factory's events say it. It keeps the
 // stand-in's channels (test/standin-channels.mjs) honest.
 
@@ -134,7 +134,7 @@ export async function channelled(factory: string, scratch: string, program: stri
     await until('the answer', (one) => one.session.state.questions[0]?.answer?.chosen?.[0] === 'A small team');
     said('a question in a decide block is heard by the panel, and answered beside its message as the person');
 
-    // Ten choices: a decide too, as Mythwright's takes two to sixteen (card argofab-3).
+    // Ten choices: a decide too (card argofab-3).
     const tools = ['Paint', 'Fill', 'Layers', 'Stamps', 'Rules', 'Export', 'Erase', 'Select', 'Zoom', 'Grid'];
     const many = await as(agent, 'POST', `/api/channels/${channel}/messages`, { body: questionBody('Which tools first?', tools, { name: 'q2', multi: true }) });
     assert.equal(many.status, 200, JSON.stringify(many.body));
@@ -143,6 +143,27 @@ export async function channelled(factory: string, scratch: string, program: stri
     const tenDecided = (await as(person, 'GET', `/api/messages/${many.body.id}/decided`)).body.blocks[0];
     assert.deepEqual([tenDecided.choices.length, tenDecided.history[0].by], [10, me]);
     await until('the second answer', (one) => one.session.state.questions[1]?.answer?.chosen?.length === 2);
+    // Thirty under headings, and one more than Mythwright allows (argofab-14).
+    const groups = ['Draw', 'Edit', 'Share'].map((name) => ({ name, choices: Array.from({ length: 10 }, (_, at) => `${name} ${at + 1}`) }));
+    const thirty = groups.flatMap((one) => one.choices);
+    const long = await as(agent, 'POST', `/api/channels/${channel}/messages`, { body: questionBody('Which of these as well?', thirty, { name: 'q3', groups, multi: true }) });
+    assert.equal(long.status, 200, JSON.stringify(long.body));
+    const drawn = await until('the question in groups', (one) => one.session.state.open?.id === 'q3');
+    assert.deepEqual([drawn.session.state.open.options, drawn.session.state.open.groups], [thirty, groups]);
+    const picked = await post('/api/answer', { question: 'q3', chosen: ['Draw 2', 'Share 10'] });
+    assert.equal(picked.status, 200, JSON.stringify(picked.body));
+    assert.deepEqual((await as(person, 'GET', `/api/messages/${long.body.id}/decided`)).body.blocks[0].answer.chosen, ['Draw 2', 'Share 10']);
+    await until('its answer', (one) => one.session.state.questions[2]?.answer?.chosen?.length === 2);
+    const most = (await as(person, 'GET', '/api/decide/settings')).body.settings.find((one: any) => one.name === 'decide.most').value as number;
+    await as(agent, 'POST', `/api/channels/${channel}/messages`, { body: questionBody('And of these?', Array.from({ length: most + 1 }, (_, at) => `Choice ${at + 1}`), { name: 'q4' }) });
+    await until('the question past the most', (one) => one.session.state.open?.id === 'q4');
+    const over = await post('/api/answer', { question: 'q4', chosen: ['Choice 1'] });
+    assert.equal(over.status, 400, JSON.stringify(over.body));
+    assert.match(over.body.error, new RegExp(`^Mythwright said: .*offers 2 to ${most} choices.*this one offers ${most + 1}`));
+    await as(agent, 'POST', `/api/channels/${channel}/messages`, { body: questionBody('And of these?', ['Yes', 'No'], { name: 'q4' }) });
+    await until('the question said again in two', (one) => one.session.state.open?.options.length === 2);
+    assert.equal((await post('/api/answer', { question: 'q4', chosen: ['Yes'] })).status, 200);
+    said(`thirty choices under headings are drawn as the factory read them and answered from two groups, and ${most + 1} are refused in its words`);
     await as(agent, 'POST', `/api/channels/${channel}/messages`, { body: 'Painting first, then.' });
     await until('the remark', (one) => one.session.state.says.some((each: any) => each.text === 'Painting first, then.'));
     said('a question of ten choices is a decide answered beside its message, and a remark is heard, each as the factory says it');
