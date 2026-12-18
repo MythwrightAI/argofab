@@ -80,14 +80,16 @@ export async function nothingLeaves({ said }) {
     }
     const { session } = await (await fetch(`${url}/api/state`)).json();
 
-    // The listener hears a page nothing holds, so silence below is not its deafness.
+    // The listener hears a page nothing holds, so silence below is not its deafness. Each is waited for until what it is
+    // to send is heard, never for a fixed time: on a crowded machine a worker's worker asks later (argofab-134).
     const control = [];
+    const sends = { address: ['GET /address?kept-words'], worker: ['GET /worker?kept-words', 'GET /under'], call: ['a peer connection'] };
     for (const way of ['address', 'worker', 'call']) {
       const free = await browser.newPage();
       // At an address of this machine, as the panel's are: a browser lets no page from elsewhere ask here.
       await free.goto(`${out}/free`);
       await free.setContent(page(way, out, stun));
-      await free.waitForTimeout(1200);
+      for (const end = Date.now() + 20_000; Date.now() < end && !sends[way].every((one) => heard.some((each) => each.startsWith(one))); ) await free.waitForTimeout(50);
       await free.close();
       control.push(...new Set(heard.splice(0).filter((one) => one !== 'a connection' && !one.startsWith('GET /free'))));
     }
