@@ -1,6 +1,6 @@
 # The version of moon glass (../moonglass/package.json) everything here was last checked with: ./check fails when
 # the moon glass beside this is another. After ./check and node test/browser.mjs pass against a new one, set it here.
-moonglass = "0.249.0"
+moonglass = "0.252.0"
 # The version of Mythwright the panel's own engine was last tested with (decision 0048), as its program says it with
 # `version --json`. The panel says so where the program it runs says another, and runs it all the same; a release carries
 # its own copy of this very version. After node test/engine.ts and node test/factory.ts pass against a new one, set it here.
