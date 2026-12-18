@@ -92,7 +92,8 @@ const word = (path: string) => (/^[\w./:\\-]+$/.test(path) ? path : `'${path.rep
 const PLAIN = {
   name: /^[a-z0-9][a-z0-9-]{0,63}$/,
   invitation: /^[A-Za-z0-9_.~-]{1,200}$/,
-  page: /^[A-Za-z0-9_.-]{1,100}$/,
+  // As Mythwright writes one: `@-topics-12`, or a project's own without the @ (argofab-126).
+  page: /^@?[A-Za-z0-9_.-]{1,100}$/,
   address: /^https?:\/\/(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(:\d{1,5})?(\/[A-Za-z0-9._~/-]*)?$/,
 } as const;
 const NEXT = {

@@ -6,13 +6,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { appWay, pastedLines } from '../server/channelled.ts';
 
-const plain = { name: 'a-sound-editor-interviewer', invitation: 'enrol_standin_a-sound-editor-interviewer', factory: 'http://127.0.0.1:7600', page: 'p-12', mw: 'mw' };
+const plain = { name: 'a-sound-editor-interviewer', invitation: 'enrol_standin_a-sound-editor-interviewer', factory: 'http://127.0.0.1:7600', page: '@-topics-12', mw: 'mw' };
 
 test('the lines are made of plain names, each quoted where a shell reads it', () => {
   const lines = pastedLines(plain).split('\n');
   assert.equal(lines.length, 5);
   assert.equal(lines[2], "Join the project as the agent a-sound-editor-interviewer (the invitation works once): printf '%s' 'enrol_standin_a-sound-editor-interviewer' | mw agent join --url 'http://127.0.0.1:7600' --program \"<the program you are>\"");
-  assert.equal(lines[3], "Then read everything you are told: mw --as 'a-sound-editor-interviewer' page show 'p-12' --url 'http://127.0.0.1:7600'");
+  assert.equal(lines[3], "Then read everything you are told: mw --as 'a-sound-editor-interviewer' page show '@-topics-12' --url 'http://127.0.0.1:7600'");
   assert.equal(lines[4], "Between messages keep mw --as 'a-sound-editor-interviewer' agent connect --wait 110 --url 'http://127.0.0.1:7600' running in the background, so my messages wake you; never end your turn without it.");
   // An mw of its own, at a path with a space: quoted as one word, and named as the one to run.
   assert.match(pastedLines({ ...plain, mw: '/opt/a b/engine/mw' }), /run '\/opt\/a b\/engine\/mw': no other mw reaches this project/);
@@ -25,6 +25,8 @@ test('a name, an invitation, a page or an address that is not plain makes no lin
     ['invitation', { invitation: "a'$(id)'" }],
     ['invitation', { invitation: '' }],
     ['page', { page: 'p 1 && id' }],
+    ['page', { page: '@' }],
+    ['page', { page: 'topics@elsewhere' }],
     ['address', { factory: 'http://127.0.0.1:7600/$(id)' }],
     ['address', { factory: 'file:///etc/passwd' }],
     ['address', { factory: 'http://127.0.0.1:7600 --as root' }],

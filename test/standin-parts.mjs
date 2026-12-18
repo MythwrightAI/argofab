@@ -15,7 +15,7 @@ export function partRoutes({ state, emit, Refused, projectOf, idOf }) {
   state.pages ??= [];
   state.files ??= {};
   state.tables ??= {};
-  const shown = (page) => ({ id: page.id, number: Number(page.id.split('_')[1]), data: { title: page.title, body: page.body, project: page.project }, created: page.revisions[0].at, updated: page.revisions.at(-1).at });
+  const shown = (page) => ({ id: page.id, number: Number(page.id.split('-').at(-1)), data: { title: page.title, body: page.body, project: page.project }, created: page.revisions[0].at, updated: page.revisions.at(-1).at });
   const pageOf = (id) => {
     const page = state.pages.find((one) => one.id === id);
     if (!page) throw new Refused(404, `there is no page \`${id}\``, 'not_found');
@@ -38,7 +38,7 @@ export function partRoutes({ state, emit, Refused, projectOf, idOf }) {
     let found;
     if (method === 'POST' && path === '/api/pages') {
       if (!body.title) throw new Refused(400, 'a page is called something: say its `title`');
-      const page = { id: `page_${state.pages.length + 1}`, title: body.title, body: body.body ?? '', project: body.project ?? null, revisions: [], decided: {} };
+      const page = { id: `@-topics-${state.pages.length + 1}`, title: body.title, body: body.body ?? '', project: body.project ?? null, revisions: [], decided: {} };
       state.pages.push(page);
       page.revisions.push({ nth: 1, title: page.title, body: page.body, by: who, at: Date.now() });
       emit('record.created', { id: page.id, project: 'factory', collection: 'topics' });
@@ -113,13 +113,13 @@ export function partRoutes({ state, emit, Refused, projectOf, idOf }) {
     }
     if ((found = path.match(/^\/api\/records\/([^/]+)\/attachments$/))) {
       // A page's own pictures, or a row's files: bytes sent as they are, named by the query, kept beside it.
-      const page = recordOf(decodeURIComponent(found[1])) ?? pageOf(found[1]);
+      const page = recordOf(decodeURIComponent(found[1])) ?? pageOf(decodeURIComponent(found[1]));
       page.attached ??= [];
       if (method === 'GET') return { attachments: page.attached.map(({ bytes: _, ...one }) => one) };
       if (!Buffer.isBuffer(body) || !body.length) throw new Refused(400, 'send the file as it is, not empty');
       const name = String(query.get('name') ?? 'file');
       const media = /\.png$/i.test(name) ? 'image/png' : /\.svg$/i.test(name) ? 'image/svg+xml' : 'application/octet-stream';
-      const attached = { id: `ratt_${page.id}_${page.attached.length + 1}`, record: page.id, name, media, size: body.length, by: who, bytes: body };
+      const attached = { id: `ratt_${page.id.replace(/[^A-Za-z0-9]+/g, '_')}_${page.attached.length + 1}`, record: page.id, name, media, size: body.length, by: who, bytes: body };
       page.attached.push(attached);
       const { bytes: _, ...shownOne } = attached;
       return shownOne;
