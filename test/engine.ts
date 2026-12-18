@@ -19,6 +19,7 @@ import { Factory, TAKES } from '../server/factory.ts';
 import { serve } from '../server/serve.ts';
 import { Store } from '../server/store.ts';
 import { envName, ROOT } from '../shared/brand.ts';
+import { builtSaid, cardPlayed } from './engine-built.ts';
 import { signIn } from './signed.ts';
 
 if (!engineProgram()) {
@@ -269,3 +270,7 @@ try {
   decoy.close();
   rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
+
+// A team that builds: one card from Ready to Done, on an engine of its own (argofab-125). Said last, so that a failure
+// waited out is the line this ends with.
+console.log(builtSaid(await cardPlayed()));
