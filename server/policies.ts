@@ -97,7 +97,7 @@ export function around(src: string, title: string): { headers: Record<string, st
       'x-frame-options': 'DENY',
       'permissions-policy': denied(['clipboard-write']),
     },
-    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(title)}</title><style nonce="${nonce}">html,body{height:100%;margin:0;background:#131416}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><iframe src="${escaped(src)}" title="${escaped(title)}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><script nonce="${nonce}">const frame=document.querySelector('iframe');frame.addEventListener('load',()=>{frame.style.background='#fff';frame.focus()});addEventListener('focus',()=>frame.focus())</script></body></html>`,
+    html: `<!doctype html><html lang="en" spellcheck="false"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(title)}</title><style nonce="${nonce}">html,body{height:100%;margin:0;background:#131416}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><iframe src="${escaped(src)}" title="${escaped(title)}" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe><script nonce="${nonce}">const frame=document.querySelector('iframe');frame.addEventListener('load',()=>{frame.style.background='#fff';frame.focus()});addEventListener('focus',()=>frame.focus())</script></body></html>`,
   };
 }
 
@@ -117,7 +117,7 @@ export function aroundRun(src: string, given: { title: string; name: string; ver
       'x-frame-options': 'DENY',
       'permissions-policy': `${denied(['clipboard-write'])}, fullscreen=*`,
     },
-    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(given.title)}</title>${given.icon ? `<link rel="icon" href="data:image/png;base64,${given.icon.toString('base64')}">` : ''}<link rel="stylesheet" nonce="${nonce}" href="/run/run.css"></head><body><div id="run" data-src="${escaped(src)}" data-name="${escaped(given.name)}" data-version="${given.version}"></div><script type="module" nonce="${nonce}" src="/run/run.js"></script></body></html>`,
+    html: `<!doctype html><html lang="en" spellcheck="false"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escaped(given.title)}</title>${given.icon ? `<link rel="icon" href="data:image/png;base64,${given.icon.toString('base64')}">` : ''}<link rel="stylesheet" nonce="${nonce}" href="/run/run.css"></head><body><div id="run" data-src="${escaped(src)}" data-name="${escaped(given.name)}" data-version="${given.version}"></div><script type="module" nonce="${nonce}" src="/run/run.js"></script></body></html>`,
   };
 }
 

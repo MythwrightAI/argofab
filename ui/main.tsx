@@ -49,6 +49,7 @@ import { readyNow, sayReady } from './ready.ts';
 import { stillMaking } from './shaping.tsx';
 import { choose, chosenView, seenAll, track } from './views.ts';
 import { WorkFoot } from './work.tsx';
+import { noSpellCheck } from './spelling.ts';
 
 type Stage = 'loading' | 'front' | 'connect' | 'session';
 
@@ -92,6 +93,8 @@ if (new URLSearchParams(location.search).has('look')) {
 
 // Layout, Usual or Golden ratio (decision 0039): as kept in this browser, or as `?layout=` says, on the root at once.
 layoutFromAddress();
+// No red lines under words: spell check is off on the page (index.html), and in a field that sets it on again.
+noSpellCheck();
 
 // A page not signed in here (decision 0036) is shown how to sign in and nothing else: no events followed, no keys
 // heard, nothing of the interview asked for, until a link opens it again.

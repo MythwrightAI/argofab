@@ -51,6 +51,12 @@ function afterKeys(page) {
   };
 }
 
+/**
+ * Every field of ours the checks typed into, by every rig of this process, and whether the browser's own spell check was
+ * on in it as it was typed in (argofab-136: none should be). A prototype's own fields, in its frame, are its own.
+ */
+export const typedIn = new Map();
+
 /** Builds the panel, starts a server and a browser; `end()` stops everything it started. */
 /** `prepare`: given the data folder before the server starts, to write a session into it. */
 /** `interview`: where its interviews are held, written into its settings before it starts ("files" unless said). */
@@ -103,6 +109,16 @@ export async function rig({ interview = 'files', prepare = null } = {}) {
     const context = await newContext(options);
     await context.addInitScript(() => {
       window.panelState = async () => (await fetch('/api/state', { headers: { 'x-page-key': localStorage.getItem('page-key') ?? '' } })).json();
+    });
+    await context.exposeBinding('__typedIn', (_, field, spelt) => typedIn.set(field, Boolean(typedIn.get(field)) || spelt));
+    await context.addInitScript(() => {
+      if (window !== window.top) return;
+      addEventListener('input', ({ target: at }) => {
+        const words = at instanceof HTMLTextAreaElement || (at instanceof HTMLInputElement && ['text', 'search', ''].includes(at.type)) || (at instanceof HTMLElement && at.isContentEditable);
+        if (!words) return;
+        const field = `${at.tagName.toLowerCase()}${at.classList[0] ? `.${at.classList[0]}` : ''}${at.ariaLabel ? ` "${at.ariaLabel}"` : ''}`;
+        void window.__typedIn?.(field, at.spellcheck);
+      }, true);
     });
     const newPage = context.newPage.bind(context);
     context.newPage = async () => {

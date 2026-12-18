@@ -12,7 +12,7 @@
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { rig, root, settled, until } from './rig.mjs';
+import { rig, root, settled, typedIn, until } from './rig.mjs';
 import { planAndTeam } from './browser-plan.mjs';
 import { fromTemplate } from './browser-template.mjs';
 import { versionsAndAlone } from './browser-versions.mjs';
@@ -202,6 +202,9 @@ try {
       return { background: style.backgroundImage, blur: style.backdropFilter, size: getComputedStyle(field).fontSize, width: Math.round(found.getBoundingClientRect().width) };
     }, row);
   const frontGlass = await glassOf('.front .mg-composer-row');
+  // No red lines under words (argofab-136): the browser's own spell check is off for the whole page, the composer too.
+  const unspelt = await page.evaluate(() => ({ page: document.documentElement.getAttribute('spellcheck'), field: document.querySelector('.front .mg-composer-field')?.spellcheck }));
+  said(unspelt.page === 'false' && unspelt.field === false, `the browser's spell check is off for the whole page, and so in the composer (${JSON.stringify(unspelt)})`);
   // Where the front screen's field stands at the owner's size and in their window: the interview holds it there.
   const frontTop = {};
   for (const [width, height] of [[1920, 1080], [1275, 800], [1110, 928], [1000, 605]]) {
@@ -443,6 +446,8 @@ try {
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.activeElement?.matches('.steps-table .mg-cell-input'));
+  // moon glass's cell sets spell check on again for words; the panel sets it off before anything is typed (argofab-136).
+  said(await page.evaluate(() => document.activeElement.spellcheck === false), 'a cell of the table being written has no spell check either');
   await page.keyboard.type('Budget');
   await page.keyboard.press('Tab');
   await page.keyboard.type('How much it may cost to make and run');
@@ -959,6 +964,8 @@ try {
   agent = await fromTemplate({ page, said, shown, url, shots, standin, fetch });
   await fieldCentred({ browser, url, page, said });
   await onTheirOwn({ said, shots });
+  const spelt = [...typedIn].filter(([, on]) => on).map(([field]) => field);
+  said(typedIn.size > 0 && !spelt.length, `in all ${typedIn.size} kinds of field typed into, the browser's spell check was off (argofab-136)${spelt.length ? `; on in ${spelt.join(', ')}` : ''}`);
   said(true, `screenshots in ${shots}`);
 } catch (error) {
   await browser.contexts()[0]?.pages()[0]?.screenshot({ path: join(shots, 'failed.png') }).catch(() => undefined);
