@@ -169,6 +169,25 @@ try {
     await panel.post('/api/work', { choice: 'on' });
     await stands('on');
     said('background work is quiet while the panel is used, paused and on again, with the panel’s own key');
+
+    // Stop and Start (argofab-101): this project alone, beside another that goes on; On at the window's foot leaves it
+    // stopped, and started with On chosen it is not as quiet as the lease had it.
+    const other = await asKey('POST', '/api/projects', { name: 'beside', set_up: ['board'] });
+    assert.equal(other.status, 200, JSON.stringify(other.body));
+    const beside = async () => (await asKey('GET', '/api/work?project=beside')).body.state;
+    await panel.post('/api/work', { choice: 'quiet' });
+    await panel.post('/api/build', { to: 'stop' });
+    await stands('stopped');
+    await panel.until('stopped, as the panel shows it', (now) => now.work.build?.stopped && !now.work.build.ending && now.work.choice === 'quiet');
+    assert.equal(await beside(), 'quiet', 'the project beside it goes on');
+    await panel.post('/api/work', { choice: 'on' });
+    for (const end = Date.now() + 10_000; Date.now() < end && (await beside()) !== 'on'; ) await new Promise((done) => setTimeout(done, 50));
+    assert.equal(await beside(), 'on');
+    await stands('stopped');
+    await panel.post('/api/build', { to: 'start' });
+    await stands('on');
+    await panel.until('going on, as the panel shows it', (now) => now.work.build?.stopped === false);
+    said('Stop and Start are of this build alone: the project beside it goes on, and On at the window’s foot leaves it stopped');
   } else said(`this Mythwright (${up.engine.version}) cannot turn background work down, and the panel knows it`);
 
   // An agent the engine starts, on the stand-in's package: where its mw goes, and as whom. Added as the owner would,

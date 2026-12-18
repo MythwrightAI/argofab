@@ -12,7 +12,8 @@ ArgoFab turns what you want an editor for into a project to build, with your own
    changes asks for a new version; ▶ Run (R) opens a version as an application of its own.
 3. **The plan, with Mythwright.** The agent drafts the build plan as cards on a Mythwright board and proposes the team
    that builds it. You approve the spec, the prototype and the plan together, then start the build; the team takes
-   the cards from there.
+   the cards from there. Build is then **Stop**, which cuts short what is in hand and keeps it, and **Start**, which goes on
+   from there (Alt+B). The plan can be changed while it is stopped.
 
 What you pick is in scope: the plan breaks large work into steps, so you are never asked to cut it down.
 

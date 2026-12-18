@@ -8,7 +8,7 @@ import type { Board, PlanCard } from '../shared/plan.ts';
 
 const card = (id: string, status: string, more: Partial<PlanCard> = {}) => ({ id, title: id, status, kind: 'feature', priority: 'normal', labels: [], after: [], partOf: '', milestone: '', done: '', ...more }) as unknown as PlanCard;
 const board = (...cards: PlanCard[]): Board => ({ project: 'gpu', columns: ['backlog', 'ready', 'doing', 'review', 'done'], kinds: [], cards });
-const said = (given: Partial<Parameters<typeof afterApproval>[0]>) => afterApproval({ board: null, error: null, building: false, ...given });
+const said = (given: Partial<Parameters<typeof afterApproval>[0]>) => afterApproval({ board: null, error: null, building: false, work: null, ...given });
 
 test('before Build: the plan is there, how many cards can start, and that Build starts them', () => {
   const now = said({ board: board(card('a', 'backlog'), card('b', 'backlog'), card('c', 'backlog', { after: ['a'] })) });
@@ -30,4 +30,13 @@ test('after Build: how many are done and under way, an epic counted by its parts
   assert.deepEqual(said({ building: true, board: board(card('a', 'done'), card('b', 'done')) }), { title: 'Every card is done.', sub: 'All 2 cards of the plan are done. What should change, write to your agent.', build: false, plan: true });
   assert.deepEqual(said({ building: true, error: 'gone' }), { title: 'The build has started.', sub: 'Its board cannot be read just now. The Plan says why, and what to do.', build: false, plan: true });
   assert.equal(said({ building: true }).sub, 'Reading its board…');
+});
+
+test('where Mythwright can pause it, Stop is offered while it builds and Start once it is stopped (argofab-101)', () => {
+  const cards = board(card('a', 'done'), card('b', 'doing'), card('c', 'ready'));
+  const running = { stopped: false, ending: false, atWork: 1 };
+  assert.deepEqual(said({ building: true, board: cards, work: running }), { title: 'The build has started.', sub: '1 of 3 cards is done, and 1 is under way.', build: true, plan: true });
+  assert.deepEqual(said({ building: true, board: cards, work: { ...running, stopped: true, atWork: 0 } }), { title: 'The build is stopped.', sub: '1 of 3 cards is done. Start goes on from where it was.', build: true, plan: true });
+  assert.deepEqual(said({ building: true, work: { ...running, stopped: true, atWork: 0 } }), { title: 'The build is stopped.', sub: 'Reading its board…', build: true, plan: true });
+  assert.equal(said({ building: true, board: board(card('a', 'done')), work: running }).build, false, 'with every card done there is nothing to stop');
 });

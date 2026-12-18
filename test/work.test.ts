@@ -83,7 +83,7 @@ async function panel(name: string, options: { work?: boolean } = {}) {
 test('a connected Mythwright: the control reads and presses this interview’s project alone', { timeout: 30_000 }, async () => {
   const one = await panel('connected');
   try {
-    assert.deepEqual(await one.until('it is read', (work) => work?.can), { can: true, choice: 'quiet', finishing: false, items: [], page: `${one.factory.url}/project/one` });
+    assert.deepEqual(await one.until('it is read', (work) => work?.can), { can: true, choice: 'quiet', finishing: false, items: [], page: `${one.factory.url}/project/one`, build: { stopped: false, ending: false, atWork: 0 } });
     one.factory.working('one', ['one-maker-1 is working on one-1']);
     await one.until('an agent at work is shown as its event comes', (work) => work.items[0]?.name === 'One agent working');
     one.factory.working('theirs', ['theirs-maker-1 is working']);

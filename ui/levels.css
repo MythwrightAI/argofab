@@ -326,6 +326,21 @@
   white-space: normal;
 }
 
+/* Where the bar is one row it stays one as the build stops and starts, whose words are longer and shorter: the head line
+   gives way, and ends in an ellipsis. */
+@media (min-width: 1200px) {
+  .plan-bar .spec-title {
+    flex-wrap: nowrap;
+  }
+
+  .plan-bar .spec-title .dim {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 /* An epic says how far its parts are under its title: its title keeps one line. */
 .plan-node-face.is-epic .plan-node-title {
   -webkit-line-clamp: 1;

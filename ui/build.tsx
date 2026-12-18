@@ -1,10 +1,13 @@
-// Build (argofab-96, argofab-101): the button on Team and on Plan, and the window it opens first, which says what it
+// Build (argofab-96, argofab-101): the button on Team, on Plan and on Chat's stage, which is Stop while it builds and Start
+// once it is stopped, each at once; and the window Build opens first, which says what it
 // does in one line and then what is set up, who works and which cards begin, each drawn from a list of steps
 // (shared/members.ts's `buildSteps`), so that the blueprint that does them can be what fills it.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { buildSteps, lacking } from '../shared/members.ts';
+import { progressOf } from '../shared/after.ts';
+import { buildSaid } from '../shared/work.ts';
 import { ask, useAsked } from './keys.tsx';
 import type { Told } from './live.ts';
 import { send } from './live.ts';
@@ -12,28 +15,53 @@ import { openMember } from './side.ts';
 import { giveInvitations, sendTeam, teamRefused, useTeam, whoIs } from './teamstate.ts';
 import { choose } from './views.ts';
 
-/** In the bar of Team and of Plan, once the plan is approved; while it builds, that it does. */
-export function BuildButton({ told }: { told: Told }) {
+const KEY = mac ? '⌥B' : 'Alt+B';
+
+/** In the bar of Team and of Plan, once the plan is approved; once pressed, how it stands and Stop or Start. `bare`: the
+ *  button alone, where how it stands is said in words already. */
+export function BuildButton({ told, bare = false }: { told: Told; bare?: boolean }) {
   const state = told.session?.state;
   if (state?.phase !== 'approved') return null;
-  if (state.building)
+  if (state.building) {
+    const stands = told.work?.build ?? null;
+    const board = told.making?.board;
     return (
-      <span class="build-now" data-tip={`Since ${new Date(state.building.at).toLocaleString()}`}>
-        <span class="team-dot is-lit" aria-hidden="true" />
-        Building
-      </span>
+      <>
+        {!bare && (
+          <span class="build-now" role="status" data-tip={`Since ${new Date(state.building.at).toLocaleString()}`}>
+            <span class={`team-dot ${!stands || stands.atWork ? 'is-lit' : ''}`} aria-hidden="true" />
+            {buildSaid(stands, board ? progressOf(board) : null)}
+          </span>
+        )}
+        {stands && (
+          <button class={`mg-button ${stands.stopped ? 'primary' : ''}`} onClick={() => ask('team-start')} data-tip={stands.stopped ? 'Your agents go on from where they were' : 'What is in hand is cut short and kept, and Start goes on from there'} data-tip-key={KEY}>
+            {stands.stopped ? 'Start' : 'Stop'}
+          </button>
+        )}
+      </>
     );
+  }
   return (
-    <button class="mg-button primary" onClick={() => ask('team-start')} data-tip="Your agents start working on it" data-tip-key={mac ? '⌥B' : 'Alt+B'}>
+    <button class="mg-button primary" onClick={() => ask('team-start')} data-tip="Your agents start working on it" data-tip-key={KEY}>
       Build
     </button>
   );
 }
 
+/** Stop or Start, whichever it stands for, once for a press however quickly it is pressed again. */
+let pressing = false;
+async function stopOrStart(told: Told): Promise<void> {
+  const stands = told.work?.build;
+  if (!stands || pressing) return;
+  pressing = true;
+  await send('/api/build', { to: stands.stopped ? 'start' : 'stop' }).catch((failed: Error) => alert(failed.message));
+  pressing = false;
+}
+
 export function BuildWindow({ told }: { told: Told }) {
   const [open, setOpen] = useState(false);
-  useAsked('team-start', () => setOpen(true));
   const state = told.session?.state;
+  useAsked('team-start', () => (state?.building ? void stopOrStart(told) : setOpen(true)));
   return open && state?.phase === 'approved' && !state.building && told.making?.board ? <Window told={told} close={() => setOpen(false)} /> : null;
 }
 

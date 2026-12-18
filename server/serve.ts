@@ -714,6 +714,14 @@ export async function serve(options: Options): Promise<{ port: number; server: S
       await built(() => work.choose(choice));
       return send(response, 200, { work: work.told() });
     }
+    // Stop and Start of this interview's build (argofab-101).
+    if (path === '/api/build') {
+      const to = body.to === 'stop' || body.to === 'start' ? body.to : null;
+      if (!to) throw new Answer(400, 'Say which: stop, or start.');
+      if (!openSession().state.building) throw new Answer(409, 'The build has not started yet: press Build first.');
+      await built(() => work.build(to));
+      return send(response, 200, { work: work.told() });
+    }
     if (path === '/api/work/using') {
       await work.using();
       return send(response, 200, {});

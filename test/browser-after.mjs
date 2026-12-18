@@ -80,7 +80,7 @@ export async function afterApproved({ said, shots }) {
     await settled(page);
     await page.screenshot({ path: join(shots, '24-after-build.png') });
     const then = await stage();
-    said(built && then.buttons.join() === 'Show the plan' && then.field, `after Build the cards are counted from the board, and Build is no longer offered (${JSON.stringify(then)})`);
+    said(built && then.buttons.join() === 'Stop,Show the plan' && then.field, `after Build the cards are counted from the board, and Stop is where Build was (${JSON.stringify(then)})`);
     await page.click(`${SHOWN} .slide.stage .card-actions button:has-text("Show the plan")`);
     said(await page.waitForSelector('#seg-plan[aria-selected="true"]', { timeout: 5_000 }).then(() => true, () => false), 'Show the plan shows it');
   } finally {
