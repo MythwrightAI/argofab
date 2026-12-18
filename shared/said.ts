@@ -229,7 +229,7 @@ export interface Note {
   seq: number;
 }
 
-/** Interviewing; a spec written and waiting for the person; changes asked for; approved, where this version stops. */
+/** Interviewing; a spec written and waiting for the person; changes asked for; approved, from where the build is planned and made. */
 export type Phase = 'interview' | 'spec' | 'changes' | 'approved';
 
 export interface Folded {

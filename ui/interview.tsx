@@ -40,6 +40,7 @@ import { DESIGN_OWN, designable } from '../shared/design.ts';
 import { DesignSlate, designedFiles } from './design.tsx';
 import { isLong } from '../shared/choices.ts';
 import { CHOICE, LongChoices, longKeys } from './longchoices.tsx';
+import { AfterApproval } from './after.tsx';
 
 type Revising = { chosen: string[]; text: string; done: () => void };
 
@@ -704,6 +705,7 @@ function sinceLast(entries: readonly Entry[]): Entry[] {
 /** What the agent does that the person reads: until one of these comes after what they sent, the agent owes them. */
 const ANSWERING = new Set(['ask', 'say', 'spec', 'prototype', 'reword', 'pin-reply', 'taken']);
 const SENDING = new Set(['answer', 'message', 'brief', 'rebrief', 'changes', 'revise', 'pin', 'pin-reply']);
+const GOING_ON = new Set(['approved', 'plan', 'team', 'setup', 'building']);
 
 /** Whether the agent owes the person a reply: what they sent last, whether the agent has read it, and when the panel
  *  says it sat unread too long (`nudge_after`). */
@@ -718,7 +720,11 @@ function owed(told: Told, entries: readonly Entry[]) {
   const onlySaid = answered?.kind === 'say' && told.working && (sent.kind === 'answer' || sent.kind === 'brief' || sent.kind === 'rebrief' || sent.kind === 'changes');
   if (read && answered && answered.seq > sent.seq && !onlySaid) return null;
   // With the spec out, an agent that read it and waits again has nothing to add: the spec is the person's to answer.
-  if (read && told.waiting && told.session?.state.phase === 'spec') return null;
+  const phase = told.session?.state.phase;
+  if (read && told.waiting && phase === 'spec') return null;
+  // After approval, one that read it owes nothing once it is not at work, nor once the person went on to something else
+  // (approved, changed the team, pressed Build): what it does then is seen where it is.
+  if (read && phase === 'approved' && (told.waiting || !(told.atWork ? told.atWork.length : told.working) || entries.some((one) => one.from === 'person' && one.seq > sent.seq && GOING_ON.has(one.kind)))) return null;
   return { read, late: Date.parse(sent.at) + nudgeAfterMs() };
 }
 
@@ -727,10 +733,9 @@ function owed(told: Told, entries: readonly Entry[]) {
  * sent: sent; the agent working on it (it read it and is at work, or it listens); read by an agent gone quiet since; or,
  * unread past `nudge_after` with the agent neither listening nor at work, that it isn't listening, with a nudge to copy.
  */
-function headline(told: Told, state: Folded, name: string, entries: readonly Entry[], now: number): { title: string; sub: string; busy: boolean; thinking: boolean; nudge?: boolean } {
+function headline(told: Told, state: Folded, entries: readonly Entry[], now: number): { title: string; sub: string; busy: boolean; thinking: boolean; nudge?: boolean } {
   const agent = told.agent?.name ?? 'Your agent';
   const plain = (title: string, sub = '', busy = false) => ({ title, sub, busy, thinking: false });
-  if (state.phase === 'approved') return plain('Approved.', `${name} stops here in this version: nothing is built yet.`);
   const pending = owed(told, entries);
   if (pending && !told.agent) return plain('Sent. It waits for your agent.', 'Whichever agent you connect reads it first.');
   if (pending) {
@@ -741,6 +746,8 @@ function headline(told: Told, state: Folded, name: string, entries: readonly Ent
     if (state.phase === 'changes') return { title: `${agent} is making your changes`, sub, busy: true, thinking: true };
     return { title: `Sent to ${agent}`, sub, busy: true, thinking: true };
   }
+  // Where the build stands is said in its place (after.tsx).
+  if (state.phase === 'approved') return plain('Approved.');
   if (state.phase === 'spec' && state.prototype) return plain('The spec and a prototype are ready.', 'Read the spec, try the prototype, then approve them, or say what should change.');
   if (state.phase === 'spec') return plain('The spec is ready.', 'Read it, then approve it, or say what should change. Your agent may add a prototype to try.');
   if (!state.questions.length && !told.waiting && told.agent) return { title: `${agent} is thinking`, sub: '', busy: true, thinking: true };
@@ -802,7 +809,7 @@ function Asking({ question, frame }: { question: Question; frame: (home: Compone
  * others show their answers (each with Edit) or what is to come. The steps bar, ← and → (with the field empty or not
  * focused), ‹ › and the dots slide to one; Esc and a new question come home. Nothing scrolls the questions vertically.
  */
-export function Interview({ told, name, openSpec, openPrototype }: { told: Told; name: string; openSpec: () => void; openPrototype: () => void }) {
+export function Interview({ told, openSpec, openPrototype }: { told: Told; openSpec: () => void; openPrototype: () => void }) {
   const session = told.session;
   const root = useRef<HTMLDivElement>(null);
   const folded = useFolded('interview');
@@ -880,7 +887,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
   };
   const unsaid = new Set(state.says.filter((one) => state.unsaid.includes(one.id)).map((one) => one.seq));
   const lately = sinceLast(session.entries).filter((one) => !unsaid.has(one.seq));
-  const now = headline(told, state, name, session.entries, Date.now());
+  const now = headline(told, state, session.entries, Date.now());
   // While it is the agent's turn the stage itself says what was sent and what came back (waiting.tsx).
   const sent = session.entries.findLast((one) => one.from === 'person' && SENDING.has(one.kind));
   const making = stillMaking(told);
@@ -918,6 +925,8 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
     <Waiting told={told} state={state} entries={session.entries} sent={sent!} gone={false} go={go} add={() => root.current?.querySelector<HTMLElement>('.slides-field-home .mg-composer-field')?.focus({ preventScroll: true })} />
   ) : onAgent ? (
     <Waiting told={told} state={state} entries={session.entries} sent={sent!} gone go={go} add={() => undefined} />
+  ) : state.phase === 'approved' ? (
+    <AfterApproval told={told} />
   ) : (
     <div class="status">
       <h1 class={`stage-title ${now.thinking ? 'thinking' : ''} ${now.nudge ? 'unheard' : ''}`}>
@@ -978,7 +987,7 @@ export function Interview({ told, name, openSpec, openPrototype }: { told: Told;
         rail()
       )}
       <div class="interview is-slides" ref={root}>
-        {open ? <Asking key={open.id} question={open} frame={frame} /> : frame(status, state.phase !== 'approved' ? <Talk name={told.agent?.name ?? 'your agent'} /> : null, null)}
+        {open ? <Asking key={open.id} question={open} frame={frame} /> : frame(status, <Talk name={told.agent?.name ?? 'your agent'} />, null)}
       </div>
     </div>
   );

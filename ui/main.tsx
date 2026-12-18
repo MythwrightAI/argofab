@@ -145,7 +145,7 @@ function SessionViews({ told }: { told: Told }) {
       <Pressed told={told} />
       <div class="session-body">
         <Pane view="interview">
-          <Interview told={told} name={meta.name} openSpec={openSpec} openPrototype={openPrototype} />
+          <Interview told={told} openSpec={openSpec} openPrototype={openPrototype} />
         </Pane>
         <Pane view="spec">
           <Spec told={told} meta={meta} />
