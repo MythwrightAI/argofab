@@ -1,0 +1,72 @@
+# A row of the project's Flaky-checks table for each part of the browser check that passed only when it was played again
+# (`argofab.test.flaky`, said by test/again.mjs at the end of `node test/browser.mjs`; argofab-134): which part, on which
+# commit, how often it failed of how many plays, its first failure's own words, and the machine's load as it ran. A topic
+# of this project's own, as build times have, keeps it apart from any other project's.
+# Set with: mw pipeline set argofab insights/test-flaky.toml
+name = "Flaky checks"
+fills = "flaky-checks"
+
+[source]
+kind = "event"
+topic = "argofab.test.flaky"
+
+[sync]
+when = "each"
+history = true
+
+[[views]]
+name = "Latest"
+sort = "moment"
+down = true
+
+[[views]]
+name = "By part"
+group = "part"
+sort = "moment"
+down = true
+
+[[fields]]
+from = "part"
+to = "part"
+kind = "text"
+description = "The part of the browser check, by the name of its function (test/browser-own.mjs)."
+
+[[fields]]
+from = "date"
+to = "date"
+kind = "date"
+
+[[fields]]
+from = "at"
+to = "moment"
+kind = "text"
+change = "moment-from-ms"
+
+[[fields]]
+from = "commit"
+to = "commit"
+kind = "text"
+description = "The commit checked; a + where the files were not as it has them."
+
+[[fields]]
+from = "failures"
+to = "failures"
+kind = "number"
+
+[[fields]]
+from = "plays"
+to = "plays"
+kind = "number"
+
+[[fields]]
+from = "first"
+to = "first"
+description = "The first failure's own words, as the check said them."
+kind = "text"
+change = "first:300"
+
+[[fields]]
+from = "load"
+to = "load"
+kind = "number"
+description = "The machine's load over the last minute as the check ended: a part flaky only under load says so here."

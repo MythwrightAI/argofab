@@ -1,0 +1,22 @@
+# Which parts of the checks are played again, and how many times (argofab-134). This file alone says it: the browser
+# check reads it through test/again.mjs, and ./check reads its [tests].
+
+[browser]
+# A part of the browser check with a server of its own that fails is played again by itself, each time with a server
+# and a folder of its own, at most this many times more. One that passes on a rerun is flaky, said so at the end of the
+# log with how often it failed and its first failure's words, and counted as `argofab.test.flaky`; never just passed.
+again = 2
+# The parts that guard safety, by the name of their function: never played again after a failure, since one leak in
+# three tries is a leak, and always played twice over, also when they pass, both to pass. The leak check and the
+# panel's sign-in.
+guards = ["nothingLeaves", "signedIn"]
+
+[leaks]
+# The leak check's first step alone, which shows the listener can hear, may be tried again, at most this many times
+# more: a miss there says nothing of the panel.
+listener = 2
+
+[tests]
+# ./check's tests that guard safety, played twice over, both to pass: the panel's sign-in, and the agent's door (its
+# invitation and credential).
+guards = ["test/signin.test.ts", "test/store.test.ts"]

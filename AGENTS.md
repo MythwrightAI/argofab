@@ -37,6 +37,13 @@ it (argofab-124; nothing here reaches Mythwright's old client, which has left it
 
 On a machine shared with others, hold it back: `CARGO_BUILD_JOBS=8 nice ./check`.
 
+What is played again is one list, `test/again.toml` (argofab-134). A part of the browser check with a server of its own
+that fails is played again by itself (`test/again.mjs`), at most twice: one that then passes is **flaky**, named in the
+last lines of the log with how often it failed and its first failure's words, never just passed. The parts that guard
+safety, the leak check and the sign-in, are never played again after a failure and are always played twice over, both to
+pass; only the leak check's first step, which shows the listener can hear, may be tried again. `./check` plays its guard
+tests (the sign-in, the agent's door) twice over the same way, as its gate **guards**.
+
 The panel in a browser is checked apart, since it needs one: `node test/browser.mjs` builds the panel, starts a
 server of its own on a free port with data under `target/`, runs the stand-in agent against it, and drives the page
 as the person (screenshots in `target/shots/`). Run it after changing the panel or the command line. `node
@@ -299,6 +306,21 @@ mw key argofab-build --scope emit:argofab.build.ran > ~/.config/argofab/build-ti
 
 `./build-times` reads it from there (or from the file `BUILD_TIMES_KEY_FILE` names) and hands it to `mw` as that
 file (`MW_TOKEN_FILE`). It refuses a key file others may read.
+
+## Flaky checks
+
+Each part of the browser check that was flaky is said as an event, `argofab.test.flaky` (the part, the commit, its plays
+and failures, its first failure's words and the machine's load), and the project's **Flaky checks** pipeline
+(`insights/test-flaky.toml`) fills the **Flaky-checks** table from it. Set it with `mw pipeline set argofab
+insights/test-flaky.toml`. The key is a person's own, as for build times, outside the repository:
+
+```sh
+umask 077; mkdir -p ~/.config/argofab
+mw key argofab-flaky --scope emit:argofab.test.flaky > ~/.config/argofab/test-flaky.key
+```
+
+The check reads it from there (or from the file `TEST_FLAKY_KEY_FILE` names), refuses one others may read, and where
+there is none says so in a line: a count is never the check's failure.
 
 ## Use mw before writing a script
 

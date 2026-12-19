@@ -276,6 +276,20 @@ def node(name: str, command: list[str], wants: str):
     return gate
 
 
+def guards(kept: list[str]) -> tuple[str, list[str]]:
+    """The tests that guard safety, played a second time, as test/again.toml says (argofab-134): the tests' gate played
+    them once, and one failure of a guard in either play is a failure, never played away."""
+    try:
+        named = tomllib.loads((ROOT / "test" / "again.toml").read_text())["tests"]["guards"]
+    except (OSError, KeyError, tomllib.TOMLDecodeError) as error:
+        return "", [f"test/again.toml says no [tests] guards ({error}): it says which tests guard safety"]
+    missing = [one for one in named if not (ROOT / one).is_file()]
+    if missing:
+        return "", [f"test/again.toml names {', '.join(missing)}, which is not there: a guard that is not there guards nothing"]
+    said, problems = node("guards", ["node", "--test", *named], "preact")(kept)
+    return (f"{said}, {len(named)} files played twice over" if not problems else said), problems
+
+
 def cargo(name: str, *args: str):
     def run(_: list[str]) -> tuple[str, list[str]]:
         began = time.monotonic()
@@ -460,6 +474,7 @@ def main() -> int:
         gates += [
             node("types", [str(modules() / ".bin" / "tsc"), "--noEmit", "-p", "."], ".bin/tsc"),
             node("tests", ["node", "--test", *tests], "preact"),
+            guards,
         ]
     if (ROOT / "Cargo.toml").is_file() and not fast:
         gates += [

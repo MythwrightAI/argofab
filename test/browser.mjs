@@ -35,7 +35,7 @@ import { inWindow } from './browser-window.mjs';
 import { rootLog, watchRoot } from './browser-root.mjs';
 import { connectLines } from './browser-lines.mjs';
 import { onTheirOwn } from './browser-own.mjs';
-import { signInByLink } from './browser-signin.mjs';
+import { countFlaky, flaky, flakyLines } from './again.mjs';
 import { goldenHeld } from './browser-golden.mjs';
 import { pillHeld } from './browser-pill.mjs';
 import { pinnedOnPrototype } from './browser-pins.mjs';
@@ -61,7 +61,7 @@ mkdirSync(shots, { recursive: true });
 // A file that, while it is there, keeps the stand-in from running `wait` (an agent whose turn ended).
 const hold = join(root, 'target', `hold-${process.pid}`);
 process.env.STANDIN_HOLD = hold;
-const { url, browser, standin, cli, end, data, fetch, link, unsigned } = await rig();
+const { url, browser, standin, cli, end, data, fetch } = await rig();
 let agent = null;
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
@@ -214,7 +214,6 @@ try {
   }
   await page.setViewportSize({ width: 1920, height: 1080 });
 
-  await signInByLink({ unsigned, url, link, said, shots });
   await connectLines({ page, url, said, shots });
 
   // No menu: the left column holds what it held. Before any project there is nothing to load, so the front screen's
@@ -974,7 +973,10 @@ try {
   rmSync(hold, { force: true });
   await end();
 }
-console.log(failed.length ? `browser check failed: ${failed.length} of its checks` : 'browser check passed');
+// What passed only on a rerun is said last, and counted (argofab-134): flaky, never just passed.
+for (const line of [...flakyLines(), ...countFlaky()]) console.log(line);
+const shaky = flaky.length ? `, ${flaky.length} ${flaky.length === 1 ? 'part' : 'parts'} of it flaky: ${flaky.map((one) => one.name).join(', ')}` : '';
+console.log(failed.length ? `browser check failed: ${failed.length} of its checks${shaky}` : `browser check passed${shaky}`);
 process.exit(failed.length ? 1 : 0);
 
 /**

@@ -1,4 +1,5 @@
-// The browser check's parts that have a server of their own, called by browser.mjs at its end.
+// The browser check's parts that have a server of their own, called by browser.mjs at its end, each played as
+// test/again.toml says (test/again.mjs): again where it fails, or twice over where it guards safety.
 
 import { join } from 'node:path';
 import { runOneForMe } from './browser-run.mjs';
@@ -19,25 +20,44 @@ import { waitsShown } from './waiting.mjs';
 import { designOwn } from './browser-design.mjs';
 import { goneServer } from './browser-gone.mjs';
 import { workAtTheFoot, workNotThere } from './browser-work.mjs';
+import { signInByLink } from './browser-signin.mjs';
+import { played, rules } from './again.mjs';
+import { rig } from './rig.mjs';
+
+/** The panel's own sign-in, on a server of its own, so that it may be played twice over. */
+async function signedIn({ said, shots }) {
+  const { url, link, unsigned, end } = await rig();
+  try {
+    await signInByLink({ unsigned, url, link, said, shots });
+  } finally {
+    await end();
+  }
+}
 
 export async function onTheirOwn({ said, shots }) {
-  await runOneForMe({ said, shots });
-  await servicesAsked({ said, shots });
-  await nothingLeaves({ said });
-  await pressHeld({ said });
-  await prototypeKeeps({ said, shots });
-  await wordsCommented({ said, shots });
-  await kitsColours({ said, shots });
-  await chatBeside({ said, shots });
-  await longChoices({ said, shots });
-  await afterApproved({ said, shots });
-  await buildStopped({ said, shots });
-  await buildWaits({ said, shots });
-  await agentAway({ said, shots });
-  await teamOfTwo({ said, shots });
-  await designOwn({ said, shots });
-  await goneServer({ said });
-  await workAtTheFoot({ said, shots });
-  await workNotThere({ said });
-  await waitsShown(said, join(shots, 'waiting'));
+  const asked = rules();
+  const names = new Set();
+  const play = (name, run) => (names.add(name), played(name, run, said, asked));
+  await play('signedIn', (heard) => signedIn({ said: heard, shots }));
+  await play('runOneForMe', (heard) => runOneForMe({ said: heard, shots }));
+  await play('servicesAsked', (heard) => servicesAsked({ said: heard, shots }));
+  await play('nothingLeaves', (heard) => nothingLeaves({ said: heard }));
+  await play('pressHeld', (heard) => pressHeld({ said: heard }));
+  await play('prototypeKeeps', (heard) => prototypeKeeps({ said: heard, shots }));
+  await play('wordsCommented', (heard) => wordsCommented({ said: heard, shots }));
+  await play('kitsColours', (heard) => kitsColours({ said: heard, shots }));
+  await play('chatBeside', (heard) => chatBeside({ said: heard, shots }));
+  await play('longChoices', (heard) => longChoices({ said: heard, shots }));
+  await play('afterApproved', (heard) => afterApproved({ said: heard, shots }));
+  await play('buildStopped', (heard) => buildStopped({ said: heard, shots }));
+  await play('buildWaits', (heard) => buildWaits({ said: heard, shots }));
+  await play('agentAway', (heard) => agentAway({ said: heard, shots }));
+  await play('teamOfTwo', (heard) => teamOfTwo({ said: heard, shots }));
+  await play('designOwn', (heard) => designOwn({ said: heard, shots }));
+  await play('goneServer', (heard) => goneServer({ said: heard }));
+  await play('workAtTheFoot', (heard) => workAtTheFoot({ said: heard, shots }));
+  await play('workNotThere', (heard) => workNotThere({ said: heard }));
+  await play('waitsShown', (heard) => waitsShown(heard, join(shots, 'waiting')));
+  // A guard the list names that is played nowhere guards nothing: said, never passed over.
+  for (const one of asked.guards.filter((name) => !names.has(name))) said(false, `test/again.toml names the guard ${one}, which no part of the browser check is called`);
 }
