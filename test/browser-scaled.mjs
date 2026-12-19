@@ -91,11 +91,16 @@ export async function previewStays({ page, said, shown, visible }) {
         return Math.max(...window.moves.slice(1).map((at, nth) => at - window.moves[nth]));
       });
     }
-    await page.waitForTimeout(300);
+    // The tall picture draws late. Its button moves when the panel fits the frame (argofab-141).
+    const picture = `${stage} .q-visual iframe[data-visual$="other.html"]:not([hidden])[data-scaled]`;
+    await page.locator(picture).waitFor({ timeout: 10_000 });
     const there = await page.evaluate((stage) => ({ said: document.querySelector(`${stage} .q-visual-said`)?.textContent, marked: [...document.querySelectorAll(`${stage} .option[data-shown] .option-text`)].map((one) => one.textContent), chosen: document.querySelectorAll(`${stage} .option[aria-checked="true"]`).length }), stage);
-    const inside = page.frameLocator(`${stage} .q-visual iframe[data-visual$="other.html"]`).locator('button#press');
-    await inside.click({ timeout: 5_000 }).catch(() => undefined);
-    const pressed = await inside.textContent().catch(() => '');
+    const inside = page.frameLocator(picture).locator('button#press');
+    // The same frame survives both widths. Require a fresh result from one real press at each (argofab-141).
+    await inside.evaluate((button) => (button.textContent = 'Press'));
+    await inside.click();
+    await inside.filter({ hasText: /^Pressed$/ }).waitFor({ timeout: 5_000 });
+    const pressed = await inside.textContent();
     said(
       pointed && crossed.has('Keep both as they are') && (await visible()).endsWith('other.html') && there.said === 'Change the light look' && JSON.stringify(there.marked) === JSON.stringify(['Change the light look']) && there.chosen === 0 && pressed === 'Pressed',
       `at ${width}x${height}, the second choice's picture stays as the pointer goes to it over the first choice and the gap, its name and mark with it and none chosen, and a control in it is pressed (${JSON.stringify({ pointed, crossed: [...crossed], held: Math.round(held), there, pressed })})`,
