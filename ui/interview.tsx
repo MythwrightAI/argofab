@@ -487,7 +487,7 @@ export function Visuals({ showing, all, said = null, large = false, onLarge, des
 
 /**
  * Beside a preview the choices are one narrow column, each on one line (slides.css): one too long for it ends in an
- * ellipsis, and is given its whole words as a tip (a screen reader hears them whole, being its text).
+ * ellipsis and a tip. Above 80 characters it wraps in the choice instead.
  */
 export function useCutTips(on: boolean, options: readonly string[]) {
   const list = useRef<HTMLDivElement>(null);
@@ -497,7 +497,9 @@ export function useCutTips(on: boolean, options: readonly string[]) {
     const tip = () => {
       for (const one of at.querySelectorAll<HTMLElement>('.option')) {
         const text = one.querySelector<HTMLElement>('.option-text');
-        if (text && text.scrollWidth > text.clientWidth + 1) one.dataset.tip = text.textContent ?? '';
+        const words = text?.textContent ?? '';
+        one.toggleAttribute('data-wrap', words.length > 80);
+        if (text && words.length <= 80 && text.scrollWidth > text.clientWidth + 1) one.dataset.tip = words;
         else delete one.dataset.tip;
       }
     };

@@ -664,6 +664,16 @@
   text-overflow: ellipsis;
 }
 
+.q-shows .option[data-wrap] .option-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.q-shows .options:has([data-wrap]) {
+  max-height: min(40vh, 360px);
+  overflow-y: auto;
+}
+
 /* A short window (a laptop's browser with its bars, a small one): what was said stands as one line until opened, and
    the tiles and spacing go a notch more compact, so the question, its choices and the field fit with nothing
    scrolling. */
