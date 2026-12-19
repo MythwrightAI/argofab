@@ -816,6 +816,11 @@
 
 /* Send is the accent colour at all times in the glass field: with nothing to send, pressed, it gives the
    field the keyboard. */
+/* The send path spans 2.6 to 16 in an 18 px box, in both the kit and the disconnected field. */
+.glass .mg-composer-send svg {
+  translate: -0.3px 0;
+}
+
 .glass .mg-composer-send:is(:disabled, [aria-disabled='true']) {
   color: var(--mg-accent);
   opacity: 1;
