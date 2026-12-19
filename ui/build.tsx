@@ -66,7 +66,7 @@ export function BuildButton({ told, bare = false }: { told: Told; bare?: boolean
         )}
         {!bare && <GoOnButton told={told} />}
         {stands && (
-          <button class={`mg-button ${stands.stopped ? 'primary' : ''}`} onClick={() => ask('team-start')} data-tip={stands.stopped ? 'Your agents go on from where they were' : 'What is in hand is cut short and kept, and Start goes on from there'} data-tip-key={KEY}>
+          <button class={`mg-button ${stands.stopped ? 'primary' : ''}`} onClick={() => ask('team-start')} data-tip={stands.stopped ? 'Your agents go on from where they were' : 'Stop this build and keep progress. Press Start to resume.'} data-tip-key={KEY}>
             {stands.stopped ? 'Start' : 'Stop'}
           </button>
         )}
