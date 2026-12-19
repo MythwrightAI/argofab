@@ -1,5 +1,5 @@
 // First run: connect your agent. A few lines to paste to it (interview me and build nothing, and the connect command
-// with an invitation inside, which works once and is shown here once: made only as the person presses Make the lines
+// with an invitation inside, which works once and is shown here once: made only as the person presses Create invitation
 // or New invitation, never as this opens (argofab-67), since each ends the one before and, held in a channel, invites an
 // agent into the project); everything else the agent is told comes through the command line as it connects, and
 // "See everything your agent will be told" shows that same text here (decision 0022). Then a wait until the agent has
@@ -110,7 +110,7 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
           )}
           <li>
             <div class="connect-step-head">
-              <span>{start ? 'Or use your own agent: paste these lines to it. It joins the project as an agent of its own.' : 'Copy these lines and paste them to your agent. Everything else it is told reaches it as it connects.'}</span>
+              <span>{!text ? 'Create an invitation to get instructions for your agent.' : start ? 'Or use your own agent: paste these lines to it. It joins the project as an agent of its own.' : 'Copy these lines and paste them to your agent. Everything else it is told reaches it as it connects.'}</span>
               <span class="connect-buttons">
                 <button class="mg-button quiet" onClick={() => void seeAll()} title="See everything your agent will be told">
                   See everything your agent will be told
@@ -126,10 +126,10 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
               </pre>
             ) : (
               <p class="connect-make-line">
-                <button class="mg-button primary connect-make" onClick={invite} disabled={making} title="Make the lines (N)">
-                  {making ? 'Making an invitation…' : 'Make the lines'}
+                <button class="mg-button primary connect-make" onClick={invite} disabled={making} title="Create invitation (N)">
+                  {making ? 'Making an invitation…' : 'Create invitation'}
                 </button>
-                <span>They carry an invitation, made as you press: it lets one agent in, once, within an hour, and ends any made before.</span>
+                <span>One agent can use it once within an hour. Creating it cancels your previous invitation.</span>
               </p>
             )}
           </li>

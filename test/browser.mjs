@@ -228,7 +228,7 @@ try {
   // An invitation is made at the person's press alone (argofab-67): one made before stays good while this is open.
   await page.waitForSelector('.connect h1');
   await settled(page);
-  said((await page.locator('code.code').count()) === 0 && (await page.locator('.connect-make').count()) === 1, 'Connect your agent opens with no invitation made: Make the lines makes it');
+  said((await page.locator('code.code').count()) === 0 && (await page.locator('.connect-make').count()) === 1, 'Connect your agent opens with no invitation made: Create invitation makes it');
   await page.click('.connect-make');
   await page.waitForFunction(() => /^[a-z2-9]{5}(-[a-z2-9]{5}){3}$/.test(document.querySelector('code.code')?.textContent ?? ''));
   said((await page.locator('.connect h1').textContent()) === 'Connect your agent' && (await page.locator('.connect-brief').count()) === 0, 'Connect your agent opens before any interview, with nothing written yet');
