@@ -76,7 +76,7 @@ export function BoardView({ board, cards, marks, edit, act }: Props) {
                       ))}
                       {card.milestone && <span class="plan-milestone">{card.milestone}</span>}
                     </span>
-                    {card.after.length > 0 && <span class="plan-waits">waits on {card.after.map(title).join(', ')}</span>}
+                    {card.after.length > 0 && <span class="plan-waits">{card.after.every((id) => marks.done.has(id)) ? 'follows' : 'waits on'} {card.after.map(title).join(', ')}</span>}
                     {card.partOf && <span class="plan-part">part of {title(card.partOf)}</span>}
                     {marks.parts.has(card.id) && <Parts parts={marks.parts.get(card.id)!} board={board} marks={marks} />}
                   </div>
