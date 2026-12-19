@@ -59,24 +59,24 @@ export async function previewStays({ page, said, shown, visible }) {
   for (const [width, height] of [[1920, 1080], [1280, 800]]) {
     await page.setViewportSize({ width, height });
     await settled(page);
-    await page.mouse.move(5, 5);
-    await page.hover(`${stage} button.option >> nth=1`);
-    const pointed = await page.waitForFunction((stage) => document.querySelector(`${stage} .q-visual iframe:not([hidden])`)?.dataset.visual.endsWith('other.html'), stage, { timeout: 5_000 }).then(() => true, () => false);
-    const box = async (selector) => page.locator(`${stage} ${selector}`).first().boundingBox();
-    const [second, first, preview] = [await box('button.option >> nth=1'), await box('button.option >> nth=0'), await box('.q-visual')];
-    // From the second choice's far end, up over the first and left into the picture, at a hand's pace.
-    const from = { x: second.x + second.width - 8, y: second.y + 4 };
-    const to = { x: preview.x + preview.width - 60, y: first.y + first.height / 2 - 6 };
+    const picture = `${stage} .q-visual iframe[data-visual$="other.html"]:not([hidden])[data-scaled]`;
     const crossed = new Set();
-    // At a hand's pace: a pointer still for as long as look.toml's preview_after has rested, and rightly shows where it is.
-    // So where this machine held a move back that long, the way is gone again from its beginning.
     let held = Infinity;
+    // Start each crossing on the fitted second picture. A pause long enough to select the
+    // first picture is a different gesture, so repeat the whole route in that case.
     for (let tries = 0; tries < 6 && held >= RESTED_MS; tries += 1) {
-      if (tries) {
-        await page.mouse.move(5, 5);
-        await page.hover(`${stage} button.option >> nth=1`);
-        await page.waitForFunction((stage) => document.querySelector(`${stage} .q-visual iframe:not([hidden])`)?.dataset.visual.endsWith('other.html'), stage, { timeout: 5_000 }).catch(() => undefined);
-      }
+      crossed.clear();
+      await page.mouse.move(5, 5);
+      await page.hover(`${stage} button.option >> nth=1`);
+      await page.locator(picture).waitFor({ timeout: 10_000 }).catch(async (error) => {
+        throw new Error(`At ${width}x${height}, waiting for the second choice's fitted other.html before crossing, saw ${await visible()}: ${error.message}`);
+      });
+      await settled(page);
+      const box = async (selector) => page.locator(`${stage} ${selector}`).first().boundingBox();
+      const [second, first, preview] = [await box('button.option >> nth=1'), await box('button.option >> nth=0'), await box('.q-visual')];
+      // From the second choice's far end, up over the first and left into the picture, at a hand's pace.
+      const from = { x: second.x + second.width - 8, y: second.y + 4 };
+      const to = { x: preview.x + preview.width - 60, y: first.y + first.height / 2 - 6 };
       await page.evaluate(() => {
         window.moves = [];
         window.onmousemove = () => window.moves.push(performance.now());
@@ -91,9 +91,11 @@ export async function previewStays({ page, said, shown, visible }) {
         return Math.max(...window.moves.slice(1).map((at, nth) => at - window.moves[nth]));
       });
     }
-    // The tall picture draws late. Its button moves when the panel fits the frame (argofab-141).
-    const picture = `${stage} .q-visual iframe[data-visual$="other.html"]:not([hidden])[data-scaled]`;
-    await page.locator(picture).waitFor({ timeout: 10_000 });
+    // A lost picture cannot come back by waiting. Report the actual choice and route.
+    if (!(await page.locator(picture).isVisible())) {
+      said(false, `At ${width}x${height}, expected fitted other.html after crossing ${[...crossed].join(', ')}, saw ${await visible()} (longest pause ${Math.round(held)} ms)`);
+      continue;
+    }
     const there = await page.evaluate((stage) => ({ said: document.querySelector(`${stage} .q-visual-said`)?.textContent, marked: [...document.querySelectorAll(`${stage} .option[data-shown] .option-text`)].map((one) => one.textContent), chosen: document.querySelectorAll(`${stage} .option[aria-checked="true"]`).length }), stage);
     const inside = page.frameLocator(picture).locator('button#press');
     // The same frame survives both widths. Require a fresh result from one real press at each (argofab-141).
@@ -102,8 +104,8 @@ export async function previewStays({ page, said, shown, visible }) {
     await inside.filter({ hasText: /^Pressed$/ }).waitFor({ timeout: 5_000 });
     const pressed = await inside.textContent();
     said(
-      pointed && crossed.has('Keep both as they are') && (await visible()).endsWith('other.html') && there.said === 'Change the light look' && JSON.stringify(there.marked) === JSON.stringify(['Change the light look']) && there.chosen === 0 && pressed === 'Pressed',
-      `at ${width}x${height}, the second choice's picture stays as the pointer goes to it over the first choice and the gap, its name and mark with it and none chosen, and a control in it is pressed (${JSON.stringify({ pointed, crossed: [...crossed], held: Math.round(held), there, pressed })})`,
+      crossed.has('Keep both as they are') && (await visible()).endsWith('other.html') && there.said === 'Change the light look' && JSON.stringify(there.marked) === JSON.stringify(['Change the light look']) && there.chosen === 0 && pressed === 'Pressed',
+      `at ${width}x${height}, the second choice's picture stays as the pointer goes to it over the first choice and the gap, its name and mark with it and none chosen, and a control in it is pressed (${JSON.stringify({ crossed: [...crossed], held: Math.round(held), there, pressed })})`,
     );
   }
   // Chosen while another is looked at, a choice does not pull its picture back.

@@ -56,17 +56,41 @@ const said = (ok, line) => {
 
 const shots = join(root, 'target', 'shots');
 mkdirSync(shots, { recursive: true });
-// A file that, while it is there, keeps the stand-in from running `wait` (an agent whose turn ended).
-const hold = join(root, 'target', `hold-${process.pid}`);
-process.env.STANDIN_HOLD = hold;
-const { url, browser, standin, cli, end, data, fetch } = await rig();
-let agent = null;
-try {
+await onTheirOwn({ said, shots, interview });
+const spelt = [...typedIn].filter(([, on]) => on).map(([field]) => field);
+said(typedIn.size > 0 && !spelt.length, `in all ${typedIn.size} kinds of field typed into, the browser's spell check was off (argofab-136)${spelt.length ? `; on in ${spelt.join(', ')}` : ''}`);
+said(true, `screenshots in ${shots}`);
+// What passed only on a rerun is said last, and counted (argofab-134): flaky, never just passed.
+for (const line of [...flakyLines(), ...countFlaky()]) console.log(line);
+const shaky = flaky.length ? `, ${flaky.length} ${flaky.length === 1 ? 'part' : 'parts'} of it flaky: ${flaky.map((one) => one.name).join(', ')}` : '';
+console.log(failed.length ? `browser check failed: ${failed.length} of its checks${shaky}` : `browser check passed${shaky}`);
+process.exit(failed.length ? 1 : 0);
+
+// The interview shares one server. A replay starts at the front screen with new data.
+async function interview(said) {
+  typedIn.clear();
+  // A file that, while it is there, keeps the stand-in from running `wait` (an agent whose turn ended).
+  const hold = join(root, 'target', `hold-${process.pid}`);
+  process.env.STANDIN_HOLD = hold;
+  const kit = await rig();
+  const log = {};
+  try {
+    await walk(kit, said, hold, log);
+  } catch (error) {
+    await kit.browser.contexts()[0]?.pages()[0]?.screenshot({ path: join(shots, 'failed.png') }).catch(() => undefined);
+    said(false, `${error.message}\n--- the stand-in printed ---\n${log.agent?.printed ?? ''}`);
+  } finally {
+    rmSync(hold, { force: true });
+    await kit.end();
+  }
+}
+
+async function walk({ url, browser, standin, cli, data, fetch }, said, hold, log) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   await watchRoot(page);
   // A prototype the agent wrote itself runs its own script in a sandboxed frame: what that throws is said, and is not
   // the panel's fault. One written from a moon glass template (`prototype from`) is ours, and its errors fail the check.
-  page.on('pageerror', (error) => void prototypeError(error).then((agents) => (agents ? console.log(`note   a prototype the agent wrote threw: ${error.message} (${(error.stack ?? '').split('\n')[1]?.trim() ?? ''})`) : said(false, `the page threw: ${error.message}\n${error.stack ?? ''}`))));
+  page.on('pageerror', (error) => void prototypeError(error, fetch, url).then((agents) => (agents ? console.log(`note   a prototype the agent wrote threw: ${error.message} (${(error.stack ?? '').split('\n')[1]?.trim() ?? ''})`) : said(false, `the page threw: ${error.message}\n${error.stack ?? ''}`))));
   page.setDefaultTimeout(30_000);
   await page.goto(url);
   const shown = '.pane:not([hidden])';
@@ -241,7 +265,7 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForSelector('.everything', { state: 'detached' });
   await page.screenshot({ path: join(shots, '1-connect.png') });
-  agent = standin(code);
+  const agent = log.agent = standin(code);
   const agentEnded = agent.ended;
 
   // The agent joined: back to the front screen, the line about connecting gone; then what is wanted is written.
@@ -953,30 +977,15 @@ try {
   const unkeyed = await page.evaluate(() => [...document.querySelectorAll('.mg-palette li')].filter((one) => !one.querySelector('kbd')).map((one) => one.textContent));
   said(unkeyed.length === 0, `every command in the palette has a key${unkeyed.length ? `; these have none: ${unkeyed.join(', ')}` : ''}`);
   await page.keyboard.press('Escape');
-  agent = await fromTemplate({ page, said, shown, url, shots, standin, fetch });
+  log.agent = await fromTemplate({ page, said, shown, url, shots, standin, fetch });
   await fieldCentred({ browser, url, page, said });
-  await onTheirOwn({ said, shots });
-  const spelt = [...typedIn].filter(([, on]) => on).map(([field]) => field);
-  said(typedIn.size > 0 && !spelt.length, `in all ${typedIn.size} kinds of field typed into, the browser's spell check was off (argofab-136)${spelt.length ? `; on in ${spelt.join(', ')}` : ''}`);
-  said(true, `screenshots in ${shots}`);
-} catch (error) {
-  await browser.contexts()[0]?.pages()[0]?.screenshot({ path: join(shots, 'failed.png') }).catch(() => undefined);
-  said(false, `${error.message}\n--- the stand-in printed ---\n${agent?.printed ?? ''}`);
-} finally {
-  rmSync(hold, { force: true });
-  await end();
 }
-// What passed only on a rerun is said last, and counted (argofab-134): flaky, never just passed.
-for (const line of [...flakyLines(), ...countFlaky()]) console.log(line);
-const shaky = flaky.length ? `, ${flaky.length} ${flaky.length === 1 ? 'part' : 'parts'} of it flaky: ${flaky.map((one) => one.name).join(', ')}` : '';
-console.log(failed.length ? `browser check failed: ${failed.length} of its checks${shaky}` : `browser check passed${shaky}`);
-process.exit(failed.length ? 1 : 0);
 
 /**
  * Whether an error came from a page the agent wrote itself: a visual, or a prototype version not written from a
  * template (its entry names none). Anything else, the panel's own script or a template's, is ours.
  */
-async function prototypeError(error) {
+async function prototypeError(error, fetch, url) {
   const where = (error.stack ?? '').match(/\/(prototype|visual)\/(\d{8}-\d{6}-[0-9a-f]{4})(?:\/(\d+))?/);
   if (!where) return false;
   if (where[1] === 'visual') return true;

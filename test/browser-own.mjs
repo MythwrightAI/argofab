@@ -36,10 +36,11 @@ async function signedIn({ said, shots }) {
   }
 }
 
-export async function onTheirOwn({ said, shots }) {
+export async function onTheirOwn({ said, shots, interview }) {
   const asked = rules();
   const names = new Set();
   const play = (name, run) => (names.add(name), played(name, run, said, asked));
+  await play('interview', interview);
   await play('signedIn', (heard) => signedIn({ said: heard, shots }));
   await play('bubblesGoRound', (heard) => bubblesGoRound({ said: heard }));
   await play('noFlash', (heard) => noFlash({ said: heard }));
