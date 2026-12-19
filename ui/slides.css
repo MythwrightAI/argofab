@@ -739,10 +739,6 @@
   stroke-width: 1.75;
 }
 
-.slides .mg-stage-nav.is-after svg {
-  translate: -0.6px 0;
-}
-
 /* The prototype beside a question: drawn at a screen's size, made small to fit (Visuals sets its scale). */
 .q-visual iframe.q-visual-screen {
   position: absolute;
