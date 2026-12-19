@@ -32,12 +32,6 @@ export function ConnectLines({ shown, opened, close, channel, runOne }: { shown:
   useLayoutEffect(() => {
     if (programs?.length && !box.current?.contains(document.activeElement)) options()[0]?.focus();
   }, [programs]);
-  // Everything it is told put away: the keyboard back on the option that opened it.
-  const wasFull = useRef(false);
-  useEffect(() => {
-    if (wasFull.current && !full) box.current?.querySelector<HTMLElement>('.front-lines-all')?.focus();
-    wasFull.current = !!full;
-  }, [full]);
   useEffect(() => {
     // Held in a channel the lines come with an invitation into the project, made once what is wanted is sent; before
     // that, only what the factory could start.

@@ -204,8 +204,12 @@ export function Everything({ full, close, pasted, copied, title = 'Everything yo
   const holder = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    holder.current?.focus();
-    return () => opener?.focus();
+    const sheet = holder.current;
+    sheet?.focus();
+    return () => {
+      // Restore once, on close. Leave a control the person has already reached alone.
+      if (document.activeElement === document.body || sheet?.contains(document.activeElement)) opener?.focus();
+    };
   }, []);
   // Esc closes it wherever the keyboard is, heard first: pressed the moment it opened, before the keyboard reached it,
   // it was lost (the lines it opened from leave it to this, and the field would let go).

@@ -122,6 +122,8 @@ async function linesByKeys({ page, url, said, shots }) {
   await page.waitForFunction(() => document.querySelector('.front-lines-copy')?.textContent?.startsWith('Copied'), null, { timeout: 5000 }).catch(() => {});
   const copied = await pasted(page);
   said((await page.locator('.front-lines-copy').textContent()).startsWith('Copied') && copied === shownCopied && /--url/.test(copied) && /MCP connection to this panel/.test(copied), 'Enter on Copy agent instructions copies the lines See the full instructions shows, the MCP line among them');
+  await page.keyboard.press('Tab');
+  await quickReturn(page, said);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.front-lines', { state: 'detached', timeout: 5000 }).catch(() => {});
   said((await page.locator('.front-lines').count()) === 0 && (await focused(page)) === 'field', `Esc puts them away and gives the field the keyboard (${await focused(page)})`);
@@ -133,4 +135,33 @@ async function linesByKeys({ page, url, said, shots }) {
   await page.waitForSelector('.front-lines', { state: 'detached', timeout: 5000 }).catch(() => {});
   said(inLines === 'Copy' && (await focused(page)) === 'field' && (await page.inputValue(fieldNow)) === 'A paint app', `with words written, Enter opens them too, and Esc gives the field back with the words kept (${inLines}, then ${await focused(page)})`);
   await page.fill(fieldNow, '');
+}
+
+// Reproduce a fast Shift+Tab between closing the sheet and the next paint (argofab-174).
+// The normal keyboard and clipboard check still exercises the browser's real keys.
+async function quickReturn(page, said) {
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.everything:focus');
+  const stayed = await page.evaluate(async () => {
+    const see = document.querySelector('.front-lines-all');
+    const copy = document.querySelector('.front-lines-copy');
+    const press = (key, shiftKey = false) =>
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }));
+    const paint = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await paint();
+    let reached = false;
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('.everything')) return;
+      observer.disconnect();
+      if (document.activeElement !== see) return;
+      press('Tab', true);
+      reached = document.activeElement === copy;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    press('Escape');
+    await paint();
+    observer.disconnect();
+    return reached && document.activeElement === copy;
+  });
+  said(stayed, 'after Escape and a quick Shift+Tab, Copy keeps the keyboard through the next paint');
 }
