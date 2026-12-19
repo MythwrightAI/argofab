@@ -21,6 +21,15 @@ import { choose } from './views.ts';
 const KEY = mac ? '⌥B' : 'Alt+B';
 const GO_KEY = mac ? '⌥G' : 'Alt+G';
 
+/** Keep Start for an explicit stop, even if the last card finished meanwhile. */
+export function allDone(told: Told | null): boolean {
+  const board = told?.making?.board;
+  const work = told?.work?.build;
+  if (!board || !told?.session?.state.building || work?.stopped || work?.ending || work?.atWork || goingOn(told)) return false;
+  const { done, of } = progressOf(board);
+  return of > 0 && of === done;
+}
+
 /** The gate that waits for the person to go on, where the build has reached one (argofab-130). */
 export function goingOn(told: Told | null): Gate | null {
   const state = told?.session?.state;
@@ -53,6 +62,7 @@ export function GoOnButton({ told }: { told: Told }) {
 export function BuildButton({ told, bare = false }: { told: Told; bare?: boolean }) {
   const state = told.session?.state;
   if (state?.phase !== 'approved') return null;
+  if (allDone(told)) return <span class="build-now" role="status">Every card is done.</span>;
   if (state.building) {
     const stands = told.work?.build ?? null;
     const board = told.making?.board;
@@ -84,7 +94,7 @@ export function BuildButton({ told, bare = false }: { told: Told; bare?: boolean
 let pressing = false;
 async function stopOrStart(told: Told): Promise<void> {
   const stands = told.work?.build;
-  if (!stands || pressing) return;
+  if (!stands || pressing || allDone(told)) return;
   pressing = true;
   await send('/api/build', { to: stands.stopped ? 'start' : 'stop' }).catch((failed: Error) => alert(failed.message));
   pressing = false;

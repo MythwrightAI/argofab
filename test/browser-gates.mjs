@@ -96,6 +96,11 @@ export async function buildWaits({ said, shots }) {
     const heard = JSON.stringify(await agent('wait?timeout=5')).match(/\{[^{}]*"went-on"[^{}]*\}/)?.[0] ?? '';
     const after = await page.locator(`${SHOWN} .go-on`).count();
     said(gone && /"name":"Look at it"/.test(heard) && after === 0 && alerts.length === 0, `Alt+G goes on: what the checkpoint held goes to Ready, Go on is gone, and the agent is told (${JSON.stringify({ gone, after, alerts, heard })})`);
+    for (const title of ['Share', 'Keys']) await engine('PATCH', `/api/board/items/${await idOf(title)}`, { status: 'done' });
+    await page.waitForSelector(`${SHOWN} .build-now:text-is("Every card is done.")`);
+    said(!(await page.locator(`${SHOWN} button:text-is("Stop")`).count()), 'a finished plan no longer offers Stop');
+    await engine('PATCH', `/api/board/items/${await idOf('Keys')}`, { status: 'ready' });
+    await page.waitForSelector(`${SHOWN} button:text-is("Stop")`);
   } finally {
     await end();
   }

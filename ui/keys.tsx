@@ -4,7 +4,7 @@
 // the next binding of its keys is tried.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { goingOn } from './build.tsx';
+import { allDone, goingOn } from './build.tsx';
 import type { MoonGlass } from '../../moonglass/src/core/app.ts';
 import type { Binding } from '../../moonglass/src/core/commands.ts';
 import { isListed, keysOf } from '../../moonglass/src/core/commands.ts';
@@ -189,7 +189,7 @@ export function wireKeys(app: MoonGlass, actions: Actions): void {
   add('view.save', 'Save the setup', () => (inSetup() ? ask('setup-save') : false), setting);
   add('view.next', 'Show the next view, round to the first after the last', () => (switching() ? goAlong(1) : false), switching);
   add('view.before', 'Show the view before, round to the last before the first', () => (switching() ? goAlong(-1) : false), switching);
-  const building = () => !actions.connecting() && state()?.phase === 'approved' && (!state()?.building || Boolean(now()?.work?.build));
+  const building = () => !actions.connecting() && state()?.phase === 'approved' && (!state()?.building || (Boolean(now()?.work?.build) && !allDone(now())));
   add('team.start', 'Build: your agents start working on the cards that can start now; then Stop, and Start again', () => (building() ? ask('team-start') : false), building);
   const goes = () => !actions.connecting() && Boolean(goingOn(now()));
   add('build.goon', 'Go on: build what a checkpoint or the end of a milestone held back for you', () => (goes() ? ask('go-on') : false), goes);
