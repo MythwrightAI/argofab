@@ -41,7 +41,10 @@ export function afterApproval({ board, error, building, work, waits = null }: { 
     const sub = waits.kind === 'checkpoint' ? `The checkpoint is done, and ${held}. Look at what was made, then go on.` : `Every card of ${waits.name} is done, and ${held}. Look at what was made, then go on.`;
     return { title: `Waiting for you: ${waits.name}.`, sub, build: Boolean(work), plan: true, goOn: true };
   }
-  if (of && done === of) return { title: 'Every card is done.', sub: `All ${cards(done)} of the plan are done. What should change, write to your agent.`, build: false, plan: true };
+  if (of && done === of) {
+    const count = of < board.cards.length ? `${cards(done)} completed, counting each epic by its parts.` : '';
+    return { title: 'Every card is done.', sub: `${count} Ask your agent for changes.`.trim(), build: false, plan: true };
+  }
   const far = done ? `${done} of ${cards(of)} ${done === 1 ? 'is' : 'are'} done` : `None of its ${cards(of)} is done yet`;
   return { title, sub: work?.stopped ? `${far}. Start goes on from where it was.` : `${far}, and ${under || 'none'} ${under > 1 ? 'are' : 'is'} under way.`, build: Boolean(work), plan: true };
 }

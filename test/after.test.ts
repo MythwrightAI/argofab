@@ -27,7 +27,8 @@ test('after Build: how many are done and under way, an epic counted by its parts
   assert.deepEqual(said({ building: true, board: board(...cards) }), { title: 'The build has started.', sub: '1 of 4 cards is done, and 2 are under way.', build: false, plan: true });
   assert.equal(said({ building: true, board: board(card('a', 'ready'), card('b', 'backlog')) }).sub, 'None of its 2 cards is done yet, and none is under way.');
   assert.equal(said({ building: true, board: board(card('a', 'done'), card('b', 'done'), card('c', 'doing')) }).sub, '2 of 3 cards are done, and 1 is under way.');
-  assert.deepEqual(said({ building: true, board: board(card('a', 'done'), card('b', 'done')) }), { title: 'Every card is done.', sub: 'All 2 cards of the plan are done. What should change, write to your agent.', build: false, plan: true });
+  assert.match(said({ building: true, board: board(...cards.map((one) => ({ ...one, status: 'done' }))) }).sub, /4 cards completed, counting each epic by its parts/);
+  assert.deepEqual(said({ building: true, board: board(card('a', 'done'), card('b', 'done')) }), { title: 'Every card is done.', sub: 'Ask your agent for changes.', build: false, plan: true });
   assert.deepEqual(said({ building: true, error: 'gone' }), { title: 'The build has started.', sub: 'Its board cannot be read just now. The Plan says why, and what to do.', build: false, plan: true });
   assert.equal(said({ building: true }).sub, 'Reading its board…');
 });
