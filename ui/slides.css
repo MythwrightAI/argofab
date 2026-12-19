@@ -734,14 +734,9 @@
   }
 }
 
-/* The chevron drawn, centred by its own box, then nudged a little away from its point (its mass sits towards its
-   open side), so it reads as centred in its circle. */
+/* Each chevron is centred in its own viewBox. */
 .slides .mg-stage-nav svg {
   stroke-width: 1.75;
-}
-
-.slides .mg-stage-nav.is-before svg {
-  translate: 0.6px 0;
 }
 
 .slides .mg-stage-nav.is-after svg {
