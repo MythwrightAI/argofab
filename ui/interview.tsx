@@ -782,7 +782,7 @@ function Talk({ name }: { name: string }) {
   return (
     <div class="talk glass connects" ref={holder} onKeyDownCapture={onKeyDownCapture}>
       <AgentLine />
-      <Composer look="glass" end={end} label={`Write to ${name}`} placeholder={`Write to ${name}: a question, a thought, a change of mind`} initial={wordsOf(TALK)} onText={(text) => keepWords(TALK, text)} onSend={say} />
+      <Composer look="glass" end={end} label={`Write to ${name}`} placeholder="Ask a question or suggest a change" initial={wordsOf(TALK)} onText={(text) => keepWords(TALK, text)} onSend={say} />
       {lines}
       {error && <p class="error">{error}</p>}
     </div>
