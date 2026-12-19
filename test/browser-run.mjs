@@ -53,6 +53,15 @@ export async function runOneForMe({ said, shots }) {
     // Nobody is invited into the project as the screen opens (argofab-67): the lines, and the app's way, come with a press.
     await settled(page);
     said((await page.locator('.connect-make').count()) === 1 && (await page.locator('.connect-app, code.code').count()) === 0, 'and invites nobody until Create invitation is pressed');
+    await page.evaluate(() => {
+      window.copiedBeforeInvite = false;
+      Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async () => { window.copiedBeforeInvite = true; } });
+    });
+    await page.keyboard.press('c');
+    said(await page.evaluate(() => {
+      delete navigator.clipboard.writeText;
+      return !window.copiedBeforeInvite;
+    }), 'C leaves the clipboard alone while Copy is disabled');
     await page.click('.connect-make');
     await page.waitForSelector('.connect-app', { timeout: 10_000 }).catch(() => {});
     // From an app over MCP: one action that copies it all, nothing inline, and a link that shows what is copied.

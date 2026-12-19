@@ -56,7 +56,9 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
       (failed: Error) => setError(failed.message),
     );
   }, []);
-  useAsked('copy', () => copy());
+  useAsked('copy', () => {
+    if (text) void copy();
+  });
   useAsked('invite', invite);
 
   const copy = () =>
