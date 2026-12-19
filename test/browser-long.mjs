@@ -56,7 +56,9 @@ export async function longChoices({ said, shots }) {
 
     // Numbers press what they show, once; Shift adds; the box finds one in a folded group, folded again after, and said over the list.
     const chosen = () => page.evaluate((at) => [...document.querySelectorAll(`${at} .mg-choice-pill[aria-checked="true"]`)].map((one) => one.dataset.choice).join(), STAGE);
-    await page.focus(`${STAGE} .mg-choice-pill`);
+    await page.focus(".slides-field-home.is-here .mg-composer-field");
+    await page.keyboard.press("Escape");
+    said(await page.locator(`${STAGE} .mg-choice-pill:focus`).count() === 1, "Escape from the empty answer puts the keyboard on the choices");
     await page.keyboard.press('2');
     const first = await chosen();
     await page.keyboard.press('ArrowDown');

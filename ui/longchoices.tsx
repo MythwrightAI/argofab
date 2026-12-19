@@ -10,6 +10,20 @@ import { chosenSaid } from '../shared/choices.ts';
 import { typesText } from '../../moonglass/src/core/keyboard.ts';
 import type { Question } from '../shared/session.ts';
 
+// Escape blurs an empty composer. If it actually let go (no popup consumed Escape),
+// put the keyboard on the choices so a number works immediately.
+export function answerKeys(event: KeyboardEvent, connect: (event: KeyboardEvent) => void, choices: HTMLElement | null) {
+  connect(event);
+  if (event.key !== 'Escape' || event.isComposing || !(event.target instanceof HTMLTextAreaElement) || event.target.value) return;
+  const field = event.target;
+  const move = () => {
+    const chosen = choices?.querySelector<HTMLElement>(`${CHOICE}[aria-checked="true"]`);
+    (chosen ?? choices?.querySelector<HTMLElement>(CHOICE))?.focus();
+  };
+  field.addEventListener('blur', move, { once: true });
+  setTimeout(() => field.removeEventListener('blur', move), 0);
+}
+
 /** Any choice of a question, a tile or one of the long list's: what takes the keyboard as the question comes. */
 export const CHOICE = ':is(.option, .mg-choice-pill)';
 

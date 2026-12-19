@@ -40,7 +40,7 @@ import { OnBody } from '../../moonglass/src/preact/onbody.tsx';
 import { DESIGN_OWN, designable } from '../shared/design.ts';
 import { DesignSlate, designedFiles } from './design.tsx';
 import { isLong } from '../shared/choices.ts';
-import { CHOICE, LongChoices, longKeys } from './longchoices.tsx';
+import { answerKeys, CHOICE, LongChoices, longKeys } from './longchoices.tsx';
 import { AfterApproval } from './after.tsx';
 
 type Revising = { chosen: string[]; text: string; done: () => void };
@@ -674,10 +674,10 @@ export function AnswerField({ a, beside = false, actions }: { a: Answering; /** 
   const { question, chosen } = a;
   useFollowing(listenViews, chosenView);
   useWordsKept(a.field, question.id, !a.revising && (chosenView() === 'interview') !== beside);
-  const { end, lines, onKeyDownCapture } = useNobody(a.field, useTold(), chosen.length > 0 || Boolean(question.services));
+  const { end, lines, onKeyDownCapture: connect } = useNobody(a.field, useTold(), chosen.length > 0 || Boolean(question.services));
   return (
     <>
-      <div class={`connects ${beside ? '' : 'glass'}`} ref={a.field} onKeyDown={a.onKeyDown} onKeyDownCapture={onKeyDownCapture}>
+      <div class={`connects ${beside ? '' : 'glass'}`} ref={a.field} onKeyDown={a.onKeyDown} onKeyDownCapture={(event) => answerKeys(event, connect, a.choices.current)}>
         <AgentLine />
         <Composer
           look={beside ? 'plain' : 'glass'}
