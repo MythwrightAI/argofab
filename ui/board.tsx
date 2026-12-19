@@ -51,7 +51,7 @@ export function BoardView({ board, cards, marks, edit, act }: Props) {
                     data-card={card.id}
                     tabIndex={0}
                     role="button"
-                    aria-label={`${card.title}, ${card.kind || 'card'}, ${card.priority}${marks.ready.has(card.id) ? ', can start now' : ''}`}
+                    aria-label={`${card.title}, ${card.kind || 'card'}, ${card.priority}${marks.ready.has(card.id) ? `, ${marks.readiness}` : ''}`}
                     draggable
                     onDragStart={(event) => event.dataTransfer?.setData('text/plain', card.id)}
                     onClick={() => edit(card.id)}

@@ -163,7 +163,7 @@ export function LevelsView({ app, board, cards: given, range, developer = false,
             <span>
               {doneOf(box.id)} of {many(has, 'part', 'parts')} done
             </span>
-            {canStart(box.id) > 0 ? <span class="level-go">{canStart(box.id)} can start now</span> : doneOf(box.id) < has && <span>{card.after.length ? `waits on ${card.after.map(title).join(', ')}` : 'waits'}</span>}
+            {canStart(box.id) > 0 ? <span class="level-go">{canStart(box.id)} {marks.readiness}</span> : doneOf(box.id) < has && <span>{card.after.length ? `waits on ${card.after.map(title).join(', ')}` : 'waits'}</span>}
           </span>
         </div>
       );
@@ -179,7 +179,7 @@ export function LevelsView({ app, board, cards: given, range, developer = false,
     const card = byId.get(box.id);
     if (!card) return box.id;
     const has = parts(box.id).length;
-    return `${card.title}${has ? `, ${stateOf(box.id).toLowerCase()}, ${has} parts, ${doneOf(box.id)} done: Enter opens it` : `, ${columnName(card.status)}`}${card.after.length ? `, waits on ${card.after.map(title).join(', ')}` : ''}${marks.ready.has(box.id) ? ', can start now' : ''}`;
+    return `${card.title}${has ? `, ${stateOf(box.id).toLowerCase()}, ${has} parts, ${doneOf(box.id)} done: Enter opens it` : `, ${columnName(card.status)}`}${card.after.length ? `, waits on ${card.after.map(title).join(', ')}` : ''}${marks.ready.has(box.id) ? `, ${marks.readiness}` : ''}`;
   };
   const refuses = (from: string, onto: string, shift: boolean) => isWorkstream(from) || isWorkstream(onto) || (shift ? tree.all(from).includes(onto) : Boolean(wouldCircle(board.cards, onto, from)));
   const path = inside ? tree.path(inside) : [];

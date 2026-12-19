@@ -184,7 +184,7 @@ export function GraphView({ app, board, cards, dim, marks, open, opened, act }: 
                 data-card={card.id}
                 tabIndex={0}
                 role="button"
-                aria-label={`${card.title}${card.after.length ? `, waits on ${card.after.map(title).join(', ')}` : ''}${marks.ready.has(card.id) ? ', can start now' : ''}`}
+                aria-label={`${card.title}${card.after.length ? `, waits on ${card.after.map(title).join(', ')}` : ''}${marks.ready.has(card.id) ? `, ${marks.readiness}` : ''}`}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') {
                     event.preventDefault();

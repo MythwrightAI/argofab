@@ -28,6 +28,7 @@ export type PlanMode = 'board' | 'graph' | 'levels';
  * epic's parts, and the colour each kind is drawn in.
  */
 export interface Marks {
+  readiness: string;
   ready: Set<string>;
   critical: Set<string>;
   done: Set<string>;
@@ -38,11 +39,12 @@ export interface Marks {
 /** Mythwright's kind colours, as text on the panel's dark ground (each 4.5:1 or better on a raised card). */
 const INK: Record<string, string> = { grey: '#a3a7b0', accent: '#8ab4f8', amber: '#f3c26b', green: '#7fd6a0', blue: '#8ab4f8', red: '#ff9e8f', purple: '#c5a6ff', rose: '#f4a3c0', olive: '#c8c97a' };
 
-export function marksOf(board: Board): Marks {
+export function marksOf(board: Board, stopped = false): Marks {
   const finished = doneColumn(board);
   const parts = partsOf(board.cards);
   const worked = board.cards.filter((one) => !parts.has(one.id));
   return {
+    readiness: stopped ? 'ready to resume' : 'can start now',
     ready: new Set(readyNow(board)),
     critical: new Set(criticalPath(worked)),
     done: new Set(board.cards.filter((one) => one.status === finished).map((one) => one.id)),
@@ -172,7 +174,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
       </div>
     );
   }
-  const marks = marksOf(board);
+  const marks = marksOf(board, told.work?.build?.stopped);
   const here = kinds.length > 0 || Boolean(filter.trim());
   const shown = here ? inSight(board.cards, kinds, filter) : board.cards;
   // On the graph and the levels what is not shown is dimmed where it stands, so the order still reads.
@@ -190,7 +192,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
     <div class={`plan ${opened && board.cards.some((one) => one.id === opened) ? 'has-details' : ''}`} ref={holder}>
       <div class="plan-bar">
         <div class="spec-title">
-          Plan <span class="dim">· Mythwright project {board.project} · {board.cards.length} {board.cards.length === 1 ? 'card' : 'cards'} · {ready} can start now</span>
+          Plan <span class="dim">· Mythwright project {board.project} · {board.cards.length} {board.cards.length === 1 ? 'card' : 'cards'} · {ready} {marks.readiness}</span>
         </div>
         <div class="plan-tools">
           <Segmented label="Show the plan as" options={['levels', 'board', 'graph'] as const} value={mode} onChange={setMode} names={{ levels: 'Levels', board: 'Board', graph: 'Graph' }} />
@@ -261,7 +263,7 @@ export function Chips({ card, marks }: { card: PlanCard; marks: Marks }) {
         {card.kind || 'card'}
       </span>
       {(card.priority === 'urgent' || card.priority === 'high') && <span class={`plan-priority is-${card.priority}`}>{card.priority}</span>}
-      {marks.ready.has(card.id) && !marks.done.has(card.id) && <span class="plan-ready">can start</span>}
+      {marks.ready.has(card.id) && !marks.done.has(card.id) && <span class="plan-ready">{marks.readiness}</span>}
       {marks.critical.has(card.id) && <span class="plan-critical" title="On the longest chain: it decides how long the build takes">longest chain</span>}
       {isCheckpoint(card) && <span class="plan-checkpoint" title="A checkpoint: a prototype is shown here before work goes past it">◆ checkpoint</span>}
     </span>

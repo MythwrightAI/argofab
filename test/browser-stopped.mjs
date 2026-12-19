@@ -66,6 +66,8 @@ export async function buildStopped({ said, shots }) {
     await settled(page);
     await page.screenshot({ path: join(shots, '27-stopped.png') });
     const rest = await beside();
+    const heading = await page.locator(`${SHOWN} .plan-bar .spec-title`).innerText();
+    said(heading.includes('ready to resume') && !heading.includes('can start now'), 'a stopped plan describes readiness without saying work can start now');
     said(before.high === building.high && building.high === rest.high && [before, building, rest].every((one) => one.title > 0 && one.title < 24), `the bar is as high before Build, while it builds and stopped, its title on one line, so the plan under it stays where it is (${JSON.stringify([before, building, rest].map((one) => [one.high, one.title]))})`);
     await view('team');
     const team = await beside();
