@@ -70,7 +70,9 @@ export async function runOneForMe({ said, shots }) {
       delete navigator.clipboard.writeText;
       return !window.copiedBeforeInvite;
     }), 'C leaves the clipboard alone while Copy is disabled');
-    await page.click('.connect-make');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.connect-buttons button.primary:focus');
+    said(true, 'creating an invitation puts the keyboard on Copy');
     await page.waitForSelector('.connect-app', { timeout: 10_000 }).catch(() => {});
     // From an app over MCP: one action that copies it all, nothing inline, and a link that shows what is copied.
     await page.context().grantPermissions(['clipboard-write'], { origin: url });

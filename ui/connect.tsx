@@ -35,6 +35,10 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
   const make = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => make.current?.focus({ preventScroll: true }), []);
   const [making, setMaking] = useState(false);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!making && document.activeElement === document.body) (text ? copyButton : make).current?.focus();
+  }, [making, text]);
   const invite = () => {
     if (making) return;
     setCopied(false);
@@ -119,7 +123,7 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
                 <button class="mg-button quiet" onClick={() => void seeAll()} title="See everything your agent will be told">
                   See everything your agent will be told
                 </button>
-                <button class="mg-button primary" onClick={copy} disabled={!text} title="Copy (C)">
+                <button ref={copyButton} class="mg-button primary" onClick={copy} disabled={!text} title="Copy (C)">
                   {copied ? 'Copied' : 'Copy'}
                 </button>
               </span>
