@@ -3,7 +3,7 @@
 // does in one line and then what is set up, who works and which cards begin, each drawn from a list of steps
 // (shared/members.ts's `buildSteps`), so that the blueprint that does them can be what fills it.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useMemo, useEffect, useRef, useState } from 'preact/hooks';
 import { mac } from '../../moonglass/src/preact/index.ts';
 import { buildSteps, lacking } from '../shared/members.ts';
 import { progressOf } from '../shared/after.ts';
@@ -47,11 +47,26 @@ async function goOn(told: Told): Promise<void> {
   going = false;
 }
 
+// When the focused build action disappears, return to the selected view tab.
+// Wait for the new controls so we never move focus away from another choice.
+function useBuildFocus() {
+  return useMemo(() => {
+    let button: HTMLButtonElement | null = null;
+    return (next: HTMLButtonElement | null) => {
+      if (!next && button === document.activeElement) queueMicrotask(() => {
+        if (document.activeElement === document.body) document.querySelector<HTMLElement>('.segment[aria-selected="true"]')?.focus();
+      });
+      button = next;
+    };
+  }, []);
+}
+
 /** Go on, where a gate waits for the person. */
 export function GoOnButton({ told }: { told: Told }) {
   const gate = goingOn(told);
+  const focus = useBuildFocus();
   return gate ? (
-    <button class="mg-button primary go-on" onClick={() => ask('go-on')} data-tip={`What ${gate.kind === 'checkpoint' ? 'waits on it' : 'comes after it'} is built next`} data-tip-key={GO_KEY}>
+    <button ref={focus} class="mg-button primary go-on" onClick={() => ask('go-on')} data-tip={`What ${gate.kind === 'checkpoint' ? 'waits on it' : 'comes after it'} is built next`} data-tip-key={GO_KEY}>
       Go on
     </button>
   ) : null;

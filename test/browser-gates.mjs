@@ -90,11 +90,12 @@ export async function buildWaits({ said, shots }) {
 
     // Alt+G goes on: what it held goes to Ready, and the agent is told.
     await page.keyboard.press('Escape');
-    await page.locator(`${SHOWN} .spec-title`).click();
+    await page.focus(`${SHOWN} .plan-tools .go-on`);
     await page.keyboard.press('Alt+g');
     const gone = await until(page, async () => Object.fromEntries((await window.panelState()).making.board.cards.map((one) => [one.title, one.status])).Share === 'ready', null, { timeout: 10_000 }).then(() => true, () => false);
     const heard = JSON.stringify(await agent('wait?timeout=5')).match(/\{[^{}]*"went-on"[^{}]*\}/)?.[0] ?? '';
     const after = await page.locator(`${SHOWN} .go-on`).count();
+    said(await page.locator("#seg-plan:focus").count() === 1, "Go on returns the keyboard to the selected view when the button leaves");
     said(gone && /"name":"Look at it"/.test(heard) && after === 0 && alerts.length === 0, `Alt+G goes on: what the checkpoint held goes to Ready, Go on is gone, and the agent is told (${JSON.stringify({ gone, after, alerts, heard })})`);
     for (const title of ['Share', 'Keys']) await engine('PATCH', `/api/board/items/${await idOf(title)}`, { status: 'done' });
     await page.waitForSelector(`${SHOWN} .build-now:text-is("Every card is done.")`);
