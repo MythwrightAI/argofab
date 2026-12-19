@@ -58,6 +58,13 @@ export async function runOneForMe({ said, shots }) {
       window.copiedBeforeInvite = false;
       Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async () => { window.copiedBeforeInvite = true; } });
     });
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.everything');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.everything', { state: 'hidden' });
+    said(await page.locator('.connect-buttons button.quiet:focus').count() === 1, 'Escape returns from the instructions to their button');
+    await page.keyboard.press('Tab');
     await page.keyboard.press('c');
     said(await page.evaluate(() => {
       delete navigator.clipboard.writeText;

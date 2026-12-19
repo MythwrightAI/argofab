@@ -198,7 +198,11 @@ function FromAnApp({ app }: { app: { join: string; config: string; say: string }
 /** Everything the agent is told, as the command line prints it to the agent: read only, the same version. */
 export function Everything({ full, close, pasted, copied, title = 'Everything your agent will be told' }: { full: { version: string; text: string }; close: () => void; pasted: string; copied?: string; title?: string }) {
   const holder = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => holder.current?.focus(), []);
+  useLayoutEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    holder.current?.focus();
+    return () => opener?.focus();
+  }, []);
   // Esc closes it wherever the keyboard is, heard first: pressed the moment it opened, before the keyboard reached it,
   // it was lost (the lines it opened from leave it to this, and the field would let go).
   useLayoutEffect(() => {
