@@ -192,7 +192,7 @@ app.views.add({
           const begunNow = Boolean(told.session && begun(told.session.state));
           const worked = Boolean(told.session?.entries.some((one) => one.kind === 'connected' || one.from === 'agent'));
           // Back: to the interview an agent worked in, or to the front screen where nothing is written yet.
-          return <Connect meta={meta} brief={told.session?.state.brief ?? null} held={Boolean(told.channel?.held)} fresh={begunNow ? fresh : null} back={worked || !begunNow ? () => askConnect(false) : null} backTo={begunNow ? 'the interview' : 'the first question'} />;
+          return <Connect meta={meta} brief={told.session?.state.brief ?? null} held={Boolean(told.channel?.held)} fresh={begunNow ? fresh : null} back={worked || !begunNow ? () => askConnect(false) : null} backTo={begunNow ? 'the interview' : 'the start screen'} />;
         }}
       />
     ),
