@@ -91,7 +91,7 @@ export function SideDrawer({ told }: { told: Told }) {
   // As it leaves it keeps what it had.
   const last = useRef<ComponentChildren[]>([]);
   if (open) {
-    const marks = card && board ? marksOf(board, told.work?.build?.stopped) : null;
+    const marks = card && board ? marksOf(board, told) : null;
     last.current = member
       ? [
           <>

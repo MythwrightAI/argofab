@@ -10,6 +10,8 @@ import { mac } from '../../moonglass/src/preact/index.ts';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Board, PlanCard } from '../shared/plan.ts';
 import { CHECKPOINT, criticalPath, doneColumn, isCheckpoint, partsOf, PRIORITIES, readyNow } from '../shared/plan.ts';
+import { gatesOf } from '../shared/gates.ts';
+import { holdsMilestones } from '../shared/team.ts';
 import { inSight } from '../shared/kinds.ts';
 import { BoardView } from './board.tsx';
 import { BuildButton } from './build.tsx';
@@ -39,13 +41,17 @@ export interface Marks {
 /** Mythwright's kind colours, as text on the panel's dark ground (each 4.5:1 or better on a raised card). */
 const INK: Record<string, string> = { grey: '#a3a7b0', accent: '#8ab4f8', amber: '#f3c26b', green: '#7fd6a0', blue: '#8ab4f8', red: '#ff9e8f', purple: '#c5a6ff', rose: '#f4a3c0', olive: '#c8c97a' };
 
-export function marksOf(board: Board, stopped = false): Marks {
+export function marksOf(board: Board, told: Told): Marks {
+  const stopped = told.work?.build?.stopped;
+  const state = told.session?.state;
+  const gates = state?.building ? gatesOf(board, state.passed, holdsMilestones(state.team)) : [];
+  const held = new Set(gates.filter((gate) => !gate.passed).flatMap((gate) => gate.holds));
   const finished = doneColumn(board);
   const parts = partsOf(board.cards);
   const worked = board.cards.filter((one) => !parts.has(one.id));
   return {
     readiness: stopped ? 'ready to resume' : 'can start now',
-    ready: new Set(readyNow(board)),
+    ready: new Set(readyNow(board).filter((id) => !held.has(id))),
     critical: new Set(criticalPath(worked)),
     done: new Set(board.cards.filter((one) => one.status === finished).map((one) => one.id)),
     parts,
@@ -174,7 +180,7 @@ export function Plan({ told, app }: { told: Told; app: MoonGlass }) {
       </div>
     );
   }
-  const marks = marksOf(board, told.work?.build?.stopped);
+  const marks = marksOf(board, told);
   const here = kinds.length > 0 || Boolean(filter.trim());
   const shown = here ? inSight(board.cards, kinds, filter) : board.cards;
   // On the graph and the levels what is not shown is dimmed where it stands, so the order still reads.

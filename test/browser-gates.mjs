@@ -80,6 +80,8 @@ export async function buildWaits({ said, shots }) {
     await page.waitForSelector(`${SHOWN} .plan-tools .go-on`);
     const bar = await page.locator(`${SHOWN} .build-now`).textContent();
     await page.click(`${SHOWN} [role="radiogroup"][aria-label="Show the plan as"] [role="radio"]:has-text("Board")`);
+    const share = page.locator(`${SHOWN} .plan-card[data-card="${await idOf('Share')}"]`);
+    said(!(await share.locator('.plan-ready').count()) && !(await share.getAttribute('aria-label')).includes('can start now'), 'a held card is not marked ready before Go on');
     await page.click(`${SHOWN} .plan-card[data-card="${await idOf('Look at it')}"]`);
     const onCard = await page.waitForSelector('.plan-details .go-on', { timeout: 5_000 }).then(() => true, () => false);
     await settled(page);
