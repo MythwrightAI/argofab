@@ -53,6 +53,7 @@ export async function runOneForMe({ said, shots }) {
     // Nobody is invited into the project as the screen opens (argofab-67): the lines, and the app's way, come with a press.
     await settled(page);
     said((await page.locator('.connect-make').count()) === 1 && (await page.locator('.connect-app, code.code').count()) === 0, 'and invites nobody until Create invitation is pressed');
+    said(await page.locator('.connect-make:focus').count() === 1, 'Connect puts the keyboard on Create invitation');
     await page.evaluate(() => {
       window.copiedBeforeInvite = false;
       Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async () => { window.copiedBeforeInvite = true; } });

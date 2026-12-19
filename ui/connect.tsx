@@ -32,6 +32,8 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
   const seeAll = () =>
     get<{ version: string; text: string }>('/api/instructions').then(setFull, () => setError('The instructions could not be read; try again.'));
 
+  const make = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => make.current?.focus({ preventScroll: true }), []);
   const [making, setMaking] = useState(false);
   const invite = () => {
     if (making) return;
@@ -128,7 +130,7 @@ export function Connect({ meta, brief, held = false, fresh, back, backTo = 'the 
               </pre>
             ) : (
               <p class="connect-make-line">
-                <button class="mg-button primary connect-make" onClick={invite} disabled={making} title="Create invitation (N)">
+                <button ref={make} class="mg-button primary connect-make" onClick={invite} disabled={making} title="Create invitation (N)">
                   {making ? 'Making an invitation…' : 'Create invitation'}
                 </button>
                 <span>One agent can use it once within an hour. Creating it cancels your previous invitation.</span>
