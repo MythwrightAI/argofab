@@ -97,9 +97,11 @@ export async function buildWaits({ said, shots }) {
     const after = await page.locator(`${SHOWN} .go-on`).count();
     said(await page.locator("#seg-plan:focus").count() === 1, "Go on returns the keyboard to the selected view when the button leaves");
     said(gone && /"name":"Look at it"/.test(heard) && after === 0 && alerts.length === 0, `Alt+G goes on: what the checkpoint held goes to Ready, Go on is gone, and the agent is told (${JSON.stringify({ gone, after, alerts, heard })})`);
+    await page.focus(`${SHOWN} button:text-is("Stop")`);
     for (const title of ['Share', 'Keys']) await engine('PATCH', `/api/board/items/${await idOf(title)}`, { status: 'done' });
     await page.waitForSelector(`${SHOWN} .build-now:text-is("Every card is done.")`);
     said(!(await page.locator(`${SHOWN} button:text-is("Stop")`).count()), 'a finished plan no longer offers Stop');
+    said(await page.locator("#seg-plan:focus").count() === 1, "completion returns the keyboard from Stop to the selected view");
     await engine('PATCH', `/api/board/items/${await idOf('Keys')}`, { status: 'ready' });
     await page.waitForSelector(`${SHOWN} button:text-is("Stop")`);
   } finally {

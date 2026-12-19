@@ -76,6 +76,7 @@ export function GoOnButton({ told }: { told: Told }) {
  *  button alone, where how it stands is said in words already. */
 export function BuildButton({ told, bare = false }: { told: Told; bare?: boolean }) {
   const state = told.session?.state;
+  const focus = useBuildFocus();
   if (state?.phase !== 'approved') return null;
   if (allDone(told)) return <span class="build-now" role="status">Every card is done.</span>;
   if (state.building) {
@@ -91,7 +92,7 @@ export function BuildButton({ told, bare = false }: { told: Told; bare?: boolean
         )}
         {!bare && <GoOnButton told={told} />}
         {stands && (
-          <button class={`mg-button ${stands.stopped ? 'primary' : ''}`} onClick={() => ask('team-start')} data-tip={stands.stopped ? 'Your agents go on from where they were' : 'Stop this build and keep progress. Press Start to resume.'} data-tip-key={KEY}>
+          <button ref={focus} class={`mg-button ${stands.stopped ? 'primary' : ''}`} onClick={() => ask('team-start')} data-tip={stands.stopped ? 'Your agents go on from where they were' : 'Stop this build and keep progress. Press Start to resume.'} data-tip-key={KEY}>
             {stands.stopped ? 'Start' : 'Stop'}
           </button>
         )}
