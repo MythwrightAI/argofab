@@ -21,6 +21,8 @@ import { designOwn } from './browser-design.mjs';
 import { goneServer } from './browser-gone.mjs';
 import { workAtTheFoot, workNotThere } from './browser-work.mjs';
 import { signInByLink } from './browser-signin.mjs';
+import { bubblesGoRound } from './browser-jitter.mjs';
+import { noFlash } from './browser-flash.mjs';
 import { played, rules } from './again.mjs';
 import { rig } from './rig.mjs';
 
@@ -39,6 +41,8 @@ export async function onTheirOwn({ said, shots }) {
   const names = new Set();
   const play = (name, run) => (names.add(name), played(name, run, said, asked));
   await play('signedIn', (heard) => signedIn({ said: heard, shots }));
+  await play('bubblesGoRound', (heard) => bubblesGoRound({ said: heard }));
+  await play('noFlash', (heard) => noFlash({ said: heard }));
   await play('runOneForMe', (heard) => runOneForMe({ said: heard, shots }));
   await play('servicesAsked', (heard) => servicesAsked({ said: heard, shots }));
   await play('nothingLeaves', (heard) => nothingLeaves({ said: heard }));

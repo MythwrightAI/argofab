@@ -42,7 +42,9 @@ that fails is played again by itself (`test/again.mjs`), at most twice: one that
 last lines of the log with how often it failed and its first failure's words, never just passed. The parts that guard
 safety, the leak check and the sign-in, are never played again after a failure and are always played twice over, both to
 pass; only the leak check's first step, which shows the listener can hear, may be tried again. `./check` plays its guard
-tests (the sign-in, the agent's door) twice over the same way, as its gate **guards**.
+tests (the sign-in, the agent's door) twice over the same way, as its gate **guards**. A rerun is for chance,
+never for a check that does not wait for what it names: wait for the thing itself, or hold it back until it was read, and for no
+fixed time (`-flash` and `-jitter`, each on a server of its own, show both).
 
 The panel in a browser is checked apart, since it needs one: `node test/browser.mjs` builds the panel, starts a
 server of its own on a free port with data under `target/`, runs the stand-in agent against it, and drives the page

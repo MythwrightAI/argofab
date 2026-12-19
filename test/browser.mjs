@@ -22,7 +22,6 @@ import { modelChosen } from './browser-model.mjs';
 import { projectsListed } from './browser-projects.mjs';
 import { discsClear } from './browser-clear.mjs';
 import { clearOfTop, oneEdge } from './browser-column.mjs';
-import { bubbleTurns } from './browser-jitter.mjs';
 import { fieldCentred } from './browser-field.mjs';
 import { motionKept } from './browser-motion.mjs';
 import { changesAsked } from './browser-asked.mjs';
@@ -41,7 +40,6 @@ import { pillHeld } from './browser-pill.mjs';
 import { pinnedOnPrototype } from './browser-pins.mjs';
 import { areasCommented } from './browser-areas.mjs';
 import { dropdownStays } from './browser-dropdown.mjs';
-import { noFlash } from './browser-flash.mjs';
 import { markDrawn, specIndex } from './browser-index.mjs';
 import { simulationPlayed } from './browser-simulation.mjs';
 import { devTools } from './browser-devtools.mjs';
@@ -521,11 +519,7 @@ try {
       if (title && !seen.includes(title.textContent)) seen.push(title.textContent);
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
-  // The owner's case: the answer brings the next question in beside a bubble, which goes round it without jitter.
-  // Once what came before has settled (the choices clicked above), so only what the answer brings is followed.
-  await page.waitForTimeout(1_500);
-  const jitter = await bubbleTurns(page, 1_500, () => page.click(`${shown} .card .mg-composer-send`));
-  said(jitter.frames >= 45 && jitter.followed > 3 && jitter.worst && jitter.worst.x <= 1 && jitter.worst.y <= 1 && jitter.worst.moved <= 4, jitter.frames < 45 ? `the bubbles go round the question that comes in: too few frames to judge: ${jitter.frames} (load ${jitter.load})` : `the bubbles go round the question that comes in without jitter: over 1.5 s no bubble's axis turns back by more than 2 px more than once (${jitter.followed} followed; the worst ${JSON.stringify(jitter.worst)})`);
+  await page.click(`${shown} .card .mg-composer-send`);
   await page.waitForSelector('.card[aria-labelledby="q-q2"]');
   const loader = await page.evaluate(() => window.__loader);
   said(loader.some((one) => one.startsWith('Stand-in agent has what you sent') || one.startsWith('Sent to Stand-in agent')), `between the answer and the next question, what became of it with the agent's name (${loader.join(' / ')})`);
@@ -875,7 +869,6 @@ try {
   said(await inside.locator('#keys.on').count() === 1, 'and has its own ? sheet of keys');
   said(await page.evaluate(() => { try { return !document.querySelector('iframe.prototype-frame').contentDocument; } catch { return true; } }), 'the panel cannot reach into it, nor it into the panel');
   await page.screenshot({ path: join(shots, '3-prototype.png') });
-  await noFlash({ browser, url, said });
 
   await pinnedOnPrototype({ page, said, shown, shots, url, fetch });
   await areasCommented({ page, said, shown, url, fetch, agent });

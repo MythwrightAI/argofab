@@ -1,14 +1,40 @@
-// No white flash as Prototype opens (argofab-50), called by browser.mjs once there is a spec and a prototype: on a page of
-// its own, with the stand-in's prototype served dark, every frame the browser draws is read as Design and Prototype are
-// switched, and while a new frame is still loading; none is near white over the prototype's box. As a control, the white
-// ground the frame had is put back, and the switch then shows it. A prototype that gives itself no ground still gets the
-// browser's white, so dark words on it are read.
+// No white flash as Prototype opens (argofab-50), on a server of its own, so that it may be played again by itself
+// (argofab-134): with a prototype served dark, every frame the browser draws is read as Design and Prototype are switched,
+// and while a new frame is still loading; none is near white over the prototype's box. As a control, the white ground the
+// frame had is put back, and the switch then shows it. A prototype that gives itself no ground still gets the browser's
+// white, so dark words on it are read.
+//
+// Each step waits for what it names and for no fixed time: a prototype still loading is one whose page was asked for and is
+// held back here until it was read to be out of sight, however slow the machine is.
+
+import { rig } from './rig.mjs';
+
+const PROTOTYPE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tile Forge</title><style>body { margin: 0; font: 16px sans-serif; } main { display: flex; gap: 12px; padding: 12px; }</style></head><body><main><aside><button>Stone</button> <button>Grass</button></aside><div>The level, drawn in tiles</div></main></body></html>';
 
 /** What the served prototype says, with its grounds made dark, or with none at all. */
 const DARK = 'body, main, main div, aside, button, select { background: #14181f !important; color: #ccd !important; }';
 const BARE = 'html, body, main, main div, aside { background: none !important; }';
 
-export async function noFlash({ browser, url, said }) {
+export async function noFlash({ said }) {
+  const { url, browser, post, end, fetch } = await rig();
+  try {
+    await post('/api/begin', { text: 'A level editor' });
+    const { code } = await post('/api/invitation');
+    const { credential } = await post('/api/agent/join', { invitation: code, name: 'Claude', model: 'Opus' });
+    const agent = async (what, body) => {
+      const response = await fetch(`${url}/api/agent/${what}`, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${credential}`, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      if (!response.ok) throw new Error(`${what}: ${await response.text()}`);
+    };
+    await agent('wait?timeout=0');
+    await agent('spec', { text: '# Tile Forge\n\n## What it is\n\nA level editor.' });
+    await agent('prototype', { html: PROTOTYPE });
+    await switched({ browser, url, said });
+  } finally {
+    await end();
+  }
+}
+
+async function switched({ browser, url, said }) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const reader = await context.newPage();
   const page = await context.newPage();
@@ -19,19 +45,29 @@ export async function noFlash({ browser, url, said }) {
     cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => undefined);
   });
   let style = DARK;
-  let late = 0;
+  /** The prototype's page held back until it is let go; and whether the one on show (`open=1`) was asked for. */
+  let held = null;
+  let asked = false;
   await page.route('**/prototype/*/*', async (route) => {
     const answer = await route.fetch();
-    if (late) await new Promise((done) => setTimeout(done, late));
+    if (/[?&]open=1/.test(route.request().url())) asked = true;
+    if (held) await held.gone;
     await route.fulfill({ response: answer, body: (await answer.text()).replace('</style>', `${style}</style>`) }).catch(() => undefined);
   });
-  /** How much of the prototype's box is near white in each frame drawn while `act` is done and for a while after, in %. */
+  /**
+   * How much of the prototype's box is near white in each frame drawn while `act` is done and for a while after, in %: the
+   * page has drawn what came of it, and at least one frame of that was handed over here, however late on a busy machine.
+   */
   const watched = async (act, ms = 700) => {
     await page.waitForTimeout(300);
     drawn.length = 0;
     await act();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await page.waitForTimeout(ms);
-    const frames = drawn.splice(0);
+    for (const last = Date.now() + 10_000; !drawn.length && Date.now() < last; ) await page.waitForTimeout(50);
+    return whiteOf(drawn.splice(0));
+  };
+  const whiteOf = async (frames) => {
     const box = await page.locator('#pane-prototype .prototype-frame').boundingBox();
     return reader.evaluate(
       async ({ frames, box }) => {
@@ -59,12 +95,18 @@ export async function noFlash({ browser, url, said }) {
     );
   };
   const open = async (address = url) => {
-    await page.goto(address);
+    // Not waited for whole: a prototype held back is part of the page.
+    await page.goto(address, { waitUntil: 'commit' });
     await page.waitForSelector('.session-head .segment');
     await page.click('#seg-spec');
     await page.waitForSelector('#seg-spec[aria-selected="true"]');
   };
-  const toPrototype = () => page.click('#seg-prototype');
+  const toPrototype = async () => {
+    await page.click('#seg-prototype');
+    await page.waitForSelector('#seg-prototype[aria-selected="true"]');
+  };
+  const seen = () => page.evaluate(() => getComputedStyle(document.querySelector('.prototype-frame')).visibility);
+  const arrived = () => page.waitForFunction(() => getComputedStyle(document.querySelector('.prototype-frame')).visibility === 'visible', null, { timeout: 20_000 });
   try {
     await page.evaluate(() => localStorage.setItem('panel.background', 'none'));
     await open();
@@ -81,19 +123,27 @@ export async function noFlash({ browser, url, said }) {
     const control = await watched(toPrototype);
     said(control.some((share) => share > 50), `with the frame's ground white, as it was, the same switch shows it, so the check sees it (${control.join(' ')})`);
 
-    // A frame still loading: out of sight on the panel's ground, then shown as its page has loaded.
-    late = 1200;
+    // A frame still loading: asked for and held back, it is out of sight on the panel's ground; let go, it is shown as
+    // its page has loaded.
+    let letGo;
+    held = { gone: new Promise((done) => (letGo = done)) };
+    asked = false;
     await open();
     const coming = await watched(toPrototype, 100);
-    const before = await page.evaluate(() => getComputedStyle(document.querySelector('.prototype-frame')).visibility);
-    const arriving = await watched(() => page.waitForFunction(() => getComputedStyle(document.querySelector('.prototype-frame')).visibility === 'visible', null, { timeout: 10_000 }));
-    said(before === 'hidden' && [...coming, ...arriving].every((share) => share < 2), `a prototype still loading is kept out of sight, and shown once it has loaded, with no white frame (${before}; ${[...coming, ...arriving].join(' ')})`);
+    for (const last = Date.now() + 20_000; !asked && Date.now() < last; ) await page.waitForTimeout(50);
+    const before = asked ? await seen() : 'never asked for';
+    held = null;
+    const arriving = await watched(async () => {
+      letGo();
+      await arrived();
+    });
+    said(before === 'hidden' && arriving.length > 0 && [...coming, ...arriving].every((share) => share < 2), `a prototype still loading is kept out of sight, and shown once it has loaded, with no white frame (${before}; ${[...coming, ...arriving].join(' ')})`);
 
-    late = 0;
     style = BARE;
     await open();
     await toPrototype();
-    const bare = (await watched(() => page.mouse.move(700, 600), 500)).at(-1) ?? (await watched(() => page.mouse.move(720, 620), 1500)).at(-1);
+    await arrived();
+    const [bare] = await whiteOf([(await page.screenshot()).toString('base64')]);
     said(bare > 50, `a prototype with no ground of its own still has the browser's white under it (${bare}%)`);
   } finally {
     await context.close();
