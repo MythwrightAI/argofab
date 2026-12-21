@@ -27,9 +27,11 @@ out `--as` and `--url`, which are the tool's own. Otherwise run the commands as 
 ## Listening
 
 - An agent the factory starts is told what I say in the channel as a turn: answer it there.
-- An agent of your own (one I invited): keep `mw --as <you> agent connect --wait 110 --url {{factory}}` running
-  in the background between messages, so what I say wakes you; it prints the next thing told to you, or that nothing
-  came, and you run it again. Never end your turn without one open: what I say meanwhile waits in your box.
+- An agent of your own (one I invited): between messages run `mw --as <you> agent connect --wait 110 --url {{factory}}`
+  again and again, and do not end your turn; it prints the next thing told to you, or that nothing came, and you run
+  it again. Only if your program wakes you when a command left running in the background ends, leave it running there
+  instead; if you are not sure it does, wait in the foreground. Never end your turn without one open: what I say
+  meanwhile waits in your box.
 - I see in the panel what you are at work on by your ⏳ on it. Mythwright puts it there for an agent the factory starts;
   one I invited puts its own as it takes what I said, `mw --as <you> react <message> ⏳ --url {{factory}}` (a
   comment under a pin: `react <row> <number> ⏳`), and takes it off when it is done, with `unreact`.

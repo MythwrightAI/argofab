@@ -13,7 +13,8 @@ test('the lines are made of plain names, each quoted where a shell reads it', ()
   assert.equal(lines.length, 5);
   assert.equal(lines[2], "Join the project as the agent a-sound-editor-interviewer (the invitation works once): printf '%s' 'enrol_standin_a-sound-editor-interviewer' | mw agent join --url 'http://127.0.0.1:7600' --program \"<the program you are>\"");
   assert.equal(lines[3], "Then read everything you are told: mw --as 'a-sound-editor-interviewer' page show '@-topics-12' --url 'http://127.0.0.1:7600'");
-  assert.equal(lines[4], "Between messages keep mw --as 'a-sound-editor-interviewer' agent connect --wait 110 --url 'http://127.0.0.1:7600' running in the background, so my messages wake you; never end your turn without it.");
+  // The wait is in the foreground, again and again; in the background only for a program woken by it (argofab-175).
+  assert.equal(lines[4], "Between messages run mw --as 'a-sound-editor-interviewer' agent connect --wait 110 --url 'http://127.0.0.1:7600' again and again without ending your turn, so that I am heard; leave it running in the background instead only if your program wakes you when a background command ends.");
   // An mw of its own, at a path with a space: quoted as one word, and named as the one to run.
   assert.match(pastedLines({ ...plain, mw: '/opt/a b/engine/mw' }), /run '\/opt\/a b\/engine\/mw': no other mw reaches this project/);
 });

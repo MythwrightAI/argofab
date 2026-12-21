@@ -119,7 +119,9 @@ export function pastedLines(blanks: { name: string; invitation: string; factory:
     `If you have Mythwright's mw tool over MCP for this project, use it, giving it each command's words after mw; otherwise go on with the commands below.${mw === 'mw' ? '' : ` Wherever what you read says mw, run ${mw}: no other mw reaches this project.`}`,
     `Join the project as the agent ${name} (the invitation works once): printf '%s' '${invitation}' | ${mw} agent join --url ${url} --program "<the program you are>"`,
     `Then read everything you are told: ${mw} --as '${name}' page show ${page} --url ${url}`,
-    `Between messages keep ${mw} --as '${name}' agent connect --wait 110 --url ${url} running in the background, so my messages wake you; never end your turn without it.`,
+    // In the foreground, again and again (argofab-175, decision 0053): only some programs are woken by a command left
+    // running in the background, and the others answered once and went quiet.
+    `Between messages run ${mw} --as '${name}' agent connect --wait 110 --url ${url} again and again without ending your turn, so that I am heard; leave it running in the background instead only if your program wakes you when a background command ends.`,
   ].join('\n');
 }
 

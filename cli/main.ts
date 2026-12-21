@@ -14,7 +14,7 @@ import { chmodSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statS
 import { basename, dirname, join, resolve as resolvePath } from 'node:path';
 import { createInterface } from 'node:readline';
 import { openWindow } from './window.ts';
-import { brand, CLI, configDir, dataDir, env, keepWaiting, PORT, ROOT } from '../shared/brand.ts';
+import { brand, CLI, configDir, dataDir, env, keepWaiting, PORT, ROOT, waitAgain } from '../shared/brand.ts';
 import type { Entry, Folded } from '../shared/session.ts';
 import { FIGURE_NAME, titleOf, UNTITLED } from '../shared/session.ts';
 import { missingSections, stepIndex, stepName } from '../shared/steps.ts';
@@ -110,8 +110,8 @@ function printWaited(answer: { entries: Entry[]; state: Folded }, _seconds: numb
     // Before the person's first message there is nothing for the agent to do but wait: it says so plainly, so the
     // agent does not fill the silence with a question of its own (which the server would refuse anyway).
     if (answer.state && answer.state.brief === null) {
-      console.log(`The person has not written what they want to build yet; the panel's front screen asks them. Do not ask anything yourself: run \`${CLI} wait --forever\` in the background now, so their first message wakes you.`);
-    } else console.log(`Nothing yet. Run \`${CLI} wait --forever\` in the background now, so my next message wakes you.`);
+      console.log(`The person has not written what they want to build yet; the panel's front screen asks them. Do not ask anything yourself. ${waitAgain(CLI)}`);
+    } else console.log(`Nothing yet. ${waitAgain(CLI)}`);
     return;
   }
   for (const entry of answer.entries) console.log(describe(entry, answer.state, NAME));
@@ -177,7 +177,8 @@ async function waitFor(url: string, seconds: number, forever = false): Promise<v
   // The panel's server may be starting again (a new version of the panel): a wait goes on through it, asking again
   // for half a minute at most, a second apart, before it says nothing answers. --forever asks again each time the
   // server's longest wait runs out, so it ends only when the person says something: one command left running in the
-  // background wakes the agent with it, however long the pause.
+  // background wakes the agent with it, however long the pause, where its program is woken so (argofab-175: others are
+  // not, and wait in the foreground, a `wait` at a time).
   const until = Date.now() + seconds * 1000;
   let tries = 0;
   for (;;) {

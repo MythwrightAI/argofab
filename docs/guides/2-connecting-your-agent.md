@@ -10,8 +10,8 @@ ArgoFab runs no agent of its own: your coding agent connects to this panel throu
 
 The lines say: interview me and build nothing; to use an MCP connection to the panel or to Mythwright where there is
 one; how to connect, with the version of the instructions it will be told; the connect command with a one-time invitation
-(an hour); and to keep `argofab wait --forever` running in the
-background between messages, so your messages wake it.
+(an hour); and to run `argofab wait` again and again between messages without ending its turn, so that you are heard
+(in the background only where its program wakes it when a background command ends).
 
 The line over your field shows your agent's name and model. Its dot is lit while it listens; "(inactive)" means no wait
 is open, and what you send sits unread until it runs one. Click its name to disconnect it.

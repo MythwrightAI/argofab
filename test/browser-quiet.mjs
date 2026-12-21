@@ -48,7 +48,7 @@ export async function quietAgent({ page, said, shown, data, hold, shots }) {
   said((await page.locator(`${shown} .stage-sub`).count()) === 0 && (await page.locator(`${shown} .slides-foot .unheard`).count()) === 0, 'one voice: the status says it isn\'t listening, nothing says it may still be working, and nothing under the field');
   await page.waitForFunction(() => (document.querySelector('.pane:not([hidden]) .unheard-copy')?.getAttribute('title') ?? '') !== '', null, { timeout: 5_000 }).catch(() => {});
   const nudge = await page.getAttribute(`${shown} .unheard-copy`, 'title');
-  said((await page.locator(`${shown} .unheard-copy`).textContent()) === 'Copy nudge' && nudge.includes(' wait` and answer'), `unread once it is inactive, the status offers a nudge to copy (${nudge})`);
+  said((await page.locator(`${shown} .unheard-copy`).textContent()) === 'Copy nudge' && nudge.includes(' wait` and answer') && nudge.includes('again each time it ends, without ending your turn'), `unread once it is inactive, the status offers a nudge to copy, which says to wait again in the same turn (${nudge})`);
 
   rmSync(hold, { force: true });
   await page.waitForSelector(`${shown} .unheard`, { state: 'detached', timeout: 20_000 });

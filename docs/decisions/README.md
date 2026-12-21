@@ -100,3 +100,4 @@ that exists, and this index to every entry with its status and date.
 | [0050](0050-the-package-one-folder-that-carries-what-it-runs.md) | The package: one folder that carries what it runs, its engine from a Mythwright release | accepted | 2026-12-16 |
 | [0051](0051-background-work-read-of-mythwright-and-pressed-there.md) | Background work is read of Mythwright and pressed there, and the panel's key may do so | proposed | 2026-12-18 |
 | [0052](0052-build-sets-the-whole-plan-going-and-waits-for-the-person.md) | Build sets the whole plan going, and waits for the person at each checkpoint and milestone | accepted | 2026-12-18 |
+| [0053](0053-an-agent-waits-in-its-own-turn-again-and-again.md) | An agent of the person's own waits in its own turn, again and again; in the background only where that wakes it | proposed | 2026-12-21 |

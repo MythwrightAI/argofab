@@ -27,7 +27,8 @@ export function NudgeCopy() {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     named ??= meta();
-    void named.then(({ name, id }) => setNudge(`Carry on the ${name} interview: run \`${id} wait\` and answer what's waiting.`));
+    // What wakes it, and what keeps it awake (argofab-175): the wait again after each answer, in the same turn.
+    void named.then(({ name, id }) => setNudge(`Carry on the ${name} interview: run \`${id} wait\` and answer what's waiting. Then run it again each time it ends, without ending your turn.`));
   }, []);
   const copy = () => navigator.clipboard.writeText(nudge).then(() => setCopied(true), () => setCopied(false));
   return (

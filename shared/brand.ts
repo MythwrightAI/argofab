@@ -46,6 +46,10 @@ export function configDir(): string {
 /** The agent's command line, as the instructions name it. */
 export const CLI = join(ROOT, brand.id);
 
-/** The one rule that keeps the agent listening (decision 0023): pasted, first in the instructions, and printed last
- *  by `connect` and by a `wait` that found nothing. */
-export const keepWaiting = (cli: string) => `Between messages, keep \`${cli} wait --forever\` running in the background so my messages wake you.`;
+/** The one rule that keeps the agent listening (decisions 0023 and 0053): pasted, first in the instructions, and
+ *  printed last by `connect`. In the foreground, again and again: only some programs are woken by a command left
+ *  running in the background, and the others answered once and went quiet (argofab-175). */
+export const keepWaiting = (cli: string) => `Between messages, run \`${cli} wait\` again and again without ending your turn, so that I am heard. Leave \`${cli} wait --forever\` running in the background instead only if your program wakes you when a background command ends.`;
+
+/** The same rule as a `wait` that found nothing says it, with what to do now first. */
+export const waitAgain = (cli: string) => `Run \`${cli} wait\` again now, and do not end your turn (in the background, as \`${cli} wait --forever\`, only if your program wakes you when a background command ends).`;

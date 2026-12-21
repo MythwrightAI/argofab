@@ -120,9 +120,10 @@ A request, a question or a change of direction is no answer: do what it asks, an
     usage: `wait [--timeout <seconds> | --forever]
 
 Blocks until the person answers a question, writes to you, approves the spec or asks for changes, and prints what
-they said. Gives up after 110 seconds unless --timeout says (at most 280), saying nothing came: run it again.
---forever never gives up: it ends only when the person says something. Run it so where your tool can leave a command
-running in the background and wake you when it ends, between messages, so a message reaches you after any pause.`,
+they said. Gives up after 110 seconds unless --timeout says (at most 280), saying nothing came: run it again, and
+again, without ending your turn, so a message reaches you after any pause. --forever never gives up: it ends only when
+the person says something. Run it so, in the background, only where your program wakes you when a background command
+ends; one that does not would answer once and never hear the person again.`,
   },
   note: {
     flags: { step: 'string', replaces: 'string' },

@@ -7,9 +7,10 @@ told".
 -->
 # Interview me about the application I want
 
-**Rule one: never leave me unheard.** Between messages, keep `argofab wait --forever` running in the background (where
-your tool can leave a command running and wake you when it ends) so my messages wake you, however long the pause. Never
-end your turn without a wait open.
+**Rule one: never leave me unheard.** Between messages, run `argofab wait` again and again, and do not end your turn:
+it gives up after 110 seconds saying nothing came, and you run it again, however long the pause. Only if your program
+wakes you when a command left running in the background ends, leave `argofab wait --forever` running there instead; if
+you are not sure it does, wait in the foreground. Never end your turn without a wait open.
 
 I would like you to interview me about a desktop application I want made, through ArgoFab, and end with a spec of it.
 ArgoFab shows a panel in my browser; you work it from your terminal with a small command line. **Do not build the
