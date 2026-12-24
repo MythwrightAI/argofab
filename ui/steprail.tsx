@@ -145,7 +145,7 @@ export function StepRail({ state, viewing, jump, label, start = false, head, foo
     const count = countOf(group, isDone);
     return { id: groupLine(group.id), name: group.name, line: 'section', count: `${count.done} of ${count.of}`, children: group.lines.map(lineOf) };
   });
-  const source: OutlineSource = { nodes: () => nodes };
+  const source: OutlineSource = { stands: () => 'here', nodes: () => nodes };
   const expanded = groups.filter((group) => !folded.has(group.id)).map((group) => groupLine(group.id));
   // A fold keeps the keyboard where it is (on the heading), though the stop moves with what now shows.
   const keep = () => setMoved((was) => (was && was.under === want ? was : { id: cursor, under: want }));

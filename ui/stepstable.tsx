@@ -57,6 +57,7 @@ export function StepsTable({ told }: { told: Told }) {
   useEffect(() => listeners.current.forEach((one) => one()), [steps, state?.step, state?.phase, (state?.done ?? []).join(',')]);
   const source = useMemo<TableSource>(
     () => ({
+      stands: () => 'here',
       fields: [
         { id: 'name', name: 'Objective', width: 210, editable: true },
         { id: 'learn', name: 'What to learn or do', width: 420, editable: true },

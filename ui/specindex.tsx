@@ -21,7 +21,7 @@ export function SpecIndex({ state, index, viewing, jump }: { state: Folded; inde
   const [moved, setMoved] = useState<{ id: string | null; under: string | null } | null>(null);
   const cursor = moved && moved.under === viewing ? moved.id : viewing;
   const nodeOf = (entry: Entry): OutlineNode => ({ id: entry.id, name: entry.text, state: entry.id === viewing ? ['in-view'] : [], children: entry.children.length ? entry.children.map(nodeOf) : undefined });
-  const source: OutlineSource = { nodes: () => index.map(nodeOf) };
+  const source: OutlineSource = { stands: () => 'here', nodes: () => index.map(nodeOf) };
   const branches = linesOf(index).filter((one) => one.children.length).map((one) => one.id);
   // The mark stands on the line in view and glides to the next (at once with animations off or at the flat tier: its
   // style sheet's). Put in the outline's tree as moon glass's own marks are, and measured as drawn after every change,

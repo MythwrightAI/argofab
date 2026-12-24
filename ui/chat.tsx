@@ -219,7 +219,7 @@ function Conversation({ told }: { told: Told }) {
   const source = useMemo<MessageSource>(() => {
     // What the person said and the agent has taken says so beside their name (argofab-73).
     const messages: Message[] = lines.map((one) => ({ id: `s${one.seq}`, author: one.who, name: one.who === 'person' ? 'You' : name, at: Date.parse(one.at), text: one.text, ...(one.who === 'person' ? { kind: (told.read ?? 0) >= one.seq ? 'Read' : told.agent ? 'Sent' : 'Waits for your agent' } : {}) }));
-    return { messages: () => messages };
+    return { stands: () => 'here', messages: () => messages };
   }, [lines, name, told.read, Boolean(told.agent)]);
   const bySeq = new Map(lines.map((one) => [`s${one.seq}`, one]));
   return (
